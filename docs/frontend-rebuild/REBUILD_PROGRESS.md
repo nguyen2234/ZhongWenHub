@@ -1,8 +1,8 @@
 # Frontend rebuild progress
 
-Branch: codex/a11-admin-teaching-packages  
-Original baseline: 978b7e8d4fc7b05774bdbd769cdfc4509cdaff45  
-Current phase: Admin first  
+Branch: codex/a11-admin-teaching-packages
+Original baseline: 978b7e8d4fc7b05774bdbd769cdfc4509cdaff45
+Current phase: Admin first
 Next feature: A12 Final Integration QA
 
 | Feature | Status | Evidence / limitations |
