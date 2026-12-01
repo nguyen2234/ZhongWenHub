@@ -677,3 +677,8 @@
 .lcm-moderation-page .cm-container { border-color: #e7deda; }
 .lcm-moderation-page .cm-header-row { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border-color: #e7deda; border-radius: 18px; }
 .lcm-moderation-page button:focus-visible, .lcm-moderation-page input:focus-visible, .lcm-moderation-page select:focus-visible, .lcm-moderation-page textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
+/* C09 content issues triage surface */
+.lcm-issues-page { color: #251d20; }
+.lcm-issues-page .cm-header-row { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border-color: #e7deda; border-radius: 18px; }
+.lcm-issues-page .cm-tab-bar, .lcm-issues-page .cm-table-wrap { border-color: #e7deda; }
+.lcm-issues-page button:focus-visible, .lcm-issues-page input:focus-visible, .lcm-issues-page select:focus-visible, .lcm-issues-page textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }

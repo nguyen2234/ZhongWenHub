@@ -91,7 +91,7 @@ export const ContentIssuesPage: React.FC = () => {
   };
 
   return (
-    <div className="cm-container">
+    <div className="cm-container lcm-issues-page">
       {/* 1. Header */}
       <div className="cm-header-row">
         <div className="cm-title-group">
