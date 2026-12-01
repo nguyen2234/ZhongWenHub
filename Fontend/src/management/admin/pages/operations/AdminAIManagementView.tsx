@@ -181,9 +181,9 @@ export const AdminAIManagementView: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+    <div className="ai-management ao-page">
       {/* Security Notice */}
-      <div
+      <div className="ai-security-notice"
         style={{
           display: 'flex',
           alignItems: 'flex-start',
@@ -224,7 +224,7 @@ export const AdminAIManagementView: React.FC = () => {
       )}
 
       {/* Provider Profiles Form */}
-      <form onSubmit={handleSaveAll} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <form className="ai-provider-workspace" onSubmit={handleSaveAll} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Cpu size={18} />
@@ -246,7 +246,7 @@ export const AdminAIManagementView: React.FC = () => {
           {profiles.map((prof) => {
             const testRes = testResults[prof.id];
             return (
-              <div
+              <div className="ai-provider-profile"
                 key={prof.id}
                 style={{
                   padding: '16px',
@@ -407,7 +407,7 @@ export const AdminAIManagementView: React.FC = () => {
         </div>
 
         {/* Per-Feature Routing */}
-        <section
+        <section className="ai-routing-panel"
           aria-label="Định tuyến AI theo tính năng"
           style={{
             padding: '16px',
@@ -442,7 +442,7 @@ export const AdminAIManagementView: React.FC = () => {
       </form>
 
       {/* Real AI Monitoring */}
-      <section
+      <section className="ai-monitoring-panel"
         aria-label="Giám sát AI Usage thực tế"
         style={{
           padding: '16px',
