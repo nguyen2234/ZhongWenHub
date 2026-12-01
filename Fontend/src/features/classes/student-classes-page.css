@@ -1,0 +1,2 @@
+.student-classes-page button:focus-visible, .student-classes-page a:focus-visible { outline: 3px solid rgba(230,0,18,.3); outline-offset: 3px; }
+@media (max-width: 640px) { .student-classes-page { padding-bottom: 88px; } }

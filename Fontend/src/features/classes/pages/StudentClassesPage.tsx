@@ -17,6 +17,7 @@ import type { StudentEnrolledClassDTO } from '../../../management/teacher/types/
 import { studentHomeworkService } from '../../homework/services/student-homework.service';
 import type { StudentHomeworkSummaryDTO } from '../../homework/types/student-homework.types';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import '../student-classes-page.css';
 
 interface StudentCalendarItem {
   id: string;
@@ -94,7 +95,7 @@ export const StudentClassesPage: React.FC = () => {
   }, [assignments]);
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
+    <div className="student-classes-page" style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
       {/* Banner */}
       <div
         style={{

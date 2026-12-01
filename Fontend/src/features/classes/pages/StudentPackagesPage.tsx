@@ -6,6 +6,7 @@ import {
   type TeachingPackageEnrollmentDto,
 } from '../../../management/teacher/services/teaching-package.service';
 import { Button } from '../../../design-system';
+import '../student-classes-page.css';
 
 export const StudentPackagesPage: React.FC = () => {
   const [packages, setPackages] = useState<TeachingPackageDto[]>([]);
@@ -53,7 +54,7 @@ export const StudentPackagesPage: React.FC = () => {
   };
 
   return (
-    <div className="student-content-container" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="student-content-container student-classes-page" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <section style={{ padding: '24px', borderRadius: '16px', backgroundColor: 'var(--surface)', border: '1.5px solid var(--border)', display: 'flex', alignItems: 'center', gap: '14px' }}>
         <div style={{ width: '48px', height: '48px', borderRadius: '14px', backgroundColor: 'var(--primary-light)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Package size={24} />
