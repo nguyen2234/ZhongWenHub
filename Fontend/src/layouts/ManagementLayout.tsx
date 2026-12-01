@@ -9,8 +9,14 @@ import {
 } from '../management/shared/config/navigation.config';
 import { managementAuthService } from '../management/shared/services/management-auth.service';
 import type { UserRole } from '../types';
+import { AdminShell } from '../management/admin/shell/AdminShell';
 
 export const ManagementLayout: React.FC = () => {
+  const isAdmin = useLocation().pathname.startsWith('/management/admin');
+  return isAdmin ? <AdminShell /> : <OtherManagementLayout />;
+};
+
+const OtherManagementLayout: React.FC = () => {
   const [session, setSession] = useState(() => managementAuthService.getSession());
 
   useEffect(() => {
