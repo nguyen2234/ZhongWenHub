@@ -115,15 +115,13 @@ public class RbacAuthorizationIntegrationTests : IClassFixture<CustomWebApplicat
     }
 
     [Fact]
-    public async Task Support_AccessSupportEndpoint_Returns200Ok()
+    public async Task Support_Login_IsForbidden_AfterSupportRemoval()
     {
-        var token = await GetTokenForUserAsync("support@zhongwenhub.edu.vn", "SupportPassword123!");
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/system/support-test");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        var response = await _client.SendAsync(request);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var loginResp = await _client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            Email = "support@zhongwenhub.edu.vn",
+            Password = "SupportPassword123!"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, loginResp.StatusCode);
     }
 }

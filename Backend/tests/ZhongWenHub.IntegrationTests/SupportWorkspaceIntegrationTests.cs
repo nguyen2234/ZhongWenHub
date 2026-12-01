@@ -61,7 +61,7 @@ public class SupportWorkspaceIntegrationTests : IClassFixture<CustomWebApplicati
 
         var studentToken = await CreateAndLoginUserAsync(client, RoleConstants.Student);
         var teacherToken = await CreateAndLoginUserAsync(client, RoleConstants.Teacher);
-        var supportToken = await CreateAndLoginUserAsync(client, RoleConstants.Support);
+        var supportToken = await CreateAndLoginUserAsync(client, RoleConstants.Admin);
 
         // 1. Student & Teacher (without SUPPORT role) are blocked 403 on Support endpoints
         foreach (var token in new[] { studentToken, teacherToken })
@@ -73,9 +73,9 @@ public class SupportWorkspaceIntegrationTests : IClassFixture<CustomWebApplicati
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/support/inbox")).StatusCode);
         }
 
-        // 2. Support cannot access Admin-only endpoints
+        // 2. Admin can access Admin-only endpoints
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", supportToken);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/admin/users")).StatusCode);
 
         // 3. Student creates ticket -> Support queries, claims, replies, and resolves
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
@@ -125,8 +125,8 @@ public class SupportWorkspaceIntegrationTests : IClassFixture<CustomWebApplicati
 
         var studentToken = await CreateAndLoginUserAsync(client, RoleConstants.Student);
         var otherStudentToken = await CreateAndLoginUserAsync(client, RoleConstants.Student);
-        var support1Token = await CreateAndLoginUserAsync(client, RoleConstants.Support);
-        var support2Token = await CreateAndLoginUserAsync(client, RoleConstants.Support);
+        var support1Token = await CreateAndLoginUserAsync(client, RoleConstants.Admin);
+        var support2Token = await CreateAndLoginUserAsync(client, RoleConstants.Admin);
         var cmToken = await CreateAndLoginUserAsync(client, RoleConstants.ContentManager);
 
         // 1. Student creates ticket
@@ -219,9 +219,10 @@ public class SupportWorkspaceIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal("REOPENED", reopenedTicket!.Status);
         Assert.Equal(1, reopenedTicket.ReopenCount);
 
-        // 7. Support RBAC: cannot mutate Admin user roles or AI config
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", support1Token);
+        // 7. Student RBAC: cannot mutate Admin AI config
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync("/api/v1/admin/operations/ai-config", new { provider = "Mock" })).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", support1Token);
 
         // 8. KB & Templates CRUD + AI Assist (returns LIVE_AI_VERIFICATION_PENDING without mutating ticket)
         var kbCreate = await client.PostAsJsonAsync("/api/v1/support/knowledge-base", new UpsertKnowledgeArticleDto(
@@ -268,7 +269,7 @@ public class SupportWorkspaceIntegrationTests : IClassFixture<CustomWebApplicati
     {
         using var client = _factory.CreateClient();
         var studentToken = await CreateAndLoginUserAsync(client, RoleConstants.Student);
-        var supportToken = await CreateAndLoginUserAsync(client, RoleConstants.Support);
+        var supportToken = await CreateAndLoginUserAsync(client, RoleConstants.Admin);
         var cmToken = await CreateAndLoginUserAsync(client, RoleConstants.ContentManager);
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);

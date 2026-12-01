@@ -321,7 +321,7 @@ export const AdminAIManagementView: React.FC = () => {
                     </select>
                   </label>
 
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600, minWidth: 0 }}>
                     Base URL
                     <input
                       type="text"
@@ -329,6 +329,7 @@ export const AdminAIManagementView: React.FC = () => {
                       onChange={(e) => updateProfile(prof.id, { baseUrl: e.target.value })}
                       placeholder="https://api.openai.com/v1"
                       className="ds-input"
+                      style={{ width: '100%', minWidth: 0 }}
                     />
                   </label>
 
@@ -427,6 +428,7 @@ export const AdminAIManagementView: React.FC = () => {
                   value={featureRouting[feat.key] || ''}
                   onChange={(e) => setFeatureRouting((prev) => ({ ...prev, [feat.key]: e.target.value }))}
                   className="ds-input"
+                  style={{ width: '100%', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
                 >
                   <option value="">Mặc định (Provider đầu tiên đang bật)</option>
                   {profiles.map((p) => (
