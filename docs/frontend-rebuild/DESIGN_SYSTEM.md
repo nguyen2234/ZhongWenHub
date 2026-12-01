@@ -1,15 +1,12 @@
 # Rebuild design system
 
-Status: NOT ESTABLISHED. A00 creates the new visual foundation. This document is the short canonical handoff; update existing sections, not separate reports.
+Status: A00 implemented, awaiting verification and review. Admin shell only.
 
-Mandatory brand: deep burgundy / đỏ đô trầm. No fixed HEX, font, layout or template mandated. Codex chooses the visual direction using Evondev UI/UX skill (Fontend/.agents/skills/ui-ux/SKILL.md), just build it workflow. Treat old UI as reference for function and information architecture only. Build a fresh presentation layer, not restyle old CSS.
-
-A00 should establish scoped new tokens and reusable primitives needed for Admin, without forcing other roles to change. Add components as features need them; avoid speculative component libraries. Reuse functional logic and real API clients, hooks, handlers and permissions. Preserve readable Vietnamese, Chinese and Pinyin, accessible contrast/focus, responsive controls and meaningful loading/error/empty/disabled states. New layouts may differ by feature and role while sharing consistent tokens.
-
-## Decisions (fill during A00)
-- Brand and semantic tokens: pending
-- Typography and spacing: pending
-- Layout, navigation, responsive rules: pending
-- Component locations and usage: pending
-- Style scoping and migration strategy: pending
-- Approved visual references/screenshots: pending
+## Decisions
+- Brand and semantic tokens: scoped to `.admin-shell`. Deep burgundy `#642638` for the seal, active navigation and emphasis, ink `#251d20`, muted text `#71666a`, paper `#f7f4f2`, line `#e7deda`. CSS variables live in `Fontend/src/management/admin/shell/admin-shell.css`.
+- Typography and spacing: Inter with Arial fallback. Navigation uses 13px labels and 42px targets. Header is 84px on desktop, 72px on narrow screens. Content padding is responsive from 18px to 34px.
+- Layout and navigation: a pale fixed rail with grouped Admin navigation, monogram, portal exit and collapse control. Header identifies the current section and hosts the existing portal switcher, session name and logout. A drawer and scrim serve screens below 1024px. Escape dismisses the drawer and the body locks scrolling while open.
+- Component locations: `Fontend/src/management/admin/shell/AdminShell.tsx` and `admin-shell.css`. Existing Admin navigation config, portal switcher, auth service and route guard stay the functional sources.
+- Style scoping: `ManagementLayout` selects the new shell only on `/management/admin` paths. Other management roles retain their existing layout. Child pages retain their existing presentation until their individual rebuild tasks.
+- Visual direction: restrained editorial console with warm white surfaces and a deep burgundy accent. Dark mode is outside A00.
+- Screenshots: pending local verification by Antigravity.
