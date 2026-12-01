@@ -10,6 +10,14 @@
   animation: supportFadeIn 0.15s ease-out;
 }
 
+.support-staff-container {
+  --support-burgundy: var(--admin-burgundy, #642638);
+  --support-burgundy-soft: #f4e9ec;
+  --support-ink: var(--admin-ink, #251d20);
+  --support-muted: var(--admin-muted, #71666a);
+  --support-line: var(--admin-line, #e7deda);
+}
+
 @keyframes supportFadeIn {
   from {
     opacity: 0;
@@ -194,7 +202,7 @@
 }
 
 .support-table-row.active-row {
-  background-color: #eef2ff !important;
+  background-color: var(--support-burgundy-soft) !important;
 }
 
 .support-cell-profile {
@@ -246,7 +254,7 @@
   font-weight: 600;
   border-radius: var(--radius-sm);
   background-color: rgba(99, 102, 241, 0.08);
-  color: #4f46e5;
+  color: var(--support-burgundy);
   border: 1px solid rgba(99, 102, 241, 0.2);
 }
 
@@ -689,7 +697,7 @@
 
 .pill-select-button.selected {
   background-color: rgba(99, 102, 241, 0.1);
-  color: #4f46e5;
+  color: var(--support-burgundy);
   border-color: rgba(99, 102, 241, 0.4);
   font-weight: 600;
 }

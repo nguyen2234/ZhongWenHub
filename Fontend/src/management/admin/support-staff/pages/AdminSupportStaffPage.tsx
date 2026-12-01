@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { Plus } from 'lucide-react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import { PageHeader, Pagination, ConfirmDialog, EmptyState, ToastNotification, type ToastMessage } from '../../../shared/components';
 import type {
   CreateSupportStaffDTO,
@@ -352,7 +352,7 @@ export const AdminSupportStaffPage: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '14px' }}>⚠️</span>
+            <AlertTriangle size={16} aria-hidden="true" />
             <span style={{ fontSize: '13px', fontWeight: 600 }}>{syncError}</span>
           </div>
           <button
