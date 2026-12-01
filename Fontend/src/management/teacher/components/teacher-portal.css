@@ -760,3 +760,7 @@
 .teacher-ai-analytics-page { --teacher-accent:#8f2438; }
 .teacher-ai-analytics-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
 .teacher-ai-analytics-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-support-settings-page { --teacher-accent:#8f2438; }
+.teacher-support-settings-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-support-settings-page .ds-btn-primary:hover { background:#65172a; }
