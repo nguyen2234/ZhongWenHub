@@ -3,8 +3,8 @@
 Branch: codex/a05-admin-support-staff
 Original baseline: ab71f9f65aba59236e2a497e37b8c495be9dc0bb
 Current phase: Admin first
-Next feature after review: A06
-Status: A05 IMPLEMENTED — AWAITING QA AND REVIEW
+Next feature after review: A07
+Status: A06 IMPLEMENTED — AWAITING QA AND REVIEW
 
 A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks are not part of this baseline.
 
@@ -16,6 +16,7 @@ A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks a
 | A03 | implemented — awaiting QA and review | Rebuilt user detail, edit form, password reset, wallet adjustment, subscription update and account status confirmation. Existing API handlers, validation and role guards retained. Build passed. Targeted lint passed with existing React Compiler warnings. 14 related tests passed. Browser QA remains with Antigravity. |
 | A04 | implemented — awaiting QA and review | Rebuilt Admin teacher overview, responsive list, sorting, selection, detail/edit drawer, creation and teaching status flows. Existing service handlers, validation and confirmation flows retained. Build and targeted lint passed; browser QA remains with Antigravity. |
 | A05 | implemented — awaiting QA and review | Rebuilt Admin support staff directory with burgundy scoped presentation, KPI strip, filters, responsive table/cards, detail/edit drawer, create modal, work status, account lock and deactivation flows. Existing service, validation, handlers and permissions retained. Targeted lint/build checks run; browser QA remains with Antigravity. |
+| A06 | implemented — awaiting QA and review | Rebuilt Admin roles and permissions workspace with role navigation, grouped permission catalog, role detail and description editing, read-only policy treatment, unsaved state, confirmation on role switching, loading/error/retry and result feedback. Permission catalog, RBAC semantics and backend contracts retained; only supported role description persistence is wired. |
 | A06–A12 | pending | Run sequentially after preceding reviews |
 | Other roles | deferred | Do not implement until Admin approved and user selects next role |
 

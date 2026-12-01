@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { AlertTriangle, LockKeyhole, RefreshCw } from 'lucide-react';
 import { PageHeader, ConfirmDialog, ToastNotification, type ToastMessage } from '../../../shared/components';
 import {
   RoleList,
@@ -284,7 +285,7 @@ export const AdminRolesPage: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '14px' }}>⚠️</span>
+            <AlertTriangle size={17} aria-hidden="true" />
             <span style={{ fontSize: '13px', fontWeight: 600 }}>{syncError}</span>
           </div>
           <button
@@ -300,6 +301,7 @@ export const AdminRolesPage: React.FC = () => {
               fontWeight: 600,
             }}
           >
+            <RefreshCw size={14} className={isSyncing ? 'rpm-spin' : undefined} />
             {isSyncing ? 'Đang thử lại...' : 'Thử lại'}
           </button>
         </div>
@@ -357,7 +359,7 @@ export const AdminRolesPage: React.FC = () => {
               marginBottom: '16px',
             }}
           >
-            <span>🔒</span>
+            <LockKeyhole size={16} aria-hidden="true" />
             <span>
               <strong>Chính sách phân quyền hệ thống:</strong> Ma trận quyền của các vai trò được thiết lập cố định theo chính sách phân quyền ASP.NET Core Authorization Policy (Chỉ đọc). Quản trị viên có thể tùy chỉnh mô tả vai trò và phân quyền thông qua việc gán vai trò trực tiếp cho người dùng.
             </span>
