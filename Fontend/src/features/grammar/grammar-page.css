@@ -17,7 +17,7 @@
 /* 1. Header (Clean, inspiring, no tall purple banner) */
 .grammar-header {
   display: flex;
-  justifyContent: space-between;
+  justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
   gap: var(--space-4, 16px);
@@ -214,6 +214,16 @@
 .grammar-pill:hover {
   border-color: var(--primary, #e60012);
   color: var(--primary, #e60012);
+}
+
+.grammar-pill:focus-visible,
+.grammar-card-header:focus-visible,
+.grammar-audio-btn:focus-visible,
+.grammar-practice-btn:focus-visible,
+.grammar-modal-close:focus-visible,
+.grammar-pagination-btn:focus-visible {
+  outline: 3px solid rgba(230, 0, 18, 0.28);
+  outline-offset: 2px;
 }
 
 .grammar-pill.active {

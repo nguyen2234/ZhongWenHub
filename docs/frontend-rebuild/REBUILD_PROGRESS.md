@@ -17,7 +17,8 @@ Status: C04 implemented — awaiting QA
 | S01 | implemented / awaiting QA | Learning Path mode navigation and responsive learning-path visual layer; personalized, HSK and beginner flows preserved. Checks: lint/build pass with existing warnings, 522/522 unit tests pass. |
 | S02 | implemented / awaiting QA | Lesson player receives focused learning canvas and responsive focus states; lesson loading, progress, completion and navigation contracts preserved. Checks: lint/build pass with existing warnings, 522/522 unit tests pass. |
 | S03 | implemented / awaiting QA | Vocabulary workspace receives responsive learning-focused visual layer; review and navigation contracts preserved. Checks: build pass, 522/522 unit tests pass, diff check pass. |
-| S04–S14 | pending | Continue sequentially. |
+| S04 | implemented / awaiting QA | Grammar library receives keyboard focus states and corrected responsive header alignment; filters, examples, audio and practice contracts preserved. Checks: lint/build pass with existing warnings, 522/522 unit tests pass, diff check pass. |
+| S05–S14 | pending | Continue sequentially. |
 | F01 | pending | Deferred until Student completes. |
 | G01 | pending | Deferred until Shared Auth completes. |
 

@@ -14,6 +14,8 @@
 | C10 | Audit and quality | audit/quality modules | C09 | Preserve metrics/history | implemented / awaiting QA |
 | C11 | Content Manager integration checkpoint | route coverage and scoped checks | C10 | Implementation-side integration verification | implemented / awaiting QA |
 | T00–T10 | Teacher workspace | teacher routes/modules | C11 | Sequential teacher rebuild | implemented / awaiting QA |
-| S00–S14 | Student workspace | student routes/modules | T10 | Sequential student rebuild | implemented / awaiting QA |
+| S00–S03 | Student workspace | student routes/modules | T10 | Sequential student rebuild | implemented / awaiting QA |
+| S04 | Student Grammar | grammar routes/modules | S03 | Preserve filters, examples, practice and audio | implemented / awaiting QA |
+| S05–S14 | Student workspace | student routes/modules | S04 | Sequential student rebuild | pending |
 | F01 | Shared auth | auth routes/modules | S14 | Login/register/recovery/onboarding | implemented / awaiting QA |
 | G01 | Global integration | route coverage/shared visual files | F01 | Scoped integration checks | implemented / awaiting QA |
