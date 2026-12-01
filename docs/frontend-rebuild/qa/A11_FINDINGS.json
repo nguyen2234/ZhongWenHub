@@ -1,0 +1,82 @@
+{
+  "feature": "A11",
+  "title": "Admin Teaching Packages UI Review",
+  "sourceBranch": "origin/codex/a11-admin-teaching-packages",
+  "sourceCommit": "39d5c8376cdb341eac1edf07631e4c893170fbe8",
+  "qaBranch": "anti/a11-admin-teaching-packages-review",
+  "verdict": "PASS WITH FINDINGS",
+  "findings": [
+    {
+      "id": "A11-QA-001",
+      "severity": "P1",
+      "category": "Responsive",
+      "classification": "CONFIRMED BUG",
+      "title": "Bảng tràn ngang tại Laptop 1280x800, che khuất cột TRẠNG THÁI và ĐĂNG KÝ",
+      "route": "/management/admin/teaching-packages",
+      "viewport": "1280x800",
+      "stepsToReproduce": [
+        "Mở /management/admin/teaching-packages ở kích thước 1280x800.",
+        "Quan sát bảng danh sách gói giảng dạy."
+      ],
+      "expectedResult": "Toàn bộ 7 cột (bao gồm TRẠNG THÁI) hiển thị đầy đủ không cần cuộn ngang ở 1280px.",
+      "actualResult": "Bảng rộng 977.06px vượt quá container 845.6px, che mất cột TRẠNG THÁI và nửa cột ĐĂNG KÝ.",
+      "evidence": "docs/frontend-rebuild/qa/evidence/a11/a11_laptop_1280.png",
+      "suggestedFix": "Giảm min-width/padding cột hoặc gộp thông tin phụ (số buổi + lớp liên kết) để bảng vừa khít 845px ở 1280x800."
+    },
+    {
+      "id": "A11-QA-002",
+      "severity": "P1",
+      "category": "Responsive",
+      "classification": "CONFIRMED BUG",
+      "title": "Card Mobile (390x844) thiếu nhãn trường, cắt email giáo viên và vỡ bố cục số đăng ký",
+      "route": "/management/admin/teaching-packages",
+      "viewport": "390x844",
+      "stepsToReproduce": [
+        "Mở /management/admin/teaching-packages ở kích thước 390x844.",
+        "Quan sát các card gói giảng dạy."
+      ],
+      "expectedResult": "Mỗi dòng có nhãn trường rõ ràng bên trái, email không bị cắt và số đăng ký hiển thị gọn.",
+      "actualResult": "Thiếu data-label khiến giá trị căn phải bỏ trống bên trái; email bị cắt thành teacher.hung.demo@zhong; số đăng ký tách 2 đầu trái/phải.",
+      "evidence": "docs/frontend-rebuild/qa/evidence/a11/a11_mobile_390.png",
+      "suggestedFix": "Bổ sung data-label cho các ô td trên mobile, cho phép email wrap/ellipsis hợp lý và nhóm cụm đăng ký."
+    },
+    {
+      "id": "A11-QA-003",
+      "severity": "P2",
+      "category": "UI",
+      "classification": "DESIGN INCONSISTENCY",
+      "title": "Thiếu 4 statistics cards và dùng select thô thay cho badge trạng thái",
+      "route": "/management/admin/teaching-packages",
+      "viewport": "1440x900",
+      "expectedResult": "Có 4 statistics cards (Tổng, Nháp, Đã xuất bản, Lưu trữ) đồng bộ với các trang Admin khác.",
+      "actualResult": "Chỉ có 1 dòng text Tổng số gói dạy học: 4 và select trạng thái không có badge màu.",
+      "evidence": "docs/frontend-rebuild/qa/evidence/a11/a11_desktop_1440.png",
+      "suggestedFix": "Bổ sung 4 summary cards theo Design System đỏ đô và badge trạng thái đi kèm."
+    },
+    {
+      "id": "A11-QA-004",
+      "severity": "P2",
+      "category": "UX",
+      "classification": "UX IMPROVEMENT",
+      "title": "Touch targets dưới 44x44px trên Mobile",
+      "route": "/management/admin/teaching-packages",
+      "viewport": "390x844",
+      "expectedResult": "Các nút lọc và select trạng thái đạt tối thiểu 44px chiều cao trên mobile.",
+      "actualResult": "Select trạng thái cao 30px, filter pills cao 35.6px.",
+      "evidence": "docs/frontend-rebuild/qa/evidence/a11/a11_mobile_390.png",
+      "suggestedFix": "Tăng min-height lên 40-44px cho các control tương tác trên mobile."
+    },
+    {
+      "id": "A11-QA-005",
+      "severity": "P3",
+      "category": "UX",
+      "classification": "UX IMPROVEMENT",
+      "title": "Empty state khi lọc tab trống không phân biệt với hệ thống chưa có gói nào",
+      "route": "/management/admin/teaching-packages",
+      "viewport": "1440x900",
+      "expectedResult": "Hiển thị thông báo phù hợp khi bộ lọc hiện tại không có kết quả.",
+      "actualResult": "Hiển thị 'Chưa có gói dạy học nào được giáo viên tạo trên hệ thống.' ngay cả khi hệ thống có 4 gói DRAFT.",
+      "suggestedFix": "Phân biệt empty state theo filter !== 'ALL'."
+    }
+  ]
+}
