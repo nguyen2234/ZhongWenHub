@@ -15,7 +15,8 @@ Status: C04 implemented — awaiting QA
 | T00–T10 | pending | Deferred until Content Manager completes. |
 | S00 | implemented / awaiting QA | Student foundation and learning-first dashboard visual layer. Checks: lint/build pass with existing warnings, 522/522 unit tests pass. |
 | S01 | implemented / awaiting QA | Learning Path mode navigation and responsive learning-path visual layer; personalized, HSK and beginner flows preserved. Checks: lint/build pass with existing warnings, 522/522 unit tests pass. |
-| S02–S14 | pending | Continue sequentially. |
+| S02 | implemented / awaiting QA | Lesson player receives focused learning canvas and responsive focus states; lesson loading, progress, completion and navigation contracts preserved. Checks: lint/build pass with existing warnings, 522/522 unit tests pass. |
+| S03–S14 | pending | Continue sequentially. |
 | F01 | pending | Deferred until Student completes. |
 | G01 | pending | Deferred until Shared Auth completes. |
 

@@ -1,0 +1,9 @@
+.student-lesson-page {
+  min-height: 100%;
+  background: radial-gradient(circle at 85% 4%, rgba(181, 75, 91, .10), transparent 28rem), #fffaf8;
+  color: #2b1d2b;
+  padding: clamp(12px, 2vw, 28px);
+}
+.student-lesson-page > * { max-width: 1180px; margin-inline: auto; }
+.student-lesson-page button:focus-visible, .student-lesson-page a:focus-visible { outline: 3px solid rgba(181, 75, 91, .48); outline-offset: 3px; }
+@media (max-width: 640px) { .student-lesson-page { padding: 8px; } }
