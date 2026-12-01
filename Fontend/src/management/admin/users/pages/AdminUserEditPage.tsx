@@ -3,21 +3,14 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Save,
-  X,
   AlertCircle,
   RefreshCw,
-  User,
-  Mail,
-  Shield,
-  Activity,
-  Award,
-  Phone,
-  FileText,
 } from 'lucide-react';
 import type { HskLevelCode, UpdateUserDTO, UserDetail, UserRole, UserStatus } from '../types/user.types';
 import { adminUserService } from '../services/user.service';
 import { ToastNotification, type ToastMessage } from '../../../shared/components';
 import '../components/user-management.css';
+import '../components/a03-detail.css';
 
 const HSK_OPTIONS: HskLevelCode[] = [
   'HSK 1',
@@ -228,318 +221,24 @@ export const AdminUserEditPage: React.FC = () => {
 
   const isAdmin = isSoleAdmin(user.email);
 
-  return (
-    <div className="user-management-container">
-      {/* Top Navigation & Breadcrumb */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button
-            type="button"
-            className="ds-btn ds-btn-outline ds-btn-sm"
-            onClick={() => navigate(`/management/admin/users/${id}`)}
-          >
-            <ArrowLeft size={16} style={{ marginRight: '6px' }} />
-            Quay lại chi tiết
-          </button>
-          <div style={{ fontSize: '13px', color: 'var(--muted)' }}>
-            <span>Quản lý người dùng</span>
-            <span style={{ margin: '0 6px' }}>/</span>
-            <span>{user.name}</span>
-            <span style={{ margin: '0 6px' }}>/</span>
-            <strong style={{ color: 'var(--foreground)' }}>Chỉnh sửa</strong>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
-            className="ds-btn ds-btn-outline ds-btn-sm"
-            onClick={() => navigate(`/management/admin/users/${id}`)}
-            disabled={isSaving}
-          >
-            <X size={15} style={{ marginRight: '6px' }} />
-            Hủy bỏ
-          </button>
-          <button
-            type="button"
-            className="ds-btn ds-btn-primary ds-btn-sm"
-            onClick={handleSubmit}
-            disabled={isSaving}
-          >
-            <Save size={15} style={{ marginRight: '6px' }} />
-            {isSaving ? 'Đang lưu thay đổi...' : 'Lưu thay đổi'}
-          </button>
-        </div>
-      </div>
-
-      {/* Hero User Banner */}
-      <div
-        style={{
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '16px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '14px',
-        }}
-      >
-        <div
-          style={{
-            width: '48px',
-            height: '48px',
-            borderRadius: '50%',
-            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-            color: '#2563eb',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '18px',
-            fontWeight: 700,
-            flexShrink: 0,
-          }}
-        >
-          {user.name.slice(0, 2).toUpperCase()}
-        </div>
-        <div>
-          <h2 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--foreground)' }}>
-            Chỉnh sửa hồ sơ: {user.name}
-          </h2>
-          <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '2px 0 0 0' }}>
-            ID: <code style={{ fontSize: '11px' }}>{user.id}</code> • Email: <strong>{user.email}</strong>
-          </p>
-        </div>
-      </div>
-
-      {/* Global Error Banner */}
-      {saveError && (
-        <div
-          style={{
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
-            borderRadius: 'var(--radius-md)',
-            padding: '12px 16px',
-            color: '#dc2626',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <AlertCircle size={18} style={{ flexShrink: 0 }} />
-          <span>{saveError}</span>
-        </div>
-      )}
-
-      {/* Main Edit Form */}
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px',
-        }}
-      >
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-          {/* 1. Họ và tên */}
-          <div className="drawer-form-field">
-            <label className="drawer-form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <User size={14} style={{ color: 'var(--primary)' }} />
-              Họ và tên <span style={{ color: 'var(--danger)' }}>*</span>
-            </label>
-            <input
-              type="text"
-              className="drawer-form-input"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="Nhập họ và tên đầy đủ..."
-              disabled={isSaving}
-              required
-            />
-            {formErrors.name && (
-              <span style={{ color: 'var(--danger)', fontSize: '11px', marginTop: '2px' }}>
-                ✕ {formErrors.name}
-              </span>
-            )}
-          </div>
-
-          {/* 2. Địa chỉ Email */}
-          <div className="drawer-form-field">
-            <label className="drawer-form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Mail size={14} style={{ color: 'var(--primary)' }} />
-              Địa chỉ Email <span style={{ color: 'var(--danger)' }}>*</span>
-            </label>
-            <input
-              type="email"
-              className="drawer-form-input"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="user@example.com"
-              disabled={isSaving || isAdmin}
-              required
-            />
-            {isAdmin && (
-              <span style={{ color: 'var(--muted)', fontSize: '11px', fontStyle: 'italic', marginTop: '2px' }}>
-                Tài khoản Quản trị viên hệ thống duy nhất không thể thay đổi địa chỉ email.
-              </span>
-            )}
-            {formErrors.email && (
-              <span style={{ color: 'var(--danger)', fontSize: '11px', marginTop: '2px' }}>
-                ✕ {formErrors.email}
-              </span>
-            )}
-          </div>
-
-          {/* 3. Vai trò hệ thống */}
-          <div className="drawer-form-field">
-            <label className="drawer-form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Shield size={14} style={{ color: 'var(--primary)' }} />
-              Vai trò hệ thống (Role) <span style={{ color: 'var(--danger)' }}>*</span>
-            </label>
-            <select
-              className="drawer-form-select"
-              value={formData.role || 'STUDENT'}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
-              disabled={isSaving || isAdmin}
-            >
-              {ROLE_OPTIONS.map((opt) => {
-                // If not sole admin, disable ADMIN option
-                const disabled = opt.value === 'ADMIN' && !isAdmin;
-                return (
-                  <option key={opt.value} value={opt.value} disabled={disabled}>
-                    {opt.label} {disabled ? '(Không áp dụng)' : ''}
-                  </option>
-                );
-              })}
-            </select>
-            {isAdmin && (
-              <span style={{ color: 'var(--muted)', fontSize: '11px', fontStyle: 'italic', marginTop: '2px' }}>
-                Tài khoản Quản trị viên hệ thống duy nhất phải giữ nguyên vai trò ADMIN.
-              </span>
-            )}
-            {formErrors.role && (
-              <span style={{ color: 'var(--danger)', fontSize: '11px', marginTop: '2px' }}>
-                ✕ {formErrors.role}
-              </span>
-            )}
-          </div>
-
-          {/* 4. Trạng thái tài khoản */}
-          <div className="drawer-form-field">
-            <label className="drawer-form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Activity size={14} style={{ color: 'var(--primary)' }} />
-              Trạng thái tài khoản <span style={{ color: 'var(--danger)' }}>*</span>
-            </label>
-            <select
-              className="drawer-form-select"
-              value={formData.status}
-              onChange={(e) => setFormData({ ...formData, status: e.target.value as UserStatus })}
-              disabled={isSaving || isAdmin}
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            {isAdmin && (
-              <span style={{ color: 'var(--muted)', fontSize: '11px', fontStyle: 'italic', marginTop: '2px' }}>
-                Tài khoản Quản trị viên hệ thống luôn phải ở trạng thái Đang hoạt động (ACTIVE).
-              </span>
-            )}
-          </div>
-
-          {/* 5. Trình độ HSK */}
-          <div className="drawer-form-field">
-            <label className="drawer-form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Award size={14} style={{ color: 'var(--primary)' }} />
-              Trình độ HSK hiện tại
-            </label>
-            <select
-              className="drawer-form-select"
-              value={formData.hskLevel}
-              onChange={(e) => setFormData({ ...formData, hskLevel: e.target.value as HskLevelCode })}
-              disabled={isSaving}
-            >
-              {HSK_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 6. Số điện thoại */}
-          <div className="drawer-form-field">
-            <label className="drawer-form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Phone size={14} style={{ color: 'var(--primary)' }} />
-              Số điện thoại liên hệ
-            </label>
-            <input
-              type="text"
-              className="drawer-form-input"
-              value={formData.phone || ''}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              placeholder="0912 345 678..."
-              disabled={isSaving}
-            />
-          </div>
-        </div>
-
-        {/* 7. Ghi chú quản trị */}
-        <div className="drawer-form-field">
-          <label className="drawer-form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <FileText size={14} style={{ color: 'var(--primary)' }} />
-            Ghi chú nội bộ dành cho ban quản trị
-          </label>
-          <textarea
-            className="drawer-form-textarea"
-            style={{ height: '90px' }}
-            value={formData.notes || ''}
-            onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-            placeholder="Ghi chú nội bộ về lịch sử hỗ trợ, yêu cầu nâng cấp, xác thực hồ sơ..."
-            disabled={isSaving}
-          />
-        </div>
-
-        {/* Bottom Form Action Buttons */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: '12px',
-            paddingTop: '16px',
-            borderTop: '1px solid var(--border)',
-          }}
-        >
-          <button
-            type="button"
-            className="ds-btn ds-btn-outline ds-btn-md"
-            onClick={() => navigate(`/management/admin/users/${id}`)}
-            disabled={isSaving}
-          >
-            Hủy bỏ
-          </button>
-          <button
-            type="submit"
-            className="ds-btn ds-btn-primary ds-btn-md"
-            disabled={isSaving}
-          >
-            <Save size={16} style={{ marginRight: '8px' }} />
-            {isSaving ? 'Đang lưu thay đổi...' : 'Lưu thay đổi'}
-          </button>
-        </div>
-      </form>
-
-      {/* Toast Notification */}
-      <ToastNotification toast={toast} onClose={() => setToast(null)} />
-    </div>
-  );
+  return <div className="a03-page a03-edit-page">
+    <header className="a03-heading"><div><button type="button" className="a03-back" onClick={() => navigate(`/management/admin/users/${id}`)}><ArrowLeft size={16} /> Chi tiết người dùng</button><p className="a03-eyebrow">CHỈNH SỬA TÀI KHOẢN</p><h1>{user.name}</h1><p className="a03-secondary">{user.email} · {user.id}</p></div><div className="a03-heading-actions"><button type="button" className="a03-button" onClick={() => navigate(`/management/admin/users/${id}`)} disabled={isSaving}>Hủy bỏ</button><button type="button" className="a03-button a03-primary" onClick={handleSubmit} disabled={isSaving}><Save size={16} />{isSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div></header>
+    {saveError && <div className="a03-notice" role="alert"><AlertCircle size={18} /><span>{saveError}</span></div>}
+    <form className="a03-edit-form" onSubmit={handleSubmit}>
+      <section className="a03-section"><div className="a03-section-head"><h2>Thông tin cá nhân</h2></div><div className="a03-form-grid">
+        <label className="a03-field">Họ và tên <span>*</span><input type="text" value={formData.name} onChange={event => setFormData({ ...formData, name: event.target.value })} disabled={isSaving} required />{formErrors.name && <small role="alert">{formErrors.name}</small>}</label>
+        <label className="a03-field">Địa chỉ email <span>*</span><input type="email" value={formData.email} onChange={event => setFormData({ ...formData, email: event.target.value })} disabled={isSaving || isAdmin} required />{isAdmin && <em>Email của quản trị viên hệ thống không thể thay đổi.</em>}{formErrors.email && <small role="alert">{formErrors.email}</small>}</label>
+        <label className="a03-field">Số điện thoại<input type="text" value={formData.phone || ''} onChange={event => setFormData({ ...formData, phone: event.target.value })} disabled={isSaving} /></label>
+        <label className="a03-field">Trình độ HSK<select value={formData.hskLevel} onChange={event => setFormData({ ...formData, hskLevel: event.target.value as HskLevelCode })} disabled={isSaving}>{HSK_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
+      </div></section>
+      <section className="a03-section"><div className="a03-section-head"><h2>Quyền và trạng thái</h2></div><div className="a03-form-grid">
+        <label className="a03-field">Vai trò hệ thống <span>*</span><select value={formData.role || 'STUDENT'} onChange={event => setFormData({ ...formData, role: event.target.value as UserRole })} disabled={isSaving || isAdmin}>{ROLE_OPTIONS.map(option => <option key={option.value} value={option.value} disabled={option.value === 'ADMIN' && !isAdmin}>{option.label}</option>)}</select>{isAdmin && <em>Vai trò ADMIN được giữ cho tài khoản quản trị viên hệ thống.</em>}{formErrors.role && <small role="alert">{formErrors.role}</small>}</label>
+        <label className="a03-field">Trạng thái tài khoản <span>*</span><select value={formData.status} onChange={event => setFormData({ ...formData, status: event.target.value as UserStatus })} disabled={isSaving || isAdmin}>{STATUS_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{isAdmin && <em>Tài khoản quản trị viên hệ thống luôn ở trạng thái hoạt động.</em>}</label>
+      </div></section>
+      <section className="a03-section"><div className="a03-section-head"><h2>Ghi chú quản trị</h2></div><label className="a03-field">Ghi chú nội bộ<textarea value={formData.notes || ''} onChange={event => setFormData({ ...formData, notes: event.target.value })} disabled={isSaving} rows={4} /></label></section>
+      <div className="a03-form-actions"><button type="button" className="a03-button" onClick={() => navigate(`/management/admin/users/${id}`)} disabled={isSaving}>Hủy bỏ</button><button type="submit" className="a03-button a03-primary" disabled={isSaving}><Save size={16} /> {isSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div>
+    </form><ToastNotification toast={toast} onClose={() => setToast(null)} />
+  </div>;
 };
 
 export default AdminUserEditPage;
