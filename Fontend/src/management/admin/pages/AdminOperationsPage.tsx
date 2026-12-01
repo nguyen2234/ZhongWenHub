@@ -24,8 +24,8 @@ export const AdminOperationsPage: React.FC<AdminOperationsPageProps> = ({ kind }
       subtitle: 'Tiếp nhận yêu cầu và phản hồi trực tiếp qua email.',
     },
     settings: {
-      title: 'Cấu hình Hệ thống & Vận hành (System Settings)',
-      subtitle: 'Thiết lập định danh nền tảng, bộ nhận diện thương hiệu, chính sách phiên đăng nhập và chế độ bảo trì.',
+      title: 'Cài đặt hệ thống',
+      subtitle: 'Quản lý thông tin nền tảng, ngôn ngữ và thông báo hệ thống.',
     },
     'vip-plans': {
       title: 'Quản lý 3 Gói VIP & Quyền lợi (Free / Basic / Premium)',
