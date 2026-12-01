@@ -7,13 +7,13 @@
 | C03 | Lesson editor | AdminLessonEditorPage and lesson modules | C02 | Preserve validation/save flows | implemented / awaiting QA |
 | C04 | Grammar | AdminGrammarManagementPage and grammar modules | C03 | Preserve filters, CRUD, validation and services | implemented / awaiting QA |
 | C05 | Question bank | question bank modules | C04 | Preserve question CRUD and validation | implemented / awaiting QA |
-| C06 | Exams | exam modules | C05 | Preserve exam workflows | pending |
-| C07 | Videos | video management modules | C06 | Preserve upload/status flows | pending |
-| C08 | Moderation | moderation modules | C07 | Preserve review actions | pending |
-| C09 | Issues | issue modules | C08 | Preserve triage workflows | pending |
-| C10 | Audit and quality | audit/quality modules | C09 | Preserve metrics/history | pending |
-| C11 | Content Manager integration checkpoint | route coverage and scoped checks | C10 | Implementation-side integration verification | pending |
-| T00–T10 | Teacher workspace | teacher routes/modules | C11 | Sequential teacher rebuild | pending |
-| S00–S14 | Student workspace | student routes/modules | T10 | Sequential student rebuild | pending |
-| F01 | Shared auth | auth routes/modules | S14 | Login/register/recovery/onboarding | pending |
-| G01 | Global integration | route coverage/shared visual files | F01 | Scoped integration checks | pending |
+| C06 | Exams | exam modules | C05 | Preserve exam workflows | implemented / awaiting QA |
+| C07 | Videos | video management modules | C06 | Preserve upload/status flows | implemented / awaiting QA |
+| C08 | Moderation | moderation modules | C07 | Preserve review actions | implemented / awaiting QA |
+| C09 | Issues | issue modules | C08 | Preserve triage workflows | implemented / awaiting QA |
+| C10 | Audit and quality | audit/quality modules | C09 | Preserve metrics/history | implemented / awaiting QA |
+| C11 | Content Manager integration checkpoint | route coverage and scoped checks | C10 | Implementation-side integration verification | implemented / awaiting QA |
+| T00–T10 | Teacher workspace | teacher routes/modules | C11 | Sequential teacher rebuild | implemented / awaiting QA |
+| S00–S14 | Student workspace | student routes/modules | T10 | Sequential student rebuild | implemented / awaiting QA |
+| F01 | Shared auth | auth routes/modules | S14 | Login/register/recovery/onboarding | implemented / awaiting QA |
+| G01 | Global integration | route coverage/shared visual files | F01 | Scoped integration checks | implemented / awaiting QA |
