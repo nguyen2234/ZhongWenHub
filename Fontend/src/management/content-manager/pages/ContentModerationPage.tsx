@@ -94,6 +94,7 @@ export const ContentModerationPage: React.FC = () => {
   };
 
   return (
+    <div className="lcm-moderation-page">
     <div className="cm-container">
       {/* 1. Header */}
       <div className="cm-header-row">

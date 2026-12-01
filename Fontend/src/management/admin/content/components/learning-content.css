@@ -672,3 +672,8 @@
 .lcm-video-management button:focus-visible, .lcm-video-management input:focus-visible, .lcm-video-management select:focus-visible, .lcm-video-management textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
 .lcm-video-management .ds-btn-primary { background: #642638; border-color: #642638; }
 .lcm-video-management .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }
+/* C08 moderation review surface */
+.lcm-moderation-page { color: #251d20; }
+.lcm-moderation-page .cm-container { border-color: #e7deda; }
+.lcm-moderation-page .cm-header-row { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border-color: #e7deda; border-radius: 18px; }
+.lcm-moderation-page button:focus-visible, .lcm-moderation-page input:focus-visible, .lcm-moderation-page select:focus-visible, .lcm-moderation-page textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
