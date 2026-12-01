@@ -1,6 +1,6 @@
 # Rebuild design system
 
-Status: A00 implemented, awaiting QA and review. Admin shell only.
+Status: A00 approved / integrated at 789b91f. Admin shell only.
 
 ## Decisions
 - Brand and semantic tokens: scoped to `.admin-shell`. Deep burgundy `#642638` for the seal, active navigation and emphasis, ink `#251d20`, muted text `#71666a`, paper `#f7f4f2`, line `#e7deda`. CSS variables live in `Fontend/src/management/admin/shell/admin-shell.css`.
@@ -9,4 +9,4 @@ Status: A00 implemented, awaiting QA and review. Admin shell only.
 - Component locations: `Fontend/src/management/admin/shell/AdminShell.tsx` and `admin-shell.css`. Existing Admin navigation config, portal switcher, auth service and route guard stay the functional sources.
 - Style scoping: `ManagementLayout` selects the new shell only on `/management/admin` paths. Other management roles retain their existing layout. Child pages retain their existing presentation until their individual rebuild tasks.
 - Visual direction: restrained editorial console with warm white surfaces and a deep burgundy accent. Dark mode is outside A00.
-- Screenshots: pending local verification by Antigravity.
+- Screenshots: Antigravity reported successful local desktop, tablet and mobile verification; screenshots retained locally. See REBUILD_PROGRESS.md for QA status.
