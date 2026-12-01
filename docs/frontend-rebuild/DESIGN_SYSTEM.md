@@ -1,6 +1,6 @@
 # Rebuild design system
 
-Status: A00 implemented, awaiting verification and review. Admin shell only.
+Status: A00 implemented, awaiting QA and review. Admin shell only.
 
 ## Decisions
 - Brand and semantic tokens: scoped to `.admin-shell`. Deep burgundy `#642638` for the seal, active navigation and emphasis, ink `#251d20`, muted text `#71666a`, paper `#f7f4f2`, line `#e7deda`. CSS variables live in `Fontend/src/management/admin/shell/admin-shell.css`.
