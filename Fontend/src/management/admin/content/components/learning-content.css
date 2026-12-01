@@ -666,3 +666,9 @@
 .lcm-exam-repository button:focus-visible, .lcm-exam-repository input:focus-visible, .lcm-exam-repository select:focus-visible, .lcm-exam-repository textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
 .lcm-exam-repository .ds-btn-primary { background: var(--exam-accent); border-color: var(--exam-accent); }
 .lcm-exam-repository .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }
+/* C07 video management studio surface */
+.lcm-video-management { color: #251d20; }
+.lcm-video-management > div:first-child { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border-color: #e7deda; border-radius: 18px; }
+.lcm-video-management button:focus-visible, .lcm-video-management input:focus-visible, .lcm-video-management select:focus-visible, .lcm-video-management textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
+.lcm-video-management .ds-btn-primary { background: #642638; border-color: #642638; }
+.lcm-video-management .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }

@@ -190,7 +190,7 @@ export const VideoManagementPage: React.FC = () => {
   }, [videos, totalItems]);
 
   return (
-    <div className="management-page-container" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="management-page-container lcm-video-management" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
       {/* Toast Notification */}
       {toastMessage && (
         <div
