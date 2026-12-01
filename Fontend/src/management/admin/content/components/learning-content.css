@@ -626,3 +626,7 @@
   .lcm-page .lcm-toolbar { padding: 12px; }
   .lcm-page .lcm-search-input { min-width: 100%; }
 }
+/* C02 curriculum role surface */
+.lcm-page .curriculum-page, .lcm-page .curriculum-shell { color: #251d20; }
+.lcm-page .curriculum-page section, .lcm-page .curriculum-shell section { border-color: #e7deda; border-radius: 14px; }
+.lcm-page .curriculum-page button:focus-visible, .lcm-page .curriculum-shell button:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
