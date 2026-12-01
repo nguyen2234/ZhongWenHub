@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import '../student-games-page.css';
 import {
   Gamepad2,
   Trophy,
@@ -137,7 +138,7 @@ export const LearningGamesPage: React.FC = () => {
   return (
     <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
       {/* Banner */}
-      <div
+    <div className="student-games-page"
         style={{
           background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
           borderRadius: '20px',
