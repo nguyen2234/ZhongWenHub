@@ -26,7 +26,7 @@ export const ContentQualityMetricsPage: React.FC = () => {
   }, [dataTick]);
 
   return (
-    <div className="cm-container">
+    <div className="cm-container lcm-quality-page">
       {/* 1. Header */}
       <div className="cm-header-row">
         <div className="cm-title-group">

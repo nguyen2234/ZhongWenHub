@@ -682,3 +682,8 @@
 .lcm-issues-page .cm-header-row { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border-color: #e7deda; border-radius: 18px; }
 .lcm-issues-page .cm-tab-bar, .lcm-issues-page .cm-table-wrap { border-color: #e7deda; }
 .lcm-issues-page button:focus-visible, .lcm-issues-page input:focus-visible, .lcm-issues-page select:focus-visible, .lcm-issues-page textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
+/* C10 audit and quality surfaces */
+.lcm-quality-page, .lcm-audit-page { color: #251d20; }
+.lcm-quality-page .cm-header-row, .lcm-audit-page .cm-header-row { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border-color: #e7deda; border-radius: 18px; }
+.lcm-quality-page .cm-metric-card, .lcm-audit-page .cm-table-wrap { border-color: #e7deda; }
+.lcm-quality-page button:focus-visible, .lcm-audit-page button:focus-visible, .lcm-audit-page input:focus-visible, .lcm-audit-page select:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }

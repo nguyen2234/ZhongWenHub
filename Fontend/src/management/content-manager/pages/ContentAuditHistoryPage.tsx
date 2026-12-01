@@ -62,7 +62,7 @@ export const ContentAuditHistoryPage: React.FC = () => {
   };
 
   return (
-    <div className="cm-container">
+    <div className="cm-container lcm-audit-page">
       {/* 1. Header */}
       <div className="cm-header-row">
         <div className="cm-title-group">
