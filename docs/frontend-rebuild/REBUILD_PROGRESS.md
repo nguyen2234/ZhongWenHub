@@ -25,7 +25,8 @@ Status: C04 implemented — awaiting QA
 | S09 | implemented / awaiting QA | Student classes and teaching packages receive shared responsive shell and keyboard focus states; enrollment, calendar, homework and package service flows preserved. Checks: pending final verification. |
 | S10 | implemented / awaiting QA | Homework list receives scoped responsive shell and keyboard focus states; assignment filters, detail, runner, submission and result flows preserved. Checks: pending final verification. |
 | S11 | implemented / awaiting QA | Student AI workspace receives scoped responsive shell and keyboard focus states; tutor, exercise generator and competency workflows preserved. Checks: pending final verification. |
-| S12–S14 | pending | Continue sequentially. |
+| S12 | implemented / awaiting QA | Results, progress, leaderboard and achievements receive shared responsive focus states while preserving learning state and route logic. Checks: lint, build, 522 tests, diff check passed. |
+| S13–S14 | pending | Continue sequentially. |
 | F01 | pending | Deferred until Student completes. |
 | G01 | pending | Deferred until Shared Auth completes. |
 

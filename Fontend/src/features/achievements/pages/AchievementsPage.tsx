@@ -3,6 +3,7 @@ import {
   Award,
   CheckCircle2,
 } from 'lucide-react';
+import '../../results/student-results-page.css';
 
 interface Achievement {
   id: string;
@@ -89,7 +90,7 @@ export const AchievementsPage: React.FC = () => {
   return (
     <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
       {/* Banner */}
-      <div
+    <div className="student-results-page"
         style={{
           background: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)',
           borderRadius: '20px',
