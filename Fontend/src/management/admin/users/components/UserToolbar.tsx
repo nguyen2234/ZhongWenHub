@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search } from 'lucide-react';
+import { Search, RotateCcw } from 'lucide-react';
 import type { HskLevelCode, UserFilters, UserStatus } from '../types/user.types';
 
 export interface UserToolbarProps {
@@ -168,7 +168,7 @@ export const UserToolbar: React.FC<UserToolbarProps> = ({
             onClick={onResetFilters}
             aria-label="Đặt lại toàn bộ bộ lọc"
           >
-            ✕ Đặt lại bộ lọc
+            <RotateCcw size={14} /> Đặt lại bộ lọc
           </button>
         )}
       </div>
