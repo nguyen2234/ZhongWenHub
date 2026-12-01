@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { BookOpen, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { httpClient } from '../../../../core/api/client/http-client';
+import './admin-teaching-packages.css';
 
 export interface AdminTeachingPackageItem {
   id: string;
@@ -25,6 +26,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [filter, setFilter] = useState('ALL');
 
   const loadPackages = useCallback(async () => {
     setLoading(true);
@@ -42,6 +44,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
   useEffect(() => {
     void loadPackages();
   }, [loadPackages]);
+  const visible = filter === 'ALL' ? packages : packages.filter((p) => p.status === filter);
 
   const handleStatusChange = async (id: string, status: string) => {
     setUpdatingId(id);
@@ -62,7 +65,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className="a11-packages">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 700 }}>
           <BookOpen size={18} />
@@ -87,9 +90,10 @@ export const AdminTeachingPackagesView: React.FC = () => {
         </div>
       )}
 
+      <div className="a11-toolbar">{['ALL', 'DRAFT', 'PUBLISHED', 'ARCHIVED'].map((s) => <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>{s}</button>)}</div>
       {loading ? (
         <div style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>Đang tải danh sách gói dạy học...</div>
-      ) : packages.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div style={{ padding: '36px', textAlign: 'center', border: '1px dashed var(--border)', borderRadius: '12px', color: 'var(--muted)' }}>
           Chưa có gói dạy học nào được giáo viên tạo trên hệ thống.
         </div>
@@ -108,7 +112,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {packages.map((pkg) => (
+              {visible.map((pkg) => (
                 <tr key={pkg.id} style={{ borderBottom: '1px solid var(--border)' }}>
                   <td style={{ padding: '10px 12px', fontWeight: 600 }}>{pkg.title}</td>
                   <td style={{ padding: '10px 12px' }}>
