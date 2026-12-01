@@ -630,3 +630,10 @@
 .lcm-page .curriculum-page, .lcm-page .curriculum-shell { color: #251d20; }
 .lcm-page .curriculum-page section, .lcm-page .curriculum-shell section { border-color: #e7deda; border-radius: 14px; }
 .lcm-page .curriculum-page button:focus-visible, .lcm-page .curriculum-shell button:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
+/* C03 lesson editor studio surface */
+.lcm-lesson-editor { --editor-accent: #642638; color: #251d20; }
+.lcm-lesson-editor > div:first-child { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%) !important; border-color: #e7deda !important; box-shadow: 0 8px 24px rgba(100, 38, 56, .08) !important; }
+.lcm-lesson-editor button:focus-visible, .lcm-lesson-editor input:focus-visible, .lcm-lesson-editor textarea:focus-visible, .lcm-lesson-editor select:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
+.lcm-lesson-editor .ds-btn-primary { background: var(--editor-accent); border-color: var(--editor-accent); }
+.lcm-lesson-editor .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }
+@media (max-width: 767px) { .lcm-lesson-editor { gap: 12px !important; } .lcm-lesson-editor > div:first-child { padding: 14px !important; } }
