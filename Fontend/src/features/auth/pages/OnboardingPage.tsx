@@ -5,6 +5,7 @@ import { HSKLevel } from '../../../design-system';
 import { useAuthContext } from '../context/AuthContext';
 import type { UserRole } from '../../../types/roles';
 import { ROLE_DEFAULT_PATHS } from '../../../types/roles';
+import '../auth-experience.css';
 
 export interface OnboardingPageProps {
   onComplete?: () => void;
@@ -60,6 +61,7 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({
 
   return (
     <div
+      className="auth-onboarding"
       style={{
         minHeight: '100vh',
         backgroundColor: 'var(--background)',
@@ -71,9 +73,10 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({
       }}
     >
       <div
+        className="auth-onboarding-card"
         style={{
           width: '100%',
-          maxWidth: '560px',
+          maxWidth: '760px',
           backgroundColor: 'var(--surface)',
           borderRadius: 'var(--radius-xl)',
           border: '1px solid var(--border-strong)',
@@ -129,8 +132,10 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({
             {levels.map((item) => {
               const isSelected = selectedLevel === item.level;
               return (
-                <div
+                <button
                   key={item.level}
+                  type="button"
+                  className="auth-choice"
                   onClick={() => setSelectedLevel(item.level)}
                   style={{
                     padding: '12px 14px',
@@ -151,7 +156,7 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({
                   <div style={{ fontSize: '11px', color: isSelected ? 'var(--primary)' : 'var(--muted)', lineHeight: 1.3 }}>
                     {item.desc}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -166,8 +171,10 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({
             {goals.map((g) => {
               const isSelected = dailyGoalMinutes === g.min;
               return (
-                <div
+                <button
                   key={g.min}
+                  type="button"
+                  className="auth-choice"
                   onClick={() => setDailyGoalMinutes(g.min)}
                   style={{
                     padding: '12px 10px',
@@ -194,7 +201,7 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({
                   >
                     {g.xp}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>

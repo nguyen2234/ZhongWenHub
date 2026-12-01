@@ -1,0 +1,13 @@
+.auth-split-layout { background: radial-gradient(circle at 8% 12%, rgba(190,18,60,.08), transparent 34%), var(--background); }
+.auth-content-panel { position: relative; }
+.auth-content-panel::before { content: ''; position: absolute; inset: 18px; border: 1px solid rgba(148,163,184,.16); border-radius: 28px; pointer-events: none; }
+.auth-card { position: relative; z-index: 1; background: color-mix(in srgb, var(--surface) 94%, #fff 6%) !important; box-shadow: 0 24px 70px -32px rgba(15,23,42,.35), 0 0 0 1px rgba(148,163,184,.14); }
+.auth-card .ds-label { letter-spacing: .01em; }
+.auth-card .ds-input { min-height: 46px; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.auth-card .ds-input:focus { transform: translateY(-1px); box-shadow: 0 0 0 4px rgba(190,18,60,.12); }
+.auth-visual-panel { background: linear-gradient(145deg, #fff7f8 0%, #fff 56%, #f8fafc 100%) !important; }
+.auth-onboarding { background: radial-gradient(circle at 50% 0%, rgba(190,18,60,.1), transparent 42%), var(--background); }
+.auth-onboarding-card { max-width: 760px !important; }
+.auth-choice { transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.auth-choice:hover, .auth-choice:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 24px -16px rgba(190,18,60,.7); }
+@media (max-width: 640px) { .auth-content-panel::before { inset: 10px; border-radius: 20px; } .auth-card { border-radius: 20px !important; } }

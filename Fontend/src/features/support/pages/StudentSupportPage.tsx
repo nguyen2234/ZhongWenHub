@@ -8,6 +8,7 @@ import {
 } from '../services/support.service';
 import { Button } from '../../../design-system';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import '../../student-account.css';
 
 export const StudentSupportPage: React.FC = () => {
   const { isLoading: authLoading, isAuthenticated } = useAuthContext();

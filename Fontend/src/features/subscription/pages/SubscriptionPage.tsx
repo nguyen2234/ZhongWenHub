@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import '../../student-account.css';
 import { Crown, Check, Wallet, AlertCircle, Loader2, Sparkles, RefreshCw, XCircle } from 'lucide-react';
 import {
   subscriptionService,
