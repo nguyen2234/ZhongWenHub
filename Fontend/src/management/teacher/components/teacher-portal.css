@@ -44,6 +44,9 @@
 .teacher-calendar-page [role='grid'] { border: 1px solid #e6d9dc; border-radius: 16px; overflow: hidden; }
 .teacher-calendar-page [role='gridcell'] { min-height: 92px; transition: background .15s ease; }
 .teacher-calendar-page [role='gridcell']:hover { background: #fff6f7; }
+.teacher-classes-page { --teacher-accent: #8f2438; }
+.teacher-classes-page .ds-btn-primary { background: var(--teacher-accent); border-color: var(--teacher-accent); }
+.teacher-classes-page .ds-btn-primary:hover { background: #65172a; border-color: #65172a; }
 
 /* ===== 1. DASHBOARD SPLIT 7:5 ===== */
 .teacher-dashboard-split {

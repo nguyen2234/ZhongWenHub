@@ -109,7 +109,7 @@ export const TeacherClassDetailPage: React.FC = () => {
 
   if (error) {
     return (
-      <div
+    <div className="teacher-classes-page"
         style={{
           padding: 'var(--space-12)',
           textAlign: 'center',
