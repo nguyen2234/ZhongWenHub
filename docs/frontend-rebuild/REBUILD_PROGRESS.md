@@ -15,3 +15,5 @@ Status: C01 implemented — awaiting QA
 | G01 | pending | Deferred until Shared Auth completes. |
 
 QA remains independent and pending.
+
+| C03 | implemented / awaiting QA | Lesson editor studio surface; pushed on 0f182a0. |
