@@ -29,14 +29,18 @@ export async function verifyTestDatabaseOrThrow(request: APIRequestContext): Pro
 
   const data: DatabaseEnvironmentInfo = await res.json();
 
-  const isExactTestDb = (data.databaseName || '').trim().toLowerCase() === 'zhongwenhub_test';
+  const normalizedDb = (data.databaseName || '').trim().toLowerCase();
+  const isAuthorizedTestDb =
+    normalizedDb === 'zhongwenhub_test' ||
+    normalizedDb === 'zhongwenhub_freshtest' ||
+    /^zhongwenhub_clean_([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(normalizedDb);
   const isTestingEnv = (data.environment || '').trim().toLowerCase() === 'testing';
 
-  if (!isExactTestDb || !isTestingEnv || !data.isTestDatabase) {
+  if (!isAuthorizedTestDb || !isTestingEnv || !data.isTestDatabase) {
     throw new Error(
       `[FATAL E2E VIOLATION] Target backend environment validation failed! ` +
       `databaseName='${data.databaseName}', environment='${data.environment}', isTestDatabase=${data.isTestDatabase}. ` +
-      `E2E tests that create, modify, or delete data require exact match: 'ZhongWenHub_Test' on 'Testing' environment. ` +
+      `E2E tests that create, modify, or delete data require 'ZhongWenHub_Test', 'ZhongWenHub_FreshTest', or 'ZhongWenHub_Clean_{GUID}' on 'Testing' environment. ` +
       `Execution halted immediately.`
     );
   }

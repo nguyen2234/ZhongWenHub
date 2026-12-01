@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Volume2, Headphones } from 'lucide-react';
 import { type ListeningData } from '../types';
 import { AudioPlayerButton } from '../components/AudioPlayerButton';
@@ -10,21 +10,26 @@ interface ListeningStepProps {
 }
 
 export const ListeningStep: React.FC<ListeningStepProps> = ({ listening, onAnswerSelected }) => {
-  const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null);
+  const [selectedOptionIdx, setSelectedOptionIdx] = useState<number | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
 
-  const selectedOption = listening.options.find((o) => o.id === selectedOptionId);
+  useEffect(() => {
+    setSelectedOptionIdx(null);
+    setHasSubmitted(false);
+  }, [listening]);
+
+  const selectedOption = selectedOptionIdx !== null ? listening.options[selectedOptionIdx] : undefined;
   const isCorrect = selectedOption?.isCorrect ?? false;
   const correctOption = listening.options.find((o) => o.isCorrect);
 
-  const handleSelect = (id: number) => {
+  const handleSelect = (idx: number) => {
     if (!hasSubmitted) {
-      setSelectedOptionId(id);
+      setSelectedOptionIdx(idx);
     }
   };
 
   const handleCheck = () => {
-    if (selectedOptionId !== null) {
+    if (selectedOptionIdx !== null) {
       setHasSubmitted(true);
       onAnswerSelected?.(isCorrect);
     }
@@ -127,8 +132,8 @@ export const ListeningStep: React.FC<ListeningStepProps> = ({ listening, onAnswe
           CHỌN ĐÁP ÁN ĐÚNG:
         </span>
 
-        {listening.options.map((opt) => {
-          const isSelected = selectedOptionId === opt.id;
+        {listening.options.map((opt, idx) => {
+          const isSelected = selectedOptionIdx === idx;
           let borderCol = 'var(--border)';
           let bgCol = 'var(--surface)';
 
@@ -147,10 +152,10 @@ export const ListeningStep: React.FC<ListeningStepProps> = ({ listening, onAnswe
 
           return (
             <button
-              key={opt.id}
+              key={`${opt.id ?? 'opt'}-${idx}`}
               type="button"
               disabled={hasSubmitted}
-              onClick={() => handleSelect(opt.id)}
+              onClick={() => handleSelect(idx)}
               style={{
                 padding: 'var(--space-3-5) var(--space-4)',
                 borderRadius: 'var(--radius-xl)',
@@ -189,17 +194,17 @@ export const ListeningStep: React.FC<ListeningStepProps> = ({ listening, onAnswe
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-2)' }}>
             <button
               type="button"
-              disabled={selectedOptionId === null}
+              disabled={selectedOptionIdx === null}
               onClick={handleCheck}
               style={{
                 padding: '8px 20px',
                 borderRadius: 'var(--radius-full)',
-                backgroundColor: selectedOptionId === null ? 'var(--border)' : 'var(--primary)',
+                backgroundColor: selectedOptionIdx === null ? 'var(--border)' : 'var(--primary)',
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 700,
                 fontSize: 'var(--text-sm)',
-                cursor: selectedOptionId === null ? 'default' : 'pointer',
+                cursor: selectedOptionIdx === null ? 'default' : 'pointer',
               }}
             >
               Kiểm tra đáp án

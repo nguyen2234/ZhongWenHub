@@ -19,7 +19,7 @@ public interface ITeacherClassService
     Task<bool> RemoveMemberAsync(Guid classId, Guid studentId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ClassScheduleDto>> GetClassSchedulesAsync(Guid classId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ClassScheduleDto>> UpdateClassSchedulesAsync(Guid classId, List<ClassScheduleDto> schedules, CancellationToken cancellationToken = default);
-    Task<TeacherDashboardDto> GetDashboardAsync(CancellationToken cancellationToken = default);
+    Task<TeacherDashboardDto> GetDashboardAsync(TeacherDashboardFilterDto? filter = null, CancellationToken cancellationToken = default);
     Task<TeacherClassStatsDto> GetClassStatsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StudentEnrolledClassDto>> GetMyEnrolledClassesAsync(CancellationToken cancellationToken = default);
     Task<StudentEnrolledClassDto?> GetMyEnrolledClassByIdAsync(Guid classId, CancellationToken cancellationToken = default);

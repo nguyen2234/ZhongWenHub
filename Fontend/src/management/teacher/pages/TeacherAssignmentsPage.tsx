@@ -10,6 +10,7 @@ import {
   AlertCircle,
   X,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { hskRepositoryService } from '../../admin/content/services/hsk-repository.service';
 import type { HskLevel } from '../../admin/content/types';
 import { ConfirmDialog, PageHeader, Pagination } from '../../shared/components';
@@ -28,6 +29,10 @@ import type {
 } from '../types';
 
 export const TeacherAssignmentsPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const topicFromQuery = searchParams.get('topic');
+  const fromLessonId = searchParams.get('fromLessonId');
+
   // Filters, Sort, Pagination State
   const [filters, setFilters] = useState<AssignmentFilters>({
     search: '',
@@ -56,7 +61,7 @@ export const TeacherAssignmentsPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
 
   // Drawer State
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(() => Boolean(topicFromQuery || fromLessonId));
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
   const [isReadOnly, setIsReadOnly] = useState<boolean>(false);
 

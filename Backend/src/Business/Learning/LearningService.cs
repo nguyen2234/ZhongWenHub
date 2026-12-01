@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -13,6 +14,7 @@ namespace ZhongWenHub.Business.Learning;
 
 public class LearningService : ILearningService
 {
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> CheckInLocks = new();
     private readonly ApplicationDbContext _context;
 
     public LearningService(ApplicationDbContext context)
@@ -1113,5 +1115,232 @@ public class LearningService : ILearningService
         }
 
         return await GetStudentLearningStateAsync(userId, cancellationToken);
+    }
+
+    public async Task<StudentLearningStateDto> RemoveVocabularyAsync(Guid userId, string vocabularyId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(vocabularyId))
+        {
+            return await GetStudentLearningStateAsync(userId, cancellationToken);
+        }
+
+        var existing = await _context.StudentVocabularyProgresses
+            .FirstOrDefaultAsync(v => v.UserId == userId && v.VocabularyId == vocabularyId, cancellationToken);
+
+        if (existing != null)
+        {
+            _context.StudentVocabularyProgresses.Remove(existing);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        return await GetStudentLearningStateAsync(userId, cancellationToken);
+    }
+
+    public async Task<StudentLearningStateDto> UpdateVocabularyStatusAsync(
+        Guid userId,
+        string vocabularyId,
+        string status,
+        string? hanzi = null,
+        string? pinyin = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(vocabularyId) || vocabularyId.Length > 100)
+        {
+            throw new ArgumentException("Mã từ vựng không hợp lệ.", nameof(vocabularyId));
+        }
+
+        var normalizedStatus = status?.Trim().ToLowerInvariant();
+        if (normalizedStatus is not ("learning" or "reviewing" or "mastered"))
+        {
+            throw new ArgumentException("Trạng thái từ vựng không hợp lệ.", nameof(status));
+        }
+
+        await GetOrCreateProfileAsync(userId, cancellationToken);
+
+        var existing = await _context.StudentVocabularyProgresses
+            .FirstOrDefaultAsync(v => v.UserId == userId && v.VocabularyId == vocabularyId, cancellationToken);
+
+        var now = DateTime.UtcNow;
+        if (existing == null)
+        {
+            if (!Guid.TryParse(vocabularyId, out var vocabGuid))
+            {
+                throw new ArgumentException("Mã từ vựng không hợp lệ.", nameof(vocabularyId));
+            }
+
+            var vocabExists = await _context.Vocabularies
+                .AsNoTracking()
+                .AnyAsync(v => v.Id == vocabGuid, cancellationToken);
+            if (!vocabExists)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy từ vựng '{vocabularyId}'.");
+            }
+
+            existing = new StudentVocabularyProgress
+            {
+                UserId = userId,
+                VocabularyId = vocabularyId,
+                Hanzi = hanzi?.Trim() ?? string.Empty,
+                Pinyin = pinyin ?? string.Empty,
+                Status = normalizedStatus,
+                FirstLearnedAt = now,
+                LastReviewedAt = now,
+                NextReviewAt = now,
+                ReviewCount = 1,
+                CorrectCount = normalizedStatus == "mastered" ? 1 : 0,
+                SrsStage = 0,
+                Stability = 1.0,
+                Difficulty = 4.0,
+                IntervalDays = 1,
+                Repetitions = 0,
+                EaseFactor = 2.5
+            };
+            _context.StudentVocabularyProgresses.Add(existing);
+        }
+        else
+        {
+            existing.Status = normalizedStatus;
+            existing.LastReviewedAt = now;
+            existing.ReviewCount += 1;
+            if (normalizedStatus == "mastered")
+            {
+                existing.CorrectCount += 1;
+            }
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return await GetStudentLearningStateAsync(userId, cancellationToken);
+    }
+
+    public async Task<DailyCheckInResultDto> CheckInTodayAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var userLock = CheckInLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await userLock.WaitAsync(cancellationToken);
+        try
+        {
+            var profile = await GetOrCreateProfileAsync(userId, cancellationToken);
+            var todayStr = GetLocalDateString();
+            var yesterdayStr = GetYesterdayDateString();
+            var checkInEventId = $"CHECK_IN_{todayStr}";
+
+            var alreadyAwarded = await _context.StudentXpTransactions
+                .AsNoTracking()
+                .AnyAsync(x => x.UserId == userId && x.EventId == checkInEventId, cancellationToken);
+
+            if (alreadyAwarded)
+            {
+                var currentState = await GetStudentLearningStateAsync(userId, cancellationToken);
+                return new DailyCheckInResultDto
+                {
+                    AlreadyCheckedIn = true,
+                    CheckedInDate = todayStr,
+                    StreakDays = currentState.StreakDays,
+                    XpAwarded = 0,
+                    State = currentState
+                };
+            }
+
+            UpdateStreak(profile, todayStr, yesterdayStr);
+            var xpAwarded = await AwardIdempotentXpAsync(
+                profile,
+                checkInEventId,
+                10,
+                "DAILY_CHECK_IN",
+                "Điểm danh học tập hằng ngày",
+                todayStr,
+                cancellationToken);
+
+            var daily = await GetOrCreateDailyActivityAsync(userId, todayStr, cancellationToken);
+            daily.Minutes = Math.Max(daily.Minutes, 1);
+
+            await _context.SaveChangesAsync(cancellationToken);
+            var updatedState = await GetStudentLearningStateAsync(userId, cancellationToken);
+
+            return new DailyCheckInResultDto
+            {
+                AlreadyCheckedIn = false,
+                CheckedInDate = todayStr,
+                StreakDays = updatedState.StreakDays,
+                XpAwarded = xpAwarded,
+                State = updatedState
+            };
+        }
+        finally
+        {
+            userLock.Release();
+        }
+    }
+
+    public async Task<List<DailyVocabularySlideDto>> GetRandomDailyVocabulariesAsync(int count = 5, CancellationToken cancellationToken = default)
+    {
+        var takeCount = Math.Clamp(count, 1, 10);
+        var rows = await _context.Vocabularies
+            .AsNoTracking()
+            .Where(v => v.Status == "PUBLISHED" && !string.IsNullOrEmpty(v.Hanzi) && !string.IsNullOrEmpty(v.MeaningVi))
+            .OrderBy(_ => Guid.NewGuid())
+            .Take(takeCount * 3)
+            .Select(v => new
+            {
+                v.Id,
+                v.Hanzi,
+                v.Pinyin,
+                v.MeaningVi,
+                v.HskLevel,
+                v.ExamplesJson
+            })
+            .ToListAsync(cancellationToken);
+
+        var distinctRows = rows
+            .GroupBy(r => r.Hanzi.Trim(), StringComparer.Ordinal)
+            .Select(g => g.First())
+            .Take(takeCount)
+            .ToList();
+
+        var result = new List<DailyVocabularySlideDto>(distinctRows.Count);
+        foreach (var row in distinctRows)
+        {
+            string? example = null;
+            string? exampleMeaning = null;
+
+            if (!string.IsNullOrWhiteSpace(row.ExamplesJson))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(row.ExamplesJson);
+                    if (doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0)
+                    {
+                        var first = doc.RootElement[0];
+                        if (first.ValueKind == JsonValueKind.Object)
+                        {
+                            example = first.TryGetProperty("hanzi", out var h) ? h.GetString()
+                                : first.TryGetProperty("zh", out var z) ? z.GetString()
+                                : first.TryGetProperty("sentence", out var s) ? s.GetString()
+                                : null;
+                            exampleMeaning = first.TryGetProperty("meaning", out var m) ? m.GetString()
+                                : first.TryGetProperty("vi", out var vi) ? vi.GetString()
+                                : first.TryGetProperty("translation", out var tr) ? tr.GetString()
+                                : null;
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore malformed example JSON
+                }
+            }
+
+            result.Add(new DailyVocabularySlideDto
+            {
+                Id = row.Id.ToString(),
+                Hanzi = row.Hanzi,
+                Pinyin = row.Pinyin,
+                Meaning = row.MeaningVi,
+                HskLevel = row.HskLevel,
+                Example = example,
+                ExampleMeaning = exampleMeaning
+            });
+        }
+
+        return result;
     }
 }

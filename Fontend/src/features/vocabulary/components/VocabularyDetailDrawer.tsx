@@ -1,6 +1,6 @@
 import React from 'react';
-import { X, Play, Clock, Sparkles } from 'lucide-react';
-import { type VocabularyItem, type UserVocabularyState, type SRSState } from '../types';
+import { X, Play, Clock, Sparkles, Bookmark } from 'lucide-react';
+import { type VocabularyItem, type UserVocabularyState } from '../types';
 import { AudioPlayerButton } from '../../lesson/components/AudioPlayerButton';
 import { Button, HSKLevel } from '../../../design-system';
 import { useAITutor, ContextBuilder } from '../../ai-tutor';
@@ -8,7 +8,8 @@ import { useAITutor, ContextBuilder } from '../../ai-tutor';
 interface VocabularyDetailDrawerProps {
   vocabulary: VocabularyItem | null;
   userState?: UserVocabularyState;
-  srsState?: SRSState;
+  isSaved?: boolean;
+  onToggleSave?: (word: VocabularyItem) => void;
   onClose: () => void;
   onReviewSingleWord: (word: VocabularyItem) => void;
 }
@@ -16,7 +17,8 @@ interface VocabularyDetailDrawerProps {
 export const VocabularyDetailDrawer: React.FC<VocabularyDetailDrawerProps> = ({
   vocabulary,
   userState,
-  srsState,
+  isSaved = false,
+  onToggleSave,
   onClose,
   onReviewSingleWord,
 }) => {
@@ -213,13 +215,13 @@ export const VocabularyDetailDrawer: React.FC<VocabularyDetailDrawerProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: 'var(--foreground)' }}>
               <Clock size={15} style={{ color: 'var(--primary)' }} />
-              <span>TRẠNG THÁI GHI NHỚ (SPACED REPETITION)</span>
+              <span>TRẠNG THÁI TỪ VỰNG</span>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
               <span>Trạng thái:</span>
-              <strong style={{ color: userState?.isDueToday ? 'var(--streak)' : 'var(--success)' }}>
-                {userState?.isDueToday ? '🔥 Cần ôn tập hôm nay' : userState?.status === 'mastered' ? 'Đã nhớ vững' : 'Đang học'}
+              <strong style={{ color: userState?.status === 'mastered' ? 'var(--success)' : 'var(--primary)' }}>
+                {userState?.status === 'mastered' ? 'Đã thuộc' : isSaved || userState ? 'Đã lưu · Đang học' : 'Chưa lưu'}
               </strong>
             </div>
 
@@ -229,13 +231,8 @@ export const VocabularyDetailDrawer: React.FC<VocabularyDetailDrawerProps> = ({
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
-              <span>Số lần đã ôn tập:</span>
+              <span>Số lần ôn Flashcard:</span>
               <span style={{ fontWeight: 600, color: 'var(--foreground)' }}>{userState?.reviewCount || 0} lần</span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
-              <span>Khoảng cách lặp lại:</span>
-              <span style={{ fontWeight: 600, color: 'var(--foreground)' }}>{srsState?.interval ? `${srsState.interval} ngày` : 'Mới học'}</span>
             </div>
 
             {userState?.lastReviewedAt && (
@@ -258,14 +255,40 @@ export const VocabularyDetailDrawer: React.FC<VocabularyDetailDrawerProps> = ({
             gap: 'var(--space-2)',
           }}
         >
-          <Button
-            variant="primary"
-            icon={<Play size={16} fill="currentColor" />}
-            onClick={() => onReviewSingleWord(vocabulary)}
-            style={{ width: '100%', minHeight: '44px', fontWeight: 700 }}
-          >
-            ÔN TỪ NÀY (FLASHCARD)
-          </Button>
+          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+            {onToggleSave && (
+              <button
+                type="button"
+                onClick={() => onToggleSave(vocabulary)}
+                style={{
+                  padding: '0 14px',
+                  minHeight: '44px',
+                  borderRadius: 'var(--radius-lg)',
+                  border: '1px solid var(--border)',
+                  backgroundColor: isSaved || userState ? 'var(--primary-light)' : 'var(--background)',
+                  color: isSaved || userState ? 'var(--primary)' : 'var(--foreground)',
+                  fontSize: 'var(--text-xs)',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  flexShrink: 0,
+                }}
+              >
+                <Bookmark size={15} fill={isSaved || userState ? 'currentColor' : 'none'} />
+                <span>{isSaved || userState ? 'Đã lưu' : 'Lưu từ'}</span>
+              </button>
+            )}
+            <Button
+              variant="primary"
+              icon={<Play size={16} fill="currentColor" />}
+              onClick={() => onReviewSingleWord(vocabulary)}
+              style={{ flex: 1, minHeight: '44px', fontWeight: 700 }}
+            >
+              ÔN TỪ NÀY (FLASHCARD)
+            </Button>
+          </div>
 
           <button
             type="button"

@@ -305,12 +305,8 @@ public class AuthController : BaseApiController
 
     private string? GetClientIpAddress()
     {
-        if (Request.Headers.TryGetValue("X-Forwarded-For", out var forwarded))
-        {
-            var ip = forwarded.FirstOrDefault()?.Split(',').FirstOrDefault()?.Trim();
-            if (!string.IsNullOrWhiteSpace(ip)) return ip;
-        }
-
+        // Rely strictly on RemoteIpAddress resolved by ASP.NET Core ForwardedHeadersMiddleware
+        // so untrusted clients cannot spoof X-Forwarded-For for audit attribution.
         return HttpContext.Connection.RemoteIpAddress?.ToString();
     }
 }

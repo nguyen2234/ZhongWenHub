@@ -24,6 +24,11 @@ public sealed class AITutorException : Exception
         "Yêu cầu chưa được xác thực",
         detail);
 
+    public static AITutorException Forbidden(string detail) => new(
+        StatusCodes.Status403Forbidden,
+        "Tính năng chưa được mở khóa",
+        detail);
+
     public static AITutorException BadRequest(string detail) => new(
         StatusCodes.Status400BadRequest,
         "Dữ liệu yêu cầu không hợp lệ",

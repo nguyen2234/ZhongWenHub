@@ -13,4 +13,14 @@ public interface IAdminOperationsService
     Task<AdminSystemSettingsDto> GetSystemSettingsAsync(CancellationToken cancellationToken = default);
 
     Task<AdminSystemSettingsDto> UpdateSystemSettingsAsync(AdminSystemSettingsDto dto, CancellationToken cancellationToken = default);
+
+    Task<AdminAiProviderConfigDto> GetAiProviderConfigAsync(CancellationToken cancellationToken = default);
+
+    Task<AdminAiProviderConfigDto> UpdateAiProviderConfigAsync(UpdateAdminAiProviderConfigDto dto, CancellationToken cancellationToken = default);
+
+    Task<TestAiConnectionResultDto> TestAiProviderConnectionAsync(TestAiConnectionRequestDto dto, CancellationToken cancellationToken = default);
+
+    Task<List<AdminTeachingPackageOversightDto>> GetAdminTeachingPackagesAsync(CancellationToken cancellationToken = default);
+
+    Task<AdminTeachingPackageOversightDto?> UpdateAdminTeachingPackageStatusAsync(Guid packageId, string status, CancellationToken cancellationToken = default);
 }

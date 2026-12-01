@@ -59,6 +59,11 @@ public class CreateAssignmentDto
 
     public Guid? LessonId { get; set; }
 
+    public Guid? TeacherLessonPlanId { get; set; }
+
+    [MaxLength(30)]
+    public string CreationMode { get; set; } = "MANUAL"; // MANUAL, AI_FROM_LESSON, QUESTION_BANK, DUPLICATE
+
     public int TimeLimitMinutes { get; set; } = 0;
 
     public int MaxAttempts { get; set; } = 1;
@@ -97,6 +102,11 @@ public class UpdateAssignmentDto
     public string HskLevelId { get; set; } = "level-hsk-1";
 
     public Guid? LessonId { get; set; }
+
+    public Guid? TeacherLessonPlanId { get; set; }
+
+    [MaxLength(30)]
+    public string CreationMode { get; set; } = "MANUAL"; // MANUAL, AI_FROM_LESSON, QUESTION_BANK, DUPLICATE
 
     public int TimeLimitMinutes { get; set; } = 0;
 
@@ -141,6 +151,10 @@ public class AssignmentSummaryDto
     public string HskLevelId { get; set; } = "level-hsk-1";
     public Guid? LessonId { get; set; }
     public string? LessonTitle { get; set; }
+    public Guid? TeacherLessonPlanId { get; set; }
+    public Guid? TeacherLessonSnapshotId { get; set; }
+    public string CreationMode { get; set; } = "MANUAL";
+    public DateTime? SnapshotFrozenAt { get; set; }
     public string Status { get; set; } = "DRAFT";
     public int TimeLimitMinutes { get; set; }
     public int MaxAttempts { get; set; }
@@ -175,4 +189,32 @@ public class AssignmentFilterDto
     public string? Search { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
+}
+
+public class GenerateAssignmentFromLessonDto
+{
+    [Required]
+    public Guid LessonPlanId { get; set; }
+
+    public List<string>? Sections { get; set; }
+
+    [Range(1, 30)]
+    public int QuestionCount { get; set; } = 5;
+
+    public List<string>? QuestionTypes { get; set; } // SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, FILL_BLANK, ESSAY
+
+    [MaxLength(30)]
+    public string Difficulty { get; set; } = "MEDIUM"; // EASY, MEDIUM, HARD
+
+    [MaxLength(1000)]
+    public string? CustomInstructions { get; set; }
+}
+
+public class GenerateAssignmentQuestionsResponseDto
+{
+    public Guid LessonPlanId { get; set; }
+    public string LessonTitle { get; set; } = string.Empty;
+    public List<CreateAssignmentQuestionDto> Questions { get; set; } = new();
+    public string Provider { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
 }

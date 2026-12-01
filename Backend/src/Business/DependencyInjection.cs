@@ -20,6 +20,9 @@ using ZhongWenHub.Business.Content;
 using ZhongWenHub.Business.Exams;
 using ZhongWenHub.Business.QuestionBank;
 using ZhongWenHub.Business.Learning;
+using ZhongWenHub.Business.Notifications;
+using ZhongWenHub.Business.Subscriptions;
+using ZhongWenHub.Business.Support;
 using ZhongWenHub.Business.Teacher.Services;
 using ZhongWenHub.Business.Users;
 using ZhongWenHub.Data.Constants;
@@ -174,10 +177,19 @@ public static class DependencyInjection
         services.AddScoped<IAdminOperationsService, AdminOperationsService>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ILearningService, LearningService>();
+        services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<ISupportTicketService, SupportTicketService>();
+        services.AddScoped<ISupportWorkspaceService, SupportWorkspaceService>();
         services.AddScoped<IContentService, ContentService>();
         services.AddScoped<IExamService, ExamService>();
         services.AddScoped<IQuestionBankService, QuestionBankService>();
         services.AddScoped<ITeacherClassService, TeacherClassService>();
+        services.AddScoped<ITeacherCalendarService, TeacherCalendarService>();
+        services.AddScoped<ITeacherStudentService, TeacherStudentService>();
+        services.AddScoped<ITeacherLessonService, TeacherLessonService>();
+        services.AddScoped<ITeacherAnalyticsService, TeacherAnalyticsService>();
+        services.AddScoped<ITeachingPackageService, TeachingPackageService>();
         services.AddScoped<ITeacherAttendanceService, TeacherAttendanceService>();
         services.AddScoped<ITeacherAssignmentService, TeacherAssignmentService>();
         services.AddScoped<IStudentHomeworkService, StudentHomeworkService>();
@@ -192,7 +204,10 @@ public static class DependencyInjection
 
         // AI Tutor, Provider Layer & AI Learning Engine V1
         services.Configure<GeminiOptions>(configuration.GetSection(GeminiOptions.SectionName));
-        services.AddHttpClient<GeminiProvider>();
+        services.AddHttpClient<GeminiProvider>()
+            .ConfigurePrimaryHttpMessageHandler(() => AiEndpointSafetyGuard.CreatePinnedPublicHttpHandler());
+        services.AddHttpClient<OpenAICompatibleProvider>()
+            .ConfigurePrimaryHttpMessageHandler(() => AiEndpointSafetyGuard.CreatePinnedPublicHttpHandler());
         services.AddSingleton<MockAIProvider>();
         services.AddScoped<IAIProvider, ConfigurableAIProvider>();
         services.AddScoped<IAIUsageLogger, EfAIUsageLogger>();

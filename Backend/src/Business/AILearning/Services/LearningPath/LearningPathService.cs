@@ -592,14 +592,14 @@ public sealed class LearningPathService : ILearningPathService
                     LearningPathId = path?.Id,
                     PlanDate = today,
                     TaskType = "srs",
-                    Title = $"Ôn tập {Math.Min(dueSrsCount, 20)} từ vựng SRS đến hạn",
-                    Description = "Củng cố trí nhớ dài hạn các từ vựng đến hạn ôn tập theo thuật toán Spaced Repetition.",
+                    Title = $"Ôn tập {Math.Min(dueSrsCount, 20)} từ vựng cần ôn",
+                    Description = "Ôn tập các từ vựng đã lưu bằng Flashcard để củng cố trí nhớ.",
                     EstimatedMinutes = estMin,
                     Priority = priority++,
                     TargetSkill = "vocabulary",
                     TargetHskLevel = targetHsk,
                     ResourceId = null,
-                    DestinationRoute = "/srs-review",
+                    DestinationRoute = "/vocabulary",
                     CompletionStatus = "PENDING",
                     CreatedAt = now
                 });

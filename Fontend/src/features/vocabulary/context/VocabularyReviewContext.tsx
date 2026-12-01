@@ -70,7 +70,7 @@ export const VocabularyReviewProvider: React.FC<{ children: React.ReactNode }> =
   const startReviewSession = useCallback(() => {
     const freshQueue = buildDueReviewQueue(state.userVocabStates, state.userSrsStates);
     setReviewQueue(freshQueue);
-    navigate('/srs-review');
+    navigate('/vocabulary?mode=flashcard');
   }, [navigate, state.userVocabStates, state.userSrsStates]);
 
   const reviewSingleWord = useCallback((word: VocabularyItem) => {
@@ -101,7 +101,7 @@ export const VocabularyReviewProvider: React.FC<{ children: React.ReactNode }> =
         predictedIntervals: predictIntervalLabels(srsState),
       },
     ]);
-    navigate('/srs-review');
+    navigate('/vocabulary?mode=flashcard');
   }, [navigate, state.userVocabStates, state.userSrsStates]);
 
   const exitReviewSession = useCallback(() => {

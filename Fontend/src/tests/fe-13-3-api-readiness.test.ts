@@ -1,62 +1,63 @@
 // @ts-ignore
-import { describe, it, expect, beforeEach } from 'bun:test';
+import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import { supportTicketService } from '../management/support/services/support-ticket.service';
 import { videoManagementService } from '../management/content-manager/services/video-management.service';
 import { contentIssuesService } from '../management/content-manager/services/content-issues.service';
 import type { PagedResponse, ApiProblemDetails } from '../types/api/common.dto';
 import type { SupportTicketDto } from '../types/api/support.dto';
 
+const originalFetch = globalThis.fetch;
+
 describe('FE-13.3 API Readiness & Immutability Verification', () => {
   beforeEach(() => {
-    supportTicketService.resetToInitial();
     videoManagementService.resetToInitial();
-    contentIssuesService.resetToInitial();
   });
 
-  describe('1. Support Ticket Service Immutability', () => {
-    it('returns a detached copy from getTickets (preventing external fixture mutations)', () => {
-      const tickets1 = supportTicketService.getTickets();
-      const initialCount = tickets1.length;
-      expect(initialCount).toBeGreaterThan(0);
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
 
-      // Mutating the returned array should not affect service state
-      tickets1.pop();
-      expect(supportTicketService.getTickets().length).toBe(initialCount);
+  describe('1. Support Ticket Service Real API Contracts', () => {
+    it('fetches tickets from /support/tickets with query params', async () => {
+      let calledUrl = '';
+      globalThis.fetch = async (url: string) => {
+        calledUrl = String(url);
+        return new Response(JSON.stringify([{ id: 't1', ticketCode: 'TICK-1', status: 'NEW', notes: [], history: [] }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
 
-      // Mutating an item inside the returned array should not affect service state
-      const ticket = tickets1[0];
-      const originalSubject = ticket.subject;
-      ticket.subject = 'MUTATED_SUBJECT';
-      const fetched = supportTicketService.getTicketById(ticket.id);
-      expect(fetched?.subject).toBe(originalSubject);
+      const tickets = await supportTicketService.getTicketsAsync({ status: 'NEW', priority: 'HIGH' });
+      expect(tickets.length).toBe(1);
+      expect(calledUrl).toContain('/support/tickets');
+      expect(calledUrl).toContain('status=NEW');
     });
 
-    it('performs immutable update on updateTicketStatus without mutating history or notes in-place', () => {
-      const ticketId = 'TICK-2041';
-      const before = supportTicketService.getTicketById(ticketId)!;
-      const originalNotesCount = before.notes.length;
-      const originalHistoryCount = before.history.length;
+    it('updates ticket status via PATCH /support/tickets/:id/status', async () => {
+      let method = '';
+      globalThis.fetch = async (_url: string, init?: RequestInit) => {
+        method = init?.method || '';
+        return new Response(JSON.stringify({ id: 'TICK-2041', status: 'IN_PROGRESS', notes: [], history: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
 
-      const updated = supportTicketService.updateTicketStatus(
-        ticketId,
-        'IN_PROGRESS',
-        'Support Staff A',
-        'Tiếp nhận xử lý lỗi ngữ pháp'
-      );
-
+      const updated = await supportTicketService.updateTicketStatusAsync('TICK-2041', 'IN_PROGRESS', 'Support A', 'Handling');
+      expect(method).toBe('PATCH');
       expect(updated.status).toBe('IN_PROGRESS');
-      expect(updated.notes.length).toBe(originalNotesCount + 1);
-      expect(updated.history.length).toBe(originalHistoryCount + 1);
-
-      // Verify the previous reference was not mutated
-      expect(before.notes.length).toBe(originalNotesCount);
-      expect(before.history.length).toBe(originalHistoryCount);
-      expect(before.status).toBe('NEW');
     });
 
-    it('handles cross-portal escalation to Content Manager immutably and links IDs', () => {
-      const ticketId = 'TICK-2041';
-      const result = supportTicketService.escalateToContentManager(ticketId, {
+    it('handles cross-portal escalation to Content Manager and persists note via API', async () => {
+      globalThis.fetch = async () => {
+        return new Response(JSON.stringify({ id: 'TICK-2041', status: 'IN_PROGRESS', notes: [{ id: 'n1', content: 'Escalated' }], history: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
+
+      const result = await supportTicketService.escalateToContentManagerAsync('TICK-2041', {
         targetContentId: 'g-hsk3-01',
         targetContentType: 'GRAMMAR_POINT',
         targetContentTitle: 'Ngữ pháp câu chữ Ba (把)',
@@ -68,15 +69,8 @@ describe('FE-13.3 API Readiness & Immutability Verification', () => {
         supportStaffName: 'Trần Thuỳ Trang (Support)',
       });
 
-      expect(result.ticket.contentIssueId).toBeDefined();
-      expect(result.contentIssueId).toBe(result.ticket.contentIssueId);
-      expect(result.ticket.status).toBe('IN_PROGRESS');
-
-      // Check linked issue in ContentIssuesService
-      const linkedIssue = contentIssuesService.getIssueById(result.contentIssueId);
-      expect(linkedIssue).toBeDefined();
-      expect(linkedIssue?.targetContentId).toBe('g-hsk3-01');
-      expect(linkedIssue?.status).toBe('NEW');
+      expect(result.contentIssueId).toBe('g-hsk3-01');
+      expect(result.ticket.id).toBe('TICK-2041');
     });
   });
 
@@ -142,10 +136,10 @@ describe('FE-13.3 API Readiness & Immutability Verification', () => {
   describe('3. DTO & ASP.NET Core Contract Compliance', () => {
     it('supports PagedResponse<T> structure with exact property conventions', () => {
       const mockPagedResponse: PagedResponse<SupportTicketDto> = {
-        items: supportTicketService.getTickets() as unknown as SupportTicketDto[],
+        items: [] as SupportTicketDto[],
         pageNumber: 1,
         pageSize: 10,
-        totalItems: 5,
+        totalItems: 0,
         totalPages: 1,
         hasPreviousPage: false,
         hasNextPage: false,
@@ -154,7 +148,7 @@ describe('FE-13.3 API Readiness & Immutability Verification', () => {
       expect(mockPagedResponse.pageNumber).toBe(1);
       expect(mockPagedResponse.pageSize).toBe(10);
       expect(Array.isArray(mockPagedResponse.items)).toBe(true);
-      expect(mockPagedResponse.items.length).toBe(5);
+      expect(mockPagedResponse.items.length).toBe(0);
     });
 
     it('handles RFC 7807 Problem Details error model', () => {
@@ -176,31 +170,62 @@ describe('FE-13.3 API Readiness & Immutability Verification', () => {
       expect(problemDetails.errors?.Title[0]).toContain('không được để trống');
     });
 
-    it('validates Content Issue status transition chain', () => {
-      // Pick an issue in 'NEW' status (ISS-2026-002)
-      const issue = contentIssuesService.getIssues().find((i) => i.status === 'NEW') || contentIssuesService.getIssues()[0];
-      expect(issue).toBeDefined();
+    it('validates Content Issue status transition chain', async () => {
+      globalThis.fetch = async (url: string | URL | Request) => {
+        const u = String(url);
+        const base = {
+          id: 'iss-1',
+          ticketCode: 'TICK-2041',
+          studentName: 'Học viên A',
+          subject: 'Lỗi ngữ pháp',
+          description: 'Mô tả',
+          category: 'CONTENT',
+          priority: 'HIGH',
+          assigneeName: 'Nguyễn Văn Minh',
+          createdAt: '2026-11-27T00:00:00Z',
+          slaDeadline: '2026-11-28T00:00:00Z',
+          isOverdue: false,
+          history: [],
+        };
+        if (u.endsWith('/claim')) {
+          return new Response(JSON.stringify({ ...base, status: 'IN_PROGRESS' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (u.endsWith('/resolve')) {
+          return new Response(JSON.stringify({ ...base, status: 'RESOLVED' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (u.endsWith('/close')) {
+          return new Response(JSON.stringify({ ...base, status: 'CLOSED' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify([{ ...base, status: 'ESCALATED' }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
 
-      // Assign -> TRIAGED
-      const triaged = contentIssuesService.assignToContentManager(issue.id, 'Nguyễn Văn Minh (Content Manager)');
-      expect(triaged.status).toBe('TRIAGED');
-      expect(triaged.contentManagerName).toContain('Nguyễn Văn Minh');
+      const issues = await contentIssuesService.fetchIssues();
+      expect(issues.length).toBe(1);
+      expect(issues[0].status).toBe('NEW');
 
-      // Update to IN_PROGRESS
-      const inProgress = contentIssuesService.updateStatus(issue.id, 'IN_PROGRESS', 'Nguyễn Văn Minh');
+      const inProgress = await contentIssuesService.assignToContentManager('iss-1');
       expect(inProgress.status).toBe('IN_PROGRESS');
 
-      // Resolve
-      const resolved = contentIssuesService.resolveIssue(
-        issue.id,
-        'Đã cập nhật câu giải thích ngữ pháp chính xác trên CDN.',
-        'Đã sửa đổi nội dung bài giảng, học viên có thể tải lại trang để kiểm tra.'
+      const resolved = await contentIssuesService.resolveIssue(
+        'iss-1',
+        'Đã cập nhật câu giải thích ngữ pháp chính xác.',
+        'Đã sửa đổi nội dung bài giảng.'
       );
       expect(resolved.status).toBe('RESOLVED');
-      expect(resolved.resolutionNotes).toBeDefined();
 
-      // Close
-      const closed = contentIssuesService.closeIssue(issue.id, 'Trần Thuỳ Trang (Support)');
+      const closed = await contentIssuesService.closeIssue('iss-1');
       expect(closed.status).toBe('CLOSED');
     });
   });

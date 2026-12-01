@@ -2668,6 +2668,374 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.ToTable("refresh_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.SupportAuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActionType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasDefaultValue("");
+
+                    b.Property<Guid?>("TargetEntityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TargetUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId", "CreatedAt")
+                        .HasDatabaseName("idx_support_audit_actor_created");
+
+                    b.ToTable("support_audit_logs", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.SupportKnowledgeArticle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasDefaultValue("Support Team");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasDefaultValue("TECHNICAL");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("TagsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(220)
+                        .HasColumnType("nvarchar(220)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ViewCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("idx_support_kb_slug");
+
+                    b.HasIndex("Category", "IsPublished")
+                        .HasDatabaseName("idx_support_kb_category_published");
+
+                    b.ToTable("support_knowledge_articles", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.SupportResponseTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasDefaultValue("TECHNICAL");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasDefaultValue("Support Team");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Shortcut")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category", "IsActive")
+                        .HasDatabaseName("idx_support_templates_category_active");
+
+                    b.ToTable("support_response_templates", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AssigneeName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasDefaultValue("Chưa phân công");
+
+                    b.Property<string>("AttachmentsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("OTHER");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ContentIssueId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CustomerFeedback")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("CustomerRating")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime?>("EscalatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("EscalatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EscalatedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EscalatedToRole")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("EscalationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("FirstRespondedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FirstResponseDeadline")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("HistoryJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
+
+                    b.Property<DateTime?>("LastCustomerMessageAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastStaffReplyAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NotesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("MEDIUM");
+
+                    b.Property<int>("ReopenCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("ReopenedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RequesterRole")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("STUDENT");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("SlaDeadline")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("NEW");
+
+                    b.Property<string>("StudentEmail")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StudentName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("TicketCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketCode")
+                        .IsUnique()
+                        .HasDatabaseName("idx_support_tickets_code");
+
+                    b.HasIndex("AssigneeId", "Status")
+                        .HasDatabaseName("idx_support_tickets_assignee_status");
+
+                    b.HasIndex("Status", "Priority")
+                        .HasDatabaseName("idx_support_tickets_status_priority");
+
+                    b.HasIndex("StudentId", "Status")
+                        .HasDatabaseName("idx_support_tickets_student_status");
+
+                    b.ToTable("support_reports", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.SystemSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("system_settings", (string)null);
+                });
+
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.AssignmentQuestion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2792,8 +3160,20 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<bool>("IsPassed")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsResultPublished")
+                        .HasColumnType("bit");
+
                     b.Property<double>("MaxScore")
                         .HasColumnType("float");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("QuestionGradesJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("RetakeRequested")
+                        .HasColumnType("bit");
 
                     b.Property<double>("Score")
                         .HasColumnType("float");
@@ -2844,6 +3224,178 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.ToTable("student_assignment_submissions", (string)null);
                 });
 
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeacherLessonPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AiPromptSummary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CurrentVersion")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HskLevelId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasDefaultValue("level-hsk-1");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SectionsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("{}");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("MANUAL");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("DRAFT");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HskLevelId")
+                        .HasDatabaseName("idx_teacher_lesson_plans_hsk");
+
+                    b.HasIndex("TeacherId", "Status")
+                        .HasDatabaseName("idx_teacher_lesson_plans_teacher_status");
+
+                    b.ToTable("teacher_lesson_plans", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeacherLessonSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CreatedByTeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HskLevelId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("LessonPlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SectionsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LessonPlanId", "Version")
+                        .HasDatabaseName("idx_teacher_lesson_snapshots_plan_version");
+
+                    b.ToTable("teacher_lesson_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeacherStudentNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("GENERAL");
+
+                    b.Property<Guid?>("ClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TeacherId", "StudentId")
+                        .HasDatabaseName("idx_teacher_student_notes_teacher_student");
+
+                    b.ToTable("teacher_student_notes", (string)null);
+                });
+
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeachingAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2858,6 +3410,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("CreationMode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -2901,6 +3458,12 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<bool>("ShuffleQuestions")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("SnapshotFrozenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("SourceAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -2909,6 +3472,12 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasDefaultValue("DRAFT");
 
                     b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TeacherLessonPlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TeacherLessonSnapshotId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("TimeLimitMinutes")
@@ -2935,6 +3504,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.HasIndex("TeacherId")
                         .HasDatabaseName("idx_teaching_assignments_teacher");
+
+                    b.HasIndex("TeacherLessonPlanId")
+                        .HasDatabaseName("idx_teaching_assignments_teacher_lesson");
+
+                    b.HasIndex("TeacherLessonSnapshotId");
 
                     b.ToTable("teaching_assignments", (string)null);
                 });
@@ -3157,6 +3731,10 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CancelledReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid>("ClassId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3177,6 +3755,9 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasColumnType("nvarchar(10)")
                         .HasDefaultValue("20:30");
 
+                    b.Property<Guid?>("LessonPlanId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("LocationType")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -3188,9 +3769,22 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid?>("RecurrenceGroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RescheduledFromId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("RoomLocation")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("SessionDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("StartTime")
                         .IsRequired()
@@ -3199,12 +3793,23 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasColumnType("nvarchar(10)")
                         .HasDefaultValue("19:00");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("SCHEDULED");
+
                     b.Property<string>("Timezone")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
                         .HasDefaultValue("Asia/Ho_Chi_Minh");
+
+                    b.Property<string>("Topic")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -3214,7 +3819,201 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasIndex("ClassId")
                         .HasDatabaseName("idx_teaching_class_schedules_class");
 
+                    b.HasIndex("LessonPlanId");
+
+                    b.HasIndex("SessionDate")
+                        .HasDatabaseName("idx_teaching_class_schedules_session_date");
+
                     b.ToTable("teaching_class_schedules", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeachingPackage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AssignmentTemplatesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
+
+                    b.Property<Guid?>("CourseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<decimal>("FeeVnd")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("HskLevelId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("LinkedClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ScheduleSummary")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("DRAFT");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TotalSessions")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(12);
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("LinkedClassId");
+
+                    b.HasIndex("TeacherId", "Status")
+                        .HasDatabaseName("idx_teaching_packages_teacher_status");
+
+                    b.ToTable("teaching_packages", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeachingPackageEnrollment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PackageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("PENDING");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StudentNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("TargetClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TeacherNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TargetClassId");
+
+                    b.HasIndex("PackageId", "StudentId")
+                        .HasDatabaseName("idx_pkg_enrollments_pkg_student");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("idx_pkg_enrollments_status");
+
+                    b.ToTable("teaching_package_enrollments", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.UserNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("LinkUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("INFO");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "IsRead", "CreatedAt")
+                        .HasDatabaseName("idx_user_notifications_user_read");
+
+                    b.ToTable("user_notifications", (string)null);
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.UserSubscription", b =>
@@ -3618,7 +4417,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Learning.PersonalizedLearningPathEntity", "LearningPath")
                         .WithMany()
                         .HasForeignKey("LearningPathId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "User")
                         .WithMany()
@@ -3646,7 +4445,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Learning.StudentLearningGoalEntity", "Goal")
                         .WithMany()
                         .HasForeignKey("GoalId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "User")
                         .WithMany()
@@ -3746,6 +4545,17 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.SupportTicket", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.AssignmentQuestion", b =>
                 {
                     b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingAssignment", "Assignment")
@@ -3809,6 +4619,54 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Navigation("TeachingClass");
                 });
 
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeacherLessonPlan", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeacherLessonSnapshot", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeacherLessonPlan", "LessonPlan")
+                        .WithMany("Snapshots")
+                        .HasForeignKey("LessonPlanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("LessonPlan");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeacherStudentNote", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "TeachingClass")
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Teacher");
+
+                    b.Navigation("TeachingClass");
+                });
+
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeachingAssignment", b =>
                 {
                     b.HasOne("ZhongWenHub.Data.Entities.Content.LessonEntity", "Lesson")
@@ -3821,9 +4679,23 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasForeignKey("TeacherId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeacherLessonPlan", "TeacherLessonPlan")
+                        .WithMany()
+                        .HasForeignKey("TeacherLessonPlanId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeacherLessonSnapshot", "TeacherLessonSnapshot")
+                        .WithMany()
+                        .HasForeignKey("TeacherLessonSnapshotId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Lesson");
 
                     b.Navigation("Teacher");
+
+                    b.Navigation("TeacherLessonPlan");
+
+                    b.Navigation("TeacherLessonSnapshot");
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeachingClass", b =>
@@ -3860,7 +4732,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClassSchedule", "Schedule")
                         .WithMany()
                         .HasForeignKey("ScheduleId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Student")
                         .WithMany()
@@ -3903,7 +4775,75 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeacherLessonPlan", "LessonPlan")
+                        .WithMany()
+                        .HasForeignKey("LessonPlanId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("LessonPlan");
+
                     b.Navigation("TeachingClass");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeachingPackage", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "LinkedClass")
+                        .WithMany()
+                        .HasForeignKey("LinkedClassId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Course");
+
+                    b.Navigation("LinkedClass");
+
+                    b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeachingPackageEnrollment", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingPackage", "Package")
+                        .WithMany()
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "TargetClass")
+                        .WithMany()
+                        .HasForeignKey("TargetClassId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Package");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("TargetClass");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.UserNotification", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.UserSubscription", b =>
@@ -3997,6 +4937,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Learning.PersonalizedLearningPathEntity", b =>
                 {
                     b.Navigation("Milestones");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeacherLessonPlan", b =>
+                {
+                    b.Navigation("Snapshots");
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Teacher.TeachingAssignment", b =>

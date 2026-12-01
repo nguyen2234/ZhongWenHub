@@ -12,16 +12,20 @@ namespace ZhongWenHub.IntegrationTests;
 
 public class SwaggerIntegrationTests
 {
-    private const string TestConnectionString =
+    private const string TestSwaggerConnectionString =
         "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;";
+
+    private const string ProdSwaggerConnectionString =
+        "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Prod;Trusted_Connection=True;TrustServerCertificate=True;";
 
     private sealed class DevelopmentSwaggerAppFactory : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("Development");
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("Swagger:Enabled", "true");
             builder.UseSetting("JwtSettings:Secret", "ZhongWenHub_IntegrationTest_Super_Secret_Key_32_Bytes_Long_2026!");
-            builder.UseSetting("ConnectionStrings:DefaultConnection", TestConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", TestSwaggerConnectionString);
             builder.UseSetting("Database:AutoMigrate", "false");
             builder.UseSetting("Database:EnableSeed", "false");
 
@@ -35,7 +39,7 @@ public class SwaggerIntegrationTests
 
                 services.AddDbContext<ApplicationDbContext>(options =>
                 {
-                    options.UseSqlServer(TestConnectionString);
+                    options.UseSqlServer(TestSwaggerConnectionString);
                 });
             });
         }
@@ -47,7 +51,7 @@ public class SwaggerIntegrationTests
         {
             builder.UseEnvironment("Production");
             builder.UseSetting("JwtSettings:Secret", "ZhongWenHub_IntegrationTest_Super_Secret_Key_32_Bytes_Long_2026!");
-            builder.UseSetting("ConnectionStrings:DefaultConnection", TestConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", ProdSwaggerConnectionString);
             builder.UseSetting("Database:AutoMigrate", "false");
             builder.UseSetting("Database:EnableSeed", "false");
 
@@ -61,7 +65,7 @@ public class SwaggerIntegrationTests
 
                 services.AddDbContext<ApplicationDbContext>(options =>
                 {
-                    options.UseSqlServer(TestConnectionString);
+                    options.UseSqlServer(ProdSwaggerConnectionString);
                 });
             });
         }

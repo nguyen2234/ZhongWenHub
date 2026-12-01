@@ -54,3 +54,7 @@ resources/
 
 # Downloaded third-party raw dumps (re-fetchable via scripts/question_bank_pipeline.py)
 data/question-bank/inanskr_raw/
+
+# Dual-Agent local artifacts, state, and audit logs (never commit)
+docs/agents/.artifacts/
+*.agent-state*

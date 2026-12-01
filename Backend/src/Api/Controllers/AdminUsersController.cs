@@ -328,12 +328,7 @@ public class AdminUsersController : BaseApiController
 
     private string? GetClientIpAddress()
     {
-        if (Request.Headers.TryGetValue("X-Forwarded-For", out var forwarded))
-        {
-            var ip = forwarded.FirstOrDefault()?.Split(',').FirstOrDefault()?.Trim();
-            if (!string.IsNullOrWhiteSpace(ip)) return ip;
-        }
-
+        // Rely strictly on RemoteIpAddress resolved by ASP.NET Core ForwardedHeadersMiddleware.
         return HttpContext.Connection.RemoteIpAddress?.ToString();
     }
 }

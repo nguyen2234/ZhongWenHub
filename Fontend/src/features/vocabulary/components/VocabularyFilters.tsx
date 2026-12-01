@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, X, Flame } from 'lucide-react';
+import { Search, X, Bookmark } from 'lucide-react';
 import { type HSKLevelNumber, type VocabularyFilterOptions } from '../types';
 
 interface VocabularyFiltersProps {
@@ -7,7 +7,7 @@ interface VocabularyFiltersProps {
   onChange: (updated: Partial<VocabularyFilterOptions>) => void;
   counts: {
     total: number;
-    dueToday: number;
+    saved: number;
     learning: number;
     mastered: number;
   };
@@ -100,24 +100,24 @@ export const VocabularyFilters: React.FC<VocabularyFiltersProps> = ({
 
           <button
             type="button"
-            onClick={() => onChange({ status: 'due' })}
+            onClick={() => onChange({ status: 'saved' })}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
               padding: '6px 14px',
               borderRadius: 'var(--radius-full)',
-              border: filters.status === 'due' ? '1.5px solid var(--streak-border)' : '1px solid var(--border)',
-              backgroundColor: filters.status === 'due' ? 'var(--streak-bg)' : 'var(--surface)',
-              color: filters.status === 'due' ? 'var(--streak)' : 'var(--muted)',
+              border: filters.status === 'saved' ? '1.5px solid var(--primary)' : '1px solid var(--border)',
+              backgroundColor: filters.status === 'saved' ? 'var(--primary-light)' : 'var(--surface)',
+              color: filters.status === 'saved' ? 'var(--primary)' : 'var(--muted)',
               fontSize: 'var(--text-xs)',
               fontWeight: 700,
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
           >
-            <Flame size={14} />
-            <span>Cần ôn hôm nay ({counts.dueToday})</span>
+            <Bookmark size={14} />
+            <span>Đã lưu ({counts.saved})</span>
           </button>
 
           <button

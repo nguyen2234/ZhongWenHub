@@ -10,7 +10,7 @@ import { contentIssuesService } from '../management/content-manager/services/con
 
 describe('FE-13.1 Management Frontend & Evondev UI/UX Modules', () => {
   beforeEach(() => {
-    supportTicketService.resetToInitial();
+    videoManagementService.resetToInitial();
   });
 
   describe('1. Video Management Service (Content Manager)', () => {
@@ -88,85 +88,96 @@ describe('FE-13.1 Management Frontend & Evondev UI/UX Modules', () => {
   });
 
   describe('2. Support Ticket Service & Cross-Portal Content Escalation', () => {
-    it('should compute executive support KPIs and SLA indicators accurately', () => {
-      const metrics = supportTicketService.getMetrics();
-      expect(metrics.total).toBeGreaterThanOrEqual(5);
-      expect(metrics.newCount).toBeGreaterThanOrEqual(1);
-      expect(metrics.inProgress).toBeGreaterThanOrEqual(1);
-      expect(metrics.urgent).toBeGreaterThanOrEqual(1);
-      expect(typeof metrics.avgResolutionHours).toBe('number');
-      expect(typeof metrics.satisfactionRate).toBe('number');
+    it('should fetch executive support KPIs from /support/tickets/metrics', async () => {
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = async () =>
+        new Response(
+          JSON.stringify({ total: 10, newCount: 3, inProgress: 4, resolved: 3, urgent: 1, slaOverdue: 0 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      try {
+        const metrics = await supportTicketService.getMetricsAsync();
+        expect(metrics.total).toBe(10);
+        expect(metrics.newCount).toBe(3);
+        expect(metrics.inProgress).toBe(4);
+      } finally {
+        globalThis.fetch = origFetch;
+      }
     });
 
-    it('should filter tickets by status, priority, category, and search query', () => {
-      const newTickets = supportTicketService.getTickets({ status: 'NEW' });
-      expect(newTickets.every((t) => t.status === 'NEW')).toBe(true);
-
-      const urgentTickets = supportTicketService.getTickets({ priority: 'URGENT' });
-      expect(urgentTickets.every((t) => t.priority === 'URGENT')).toBe(true);
-
-      const contentCategory = supportTicketService.getTickets({ category: 'CONTENT' });
-      expect(contentCategory.every((t) => t.category === 'CONTENT')).toBe(true);
-
-      const searched = supportTicketService.getTickets({ search: 'ngữ pháp' });
-      expect(searched.length).toBeGreaterThan(0);
+    it('should filter tickets via API query parameters', async () => {
+      const origFetch = globalThis.fetch;
+      let lastUrl = '';
+      globalThis.fetch = async (url: string) => {
+        lastUrl = String(url);
+        return new Response(JSON.stringify([{ id: 't1', status: 'NEW', priority: 'URGENT', category: 'CONTENT' }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
+      try {
+        const list = await supportTicketService.getTicketsAsync({ status: 'NEW', priority: 'URGENT', category: 'CONTENT', search: 'ngữ pháp' });
+        expect(list.length).toBe(1);
+        expect(lastUrl).toContain('status=NEW');
+        expect(lastUrl).toContain('priority=URGENT');
+        expect(lastUrl).toContain('category=CONTENT');
+      } finally {
+        globalThis.fetch = origFetch;
+      }
     });
 
-    it('should update ticket status, record activity history, and add notes', () => {
-      const tickets = supportTicketService.getTickets();
-      const firstTicket = tickets[0];
-
-      const updated = supportTicketService.updateTicketStatus(
-        firstTicket.id,
-        'RESOLVED',
-        'Kiểm thử viên',
-        'Đã xử lý xong phản hồi cho học viên'
-      );
-
-      expect(updated).toBeDefined();
-      expect(updated.status).toBe('RESOLVED');
-      expect(updated.history.some((a) => a.action.includes('RESOLVED'))).toBe(true);
-
-      const ticketWithNote = supportTicketService.addNote(
-        firstTicket.id,
-        'Ghi chú nội bộ cho ticket',
-        'Kiểm thử viên',
-        true
-      );
-      expect(ticketWithNote.notes.some((n) => n.content === 'Ghi chú nội bộ cho ticket')).toBe(true);
+    it('should update ticket status and add notes via API', async () => {
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = async (url: string) => {
+        if (String(url).includes('/notes')) {
+          return new Response(JSON.stringify({ id: 't1', notes: [{ id: 'n1', content: 'Ghi chú nội bộ' }], history: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ id: 't1', status: 'RESOLVED', notes: [], history: [{ action: 'RESOLVED' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
+      try {
+        const updated = await supportTicketService.updateTicketStatusAsync('t1', 'RESOLVED', 'Support', 'Done');
+        expect(updated.status).toBe('RESOLVED');
+        const withNote = await supportTicketService.addNoteAsync('t1', 'Ghi chú nội bộ', 'Support', true);
+        expect(withNote.notes.length).toBe(1);
+      } finally {
+        globalThis.fetch = origFetch;
+      }
     });
 
-    it('should escalate a support ticket to Content Manager creating an issue in contentIssuesService', () => {
-      const tickets = supportTicketService.getTickets({ category: 'CONTENT' });
-      const targetTicket = tickets[0] || supportTicketService.getTickets()[0];
-
-      const initialIssuesCount = contentIssuesService.getIssues().length;
-
-      const result = supportTicketService.escalateToContentManager(targetTicket.id, {
-        targetContentId: 'grammar-hsk2-01',
-        targetContentType: 'GRAMMAR_POINT',
-        targetContentTitle: 'Cấu trúc câu chữ 把 trong HSK 2',
-        title: 'Sai lệch cấu trúc câu chữ 把 trong bài giảng',
-        description: 'Học viên báo phần dịch nghĩa bị đảo vị trí tân ngữ.',
-        issueType: 'WRONG_MEANING',
-        priority: 'HIGH',
-        reportedBy: targetTicket.studentName,
-        supportStaffName: 'Trần Thuỳ Trang (Support)',
-      });
-
-      expect(result).not.toBeNull();
-      expect(result.contentIssueId).toBeDefined();
-      expect(result.ticket.status).toBe('IN_PROGRESS');
-      expect(result.ticket.contentIssueId).toBe(result.contentIssueId);
-
-      // Verify cross-portal issue is now present in Content Manager
-      const newIssuesCount = contentIssuesService.getIssues().length;
-      expect(newIssuesCount).toBe(initialIssuesCount + 1);
-
-      const createdIssue = contentIssuesService.getIssues().find((i) => i.id === result.contentIssueId);
-      expect(createdIssue).toBeDefined();
-      expect(createdIssue?.title).toBe('Sai lệch cấu trúc câu chữ 把 trong bài giảng');
-      expect(createdIssue?.targetContentType).toBe('GRAMMAR_POINT');
+    it('should escalate a support ticket to Content Manager via /support/tickets/:id/escalate', async () => {
+      const origFetch = globalThis.fetch;
+      let calledUrl = '';
+      globalThis.fetch = async (url: string) => {
+        calledUrl = String(url);
+        return new Response(JSON.stringify({ id: 't1', status: 'ESCALATED', notes: [], history: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
+      try {
+        const result = await supportTicketService.escalateToContentManagerAsync('t1', {
+          targetContentId: 'grammar-hsk2-01',
+          targetContentType: 'GRAMMAR_POINT',
+          targetContentTitle: 'Cấu trúc câu chữ 把 trong HSK 2',
+          title: 'Sai lệch cấu trúc câu chữ 把 trong bài giảng',
+          description: 'Học viên báo phần dịch nghĩa bị đảo vị trí tân ngữ.',
+          issueType: 'WRONG_MEANING',
+          priority: 'HIGH',
+          reportedBy: 'Student',
+          supportStaffName: 'Trần Thuỳ Trang (Support)',
+        });
+        expect(calledUrl).toContain('/support/tickets/t1/escalate');
+        expect(result.contentIssueId).toBe('grammar-hsk2-01');
+        expect(result.ticket.status).toBe('ESCALATED');
+      } finally {
+        globalThis.fetch = origFetch;
+      }
     });
   });
 });

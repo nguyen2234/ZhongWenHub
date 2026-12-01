@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   Menu,
-  Bell,
   Search,
   ChevronDown,
   User,
@@ -10,12 +9,13 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  CheckCheck,
+  LifeBuoy,
 } from 'lucide-react';
 import type { UserRole } from '../../../types';
 import { authService } from '../../../features/auth/services/authService';
 import { useAuthContext } from '../../../features/auth/context/AuthContext';
 import { PortalSwitcher, getActivePortalLabel } from './PortalSwitcher';
+import { NotificationBell } from '../../../features/notifications/components/NotificationBell';
 
 export interface ManagementHeaderProps {
   currentRole: UserRole;
@@ -31,16 +31,18 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
   isCollapsed = false,
   onToggleCollapse,
   onMobileToggle,
-  userName = 'Minh Anh',
-  userEmail = 'admin@zhongwenhub.edu.vn',
+  userName = '',
+  userEmail = '',
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuthContext();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [isNotifyOpen, setIsNotifyOpen] = useState(false);
 
-  const userInitials = (userName || 'U')
+  const effectiveUserName = user?.fullName || userName || user?.email || 'Người dùng';
+  const effectiveUserEmail = user?.email || userEmail || '';
+
+  const userInitials = (effectiveUserName || 'U')
     .trim()
     .split(/\s+/)
     .map((w) => w[0])
@@ -52,16 +54,12 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
   const activePortalLabel = getActivePortalLabel(location.pathname);
 
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const notifyRef = useRef<HTMLDivElement>(null);
 
   // Close dropdowns on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setIsUserMenuOpen(false);
-      }
-      if (notifyRef.current && !notifyRef.current.contains(e.target as Node)) {
-        setIsNotifyOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -96,7 +94,8 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     if (path.includes('/ai-management')) return { group: 'Trí tuệ nhân tạo', title: 'Trợ lý AI Tutor', link: '/management/admin/ai-management' };
 
     // Group: Vận hành & Hệ thống (Admin)
-    if (path.includes('/analytics')) return { group: 'Vận hành & Hệ thống', title: 'Báo cáo tổng hợp', link: '/management/admin/analytics' };
+    if (path.includes('/vip-plans')) return { group: 'Vận hành & Hệ thống', title: 'Quản lý gói VIP', link: '/management/admin/vip-plans' };
+    if (path.includes('/teaching-packages')) return { group: 'Vận hành & Hệ thống', title: 'Quản lý gói dạy học', link: '/management/admin/teaching-packages' };
     if (path.includes('/support-requests')) return { group: 'Vận hành & Hệ thống', title: 'Hỗ trợ vận hành', link: '/management/admin/support-requests' };
     if (path.includes('/settings')) return { group: 'Vận hành & Hệ thống', title: 'Cấu hình hệ thống', link: '/management/admin/settings' };
 
@@ -108,7 +107,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     // Default: Dashboard
     return {
       group: 'Tổng quan',
-      title: currentRole === 'CONTENT_MANAGER' ? 'Dashboard Học liệu' : 'Dashboard V2',
+      title: currentRole === 'CONTENT_MANAGER' ? 'Dashboard Học liệu' : 'Dashboard',
       link: currentRole === 'CONTENT_MANAGER' ? '/management/content-manager/dashboard' : `/management/${currentRole.toLowerCase()}/dashboard`,
     };
   }, [location.pathname, currentRole]);
@@ -267,172 +266,39 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           </kbd>
         </div>
 
-        {/* Notifications Popover */}
-        <div style={{ position: 'relative' }} ref={notifyRef}>
-          <button
-            type="button"
-            onClick={() => setIsNotifyOpen((prev) => !prev)}
-            aria-label="Thông báo hệ thống (3 mới)"
-            style={{
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '36px',
-              height: '36px',
-              background: 'none',
-              border: '1px solid var(--border-strong)',
-              borderRadius: 'var(--radius-full)',
-              color: 'var(--foreground)',
-              cursor: 'pointer',
-              transition: 'background-color 0.15s ease',
-            }}
-            className="notify-btn"
-          >
-            <Bell size={16} />
-            <span
-              style={{
-                position: 'absolute',
-                top: '-2px',
-                right: '-2px',
-                width: '16px',
-                height: '16px',
-                backgroundColor: 'var(--primary)',
-                color: '#ffffff',
-                borderRadius: '50%',
-                fontSize: '9.5px',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                border: '2px solid var(--surface)',
-              }}
-            >
-              3
-            </span>
-          </button>
+        {/* Support Report Entry (All Management Roles) */}
+        <button
+          type="button"
+          onClick={() => navigate('/support')}
+          title="Gửi báo cáo sự cố & xem phản hồi"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            height: '34px',
+            padding: '0 10px',
+            borderRadius: 'var(--radius-full)',
+            border: '1px solid var(--border-strong)',
+            backgroundColor: 'var(--surface)',
+            color: 'var(--foreground)',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <LifeBuoy size={14} />
+          <span className="hidden md:inline">Báo cáo sự cố</span>
+        </button>
 
-          {isNotifyOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                right: 0,
-                top: '46px',
-                width: '320px',
-                backgroundColor: 'var(--surface)',
-                border: '1px solid var(--border-strong)',
-                borderRadius: 'var(--radius-xl)',
-                boxShadow: '0 12px 30px rgba(15, 23, 42, 0.12)',
-                padding: 'var(--space-3)',
-                zIndex: 60,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '10px',
-                  paddingBottom: '8px',
-                  borderBottom: '1px solid var(--border)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--foreground)' }}>
-                    Thông báo hệ thống
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      backgroundColor: 'var(--primary-light)',
-                      color: 'var(--primary)',
-                      padding: '1px 6px',
-                      borderRadius: 'var(--radius-full)',
-                    }}
-                  >
-                    3 mới
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    fontSize: '11px',
-                    color: 'var(--primary)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: 0,
-                  }}
-                  onClick={() => setIsNotifyOpen(false)}
-                >
-                  <CheckCheck size={13} />
-                  <span>Đã đọc hết</span>
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
-                <div
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'var(--secondary)',
-                    border: '1px solid var(--border)',
-                  }}
-                >
-                  <div style={{ fontWeight: 600, color: 'var(--primary)' }}>
-                    14 Nội dung học liệu chờ kiểm duyệt
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
-                    8 bài giảng số + 6 bài tập mới từ giáo viên • 12 phút trước
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'var(--background)',
-                    border: '1px solid var(--border)',
-                  }}
-                >
-                  <div style={{ fontWeight: 600, color: 'var(--foreground)' }}>
-                    3 Vé hỗ trợ vượt thời hạn phản hồi SLA
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
-                    Yêu cầu nạp khóa học HSK 3 & lỗi âm thanh • 35 phút trước
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'var(--background)',
-                    border: '1px solid var(--border)',
-                  }}
-                >
-                  <div style={{ fontWeight: 600, color: 'var(--foreground)' }}>
-                    Sao lưu cơ sở dữ liệu hoàn tất
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
-                    Bản sao lưu HSK Repository tự động • 2 giờ trước
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+        {/* Real-time Notifications Bell */}
+        <NotificationBell />
 
         {/* User Account Menu */}
         <div style={{ position: 'relative' }} ref={userMenuRef}>
           <button
             type="button"
             onClick={() => setIsUserMenuOpen((prev) => !prev)}
-            aria-label={`Tài khoản ${userName} - ${activePortalLabel}`}
+            aria-label={`Tài khoản ${effectiveUserName} - ${activePortalLabel}`}
             data-testid="profile-menu-trigger"
             style={{
               display: 'flex',
@@ -476,7 +342,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
               className="user-profile-info"
             >
               <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--foreground)' }}>
-                {userName}
+                {effectiveUserName}
               </span>
               <span style={{ fontSize: '10px', color: 'var(--muted)', fontWeight: 500 }}>
                 {activePortalLabel}
@@ -515,7 +381,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
                 }}
               >
                 <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--foreground)' }}>
-                  {userName}
+                  {effectiveUserName}
                 </div>
                 <div
                   style={{
@@ -525,7 +391,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  {userEmail}
+                  {effectiveUserEmail}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
                   <span

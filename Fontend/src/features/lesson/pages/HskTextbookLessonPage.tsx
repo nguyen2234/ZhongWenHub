@@ -31,6 +31,7 @@ import { LessonTableOfContents } from '../components/LessonTableOfContents';
 import { LessonPracticeModal } from '../components/LessonPracticeModal';
 import { ReadingPassageCard } from '../components/ReadingPassageCard';
 import { useLearningState } from '../../learning';
+import { useAITutor } from '../../ai-tutor/context/AITutorContext';
 import { findNextLessonId } from '../../learning/data/curriculumData';
 import { Button, StickerIllustration } from '../../../design-system';
 import './HskTextbookLessonPage.css';
@@ -74,6 +75,7 @@ export const HskTextbookLessonPage: React.FC = () => {
     isVocabularySaved,
     streakDays,
   } = useLearningState();
+  const { setContext: setAITutorContext, clearContext: clearAITutorContext } = useAITutor();
 
   const activeLessonId = paramLessonId || queryId || learningState.currentLessonId || 'les-8';
 
@@ -124,6 +126,26 @@ export const HskTextbookLessonPage: React.FC = () => {
       isCancelled = true;
     };
   }, [activeLessonId, initLearningLesson]);
+
+  // Sync active lesson context to AI Tutor Chatbot so it responds based on current lesson content
+  useEffect(() => {
+    if (!textbookData) return;
+    setAITutorContext({
+      source: 'lesson',
+      hskLevel: textbookData.hskLevel,
+      lessonId: textbookData.lessonId || activeLessonId,
+      lessonTitle: `${textbookData.titleZh} (${textbookData.titleVi})`,
+      currentStep: activeSection,
+      grammarPoints: textbookData.grammars.map((g) => g.title).filter(Boolean).slice(0, 5),
+      vocabularyIds: textbookData.vocabularies.map((v) => v.id || v.hanzi).filter(Boolean).slice(0, 8),
+    });
+  }, [textbookData, activeLessonId, activeSection, setAITutorContext]);
+
+  useEffect(() => {
+    return () => {
+      clearAITutorContext();
+    };
+  }, [clearAITutorContext]);
 
   // Check if lesson is completed in reactive learningState
   const isLessonCompleted = useMemo(() => {

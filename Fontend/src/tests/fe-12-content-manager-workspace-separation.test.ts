@@ -48,7 +48,7 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       }
     });
 
-    it('preserves governance: users, teachers, support-staff, roles, AI, analytics, support-requests, settings', () => {
+    it('preserves governance: users, teachers, support-staff, roles, AI, vip-plans, teaching-packages, support-requests, settings', () => {
       const allPaths = ADMIN_NAV_GROUPS.flatMap((g) => g.items).map((i) => i.path);
       const requiredGovernancePaths = [
         '/management/admin/dashboard',
@@ -57,7 +57,8 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
         '/management/admin/support-staff',
         '/management/admin/roles',
         '/management/admin/ai-management',
-        '/management/admin/analytics',
+        '/management/admin/vip-plans',
+        '/management/admin/teaching-packages',
         '/management/admin/support-requests',
         '/management/admin/settings',
       ];

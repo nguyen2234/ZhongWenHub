@@ -177,7 +177,7 @@ public class TeacherClassService : ITeacherClassService
             CourseName = classEntity.Course?.Title,
             DerivedEnrollmentCount = activeMembers,
             DerivedAttendanceAverage = Math.Round(avgAttendance, 1),
-            Schedules = classEntity.Schedules.Select(MapToScheduleDto).ToList(),
+            Schedules = classEntity.Schedules.Where(s => !s.SessionDate.HasValue).Select(MapToScheduleDto).ToList(),
             MembersSummary = new ClassMembersSummaryDto
             {
                 Total = totalMembers,
@@ -301,8 +301,14 @@ public class TeacherClassService : ITeacherClassService
         {
             ValidateSchedules(dto.Schedules);
 
-            _dbContext.TeachingClassSchedules.RemoveRange(classEntity.Schedules);
-            classEntity.Schedules.Clear();
+            // Preserve dated calendar sessions & their attendance links; only replace null-date weekly templates
+            var legacyTemplates = classEntity.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
+            await DetachScheduleAttendancesAsync(legacyTemplates, cancellationToken);
+            _dbContext.TeachingClassSchedules.RemoveRange(legacyTemplates);
+            foreach (var tpl in legacyTemplates)
+            {
+                classEntity.Schedules.Remove(tpl);
+            }
 
             foreach (var s in dto.Schedules)
             {
@@ -613,7 +619,7 @@ public class TeacherClassService : ITeacherClassService
             throw new UnauthorizedAccessException("Bạn không có quyền xem thời khóa biểu lớp học này.");
         }
 
-        return classEntity.Schedules.Select(MapToScheduleDto).ToList();
+        return classEntity.Schedules.Where(s => !s.SessionDate.HasValue).Select(MapToScheduleDto).ToList();
     }
 
     public async Task<IReadOnlyList<ClassScheduleDto>> UpdateClassSchedulesAsync(Guid classId, List<ClassScheduleDto> schedules, CancellationToken cancellationToken = default)
@@ -636,8 +642,14 @@ public class TeacherClassService : ITeacherClassService
 
         ValidateSchedules(schedules);
 
-        _dbContext.TeachingClassSchedules.RemoveRange(classEntity.Schedules);
-        classEntity.Schedules.Clear();
+        // Preserve dated calendar sessions & their attendance links; only replace null-date weekly templates
+        var legacyTemplates = classEntity.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
+        await DetachScheduleAttendancesAsync(legacyTemplates, cancellationToken);
+        _dbContext.TeachingClassSchedules.RemoveRange(legacyTemplates);
+        foreach (var tpl in legacyTemplates)
+        {
+            classEntity.Schedules.Remove(tpl);
+        }
 
         if (schedules != null)
         {
@@ -663,91 +675,301 @@ public class TeacherClassService : ITeacherClassService
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Đã cập nhật {Count} buổi học cho lớp {ClassId}", classEntity.Schedules.Count, classId);
-        return classEntity.Schedules.Select(MapToScheduleDto).ToList();
+        return classEntity.Schedules.Where(s => !s.SessionDate.HasValue).Select(MapToScheduleDto).ToList();
     }
 
-    public async Task<TeacherDashboardDto> GetDashboardAsync(CancellationToken cancellationToken = default)
+    public async Task<TeacherDashboardDto> GetDashboardAsync(TeacherDashboardFilterDto? filter = null, CancellationToken cancellationToken = default)
     {
         var (userId, isAdmin) = GetCurrentUserInfo();
+        filter ??= new TeacherDashboardFilterDto();
+
+        var vnZone = ResolveVietnamTimeZone();
+        var nowUtc = DateTime.UtcNow;
+        var nowVn = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, vnZone);
+        var todayVn = nowVn.Date;
+
+        var (rangeStartVn, rangeEndVn) = ResolveDashboardDateRange(filter, todayVn);
+        var rangeStartUtc = TimeZoneInfo.ConvertTimeToUtc(rangeStartVn, vnZone);
+        var rangeEndUtc = TimeZoneInfo.ConvertTimeToUtc(rangeEndVn, vnZone);
 
         var teacherUser = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         var teacherName = string.IsNullOrWhiteSpace(teacherUser?.DisplayName) ? (teacherUser?.UserName ?? "Giáo viên") : teacherUser.DisplayName;
         var teacherEmail = teacherUser?.Email ?? string.Empty;
 
-        // Query active classes
+        // Query teacher classes (apply optional Status & ClassId filter)
         IQueryable<TeachingClass> classQuery = _dbContext.TeachingClasses
             .AsNoTracking()
             .Include(c => c.Course)
             .Include(c => c.Schedules)
-            .Where(c => !c.IsArchived && c.Status == "ACTIVE");
+            .Where(c => !c.IsArchived);
 
         if (!isAdmin)
         {
             classQuery = classQuery.Where(c => c.TeacherId == userId);
         }
 
-        var activeClasses = await classQuery.ToListAsync(cancellationToken);
-        var activeClassIds = activeClasses.Select(c => c.Id).ToList();
+        if (filter.ClassId.HasValue)
+        {
+            classQuery = classQuery.Where(c => c.Id == filter.ClassId.Value);
+        }
 
-        // Count enrolled students across active classes
+        if (!string.IsNullOrWhiteSpace(filter.Status) && !string.Equals(filter.Status, "ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            var statusUpper = filter.Status.Trim().ToUpperInvariant();
+            classQuery = classQuery.Where(c => c.Status == statusUpper);
+        }
+        else
+        {
+            classQuery = classQuery.Where(c => c.Status == "ACTIVE" || c.Status == "UPCOMING");
+        }
+
+        var classes = await classQuery.ToListAsync(cancellationToken);
+        var activeClasses = classes.Where(c => c.Status == "ACTIVE").ToList();
+        var classIds = classes.Select(c => c.Id).ToList();
+
+        // Count enrolled students across filtered classes
         var memberCounts = await _dbContext.TeachingClassMembers
             .AsNoTracking()
-            .Where(m => activeClassIds.Contains(m.ClassId) && m.Status == "ACTIVE")
+            .Where(m => classIds.Contains(m.ClassId) && m.Status == "ACTIVE")
             .GroupBy(m => m.ClassId)
             .Select(g => new { ClassId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.ClassId, x => x.Count, cancellationToken);
 
-        var totalEnrolledStudents = memberCounts.Values.Sum();
+        var totalEnrolledStudents = await _dbContext.TeachingClassMembers
+            .AsNoTracking()
+            .Where(m => classIds.Contains(m.ClassId) && m.Status == "ACTIVE")
+            .Select(m => m.StudentId)
+            .Distinct()
+            .CountAsync(cancellationToken);
 
-        // Calculate weekly teaching hours
+        // Calculate weekly teaching hours from current Vietnam week's active occurrences
+        var diffFromMonday = ((int)todayVn.DayOfWeek + 6) % 7;
+        var weekStartVn = todayVn.AddDays(-diffFromMonday);
+        var weekEndVn = weekStartVn.AddDays(6);
         double weeklyHours = 0;
         foreach (var cls in activeClasses)
         {
-            foreach (var sch in cls.Schedules)
+            var datedInWeek = cls.Schedules.Where(s => s.SessionDate.HasValue && s.SessionDate.Value.Date >= weekStartVn && s.SessionDate.Value.Date <= weekEndVn).ToList();
+            var suppressedSet = new HashSet<string>(datedInWeek.Where(s => s.RescheduledFromId.HasValue).Select(s => $"{s.RescheduledFromId!.Value}:{s.SessionDate!.Value:yyyy-MM-dd}"));
+            var exactSet = new HashSet<string>(datedInWeek.Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
+
+            foreach (var sch in datedInWeek.Where(s => s.Status != "CANCELLED"))
             {
-                if (TimeSpan.TryParse(sch.StartTime, out var startTs) && TimeSpan.TryParse(sch.EndTime, out var endTs))
+                if (TimeSpan.TryParse(sch.StartTime, out var startTs) && TimeSpan.TryParse(sch.EndTime, out var endTs) && endTs > startTs)
                 {
-                    var diff = (endTs - startTs).TotalHours;
-                    if (diff > 0) weeklyHours += diff;
+                    weeklyHours += (endTs - startTs).TotalHours;
+                }
+            }
+
+            foreach (var tpl in cls.Schedules.Where(s => !s.SessionDate.HasValue))
+            {
+                if (!TimeSpan.TryParse(tpl.StartTime, out var startTs) || !TimeSpan.TryParse(tpl.EndTime, out var endTs) || endTs <= startTs) continue;
+                var targetDow = ParseDayOfWeek(tpl.DayOfWeek);
+                for (var d = weekStartVn; d <= weekEndVn; d = d.AddDays(1))
+                {
+                    if (d.DayOfWeek != targetDow) continue;
+                    if (d < cls.StartDate.Date || (cls.EndDate.HasValue && d > cls.EndDate.Value.Date)) continue;
+                    if (suppressedSet.Contains($"{tpl.Id}:{d:yyyy-MM-dd}") || exactSet.Contains($"{d:yyyy-MM-dd}:{tpl.StartTime}")) continue;
+                    weeklyHours += (endTs - startTs).TotalHours;
                 }
             }
         }
 
-        // Build upcoming sessions
         var upcomingSessions = BuildUpcomingSessions(activeClasses, memberCounts);
-
-        // Active class summaries
         var activeSummaries = activeClasses.Select(c => MapToSummaryDto(c, memberCounts.GetValueOrDefault(c.Id, 0))).ToList();
 
-        // Default quick actions
-        var quickActions = new List<TeacherQuickActionDto>
-        {
-            new() { Id = "qa-create-class", Label = "Tạo lớp học mới", Description = "Mở khóa học mới theo chuẩn HSK", Path = "/management/teacher/classes?action=create", IconName = "classes" },
-            new() { Id = "qa-curriculum", Label = "Giáo trình giảng dạy", Description = "Xem bài học, từ vựng và ngữ pháp", Path = "/management/content/courses", IconName = "curriculum" },
-            new() { Id = "qa-questions", Label = "Ngân hàng đề thi", Description = "Soạn câu hỏi và tạo đề luyện tập", Path = "/management/questions", IconName = "questions" },
-            new() { Id = "qa-submissions", Label = "Chấm bài tập về nhà", Description = "Xem bài nộp của học viên", Path = "/management/teacher/assignments", IconName = "submissions" }
-        };
+        // Assignments scoped to teacher (and optional ClassId)
+        IQueryable<TeachingAssignment> assignmentQuery = _dbContext.TeachingAssignments
+            .AsNoTracking()
+            .Include(a => a.Targets)
+            .Where(a => a.Status != "ARCHIVED");
 
-        // Query pending submissions
-        IQueryable<StudentAssignmentSubmission> pendingQuery = _dbContext.StudentAssignmentSubmissions
+        if (!isAdmin)
+        {
+            assignmentQuery = assignmentQuery.Where(a => a.TeacherId == userId);
+        }
+
+        if (filter.ClassId.HasValue)
+        {
+            var cid = filter.ClassId.Value;
+            assignmentQuery = assignmentQuery.Where(a => a.Targets.Any(t => t.ClassId == cid));
+        }
+
+        var assignments = await assignmentQuery.ToListAsync(cancellationToken);
+        var assignmentIds = assignments.Select(a => a.Id).ToList();
+        var activeAssignmentsCount = assignments.Count(a => a.Status == "PUBLISHED");
+
+        // Submissions scoped to filtered assignments & date range
+        IQueryable<StudentAssignmentSubmission> subBaseQuery = _dbContext.StudentAssignmentSubmissions
             .AsNoTracking()
             .Include(s => s.Student)
             .Include(s => s.Assignment)
             .Include(s => s.TeachingClass)
-            .Where(s => s.Status == "SUBMITTED" || s.Status == "GRADING");
+            .Where(s => assignmentIds.Contains(s.AssignmentId));
+
+        if (filter.ClassId.HasValue)
+        {
+            subBaseQuery = subBaseQuery.Where(s => s.ClassId == filter.ClassId.Value);
+        }
+
+        var allSubmissions = await subBaseQuery.ToListAsync(cancellationToken);
+        var rangedSubmissions = allSubmissions
+            .Where(s =>
+            {
+                var ts = s.SubmittedAt ?? s.CreatedAt;
+                return ts >= rangeStartUtc && ts <= rangeEndUtc;
+            })
+            .ToList();
+
+        var pendingList = allSubmissions
+            .Where(s => s.Status == "SUBMITTED" || s.Status == "GRADING")
+            .OrderByDescending(s => s.SubmittedAt ?? s.CreatedAt)
+            .ToList();
+
+        var completedCount = rangedSubmissions.Count(s => s.Status == "SUBMITTED" || s.Status == "GRADING" || s.Status == "GRADED" || s.Status == "LATE");
+        var inProgressCount = rangedSubmissions.Count(s => s.Status == "IN_PROGRESS");
+
+        // Expected total submissions across published assignments' class targets (same cohort for numerator & denominator)
+        var publishedAssignments = assignments.Where(a => a.Status == "PUBLISHED").ToList();
+        var publishedAssignmentIds = new HashSet<Guid>(publishedAssignments.Select(a => a.Id));
+        var expectedTargets = 0;
+        foreach (var a in publishedAssignments)
+        {
+            var targetClassIds = a.Targets.Select(t => t.ClassId).Distinct().ToList();
+            if (filter.ClassId.HasValue)
+            {
+                targetClassIds = targetClassIds.Where(id => id == filter.ClassId.Value).ToList();
+            }
+            var classStudents = targetClassIds.Sum(cid => memberCounts.GetValueOrDefault(cid, 0));
+            expectedTargets += classStudents;
+        }
+
+        var cohortCompletedPairs = rangedSubmissions
+            .Where(s => publishedAssignmentIds.Contains(s.AssignmentId) && (s.Status == "SUBMITTED" || s.Status == "GRADING" || s.Status == "GRADED" || s.Status == "LATE"))
+            .Select(s => new { s.AssignmentId, s.ClassId, s.StudentId })
+            .Distinct()
+            .Count();
+
+        var completionRate = expectedTargets > 0
+            ? Math.Min(100.0, Math.Round((double)cohortCompletedPairs / expectedTargets * 100.0, 1))
+            : (rangedSubmissions.Count > 0 ? Math.Round((double)completedCount / rangedSubmissions.Count * 100.0, 1) : 0.0);
+
+        // Pending Package Enrollments
+        IQueryable<TeachingPackageEnrollment> enrollQuery = _dbContext.TeachingPackageEnrollments
+            .AsNoTracking()
+            .Include(e => e.Package)
+            .Include(e => e.Student);
 
         if (!isAdmin)
         {
-            pendingQuery = pendingQuery.Where(s => s.Assignment.TeacherId == userId);
+            enrollQuery = enrollQuery.Where(e => e.Package != null && e.Package.TeacherId == userId);
         }
 
-        var pendingCount = await pendingQuery.CountAsync(cancellationToken);
-        var pendingList = await pendingQuery
-            .OrderByDescending(s => s.SubmittedAt ?? s.CreatedAt)
-            .Take(5)
+        var allEnrollments = await enrollQuery.ToListAsync(cancellationToken);
+        var pendingEnrollments = allEnrollments
+            .Where(e => e.Status == "PENDING")
+            .OrderByDescending(e => e.CreatedAt)
+            .Take(8)
+            .Select(e => new PendingPackageEnrollmentItemDto
+            {
+                EnrollmentId = e.Id,
+                PackageId = e.PackageId,
+                PackageTitle = e.Package?.Title ?? "Gói dạy học",
+                StudentId = e.StudentId,
+                StudentName = string.IsNullOrWhiteSpace(e.Student?.DisplayName) ? (e.Student?.UserName ?? "Học viên") : e.Student.DisplayName,
+                AgreedPriceVnd = e.Package?.FeeVnd ?? 0m,
+                CreatedAt = e.CreatedAt
+            })
+            .ToList();
+        var pendingEnrollmentCount = allEnrollments.Count(e => e.Status == "PENDING");
+
+        // Open support tickets created by this teacher
+        var supportTickets = await _dbContext.SupportTickets
+            .AsNoTracking()
+            .Where(t => t.StudentId == userId && t.Status != "CLOSED" && t.Status != "RESOLVED")
+            .OrderByDescending(t => t.UpdatedAt ?? t.CreatedAt)
+            .Take(6)
             .ToListAsync(cancellationToken);
 
-        var pendingSubmissions = pendingList.Select(s =>
+        var openSupportItems = supportTickets.Select(t => new TeacherSupportSummaryItemDto
+        {
+            TicketId = t.Id,
+            TicketCode = t.TicketCode,
+            Subject = t.Subject,
+            Status = t.Status,
+            UpdatedAt = t.UpdatedAt ?? t.CreatedAt
+        }).ToList();
+
+        // At-risk students (avg score < 60% on graded submissions, or attendance rate < 70%)
+        var atRiskStudents = await BuildAtRiskStudentsAsync(classIds, classes, allSubmissions, cancellationToken);
+
+        // Upcoming due assignments (next 14 days, scoped to filtered ClassId)
+        var upcomingDueAssignments = publishedAssignments
+            .SelectMany(a => a.Targets
+                .Where(t => (!filter.ClassId.HasValue || t.ClassId == filter.ClassId.Value)
+                    && t.DueDate.HasValue && t.DueDate.Value >= nowUtc.AddDays(-1) && t.DueDate.Value <= nowUtc.AddDays(14))
+                .Select(t => new { Assignment = a, Target = t }))
+            .OrderBy(x => x.Target.DueDate)
+            .Take(6)
+            .Select(x =>
+            {
+                var cid = x.Target.ClassId;
+                var clsName = classes.FirstOrDefault(c => c.Id == cid)?.Name ?? "Lớp học";
+                var targetCount = memberCounts.GetValueOrDefault(cid, 0);
+                var subCount = allSubmissions.Count(s => s.AssignmentId == x.Assignment.Id && s.ClassId == cid && s.Status != "IN_PROGRESS");
+                return new UpcomingDueAssignmentDto
+                {
+                    Id = x.Assignment.Id,
+                    Title = x.Assignment.Title,
+                    ClassId = cid,
+                    ClassName = clsName,
+                    DueDate = x.Target.DueDate,
+                    SubmittedCount = subCount,
+                    TargetCount = targetCount
+                };
+            })
+            .ToList();
+
+        // Charts: Time series + Class performance
+        var timeSeries = BuildDashboardTimeSeries(rangeStartVn, rangeEndVn, vnZone, assignments, rangedSubmissions, allEnrollments);
+        var classPerformance = classes.Select(c =>
+        {
+            var clsSubs = rangedSubmissions.Where(s => s.ClassId == c.Id).ToList();
+            var graded = clsSubs.Where(s => s.Status == "GRADED" && s.MaxScore > 0).ToList();
+            double? avgPct = graded.Count > 0
+                ? Math.Round(graded.Average(s => (s.Score / s.MaxScore) * 100.0), 1)
+                : null;
+            var stuCount = memberCounts.GetValueOrDefault(c.Id, 0);
+            var clsPublishedCount = publishedAssignments.Count(a => a.Targets.Any(t => t.ClassId == c.Id));
+            var expectedClassSubs = stuCount * clsPublishedCount;
+            var clsSubmittedPairs = allSubmissions
+                .Where(s => s.ClassId == c.Id && s.Status != "IN_PROGRESS")
+                .Select(s => new { s.AssignmentId, s.StudentId })
+                .Distinct()
+                .Count();
+            var clsCompRate = expectedClassSubs > 0
+                ? Math.Min(100.0, Math.Round((double)clsSubmittedPairs / expectedClassSubs * 100.0, 1))
+                : 0.0;
+            return new TeacherClassPerformanceBarDto
+            {
+                ClassId = c.Id,
+                ClassName = c.Name,
+                ClassCode = c.Code,
+                StudentCount = stuCount,
+                AverageScore = avgPct,
+                CompletionRate = clsCompRate
+            };
+        }).ToList();
+
+        var quickActions = new List<TeacherQuickActionDto>
+        {
+            new() { Id = "qa-calendar", Label = "Lịch giảng dạy", Description = "Xem lịch tháng và tạo tiết học", Path = "/management/teacher/calendar", IconName = "calendar" },
+            new() { Id = "qa-lessons", Label = "Soạn bài giảng", Description = "Soạn bài thủ công hoặc với AI", Path = "/management/teacher/lessons", IconName = "lessons" },
+            new() { Id = "qa-assignments", Label = "Giao bài tập", Description = "Tạo đề từ bài giảng hoặc ngân hàng", Path = "/management/teacher/assignments", IconName = "assignments" },
+            new() { Id = "qa-grading", Label = "Chấm điểm & nhận xét", Description = "Chấm bài nộp và trả kết quả", Path = "/management/teacher/grading", IconName = "submissions", Badge = pendingList.Count > 0 ? pendingList.Count.ToString() : null }
+        };
+
+        var pendingSubmissions = pendingList.Take(8).Select(s =>
         {
             var studentName = string.IsNullOrWhiteSpace(s.Student?.DisplayName)
                 ? (s.Student?.UserName ?? "Học viên")
@@ -756,6 +978,7 @@ public class TeacherClassService : ITeacherClassService
             return new DemoSubmissionItemDto
             {
                 Id = s.Id.ToString(),
+                AssignmentId = s.AssignmentId.ToString(),
                 AssignmentTitle = s.Assignment.Title,
                 ClassId = s.ClassId.ToString(),
                 ClassName = s.TeachingClass?.Name ?? "Lớp học",
@@ -769,7 +992,7 @@ public class TeacherClassService : ITeacherClassService
             };
         }).ToList();
 
-        var recentActivities = pendingList.Select(s => new RecentClassActivityDto
+        var recentActivities = pendingList.Take(6).Select(s => new RecentClassActivityDto
         {
             Id = $"act-sub-{s.Id}",
             Timestamp = (s.SubmittedAt ?? s.CreatedAt).ToString("yyyy-MM-dd HH:mm"),
@@ -785,19 +1008,187 @@ public class TeacherClassService : ITeacherClassService
             TeacherId = userId,
             TeacherName = teacherName,
             TeacherEmail = teacherEmail,
+            FilterStartUtc = rangeStartUtc,
+            FilterEndUtc = rangeEndUtc,
             Metrics = new TeacherKpiMetricsDto
             {
                 ActiveClassesCount = activeClasses.Count,
                 TotalEnrolledStudents = totalEnrolledStudents,
-                PendingSubmissionsCount = pendingCount,
+                UpcomingSessionsCount = upcomingSessions.Count,
+                ActiveAssignmentsCount = activeAssignmentsCount,
+                PendingSubmissionsCount = pendingList.Count,
+                AssignmentCompletionRate = completionRate,
+                PendingPackageEnrollmentsCount = pendingEnrollmentCount,
+                AtRiskStudentsCount = atRiskStudents.Count,
+                UnreadSupportCount = openSupportItems.Count,
                 WeeklyTeachingHours = Math.Round(weeklyHours, 1)
+            },
+            Charts = new TeacherDashboardChartsDto
+            {
+                TimeSeries = timeSeries,
+                ClassPerformance = classPerformance,
+                CompletedSubmissions = completedCount,
+                InProgressSubmissions = inProgressCount,
+                PendingGradingSubmissions = pendingList.Count
             },
             UpcomingSessions = upcomingSessions,
             ActiveClasses = activeSummaries,
+            UpcomingDueAssignments = upcomingDueAssignments,
             PendingSubmissions = pendingSubmissions,
+            PendingEnrollments = pendingEnrollments,
+            AtRiskStudents = atRiskStudents,
+            OpenSupportTickets = openSupportItems,
             RecentActivities = recentActivities,
             QuickActions = quickActions
         };
+    }
+
+    private static TimeZoneInfo ResolveVietnamTimeZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
+        }
+        catch
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
+            }
+            catch
+            {
+                return TimeZoneInfo.CreateCustomTimeZone("ICT", TimeSpan.FromHours(7), "Indochina Time", "Indochina Time");
+            }
+        }
+    }
+
+    private static (DateTime StartVn, DateTime EndVn) ResolveDashboardDateRange(TeacherDashboardFilterDto filter, DateTime todayVn)
+    {
+        var endVn = todayVn.AddDays(1).AddTicks(-1);
+        return (filter.Range?.ToLowerInvariant()) switch
+        {
+            "today" => (todayVn, endVn),
+            "7d" => (todayVn.AddDays(-6), endVn),
+            "90d" => (todayVn.AddDays(-89), endVn),
+            "custom" when filter.StartDate.HasValue && filter.EndDate.HasValue =>
+                (filter.StartDate.Value.Date, filter.EndDate.Value.Date.AddDays(1).AddTicks(-1)),
+            _ => (todayVn.AddDays(-29), endVn),
+        };
+    }
+
+    private static List<TeacherDashboardTimePointDto> BuildDashboardTimeSeries(
+        DateTime rangeStartVn,
+        DateTime rangeEndVn,
+        TimeZoneInfo vnZone,
+        List<TeachingAssignment> assignments,
+        List<StudentAssignmentSubmission> submissions,
+        List<TeachingPackageEnrollment> enrollments)
+    {
+        var totalDays = Math.Max(1, (int)(rangeEndVn.Date - rangeStartVn.Date).TotalDays + 1);
+        var stepDays = totalDays > 35 ? Math.Max(1, totalDays / 12) : 1;
+        var points = new List<TeacherDashboardTimePointDto>();
+
+        for (var cursor = rangeStartVn.Date; cursor <= rangeEndVn.Date; cursor = cursor.AddDays(stepDays))
+        {
+            var bucketEnd = cursor.AddDays(stepDays).AddTicks(-1);
+            if (bucketEnd > rangeEndVn) bucketEnd = rangeEndVn;
+
+            var bucketSubs = submissions.Where(s =>
+            {
+                var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(s.SubmittedAt ?? s.CreatedAt, DateTimeKind.Utc), vnZone);
+                return local >= cursor && local <= bucketEnd;
+            }).ToList();
+
+            var bucketAssignments = assignments.Count(a =>
+            {
+                var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.CreatedAt, DateTimeKind.Utc), vnZone);
+                return local >= cursor && local <= bucketEnd;
+            });
+
+            var bucketEnrollments = enrollments.Count(e =>
+            {
+                var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.CreatedAt, DateTimeKind.Utc), vnZone);
+                return local >= cursor && local <= bucketEnd;
+            });
+
+            var graded = bucketSubs.Where(s => s.Status == "GRADED" && s.MaxScore > 0).ToList();
+            double? avgScore = graded.Count > 0
+                ? Math.Round(graded.Average(s => (s.Score / s.MaxScore) * 100.0), 1)
+                : null;
+
+            points.Add(new TeacherDashboardTimePointDto
+            {
+                DateKey = cursor.ToString("yyyy-MM-dd"),
+                DateLabel = stepDays > 1 ? $"{cursor:dd/MM}" : cursor.ToString("dd/MM"),
+                AssignmentsAssigned = bucketAssignments,
+                SubmissionsCount = bucketSubs.Count,
+                AverageScore = avgScore,
+                PackageEnrollments = bucketEnrollments,
+                LearningActivities = bucketSubs.Count + bucketEnrollments
+            });
+        }
+
+        return points;
+    }
+
+    private async Task<List<AtRiskStudentItemDto>> BuildAtRiskStudentsAsync(
+        List<Guid> classIds,
+        List<TeachingClass> classes,
+        List<StudentAssignmentSubmission> allSubmissions,
+        CancellationToken cancellationToken)
+    {
+        if (classIds.Count == 0) return new List<AtRiskStudentItemDto>();
+
+        var members = await _dbContext.TeachingClassMembers
+            .AsNoTracking()
+            .Include(m => m.Student)
+            .Where(m => classIds.Contains(m.ClassId) && m.Status == "ACTIVE")
+            .ToListAsync(cancellationToken);
+
+        var attendances = await _dbContext.TeachingClassAttendances
+            .AsNoTracking()
+            .Where(a => classIds.Contains(a.ClassId))
+            .ToListAsync(cancellationToken);
+
+        var atRisk = new List<AtRiskStudentItemDto>();
+        foreach (var m in members)
+        {
+            var stuSubs = allSubmissions
+                .Where(s => s.StudentId == m.StudentId && s.ClassId == m.ClassId && s.Status == "GRADED" && s.MaxScore > 0)
+                .ToList();
+            double? avgPct = stuSubs.Count >= 1
+                ? Math.Round(stuSubs.Average(s => (s.Score / s.MaxScore) * 100.0), 1)
+                : null;
+
+            var stuAtt = attendances.Where(a => a.StudentId == m.StudentId && a.ClassId == m.ClassId).ToList();
+            double? attRate = stuAtt.Count >= 2
+                ? Math.Round((double)stuAtt.Count(a => a.Status == "PRESENT" || a.Status == "LATE") / stuAtt.Count * 100.0, 1)
+                : null;
+
+            var lowScore = avgPct.HasValue && avgPct.Value < 60.0;
+            var lowAtt = attRate.HasValue && attRate.Value < 70.0;
+            if (!lowScore && !lowAtt) continue;
+
+            var reasons = new List<string>();
+            if (lowScore) reasons.Add($"Điểm TB {avgPct}% (< 60%)");
+            if (lowAtt) reasons.Add($"Chuyên cần {attRate}% (< 70%)");
+
+            var clsName = classes.FirstOrDefault(c => c.Id == m.ClassId)?.Name ?? "Lớp học";
+            var stuName = string.IsNullOrWhiteSpace(m.Student?.DisplayName) ? (m.Student?.UserName ?? "Học viên") : m.Student.DisplayName;
+
+            atRisk.Add(new AtRiskStudentItemDto
+            {
+                StudentId = m.StudentId,
+                StudentName = stuName,
+                ClassId = m.ClassId,
+                ClassName = clsName,
+                AverageScore = avgPct,
+                AttendanceRate = attRate,
+                Reason = string.Join(" · ", reasons)
+            });
+        }
+
+        return atRisk.OrderBy(a => a.AverageScore ?? 100).Take(8).ToList();
     }
 
     public async Task<TeacherClassStatsDto> GetClassStatsAsync(CancellationToken cancellationToken = default)
@@ -1168,6 +1559,13 @@ public class TeacherClassService : ITeacherClassService
             var (hskName, hskColor) = ResolveHskInfo(cls.HskLevelId);
             var studentCount = memberCounts.GetValueOrDefault(cls.Id, 0);
 
+            var datedInClass = cls.Schedules.Where(s => s.SessionDate.HasValue).ToList();
+            var overriddenTemplateKeys = new HashSet<string>(
+                datedInClass.Where(s => s.RescheduledFromId.HasValue)
+                    .Select(s => $"{s.RescheduledFromId!.Value}:{s.SessionDate!.Value:yyyy-MM-dd}"));
+            var exactDatedKeys = new HashSet<string>(
+                datedInClass.Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
+
             foreach (var sch in cls.Schedules)
             {
                 if (!TimeSpan.TryParse(sch.StartTime, out var startTs) || !TimeSpan.TryParse(sch.EndTime, out var endTs))
@@ -1175,15 +1573,31 @@ public class TeacherClassService : ITeacherClassService
                     continue;
                 }
 
-                var targetDay = ParseDayOfWeek(sch.DayOfWeek);
-                int daysAhead = ((int)targetDay - (int)localNow.DayOfWeek + 7) % 7;
-
-                if (daysAhead == 0 && localNow.TimeOfDay > endTs)
+                DateTime sessionDate;
+                if (sch.SessionDate.HasValue)
                 {
-                    daysAhead = 7;
+                    if (sch.Status != "SCHEDULED") continue;
+                    sessionDate = sch.SessionDate.Value.Date;
+                    if (sessionDate < localNow.Date || (sessionDate == localNow.Date && localNow.TimeOfDay > endTs)) continue;
+                    if (sessionDate > localNow.Date.AddDays(14)) continue;
+                }
+                else
+                {
+                    var targetDay = ParseDayOfWeek(sch.DayOfWeek);
+                    int daysAhead = ((int)targetDay - (int)localNow.DayOfWeek + 7) % 7;
+                    if (daysAhead == 0 && localNow.TimeOfDay > endTs)
+                    {
+                        daysAhead = 7;
+                    }
+                    sessionDate = localNow.Date.AddDays(daysAhead);
+                    if (sessionDate < cls.StartDate.Date || (cls.EndDate.HasValue && sessionDate > cls.EndDate.Value.Date)) continue;
+                    if (overriddenTemplateKeys.Contains($"{sch.Id}:{sessionDate:yyyy-MM-dd}") ||
+                        exactDatedKeys.Contains($"{sessionDate:yyyy-MM-dd}:{sch.StartTime}"))
+                    {
+                        continue;
+                    }
                 }
 
-                var sessionDate = localNow.Date.AddDays(daysAhead);
                 var sessionStartDateTime = sessionDate.Add(startTs);
                 bool isToday = (sessionDate == localNow.Date);
                 bool isTomorrow = (sessionDate == localNow.Date.AddDays(1));
@@ -1401,5 +1815,22 @@ public class TeacherClassService : ITeacherClassService
             MeetingUrl = s.MeetingUrl,
             RoomLocation = s.RoomLocation
         };
+    }
+
+    private async Task DetachScheduleAttendancesAsync(
+        IEnumerable<TeachingClassSchedule> schedules,
+        CancellationToken cancellationToken)
+    {
+        var scheduleIds = schedules.Select(s => s.Id).ToList();
+        if (scheduleIds.Count == 0) return;
+
+        var linkedAttendances = await _dbContext.TeachingClassAttendances
+            .Where(a => a.ScheduleId.HasValue && scheduleIds.Contains(a.ScheduleId.Value))
+            .ToListAsync(cancellationToken);
+
+        foreach (var attendance in linkedAttendances)
+        {
+            attendance.ScheduleId = null;
+        }
     }
 }

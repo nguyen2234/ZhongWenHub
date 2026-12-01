@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Play,
@@ -10,19 +10,23 @@ import {
   ArrowRight,
   Sparkles,
   ChevronRight,
+  ChevronLeft,
   BookOpen,
   Film,
   Volume2,
   CheckCircle2,
   Circle,
   GraduationCap,
-  Trophy,
   Headphones,
   Mic,
   Bookmark,
   VideoOff,
+  Compass,
+  BarChart3,
+  MessageSquare,
 } from 'lucide-react';
 import { useLearningState, HSK_CURRICULUM } from '../../learning';
+import { learningApiService } from '../../learning/services/learning-api.service';
 import { HSKLevel, ProgressBar, StickerIllustration } from '../../../design-system';
 import { DEMO_VIDEOS } from '../../videos';
 import { useCurrentStudent } from '../../auth/services/student-identity.adapter';
@@ -59,6 +63,57 @@ export const DashboardPage: React.FC<DashboardProps> = ({
   } = useLearningState();
 
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [dailyVocabSlides, setDailyVocabSlides] = useState<
+    Array<{
+      id: string;
+      hanzi: string;
+      pinyin: string;
+      meaning: string;
+      hskLevel: number;
+      example?: string | null;
+      exampleMeaning?: string | null;
+    }>
+  >([]);
+  const [vocabSlideIndex, setVocabSlideIndex] = useState(0);
+  const [isCheckingIn, setIsCheckingIn] = useState(false);
+  const [checkInMessage, setCheckInMessage] = useState<string | null>(null);
+  const [checkedInOverride, setCheckedInOverride] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void learningApiService.getRandomDailyVocabularies(5).then((items) => {
+      if (active && items.length > 0) {
+        setDailyVocabSlides(items);
+        setVocabSlideIndex(0);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const todayVietnamStr = useMemo(() => {
+    const vn = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    return vn.toISOString().slice(0, 10);
+  }, []);
+
+  const isCheckedInToday = checkedInOverride || (learningState.rewardedEventIds ?? []).includes(`CHECK_IN_${todayVietnamStr}`);
+
+  const handleDailyCheckIn = async () => {
+    if (isCheckingIn || isCheckedInToday) return;
+    setIsCheckingIn(true);
+    setCheckInMessage(null);
+    const res = await learningApiService.checkInToday();
+    setIsCheckingIn(false);
+    if (res) {
+      setCheckedInOverride(true);
+      setCheckInMessage(
+        res.alreadyCheckedIn
+          ? 'Bạn đã điểm danh hôm nay rồi!'
+          : `Điểm danh thành công! +${res.xpAwarded} XP (Chuỗi ${res.streakDays} ngày)`
+      );
+    }
+  };
 
   // 1. Continue Learning Handler
   const handleContinueLesson = () => {
@@ -78,7 +133,7 @@ export const DashboardPage: React.FC<DashboardProps> = ({
     } else if (onOpenVocabulary) {
       onOpenVocabulary();
     } else {
-      navigate('/srs-review');
+      navigate('/vocabulary?mode=flashcard');
     }
   };
 
@@ -193,14 +248,13 @@ export const DashboardPage: React.FC<DashboardProps> = ({
     return map;
   }, [learningState.hskProgress, learningState.lessonProgress, learningState.completedLessonIds]);
 
-  // Featured word for today
-  const todayVocab = {
-    hanzi: '坚持',
-    pinyin: 'jiānchí',
-    meaning: 'Kiên trì, bền bỉ',
-    example: '只要坚持学习，就一定能学好中文。',
-    exampleMeaning: 'Chỉ cần kiên trì học tập, nhất định sẽ học giỏi tiếng Trung.',
-  };
+  const activeVocabSlide = dailyVocabSlides[vocabSlideIndex] ?? null;
+
+  const hasLearningData =
+    learningState.completedLessonIds.length > 0 ||
+    learningState.exerciseAttempts.length > 0 ||
+    xpTotal > 0 ||
+    Object.keys(learningState.userVocabStates || {}).length > 0;
 
   // Top weak grammar point if any
   const weakGrammar = weakKnowledge.find((w) => w.category === 'grammar');
@@ -398,6 +452,167 @@ export const DashboardPage: React.FC<DashboardProps> = ({
             </div>
           </div>
         </section>
+
+        {/* SECTION 2B: TRẠNG THÁI RỖNG / PHÂN TÍCH TIẾN ĐỘ & ĐIỂM YẾU */}
+        {!hasLearningData ? (
+          <section
+            aria-label="Gợi ý kiểm tra đầu vào"
+            className="dashboard-card"
+            style={{
+              padding: '20px',
+              background: 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%)',
+              border: '1px solid #BFDBFE',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: '240px' }}>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: '#2563EB',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Compass size={22} />
+              </div>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#1E3A8A' }}>
+                  Chưa có dữ liệu học tập — Hãy bắt đầu với Kiểm tra đầu vào
+                </h2>
+                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#475569' }}>
+                  Hoàn thành bài đánh giá năng lực 5 phút để hệ thống AI xác định trình độ HSK và lập lộ trình phù hợp nhất cho bạn.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/diagnostic-assessment')}
+              style={{
+                padding: '10px 18px',
+                borderRadius: '10px',
+                border: 'none',
+                backgroundColor: '#2563EB',
+                color: '#ffffff',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <span>Kiểm tra đầu vào</span>
+              <ArrowRight size={15} />
+            </button>
+          </section>
+        ) : (
+          <section
+            aria-label="Biểu đồ tiến độ và kiến thức còn yếu"
+            className="dashboard-card"
+            style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <BarChart3 size={18} color="var(--primary, #E60012)" />
+                <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#172033' }}>
+                  Biểu đồ tiến độ &amp; Kiến thức cần củng cố
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/learning-path')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--primary, #E60012)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Xem lộ trình cá nhân →
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '8px' }}>
+                  Tiến độ hoàn thành HSK 1–4
+                </div>
+                {[1, 2, 3, 4].map((lvl) => {
+                  const p = hskProgressMap[lvl] || { percent: 0, completedCount: 0, totalCount: 0 };
+                  return (
+                    <div key={lvl} style={{ marginBottom: '6px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '2px' }}>
+                        <span style={{ fontWeight: 700 }}>HSK {lvl}</span>
+                        <span style={{ color: '#64748b' }}>
+                          {p.completedCount}/{p.totalCount} ({p.percent}%)
+                        </span>
+                      </div>
+                      <ProgressBar value={p.percent} showPercentage={false} />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: '#FFF7ED', border: '1px solid #FED7AA' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#9A3412', marginBottom: '8px' }}>
+                  Kiến thức còn yếu ({weakKnowledge.length})
+                </div>
+                {weakKnowledge.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: '12px', color: '#7C2D12' }}>
+                    Chưa phát hiện điểm yếu nổi bật. Tiếp tục luyện tập để AI phân tích sâu hơn!
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {weakKnowledge.slice(0, 3).map((w, idx) => (
+                      <div
+                        key={w.id || idx}
+                        style={{
+                          fontSize: '12px',
+                          padding: '6px 8px',
+                          borderRadius: '8px',
+                          backgroundColor: '#FFFFFF',
+                          border: '1px solid #FFEDD5',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '8px',
+                        }}
+                      >
+                        <span style={{ fontWeight: 600, color: '#172033' }}>{w.topicTitle}</span>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/practice')}
+                          style={{
+                            border: 'none',
+                            background: 'none',
+                            color: '#EA580C',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Ôn ngay
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* SECTION 3: KHÓA HỌC HSK (Real Curriculum Data & Progress) */}
         <section aria-label="Khóa học HSK">
@@ -776,7 +991,7 @@ export const DashboardPage: React.FC<DashboardProps> = ({
                   Ôn từ vựng cần nhớ
                 </h3>
                 <p style={{ fontSize: '12px', color: '#64748b', margin: 0, lineHeight: 1.4 }}>
-                  Thuật toán Spaced Repetition nhắc nhở các từ đến hạn ôn tập hôm nay.
+                  Ôn tập các từ vựng đã lưu bằng thẻ Flashcard tương tác.
                 </p>
               </div>
               <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: '#ea580c' }}>
@@ -840,16 +1055,16 @@ export const DashboardPage: React.FC<DashboardProps> = ({
               </div>
             </div>
 
-            {/* Card 3: Luyện nghe phản xạ */}
+            {/* Card 3: Hội thoại thực tế */}
             <div
               className="rec-card"
-              onClick={() => navigate('/skills/listening')}
+              onClick={() => navigate('/conversation')}
               tabIndex={0}
               role="button"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  navigate('/skills/listening');
+                  navigate('/conversation');
                 }
               }}
             >
@@ -1141,6 +1356,37 @@ export const DashboardPage: React.FC<DashboardProps> = ({
               </div>
             ))}
           </div>
+
+          <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <button
+              type="button"
+              disabled={isCheckedInToday || isCheckingIn}
+              onClick={() => void handleDailyCheckIn()}
+              data-testid="dashboard-checkin-btn"
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                border: isCheckedInToday ? '1px solid #BBF7D0' : 'none',
+                backgroundColor: isCheckedInToday ? '#F0FDF4' : 'var(--primary, #E60012)',
+                color: isCheckedInToday ? '#15803D' : '#ffffff',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: isCheckedInToday ? 'default' : 'pointer',
+              }}
+            >
+              {isCheckedInToday
+                ? '✓ Đã điểm danh hôm nay'
+                : isCheckingIn
+                  ? 'Đang điểm danh...'
+                  : 'Điểm danh hôm nay (+10 XP)'}
+            </button>
+            {checkInMessage && (
+              <div style={{ fontSize: '11px', color: '#15803D', fontWeight: 600, textAlign: 'center' }}>
+                {checkInMessage}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* WIDGET 2: TIẾN ĐỘ MỤC TIÊU HÔM NAY */}
@@ -1175,70 +1421,154 @@ export const DashboardPage: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        {/* WIDGET 3: TỪ VỰNG HÔM NAY */}
-        <div className="dashboard-card" style={{ padding: '18px' }}>
+        {/* WIDGET 3: TỪ VỰNG HÔM NAY (Slideshow 5 từ ngẫu nhiên từ dữ liệu thật) */}
+        <div className="dashboard-card" style={{ padding: '18px' }} data-testid="dashboard-vocab-slideshow">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Bookmark size={15} style={{ color: 'var(--primary, #E60012)' }} />
               <span style={{ fontSize: '13px', fontWeight: 800, color: '#172033' }}>
                 Từ vựng hôm nay
               </span>
+              {dailyVocabSlides.length > 0 && (
+                <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>
+                  ({vocabSlideIndex + 1}/{dailyVocabSlides.length})
+                </span>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => handlePlayVocabAudio(todayVocab.hanzi)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: isPlayingAudio ? 'var(--primary, #E60012)' : '#64748b',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                padding: '4px',
-              }}
-              title="Nghe phát âm chuẩn Bắc Kinh"
-              aria-label="Nghe phát âm từ vựng"
-            >
-              <Volume2 size={16} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              {dailyVocabSlides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Từ trước"
+                    onClick={() =>
+                      setVocabSlideIndex((prev) => (prev - 1 + dailyVocabSlides.length) % dailyVocabSlides.length)
+                    }
+                    style={{
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '6px',
+                      padding: '3px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Từ tiếp theo"
+                    onClick={() => setVocabSlideIndex((prev) => (prev + 1) % dailyVocabSlides.length)}
+                    style={{
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '6px',
+                      padding: '3px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </>
+              )}
+              {activeVocabSlide && (
+                <button
+                  type="button"
+                  onClick={() => handlePlayVocabAudio(activeVocabSlide.hanzi)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: isPlayingAudio ? 'var(--primary, #E60012)' : '#64748b',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '4px',
+                  }}
+                  title="Nghe phát âm chuẩn Bắc Kinh"
+                  aria-label="Nghe phát âm từ vựng"
+                >
+                  <Volume2 size={16} />
+                </button>
+              )}
+            </div>
           </div>
 
-          <div
-            style={{
-              padding: '12px',
-              borderRadius: '12px',
-              backgroundColor: 'var(--primary-light, #FFF0F1)',
-              border: '1px solid #fed7da',
-              textAlign: 'center',
-            }}
-          >
-            <div
-              style={{
-                fontFamily: 'var(--font-hanzi, "Noto Sans SC", sans-serif)',
-                fontSize: '32px',
-                fontWeight: 800,
-                color: 'var(--primary, #E60012)',
-                lineHeight: 1.1,
-              }}
-            >
-              {todayVocab.hanzi}
-            </div>
-            <div style={{ fontSize: '13px', fontWeight: 700, color: '#991b1b', marginTop: '4px' }}>
-              {todayVocab.pinyin}
-            </div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#475569', marginTop: '2px' }}>
-              {todayVocab.meaning}
-            </div>
-          </div>
+          {activeVocabSlide ? (
+            <>
+              <div
+                style={{
+                  padding: '12px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--primary-light, #FFF0F1)',
+                  border: '1px solid #fed7da',
+                  textAlign: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: 'var(--font-hanzi, "Noto Sans SC", sans-serif)',
+                    fontSize: '32px',
+                    fontWeight: 800,
+                    color: 'var(--primary, #E60012)',
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {activeVocabSlide.hanzi}
+                </div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#991b1b', marginTop: '4px' }}>
+                  {activeVocabSlide.pinyin}
+                </div>
+                <div style={{ fontSize: '12px', fontWeight: 600, color: '#475569', marginTop: '2px' }}>
+                  {activeVocabSlide.meaning}
+                </div>
+              </div>
 
-          <div style={{ marginTop: '10px', fontSize: '11px', color: '#64748b', lineHeight: 1.4 }}>
-            <div style={{ fontFamily: 'var(--font-hanzi, "Noto Sans SC", sans-serif)', color: '#172033', fontWeight: 600 }}>
-              {todayVocab.example}
+              {(activeVocabSlide.example || activeVocabSlide.exampleMeaning) && (
+                <div style={{ marginTop: '10px', fontSize: '11px', color: '#64748b', lineHeight: 1.4 }}>
+                  {activeVocabSlide.example && (
+                    <div style={{ fontFamily: 'var(--font-hanzi, "Noto Sans SC", sans-serif)', color: '#172033', fontWeight: 600 }}>
+                      {activeVocabSlide.example}
+                    </div>
+                  )}
+                  {activeVocabSlide.exampleMeaning && (
+                    <div style={{ color: '#475569', marginTop: '2px' }}>
+                      {activeVocabSlide.exampleMeaning}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {dailyVocabSlides.length > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '5px', marginTop: '10px' }}>
+                  {dailyVocabSlides.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-label={`Chọn từ ${idx + 1}`}
+                      onClick={() => setVocabSlideIndex(idx)}
+                      style={{
+                        width: idx === vocabSlideIndex ? '16px' : '6px',
+                        height: '6px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        backgroundColor: idx === vocabSlideIndex ? 'var(--primary, #E60012)' : '#cbd5e1',
+                        cursor: 'pointer',
+                        padding: 0,
+                        transition: 'all 0.15s ease',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <div style={{ padding: '16px', textAlign: 'center', fontSize: '12px', color: '#64748b', backgroundColor: '#f8fafc', borderRadius: '10px' }}>
+              Chưa có từ vựng hiển thị. Hãy mở Sổ từ vựng để khám phá từ mới!
             </div>
-            <div style={{ color: '#475569', marginTop: '2px' }}>
-              {todayVocab.exampleMeaning}
-            </div>
-          </div>
+          )}
 
           <button
             type="button"
@@ -1265,95 +1595,34 @@ export const DashboardPage: React.FC<DashboardProps> = ({
           </button>
         </div>
 
-        {/* WIDGET 4: BẢNG XẾP HẠNG TUẦN */}
-        <div className="dashboard-card" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Trophy size={16} style={{ color: '#d97706' }} />
-              <span style={{ fontSize: '13px', fontWeight: 800, color: '#172033' }}>
-                Bảng xếp hạng tuần
-              </span>
-            </div>
-            <span
-              style={{
-                fontSize: '10px',
-                fontWeight: 700,
-                padding: '2px 6px',
-                borderRadius: '4px',
-                backgroundColor: '#f1f5f9',
-                color: '#64748b',
-              }}
-            >
-              SẮP RA MẮT
-            </span>
-          </div>
-
-          <p style={{ margin: '0 0 12px 0', fontSize: '11px', color: '#94a3b8' }}>
-            Tính năng bảng xếp hạng toàn hệ thống đang được phát triển.
-          </p>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '10px 12px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--primary-light, #FFF0F1)',
-                border: '1px solid #fed7da',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 900, color: 'var(--primary, #E60012)' }}>
-                  ★
-                </span>
-                <span style={{ fontSize: '12px', fontWeight: 800, color: '#172033' }}>
-                  {studentName} (Bạn)
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--primary, #E60012)' }}>
-                  {xpTotal} XP
-                </span>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: '#f59e0b' }}>
-                  🔥 {streakDays} ngày
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* WIDGET 5: GỢI Ý ÔN TẬP NHANH */}
+        {/* WIDGET 4: TRUY CẬP NHANH (Redesigned) */}
         <div className="dashboard-card" style={{ padding: '18px' }}>
           <div style={{ fontSize: '13px', fontWeight: 800, color: '#172033', marginBottom: '10px' }}>
             Truy cập nhanh
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             <button
               type="button"
               onClick={handleStartReview}
               style={{
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: '8px',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: '6px',
+                padding: '10px',
+                borderRadius: '10px',
                 border: '1px solid #e2e8f0',
                 backgroundColor: '#ffffff',
                 fontSize: '12px',
-                fontWeight: 600,
+                fontWeight: 700,
                 color: '#334155',
                 cursor: 'pointer',
                 textAlign: 'left',
               }}
             >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Languages size={14} style={{ color: '#ea580c' }} />
-                <span>Ôn tập thẻ nhớ SRS</span>
-              </span>
-              <ChevronRight size={14} style={{ color: '#94a3b8' }} />
+              <Languages size={16} style={{ color: '#ea580c' }} />
+              <span>Flashcard từ vựng</span>
             </button>
 
             <button
@@ -1361,24 +1630,91 @@ export const DashboardPage: React.FC<DashboardProps> = ({
               onClick={() => navigate('/practice')}
               style={{
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: '8px',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: '6px',
+                padding: '10px',
+                borderRadius: '10px',
                 border: '1px solid #e2e8f0',
                 backgroundColor: '#ffffff',
                 fontSize: '12px',
-                fontWeight: 600,
+                fontWeight: 700,
                 color: '#334155',
                 cursor: 'pointer',
                 textAlign: 'left',
               }}
             >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Dumbbell size={14} style={{ color: '#2563eb' }} />
-                <span>Luyện tập ngữ pháp & bài tập</span>
-              </span>
-              <ChevronRight size={14} style={{ color: '#94a3b8' }} />
+              <Dumbbell size={16} style={{ color: '#2563eb' }} />
+              <span>Bài tập thực hành</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/conversation')}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: '6px',
+                padding: '10px',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                backgroundColor: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 700,
+                color: '#334155',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <MessageSquare size={16} style={{ color: '#059669' }} />
+              <span>Hội thoại thực tế</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/classes')}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: '6px',
+                padding: '10px',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                backgroundColor: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 700,
+                color: '#334155',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <GraduationCap size={16} style={{ color: '#7c3aed' }} />
+              <span>Lớp học của tôi</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/diagnostic-assessment')}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: '6px',
+                padding: '10px',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                backgroundColor: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 700,
+                color: '#334155',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <Compass size={16} style={{ color: '#0284c7' }} />
+              <span>Kiểm tra đầu vào</span>
             </button>
 
             <button
@@ -1386,24 +1722,22 @@ export const DashboardPage: React.FC<DashboardProps> = ({
               onClick={() => navigate('/ai-tutor')}
               style={{
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: '8px',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: '6px',
+                padding: '10px',
+                borderRadius: '10px',
                 border: '1px solid #e2e8f0',
                 backgroundColor: '#ffffff',
                 fontSize: '12px',
-                fontWeight: 600,
+                fontWeight: 700,
                 color: '#334155',
                 cursor: 'pointer',
                 textAlign: 'left',
               }}
             >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Sparkles size={14} style={{ color: 'var(--primary, #E60012)' }} />
-                <span>Trợ lý học tập Kippy AI</span>
-              </span>
-              <ChevronRight size={14} style={{ color: '#94a3b8' }} />
+              <Sparkles size={16} style={{ color: 'var(--primary, #E60012)' }} />
+              <span>Phòng nói AI Live</span>
             </button>
           </div>
         </div>

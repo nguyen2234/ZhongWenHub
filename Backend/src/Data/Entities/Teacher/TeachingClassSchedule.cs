@@ -37,4 +37,28 @@ public class TeachingClassSchedule : BaseEntity
 
     [MaxLength(200)]
     public string? RoomLocation { get; set; }
+
+    public DateTime? SessionDate { get; set; }
+
+    [Required]
+    [MaxLength(20)]
+    public string Status { get; set; } = "SCHEDULED"; // SCHEDULED, COMPLETED, CANCELLED
+
+    [MaxLength(200)]
+    public string? Topic { get; set; }
+
+    [MaxLength(1000)]
+    public string? Notes { get; set; }
+
+    public Guid? LessonPlanId { get; set; }
+
+    [ForeignKey(nameof(LessonPlanId))]
+    public TeacherLessonPlan? LessonPlan { get; set; }
+
+    public Guid? RecurrenceGroupId { get; set; }
+
+    public Guid? RescheduledFromId { get; set; }
+
+    [MaxLength(500)]
+    public string? CancelledReason { get; set; }
 }

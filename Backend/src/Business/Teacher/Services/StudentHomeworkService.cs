@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.Authorization;
+using ZhongWenHub.Business.Notifications;
 using ZhongWenHub.Business.Teacher.DTOs;
 using ZhongWenHub.Business.Users;
 using ZhongWenHub.Data.Entities.Teacher;
@@ -19,15 +20,18 @@ public class StudentHomeworkService : IStudentHomeworkService
     private readonly ApplicationDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<StudentHomeworkService> _logger;
+    private readonly INotificationService? _notificationService;
 
     public StudentHomeworkService(
         ApplicationDbContext context,
         ICurrentUserService currentUserService,
-        ILogger<StudentHomeworkService> logger)
+        ILogger<StudentHomeworkService> logger,
+        INotificationService? notificationService = null)
     {
         _context = context;
         _currentUserService = currentUserService;
         _logger = logger;
+        _notificationService = notificationService;
     }
 
     private Guid GetCurrentStudentIdOrThrow()
@@ -105,6 +109,9 @@ public class StudentHomeworkService : IStudentHomeworkService
                 continue;
             }
 
+            var retakeBonus = asgnSubmissions.Count(s => s.RetakeRequested);
+            var effectiveMaxAttempts = assignment.MaxAttempts + retakeBonus;
+
             list.Add(new StudentHomeworkSummaryDto
             {
                 AssignmentId = assignment.Id,
@@ -115,7 +122,7 @@ public class StudentHomeworkService : IStudentHomeworkService
                 ClassName = target.TeachingClass?.Name ?? string.Empty,
                 DueDate = target.DueDate,
                 TimeLimitMinutes = assignment.TimeLimitMinutes,
-                MaxAttempts = assignment.MaxAttempts,
+                MaxAttempts = effectiveMaxAttempts,
                 AttemptsUsed = attemptsUsed,
                 Status = st,
                 BestScore = bestScore,
@@ -171,13 +178,17 @@ public class StudentHomeworkService : IStudentHomeworkService
             return MapToTakingDto(assignment, inProgress);
         }
 
-        // 4. Check attempts
+        // 4. Check attempts (including any teacher-granted retake bonus)
         var completedAttempts = await _context.StudentAssignmentSubmissions
             .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status != "IN_PROGRESS", cancellationToken);
 
-        if (completedAttempts >= assignment.MaxAttempts)
+        var retakeBonus = await _context.StudentAssignmentSubmissions
+            .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.RetakeRequested, cancellationToken);
+
+        var effectiveMaxAttempts = assignment.MaxAttempts + retakeBonus;
+        if (completedAttempts >= effectiveMaxAttempts)
         {
-            throw new InvalidOperationException($"Bạn đã hoàn thành tối đa {assignment.MaxAttempts} lượt làm bài cho phép.");
+            throw new InvalidOperationException($"Bạn đã hoàn thành tối đa {effectiveMaxAttempts} lượt làm bài cho phép.");
         }
 
         // 5. Create new submission
@@ -307,6 +318,18 @@ public class StudentHomeworkService : IStudentHomeworkService
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notificationService != null)
+        {
+            await _notificationService.CreateNotificationAsync(
+                assignment.TeacherId,
+                "Học viên nộp bài tập",
+                $"Học viên vừa nộp bài tập \"{assignment.Title}\".",
+                "INFO",
+                "/management/teacher/assignments",
+                cancellationToken);
+        }
+
         return await GetHomeworkResultAsync(submissionId, cancellationToken);
     }
 
@@ -346,6 +369,23 @@ public class StudentHomeworkService : IStudentHomeworkService
             catch { }
 
             var answerMap = answers.ToDictionary(a => a.QuestionId, a => a);
+            var savedQuestionGrades = new Dictionary<Guid, double>();
+            if (!string.IsNullOrWhiteSpace(submission.QuestionGradesJson))
+            {
+                try
+                {
+                    var parsed = JsonSerializer.Deserialize<List<QuestionGradeInputDto>>(submission.QuestionGradesJson);
+                    if (parsed != null)
+                    {
+                        foreach (var qg in parsed)
+                        {
+                            savedQuestionGrades[qg.QuestionId] = qg.PointsEarned;
+                        }
+                    }
+                }
+                catch { }
+            }
+
             reviewQuestions = new List<QuestionReviewItemDto>();
 
             foreach (var q in assignment.Questions.OrderBy(q => q.OrderIndex))
@@ -361,6 +401,10 @@ public class StudentHomeworkService : IStudentHomeworkService
                     try { opts = JsonSerializer.Deserialize<List<string>>(q.OptionsJson); } catch { }
                 }
 
+                var pointsEarned = savedQuestionGrades.TryGetValue(q.Id, out var savedPts)
+                    ? savedPts
+                    : (isCorrect ? q.Points : 0);
+
                 reviewQuestions.Add(new QuestionReviewItemDto
                 {
                     QuestionId = q.Id,
@@ -370,27 +414,29 @@ public class StudentHomeworkService : IStudentHomeworkService
                     StudentAnswer = studentAns,
                     CorrectAnswer = q.CorrectAnswer,
                     Explanation = q.Explanation,
-                    PointsEarned = isCorrect ? q.Points : 0,
+                    PointsEarned = pointsEarned,
                     MaxPoints = q.Points,
                     IsCorrect = isCorrect,
                 });
             }
         }
 
+        var isDraftOrAwaitingGrading = submission.Status == "GRADING" && !submission.IsResultPublished;
+
         return new StudentHomeworkResultDto
         {
             SubmissionId = submission.Id,
             AssignmentId = assignment.Id,
             AssignmentTitle = assignment.Title,
-            Score = submission.Score,
+            Score = isDraftOrAwaitingGrading ? 0 : submission.Score,
             MaxScore = submission.MaxScore,
-            IsPassed = submission.IsPassed,
+            IsPassed = !isDraftOrAwaitingGrading && submission.IsPassed,
             Status = submission.Status,
             TimeSpentSeconds = submission.TimeSpentSeconds,
             SubmittedAt = submission.SubmittedAt ?? submission.StartedAt,
-            FeedbackNote = submission.FeedbackNote,
-            ShowReview = showReview,
-            ReviewQuestions = reviewQuestions,
+            FeedbackNote = isDraftOrAwaitingGrading ? null : submission.FeedbackNote,
+            ShowReview = !isDraftOrAwaitingGrading && showReview,
+            ReviewQuestions = isDraftOrAwaitingGrading ? null : reviewQuestions,
         };
     }
 

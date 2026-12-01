@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Eye, CheckCircle2 } from 'lucide-react';
 import { contentAuditService } from '../services/content-audit.service';
 import { VersionDiffDrawer } from '../components/VersionDiffDrawer';
@@ -13,6 +13,17 @@ export const ContentAuditHistoryPage: React.FC = () => {
   const [selectedSnapshot, setSelectedSnapshot] = useState<VersionSnapshot | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [dataTick, setDataTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void contentAuditService.fetchAuditData().then(() => {
+      if (active) setDataTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
 
   // Pagination state
   const [page, setPage] = useState(1);
@@ -34,7 +45,7 @@ export const ContentAuditHistoryPage: React.FC = () => {
       );
     }
     return list;
-  }, [searchQuery, selectedChangeType, refreshKey]);
+  }, [searchQuery, selectedChangeType, refreshKey, dataTick]);
 
   const totalPages = Math.ceil(snapshots.length / pageSize) || 1;
   const paginatedSnapshots = useMemo(() => {
@@ -42,8 +53,8 @@ export const ContentAuditHistoryPage: React.FC = () => {
     return snapshots.slice(start, start + pageSize);
   }, [snapshots, page, pageSize]);
 
-  const handleRollback = (snapshot: VersionSnapshot) => {
-    contentAuditService.restoreVersion(snapshot.contentId, snapshot.version);
+  const handleRollback = async (snapshot: VersionSnapshot) => {
+    await contentAuditService.restoreVersion(snapshot.contentId, snapshot.version);
     setSelectedSnapshot(null);
     setSuccessToast(`Đã khôi phục thành công học liệu "${snapshot.contentTitle}" về bản sao v${snapshot.version}!`);
     setRefreshKey((k) => k + 1);

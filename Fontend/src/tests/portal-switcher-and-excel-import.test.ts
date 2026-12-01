@@ -4,13 +4,14 @@ import { PORTAL_DEFINITIONS, type PortalDef } from '../management/shared/compone
 
 
 describe('PHẦN A — Portal Switcher & RBAC Access Rules', () => {
-  it('should define exactly 4 portals with valid routes and metadata', () => {
-    expect(PORTAL_DEFINITIONS).toHaveLength(4);
+  it('should define exactly 5 portals with valid routes and metadata', () => {
+    expect(PORTAL_DEFINITIONS).toHaveLength(5);
 
     const ids = PORTAL_DEFINITIONS.map((p) => p.id);
     expect(ids).toContain('STUDENT');
     expect(ids).toContain('TEACHER');
     expect(ids).toContain('CONTENT_MANAGER');
+    expect(ids).toContain('SUPPORT');
     expect(ids).toContain('ADMIN');
 
     const studentPortal = PORTAL_DEFINITIONS.find((p) => p.id === 'STUDENT')!;
@@ -68,9 +69,9 @@ describe('PHẦN A — Portal Switcher & RBAC Access Rules', () => {
     expect(ids).not.toContain('ADMIN');
   });
 
-  it('ADMIN user should see ALL 4 portals', () => {
+  it('ADMIN user should see ALL 5 portals', () => {
     const adminPortals = filterPortalsForUser(['ADMIN']);
-    expect(adminPortals).toHaveLength(4);
+    expect(adminPortals).toHaveLength(5);
 
     
   });

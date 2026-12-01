@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   TrendingUp,
   CheckCircle2,
@@ -9,9 +9,21 @@ import { contentAuditService } from '../services/content-audit.service';
 import '../components/content-manager.css';
 
 export const ContentQualityMetricsPage: React.FC = () => {
+  const [dataTick, setDataTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void contentAuditService.fetchAuditData().then(() => {
+      if (active) setDataTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const metrics = useMemo(() => {
     return contentAuditService.getQualityMetrics();
-  }, []);
+  }, [dataTick]);
 
   return (
     <div className="cm-container">

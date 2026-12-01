@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Info,
   Users,
@@ -7,6 +7,7 @@ import {
   CheckSquare,
   BarChart3,
   BookOpen,
+  ClipboardList,
   ArrowLeft,
   AlertCircle,
   RefreshCw,
@@ -17,6 +18,7 @@ import type { Course, HskLevel } from '../../admin/content/types';
 import { ConfirmDialog } from '../../shared/components';
 import {
   ClassAssignmentsTab,
+  ClassAttendanceModal,
   ClassCurriculumTab,
   ClassDetailHeader,
   ClassFormDrawer,
@@ -33,14 +35,17 @@ import type {
   UpdateTeachingClassDTO,
 } from '../types';
 
-type ActiveTab = 'overview' | 'students' | 'schedule' | 'curriculum' | 'assignments' | 'performance';
+type ActiveTab = 'overview' | 'students' | 'schedule' | 'curriculum' | 'assignments' | 'attendance' | 'performance';
 
 export const TeacherClassDetailPage: React.FC = () => {
   const { classId } = useParams<{ classId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialTab = (searchParams.get('tab') as ActiveTab) || 'overview';
 
   // Tab State
-  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
+  const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
 
   // Data State
   const [detail, setDetail] = useState<ClassDetailDTO | null>(null);
@@ -221,7 +226,7 @@ export const TeacherClassDetailPage: React.FC = () => {
           onClick={() => setActiveTab('curriculum')}
           className={`tp-tab-item ${activeTab === 'curriculum' ? 'active' : ''}`}
         >
-          <BookOpen size={16} /> Giáo Trình
+          <BookOpen size={16} /> Bài Giảng
         </button>
 
         <button
@@ -237,11 +242,21 @@ export const TeacherClassDetailPage: React.FC = () => {
         <button
           type="button"
           role="tab"
+          aria-selected={activeTab === 'attendance'}
+          onClick={() => setActiveTab('attendance')}
+          className={`tp-tab-item ${activeTab === 'attendance' ? 'active' : ''}`}
+        >
+          <ClipboardList size={16} /> Điểm Danh
+        </button>
+
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeTab === 'performance'}
           onClick={() => setActiveTab('performance')}
           className={`tp-tab-item ${activeTab === 'performance' ? 'active' : ''}`}
         >
-          <BarChart3 size={16} /> Hiệu Suất
+          <BarChart3 size={16} /> Kết Quả Học Tập
         </button>
       </div>
 
@@ -275,6 +290,32 @@ export const TeacherClassDetailPage: React.FC = () => {
           classId={classId!}
           className={detail.classInfo.name}
         />
+      )}
+      {activeTab === 'attendance' && (
+        <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-5)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 'var(--text-base)', fontWeight: 700 }}>Điểm danh lớp {detail.classInfo.name}</h3>
+              <p style={{ margin: '4px 0 0', fontSize: 'var(--text-xs)', color: 'var(--muted)' }}>
+                Tỷ lệ chuyên cần trung bình: {detail.derivedAttendanceAverage}% • {members.length} học viên
+              </p>
+            </div>
+            <button type="button" onClick={() => setIsAttendanceModalOpen(true)} className="ds-btn ds-btn-primary ds-btn-sm">
+              Ghi nhận điểm danh
+            </button>
+          </div>
+          <ClassAttendanceModal
+            isOpen={isAttendanceModalOpen}
+            onClose={() => setIsAttendanceModalOpen(false)}
+            classId={classId!}
+            className={detail.classInfo.name}
+            members={members}
+            onAttendanceSaved={() => {
+              setIsAttendanceModalOpen(false);
+              void loadClassDetail();
+            }}
+          />
+        </div>
       )}
       {activeTab === 'performance' && (
         <ClassPerformanceTab

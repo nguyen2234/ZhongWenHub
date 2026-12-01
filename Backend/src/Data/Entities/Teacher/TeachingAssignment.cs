@@ -57,6 +57,24 @@ public class TeachingAssignment : BaseEntity
 
     public DateTime? ClosedAt { get; set; }
 
+    public Guid? TeacherLessonPlanId { get; set; }
+
+    [ForeignKey(nameof(TeacherLessonPlanId))]
+    public TeacherLessonPlan? TeacherLessonPlan { get; set; }
+
+    public Guid? TeacherLessonSnapshotId { get; set; }
+
+    [ForeignKey(nameof(TeacherLessonSnapshotId))]
+    public TeacherLessonSnapshot? TeacherLessonSnapshot { get; set; }
+
+    [Required]
+    [MaxLength(30)]
+    public string CreationMode { get; set; } = "MANUAL"; // MANUAL, AI_FROM_LESSON, QUESTION_BANK, DUPLICATE
+
+    public Guid? SourceAssignmentId { get; set; }
+
+    public DateTime? SnapshotFrozenAt { get; set; }
+
     // Navigation collections
     public ICollection<AssignmentQuestion> Questions { get; set; } = new List<AssignmentQuestion>();
     public ICollection<AssignmentTarget> Targets { get; set; } = new List<AssignmentTarget>();

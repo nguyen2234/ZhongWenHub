@@ -50,12 +50,14 @@ export const CompetencyDashboardWidget: React.FC<CompetencyDashboardWidgetProps>
   const [plan, setPlan] = useState<PersonalizedLearningPlanV2 | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [explaining, setExplaining] = useState<boolean>(false);
+  const [explainNotice, setExplainNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const fetchData = async (withAiExplain = false) => {
     try {
       if (withAiExplain) {
         setExplaining(true);
+        setExplainNotice(null);
       } else {
         setLoading(true);
       }
@@ -68,6 +70,11 @@ export const CompetencyDashboardWidget: React.FC<CompetencyDashboardWidgetProps>
 
       setProfile(profileData);
       setPlan(planData);
+      if (withAiExplain && (!planData.usedLlmExplanation || !planData.aiCoachingExplanationVi)) {
+        setExplainNotice(
+          'AI Provider hiện chưa khả dụng hoặc chưa cấu hình API key hợp lệ. Hệ thống đã cập nhật kế hoạch luyện tập chuẩn theo dữ liệu năng lực của bạn.'
+        );
+      }
       if (onPlanLoaded) {
         onPlanLoaded(planData);
       }
@@ -270,6 +277,23 @@ export const CompetencyDashboardWidget: React.FC<CompetencyDashboardWidgetProps>
           </button>
         </div>
       </div>
+
+      {explainNotice && (
+        <div
+          data-testid="competency-explain-notice"
+          style={{
+            padding: '12px 16px',
+            borderRadius: '12px',
+            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            color: '#92400e',
+            fontSize: '13px',
+            lineHeight: 1.5,
+          }}
+        >
+          {explainNotice}
+        </div>
+      )}
 
       {/* When Completely Not Assessed */}
       {isNotAssessed && (

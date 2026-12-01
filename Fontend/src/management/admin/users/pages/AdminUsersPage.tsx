@@ -36,6 +36,9 @@ export const AdminUsersPage: React.FC = () => {
     status: 'ALL',
     hskLevel: 'ALL',
     role: 'ALL',
+    vipPlan: 'ALL',
+    joinedFrom: '',
+    joinedTo: '',
   });
 
   // 2. Pagination state (default: 20 per specification)
@@ -50,16 +53,26 @@ export const AdminUsersPage: React.FC = () => {
     direction: 'desc',
   });
 
-  // 4. Data states with reactive version trigger
+  // 4. Server-side paginated data + KPIs
   const [usersVersion, setUsersVersion] = useState(0);
-
-  const paginatedData = useMemo(() => {
-    if (usersVersion < 0) return adminUserService.getUsers(filters, pagination, sort);
-    return adminUserService.getUsers(filters, pagination, sort);
-  }, [filters, pagination, sort, usersVersion]);
+  const [paginatedData, setPaginatedData] = useState<{
+    items: UserListItem[];
+    totalItems: number;
+    totalPages: number;
+    page: number;
+    currentPage: number;
+    pageSize: number;
+  }>({
+    items: [],
+    totalItems: 0,
+    totalPages: 1,
+    page: 1,
+    currentPage: 1,
+    pageSize: 20,
+  });
 
   const kpis = useMemo(() => {
-    if (usersVersion < 0) return adminUserService.getKPIs();
+    void usersVersion;
     return adminUserService.getKPIs();
   }, [usersVersion]);
 
@@ -78,14 +91,13 @@ export const AdminUsersPage: React.FC = () => {
   const triggerRefresh = useCallback(() => {
     setIsSyncing(true);
     setSyncError(null);
-    adminUserService
-      .syncFromBackend()
-      .then((res) => {
-        if (!res.success) {
-          setSyncError(res.error || 'Lỗi tải dữ liệu người dùng.');
-        } else {
-          setSyncError(null);
-        }
+    Promise.all([
+      adminUserService.fetchUsersPaged(filters, pagination, sort),
+      adminUserService.syncFromBackend().catch(() => ({ success: true })),
+    ])
+      .then(([paged]) => {
+        setPaginatedData(paged);
+        setSyncError(null);
       })
       .catch((err) => {
         setSyncError(err?.message || 'Lỗi kết nối máy chủ.');
@@ -94,7 +106,7 @@ export const AdminUsersPage: React.FC = () => {
         setIsSyncing(false);
         setUsersVersion((v) => v + 1);
       });
-  }, []);
+  }, [filters, pagination, sort]);
 
   useEffect(() => {
     triggerRefresh();
@@ -112,6 +124,9 @@ export const AdminUsersPage: React.FC = () => {
       status: 'ALL',
       hskLevel: 'ALL',
       role: 'ALL',
+      vipPlan: 'ALL',
+      joinedFrom: '',
+      joinedTo: '',
     });
     setPagination((prev) => ({ ...prev, page: 1 }));
   };

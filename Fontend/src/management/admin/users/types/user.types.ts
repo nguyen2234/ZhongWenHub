@@ -59,6 +59,39 @@ export interface WalletTransactionItem {
   createdAtFormatted: string;
 }
 
+export interface UserSubscriptionHistoryItem {
+  id: string;
+  plan: string;
+  startDate: string;
+  endDate?: string | null;
+  status: string;
+}
+
+export interface UserRelatedClassItem {
+  id: string;
+  name: string;
+  status: string;
+  studentCount: number;
+}
+
+export interface UserTeachingPackageItem {
+  id: string;
+  title: string;
+  priceVnd: number;
+  totalSessions: number;
+  enrollmentCount: number;
+  status: string;
+}
+
+export interface UserTicketSummaryItem {
+  id: string;
+  ticketCode: string;
+  subject: string;
+  status: string;
+  priority: string;
+  createdAt: string;
+}
+
 export interface UserDetail extends UserListItem {
   phone?: string;
   notes?: string;
@@ -66,6 +99,10 @@ export interface UserDetail extends UserListItem {
   lockedAt?: string;
   learningSummary: UserLearningSummary;
   walletTransactions?: WalletTransactionItem[];
+  subscriptionHistory?: UserSubscriptionHistoryItem[];
+  relatedClasses?: UserRelatedClassItem[];
+  teachingPackages?: UserTeachingPackageItem[];
+  supportTickets?: UserTicketSummaryItem[];
 }
 
 export interface UserSummaryKPIs {
@@ -80,6 +117,9 @@ export interface UserFilters {
   status: 'ALL' | UserStatus;
   hskLevel: 'ALL' | HskLevelCode;
   role?: 'ALL' | string;
+  vipPlan?: 'ALL' | string;
+  joinedFrom?: string;
+  joinedTo?: string;
 }
 
 export type UserSortField = 'name' | 'joinedDate' | 'lastActive' | 'hskLevel' | 'progress';

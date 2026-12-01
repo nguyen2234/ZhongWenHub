@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom';
+import { Outlet, useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
 import {
-  Flame,
   Search,
   Menu,
   X,
@@ -9,11 +8,10 @@ import {
   ChevronDown,
   LogOut,
 } from 'lucide-react';
-import { HSKLevel, XPIndicator } from '../design-system';
 import { StudentSidebar } from './components/StudentSidebar';
 import { StudentSearchModal } from './components/StudentSearchModal';
+import { NotificationBell } from '../features/notifications/components/NotificationBell';
 import { StudentBottomNav } from './components/StudentBottomNav';
-import { useLearningState } from '../features/learning';
 import { ACCOUNT_MENU_ITEMS } from '../config/student-navigation.config';
 import { useAuthContext } from '../features/auth/context/AuthContext';
 import { PortalSwitcher, getActivePortalLabel } from '../management/shared/components/PortalSwitcher';
@@ -22,8 +20,7 @@ export const StudentLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const pathname = location.pathname;
-  const { currentHskLevel, streakDays, xpTotal } = useLearningState();
-  const { user, isAuthenticated, logout } = useAuthContext();
+  const { user, isAuthenticated, isLoading, logout } = useAuthContext();
 
   const isAdmin = Boolean(
     user && (user.role === 'ADMIN' || user.roles?.includes('ADMIN'))
@@ -39,11 +36,13 @@ export const StudentLayout: React.FC = () => {
     .toUpperCase();
   const displayRoleLabel = isAdmin
     ? 'Quản trị viên'
-    : (user?.role === 'TEACHER' ? 'Giáo viên' : `Học viên HSK ${user?.currentHskLevel || 1}`);
-
-  const activeHskLevel = user?.currentHskLevel ?? currentHskLevel;
-  const activeStreak = user?.streakDays ?? streakDays;
-  const activeXp = user?.xpPoints ?? xpTotal;
+    : user?.role === 'TEACHER'
+      ? 'Giáo viên'
+      : user?.role === 'CONTENT_MANAGER'
+        ? 'Quản lý học liệu'
+        : user?.role === 'SUPPORT'
+          ? 'Hỗ trợ'
+          : `Học viên HSK ${user?.currentHskLevel || 1}`;
 
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
@@ -121,12 +120,11 @@ export const StudentLayout: React.FC = () => {
   const getPageTitle = () => {
     if (pathname.startsWith('/ai-tutor')) return 'Không gian AI Tutor Chuyên nghiệp';
     if (pathname.startsWith('/ai-live') || pathname.startsWith('/conversation')) return 'Hội thoại AI Live';
-    if (pathname.startsWith('/ai-grading') || pathname.startsWith('/letter-writing')) return 'Viết thư & AI Chấm điểm';
+    if (pathname.startsWith('/ai-grading')) return 'AI Chấm điểm';
     if (pathname.startsWith('/ai-analytics')) return 'Phân tích Năng lực AI';
     if (pathname.startsWith('/homework')) return 'Bài tập & Bài kiểm tra';
-    if (pathname.startsWith('/vocabulary')) return 'Kho từ vựng & Spaced Repetition';
+    if (pathname.startsWith('/vocabulary')) return 'Kho từ vựng & Flashcard';
     if (pathname.startsWith('/grammar')) return 'Ngữ pháp tiếng Trung HSK';
-    if (pathname.startsWith('/skills')) return 'Luyện 4 Kỹ năng Nghe - Nói - Đọc - Viết';
     if (pathname.startsWith('/mock-exams')) return 'Thi thử HSK Chuẩn hóa';
     if (pathname.startsWith('/games')) return 'Trò chơi Học tiếng Trung';
     if (pathname.startsWith('/classes')) return 'Lớp học của tôi';
@@ -145,6 +143,28 @@ export const StudentLayout: React.FC = () => {
   const activeSidebarWidth = isSidebarCollapsed
     ? 'var(--student-sidebar-collapsed-width, 72px)'
     : 'var(--student-sidebar-width, 256px)';
+
+  if (isLoading) {
+    return (
+      <div
+        style={{
+          minHeight: '100dvh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: 'var(--background)',
+          color: 'var(--muted)',
+          fontSize: '14px',
+        }}
+      >
+        Đang xác thực phiên đăng nhập...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
 
   return (
     <div
@@ -287,77 +307,77 @@ export const StudentLayout: React.FC = () => {
           boxSizing: 'border-box',
         }}
       >
-          {/* Mobile-only Hamburger & Brand Logo (Hidden on Desktop >= 1024px) */}
-          <div
+        {/* Mobile-only Hamburger & Brand Logo (Hidden on Desktop >= 1024px) */}
+        <div
+          style={{
+            display: 'none',
+            height: '100%',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '0 8px 0 12px',
+            flexShrink: 0,
+            boxSizing: 'border-box',
+          }}
+          className="mobile-header-left header-brand-box"
+        >
+          {/* Mobile Menu Hamburger button */}
+          <button
+            type="button"
+            aria-label="Mở menu"
+            onClick={() => setIsMobileDrawerOpen(true)}
+            className="mobile-hamburger-btn"
             style={{
               display: 'none',
-              height: '100%',
+              width: '36px',
+              height: '36px',
+              borderRadius: 'var(--radius-md)',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: '#334155',
               alignItems: 'center',
-              gap: '8px',
-              padding: '0 8px 0 12px',
-              flexShrink: 0,
-              boxSizing: 'border-box',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              padding: 0,
             }}
-            className="mobile-header-left header-brand-box"
           >
-            {/* Mobile Menu Hamburger button */}
-            <button
-              type="button"
-              aria-label="Mở menu"
-              onClick={() => setIsMobileDrawerOpen(true)}
-              className="mobile-hamburger-btn"
+            <Menu size={20} />
+          </button>
+
+          {/* Mobile Logo & Brand text */}
+          <div
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', userSelect: 'none' }}
+            onClick={() => navigate('/dashboard')}
+            title="Về Trang chủ ZhongWenHub"
+          >
+            <div
               style={{
-                display: 'none',
-                width: '36px',
-                height: '36px',
-                borderRadius: 'var(--radius-md)',
-                border: 'none',
-                backgroundColor: 'transparent',
-                color: '#334155',
+                width: '34px',
+                height: '34px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--primary)',
+                color: '#ffffff',
+                display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: 'pointer',
-                padding: 0,
+                fontFamily: 'var(--font-hanzi)',
+                fontWeight: 700,
+                fontSize: '18px',
+                boxShadow: '0 2px 0 0 #B80010',
+                flexShrink: 0,
               }}
             >
-              <Menu size={20} />
-            </button>
-
-            {/* Mobile Logo & Brand text */}
-            <div
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', userSelect: 'none' }}
-              onClick={() => navigate('/dashboard')}
-              title="Về Trang chủ ZhongWenHub"
-            >
-              <div
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '10px',
-                  backgroundColor: 'var(--primary)',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontFamily: 'var(--font-hanzi)',
-                  fontWeight: 700,
-                  fontSize: '18px',
-                  boxShadow: '0 2px 0 0 #B80010',
-                  flexShrink: 0,
-                }}
-              >
-                华
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column' }} className="header-brand-title">
-                <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.3px', lineHeight: 1.1 }}>
-                  ZhongWen<span style={{ color: 'var(--primary)' }}>Hub</span>
-                </span>
-              </div>
+              华
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column' }} className="header-brand-title">
+              <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.3px', lineHeight: 1.1 }}>
+                ZhongWen<span style={{ color: 'var(--primary)' }}>Hub</span>
+              </span>
             </div>
           </div>
+        </div>
 
-          {/* Center / Search Input Trigger */}
-          <div className="header-search-container" style={{ flex: 1, padding: '0 12px 0 16px', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+        {/* Center / Search Input Trigger */}
+        <div className="header-search-container" style={{ flex: 1, padding: '0 12px 0 16px', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
 
           {/* Desktop/Tablet Full Search Bar */}
           <button
@@ -467,6 +487,8 @@ export const StudentLayout: React.FC = () => {
             <span>pīn</span>
           </button>
 
+          {isAuthenticated && <NotificationBell />}
+
           {/* Conditional Header Content: Guest vs Authenticated */}
           {!isAuthenticated ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -509,37 +531,6 @@ export const StudentLayout: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="header-hsk-badge">
-                <HSKLevel level={((activeHskLevel >= 7 ? '7-9' : activeHskLevel) as 1 | 2 | 3 | 4 | 5 | 6 | '7-9')} />
-              </div>
-
-              {/* Streak Flame Pill */}
-              <div
-                className="header-streak-pill"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px 8px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: 'var(--streak-bg)',
-                  border: '1px solid var(--streak-border)',
-                  color: 'var(--streak)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-                title={`Chuỗi ${activeStreak} ngày học liên tiếp`}
-              >
-                <Flame size={14} />
-                <span className="header-streak-label">{activeStreak}N</span>
-              </div>
-
-              <div className="header-xp-pill">
-                <XPIndicator amount={activeXp} variant="pill" />
-              </div>
-
               {/* User Account Dropdown Trigger & Popover */}
               <div ref={accountMenuRef} style={{ position: 'relative' }}>
                 <button
@@ -679,8 +670,15 @@ export const StudentLayout: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Primary Account Items: Profile, Settings, Classes */}
-                    {ACCOUNT_MENU_ITEMS.map((item) => {
+                    {/* Primary Account Items: filtered by role business rules */}
+                    {ACCOUNT_MENU_ITEMS.filter((item) => {
+                      const isStudentRole = !user?.role || user.role === 'STUDENT' || user.roles?.includes('STUDENT');
+                      if (item.id === 'classes') return isStudentRole;
+                      if (item.id === 'packages' || item.id === 'subscription') {
+                        return isStudentRole || !isAdmin;
+                      }
+                      return true;
+                    }).map((item) => {
                       const ItemIcon = item.icon;
                       return (
                         <button
@@ -784,45 +782,45 @@ export const StudentLayout: React.FC = () => {
           <Outlet />
         </main>
 
-          {/* Clean Responsive Footer */}
-          <footer
-            className="student-footer"
+        {/* Clean Responsive Footer */}
+        <footer
+          className="student-footer"
+          style={{
+            borderTop: '1px solid #e2e8f0',
+            backgroundColor: '#ffffff',
+            padding: '16px 20px',
+            marginTop: 'auto',
+          }}
+        >
+          <div
             style={{
-              borderTop: '1px solid #e2e8f0',
-              backgroundColor: '#ffffff',
-              padding: '16px 20px',
-              marginTop: 'auto',
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '11px',
+              color: '#64748b',
+              gap: '12px',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: '11px',
-                color: '#64748b',
-                gap: '12px',
-              }}
-            >
-              <div>
-                © 2026 ZhongWenHub • Nền tảng tự học tiếng Trung theo lộ trình HSK chuẩn quốc tế
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                <span className="footer-viewing-text">
-                  Đang xem: <strong>{getPageTitle()}</strong>
-                </span>
-                <span>•</span>
-                <Link to="/learning-path" style={{ color: '#64748b', textDecoration: 'none' }}>
-                  Lộ trình HSK 1–9
-                </Link>
-                <span>•</span>
-                <Link to="/ai-live" style={{ color: 'var(--primary)', fontWeight: 700, textDecoration: 'none' }}>
-                  AI Tutor Live
-                </Link>
-              </div>
+            <div>
+              © 2026 ZhongWenHub • Nền tảng tự học tiếng Trung theo lộ trình HSK chuẩn quốc tế
             </div>
-          </footer>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span className="footer-viewing-text">
+                Đang xem: <strong>{getPageTitle()}</strong>
+              </span>
+              <span>•</span>
+              <Link to="/learning-path" style={{ color: '#64748b', textDecoration: 'none' }}>
+                Lộ trình HSK 1–9
+              </Link>
+              <span>•</span>
+              <Link to="/ai-live" style={{ color: 'var(--primary)', fontWeight: 700, textDecoration: 'none' }}>
+                AI Tutor Live
+              </Link>
+            </div>
+          </div>
+        </footer>
       </div>
 
       {/* Mobile-First Fixed Bottom Navigation */}

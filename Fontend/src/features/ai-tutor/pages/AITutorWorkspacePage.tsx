@@ -16,7 +16,7 @@ export const AITutorWorkspacePage: React.FC = () => {
 
   const urlMode = searchParams.get('mode');
   const [currentMode, setCurrentMode] = useState<'chat' | 'live'>(
-    urlMode === 'live' ? 'live' : 'chat'
+    urlMode === 'chat' ? 'chat' : 'live'
   );
 
   // Sync mode with URL search params

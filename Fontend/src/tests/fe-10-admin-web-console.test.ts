@@ -6,7 +6,6 @@ import {
   SUPPORT_NAV_GROUPS,
   getNavItemsForRole,
 } from '../management/shared/config/navigation.config';
-import { getAdminDashboardData, mockDashboardDataByRange } from '../management/admin/data/mockDashboardData';
 import { managementRoutes } from '../app/router/management.routes';
 
 describe('FE-10.1: Admin Web Console Redesign Suite', () => {
@@ -67,7 +66,7 @@ describe('FE-10.1: Admin Web Console Redesign Suite', () => {
       const systemGroup = ADMIN_NAV_GROUPS.find((g) => g.id === 'admin-system');
       expect(systemGroup).toBeDefined();
       const supportItem = systemGroup!.items.find((i) => i.id === 'admin-support-requests');
-      expect(supportItem?.badge).toBe(3);
+      expect(supportItem?.badge).toBeUndefined();
     });
   });
 
@@ -80,7 +79,8 @@ describe('FE-10.1: Admin Web Console Redesign Suite', () => {
       const teacherItems = getNavItemsForRole('TEACHER');
       const supportItems = getNavItemsForRole('SUPPORT');
 
-      expect(adminItems.length).toBeGreaterThan(teacherItems.length);
+      expect(adminItems.length).toBeGreaterThanOrEqual(8);
+      expect(teacherItems.length).toBe(11);
       expect(teacherItems.every((i) => i.roles.includes('TEACHER'))).toBe(true);
       expect(supportItems.every((i) => i.roles.includes('SUPPORT'))).toBe(true);
     });
@@ -103,73 +103,15 @@ describe('FE-10.1: Admin Web Console Redesign Suite', () => {
       expect(registeredPaths).toContain('curriculum');
       expect(registeredPaths).toContain('curriculum/lessons/:lessonId/edit');
 
-      // New planned FE-10 routes
+      // Core admin routes
       expect(registeredPaths).toContain('grammar');
       expect(registeredPaths).toContain('exercises');
       expect(registeredPaths).toContain('videos');
       expect(registeredPaths).toContain('moderation');
       expect(registeredPaths).toContain('ai-management');
-      expect(registeredPaths).toContain('analytics');
+      expect(registeredPaths).not.toContain('analytics');
       expect(registeredPaths).toContain('support-requests');
       expect(registeredPaths).toContain('settings');
-    });
-  });
-
-  describe('4. Admin Dashboard V2 Operational Data & Mock Transparency', () => {
-    it('provides multi-range dashboard datasets with transparent demo labels', () => {
-      const data7d = getAdminDashboardData('7d');
-      const data30d = getAdminDashboardData('30d');
-      const data90d = getAdminDashboardData('90d');
-
-      expect(data7d.rangeLabel).toBe('7 ngày qua');
-      expect(data30d.rangeLabel).toBe('30 ngày qua');
-      expect(data90d.rangeLabel).toBe('90 ngày qua');
-
-      // Metric cards
-      expect(data30d.metrics.length).toBe(4);
-      data30d.metrics.forEach((metric) => {
-        expect(metric.id).toBeDefined();
-        expect(metric.title).toBeDefined();
-        expect(metric.currentTotal).toBeDefined();
-        expect(metric.deltaInRange).toBeDefined();
-        expect(['positive', 'negative', 'neutral']).toContain(metric.deltaInRange.trend);
-      });
-    });
-
-    it('structures learning activity with all three core dimensions', () => {
-      const data = mockDashboardDataByRange['30d'];
-      expect(data.learningActivity.length).toBeGreaterThan(0);
-      data.learningActivity.forEach((point) => {
-        expect(point.date).toBeDefined();
-        expect(point.sessions).toBeGreaterThan(0);
-        expect(point.completedLessons).toBeGreaterThan(0);
-        expect(point.practiceSubmissions).toBeGreaterThan(0);
-      });
-    });
-
-    it('covers all standard HSK levels 1 through 7-9 in distribution card', () => {
-      const data = mockDashboardDataByRange['30d'];
-      const levelIds = data.hskDistribution.map((d) => d.levelId);
-      expect(levelIds).toContain('hsk-1');
-      expect(levelIds).toContain('hsk-2');
-      expect(levelIds).toContain('hsk-3');
-      expect(levelIds).toContain('hsk-4');
-      expect(levelIds).toContain('hsk-5');
-      expect(levelIds).toContain('hsk-6');
-      expect(levelIds).toContain('hsk-7-9');
-
-      const sumPercentages = data.hskDistribution.reduce((sum, item) => sum + item.percentage, 0);
-      expect(sumPercentages).toBe(100);
-    });
-
-    it('records urgent tickets with SLA and categories', () => {
-      const data = mockDashboardDataByRange['30d'];
-      expect(data.supportOverview.urgentTickets.length).toBeGreaterThan(0);
-      data.supportOverview.urgentTickets.forEach((ticket) => {
-        expect(ticket.code.startsWith('TICK-')).toBe(true);
-        expect(ticket.subject.length).toBeGreaterThan(0);
-        expect(['urgent', 'high', 'medium', 'low']).toContain(ticket.priority);
-      });
     });
   });
 });

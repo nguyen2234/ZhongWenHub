@@ -63,8 +63,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<LearningSkillStatistic> LearningSkillStatistics => Set<LearningSkillStatistic>();
     public DbSet<AiUsageLog> AiUsageLogs => Set<AiUsageLog>();
 
+    // Support & Notification DbSets
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportKnowledgeArticle> SupportKnowledgeArticles => Set<SupportKnowledgeArticle>();
+    public DbSet<SupportResponseTemplate> SupportResponseTemplates => Set<SupportResponseTemplate>();
+    public DbSet<SupportAuditLog> SupportAuditLogs => Set<SupportAuditLog>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+
     // Teacher & Class Management DbSets
     public DbSet<TeachingClass> TeachingClasses => Set<TeachingClass>();
+    public DbSet<TeachingPackage> TeachingPackages => Set<TeachingPackage>();
+    public DbSet<TeachingPackageEnrollment> TeachingPackageEnrollments => Set<TeachingPackageEnrollment>();
     public DbSet<TeachingClassMember> TeachingClassMembers => Set<TeachingClassMember>();
     public DbSet<TeachingClassSchedule> TeachingClassSchedules => Set<TeachingClassSchedule>();
     public DbSet<TeachingClassAttendance> TeachingClassAttendances => Set<TeachingClassAttendance>();
@@ -72,6 +82,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<AssignmentQuestion> AssignmentQuestions => Set<AssignmentQuestion>();
     public DbSet<AssignmentTarget> AssignmentTargets => Set<AssignmentTarget>();
     public DbSet<StudentAssignmentSubmission> StudentAssignmentSubmissions => Set<StudentAssignmentSubmission>();
+    public DbSet<TeacherLessonPlan> TeacherLessonPlans => Set<TeacherLessonPlan>();
+    public DbSet<TeacherLessonSnapshot> TeacherLessonSnapshots => Set<TeacherLessonSnapshot>();
+    public DbSet<TeacherStudentNote> TeacherStudentNotes => Set<TeacherStudentNote>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -992,7 +1005,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.Goal)
                 .WithMany()
                 .HasForeignKey(x => x.GoalId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(x => x.UserId).HasDatabaseName("idx_personalized_learning_paths_user");
         });
 
@@ -1039,12 +1052,196 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.LearningPath)
                 .WithMany()
                 .HasForeignKey(x => x.LearningPathId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(x => new { x.UserId, x.PlanDate }).HasDatabaseName("idx_daily_learning_tasks_user_date");
             b.HasIndex(x => x.LearningPathId).HasDatabaseName("idx_daily_learning_tasks_path");
         });
 
         // Teacher & Class Management Entity Configurations
+        builder.Entity<SystemSetting>(b =>
+        {
+            b.ToTable("system_settings");
+            b.HasKey(s => s.Key);
+            b.Property(s => s.Key).HasMaxLength(100).IsRequired();
+            b.Property(s => s.Value).HasColumnType("nvarchar(max)").IsRequired();
+            b.Property(s => s.Description).HasMaxLength(500);
+            b.Property(s => s.UpdatedAt).HasColumnType("datetime2").IsRequired();
+        });
+
+        builder.Entity<SupportTicket>(b =>
+        {
+            b.ToTable("support_reports");
+            b.HasKey(t => t.Id);
+            b.Property(t => t.TicketCode).HasMaxLength(32).IsRequired();
+            b.Property(t => t.StudentName).HasMaxLength(150).IsRequired();
+            b.Property(t => t.StudentEmail).HasMaxLength(200).IsRequired();
+            b.Property(t => t.Subject).HasMaxLength(250).IsRequired();
+            b.Property(t => t.Description).HasMaxLength(4000).IsRequired();
+            b.Property(t => t.Category).HasMaxLength(30).HasDefaultValue("OTHER").IsRequired();
+            b.Property(t => t.Priority).HasMaxLength(20).HasDefaultValue("MEDIUM").IsRequired();
+            b.Property(t => t.Status).HasMaxLength(30).HasDefaultValue("NEW").IsRequired();
+            b.Property(t => t.AssigneeName).HasMaxLength(150).HasDefaultValue("Chưa phân công").IsRequired();
+            b.Property(t => t.SlaDeadline).HasColumnType("datetime2").IsRequired();
+            b.Property(t => t.ContentIssueId).HasMaxLength(64);
+            b.Property(t => t.RequesterRole).HasMaxLength(30).HasDefaultValue("STUDENT").IsRequired();
+            b.Property(t => t.FirstResponseDeadline).HasColumnType("datetime2");
+            b.Property(t => t.FirstRespondedAt).HasColumnType("datetime2");
+            b.Property(t => t.ResolvedAt).HasColumnType("datetime2");
+            b.Property(t => t.ClosedAt).HasColumnType("datetime2");
+            b.Property(t => t.ReopenedAt).HasColumnType("datetime2");
+            b.Property(t => t.ReopenCount).HasDefaultValue(0).IsRequired();
+            b.Property(t => t.EscalatedToRole).HasMaxLength(40);
+            b.Property(t => t.EscalatedByName).HasMaxLength(150);
+            b.Property(t => t.EscalationReason).HasMaxLength(1000);
+            b.Property(t => t.EscalatedAt).HasColumnType("datetime2");
+            b.Property(t => t.CustomerFeedback).HasMaxLength(1000);
+            b.Property(t => t.AttachmentsJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]").IsRequired();
+            b.Property(t => t.LastCustomerMessageAt).HasColumnType("datetime2");
+            b.Property(t => t.LastStaffReplyAt).HasColumnType("datetime2");
+            b.Property(t => t.NotesJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]").IsRequired();
+            b.Property(t => t.HistoryJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]").IsRequired();
+            b.Property(t => t.CreatedAt).HasColumnType("datetime2").IsRequired();
+            b.Property(t => t.UpdatedAt).HasColumnType("datetime2");
+
+            b.HasOne(t => t.Student)
+                .WithMany()
+                .HasForeignKey(t => t.StudentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(t => t.TicketCode).IsUnique().HasDatabaseName("idx_support_tickets_code");
+            b.HasIndex(t => new { t.StudentId, t.Status }).HasDatabaseName("idx_support_tickets_student_status");
+            b.HasIndex(t => new { t.Status, t.Priority }).HasDatabaseName("idx_support_tickets_status_priority");
+            b.HasIndex(t => new { t.AssigneeId, t.Status }).HasDatabaseName("idx_support_tickets_assignee_status");
+        });
+
+        builder.Entity<SupportKnowledgeArticle>(b =>
+        {
+            b.ToTable("support_knowledge_articles");
+            b.HasKey(a => a.Id);
+            b.Property(a => a.Title).HasMaxLength(220).IsRequired();
+            b.Property(a => a.Slug).HasMaxLength(160).IsRequired();
+            b.Property(a => a.Category).HasMaxLength(40).HasDefaultValue("TECHNICAL").IsRequired();
+            b.Property(a => a.Summary).HasMaxLength(500).HasDefaultValue("").IsRequired();
+            b.Property(a => a.Content).HasColumnType("nvarchar(max)").IsRequired();
+            b.Property(a => a.TagsJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]").IsRequired();
+            b.Property(a => a.AuthorName).HasMaxLength(150).HasDefaultValue("Support Team").IsRequired();
+            b.Property(a => a.CreatedAt).HasColumnType("datetime2").IsRequired();
+            b.Property(a => a.UpdatedAt).HasColumnType("datetime2");
+            b.HasIndex(a => a.Slug).IsUnique().HasDatabaseName("idx_support_kb_slug");
+            b.HasIndex(a => new { a.Category, a.IsPublished }).HasDatabaseName("idx_support_kb_category_published");
+        });
+
+        builder.Entity<SupportResponseTemplate>(b =>
+        {
+            b.ToTable("support_response_templates");
+            b.HasKey(t => t.Id);
+            b.Property(t => t.Title).HasMaxLength(160).IsRequired();
+            b.Property(t => t.Category).HasMaxLength(40).HasDefaultValue("TECHNICAL").IsRequired();
+            b.Property(t => t.Shortcut).HasMaxLength(40);
+            b.Property(t => t.Content).HasMaxLength(4000).IsRequired();
+            b.Property(t => t.CreatedByName).HasMaxLength(150).HasDefaultValue("Support Team").IsRequired();
+            b.Property(t => t.CreatedAt).HasColumnType("datetime2").IsRequired();
+            b.Property(t => t.UpdatedAt).HasColumnType("datetime2");
+            b.HasIndex(t => new { t.Category, t.IsActive }).HasDatabaseName("idx_support_templates_category_active");
+        });
+
+        builder.Entity<SupportAuditLog>(b =>
+        {
+            b.ToTable("support_audit_logs");
+            b.HasKey(l => l.Id);
+            b.Property(l => l.ActorName).HasMaxLength(150).IsRequired();
+            b.Property(l => l.ActionType).HasMaxLength(50).IsRequired();
+            b.Property(l => l.Details).HasMaxLength(1000).HasDefaultValue("").IsRequired();
+            b.Property(l => l.CreatedAt).HasColumnType("datetime2").IsRequired();
+            b.HasIndex(l => new { l.ActorId, l.CreatedAt }).HasDatabaseName("idx_support_audit_actor_created");
+        });
+
+        builder.Entity<UserNotification>(b =>
+        {
+            b.ToTable("user_notifications");
+            b.HasKey(n => n.Id);
+            b.Property(n => n.Title).HasMaxLength(200).IsRequired();
+            b.Property(n => n.Message).HasMaxLength(1000).IsRequired();
+            b.Property(n => n.Type).HasMaxLength(30).HasDefaultValue("INFO").IsRequired();
+            b.Property(n => n.LinkUrl).HasMaxLength(300);
+            b.Property(n => n.IsRead).HasDefaultValue(false).IsRequired();
+            b.Property(n => n.ReadAt).HasColumnType("datetime2");
+            b.Property(n => n.CreatedAt).HasColumnType("datetime2").IsRequired();
+            b.Property(n => n.UpdatedAt).HasColumnType("datetime2");
+
+            b.HasOne(n => n.User)
+                .WithMany()
+                .HasForeignKey(n => n.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt }).HasDatabaseName("idx_user_notifications_user_read");
+        });
+
+        builder.Entity<TeachingPackage>(b =>
+        {
+            b.ToTable("teaching_packages");
+            b.HasKey(p => p.Id);
+            b.Property(p => p.Title).HasMaxLength(200).IsRequired();
+            b.Property(p => p.Description).HasMaxLength(2000).IsRequired();
+            b.Property(p => p.HskLevelId).HasMaxLength(50).IsRequired();
+            b.Property(p => p.Status).HasMaxLength(20).HasDefaultValue("DRAFT").IsRequired();
+            b.Property(p => p.Version).HasDefaultValue(1).IsRequired();
+            b.Property(p => p.FeeVnd).HasColumnType("decimal(18,2)").HasDefaultValue(0m).IsRequired();
+            b.Property(p => p.TotalSessions).HasDefaultValue(12).IsRequired();
+            b.Property(p => p.ScheduleSummary).HasMaxLength(300).HasDefaultValue("").IsRequired();
+            b.Property(p => p.AssignmentTemplatesJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]").IsRequired();
+            b.Property(p => p.CreatedAt).HasColumnType("datetime2").IsRequired();
+            b.Property(p => p.UpdatedAt).HasColumnType("datetime2");
+
+            b.HasOne(p => p.Teacher)
+                .WithMany()
+                .HasForeignKey(p => p.TeacherId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(p => p.Teacher).IsRequired(false);
+
+            b.HasOne(p => p.Course)
+                .WithMany()
+                .HasForeignKey(p => p.CourseId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasOne(p => p.LinkedClass)
+                .WithMany()
+                .HasForeignKey(p => p.LinkedClassId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasIndex(p => new { p.TeacherId, p.Status }).HasDatabaseName("idx_teaching_packages_teacher_status");
+        });
+
+        builder.Entity<TeachingPackageEnrollment>(b =>
+        {
+            b.ToTable("teaching_package_enrollments");
+            b.HasKey(e => e.Id);
+            b.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("PENDING").IsRequired();
+            b.Property(e => e.StudentNote).HasMaxLength(500);
+            b.Property(e => e.TeacherNote).HasMaxLength(500);
+            b.Property(e => e.ReviewedAt).HasColumnType("datetime2");
+            b.Property(e => e.CreatedAt).HasColumnType("datetime2").IsRequired();
+            b.Property(e => e.UpdatedAt).HasColumnType("datetime2");
+
+            b.HasOne(e => e.Package)
+                .WithMany()
+                .HasForeignKey(e => e.PackageId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne(e => e.Student)
+                .WithMany()
+                .HasForeignKey(e => e.StudentId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasOne(e => e.TargetClass)
+                .WithMany()
+                .HasForeignKey(e => e.TargetClassId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(e => new { e.PackageId, e.StudentId }).HasDatabaseName("idx_pkg_enrollments_pkg_student");
+            b.HasIndex(e => new { e.Status, e.CreatedAt }).HasDatabaseName("idx_pkg_enrollments_status");
+        });
+
         builder.Entity<TeachingClass>(b =>
         {
             b.ToTable("teaching_classes");
@@ -1108,13 +1305,23 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(x => x.LocationType).HasMaxLength(20).IsRequired().HasDefaultValue("ONLINE");
             b.Property(x => x.MeetingUrl).HasMaxLength(500);
             b.Property(x => x.RoomLocation).HasMaxLength(200);
+            b.Property(x => x.Status).HasMaxLength(20).IsRequired().HasDefaultValue("SCHEDULED");
+            b.Property(x => x.Topic).HasMaxLength(200);
+            b.Property(x => x.Notes).HasMaxLength(1000);
+            b.Property(x => x.CancelledReason).HasMaxLength(500);
 
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.Schedules)
                 .HasForeignKey(x => x.ClassId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            b.HasOne(x => x.LessonPlan)
+                .WithMany()
+                .HasForeignKey(x => x.LessonPlanId)
+                .OnDelete(DeleteBehavior.NoAction);
+
             b.HasIndex(x => x.ClassId).HasDatabaseName("idx_teaching_class_schedules_class");
+            b.HasIndex(x => x.SessionDate).HasDatabaseName("idx_teaching_class_schedules_session_date");
         });
 
         builder.Entity<TeachingClassAttendance>(b =>
@@ -1132,7 +1339,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.Schedule)
                 .WithMany()
                 .HasForeignKey(x => x.ScheduleId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.NoAction);
 
             b.HasOne(x => x.Student)
                 .WithMany()
@@ -1172,12 +1379,85 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .HasForeignKey(x => x.LessonId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            b.HasOne(x => x.TeacherLessonPlan)
+                .WithMany()
+                .HasForeignKey(x => x.TeacherLessonPlanId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasOne(x => x.TeacherLessonSnapshot)
+                .WithMany()
+                .HasForeignKey(x => x.TeacherLessonSnapshotId)
+                .OnDelete(DeleteBehavior.NoAction);
+
             b.Navigation(x => x.Teacher).IsRequired(false);
 
             b.HasIndex(x => x.TeacherId).HasDatabaseName("idx_teaching_assignments_teacher");
             b.HasIndex(x => x.Status).HasDatabaseName("idx_teaching_assignments_status");
             b.HasIndex(x => x.HskLevelId).HasDatabaseName("idx_teaching_assignments_hsk_level");
             b.HasIndex(x => x.LessonId).HasDatabaseName("idx_teaching_assignments_lesson");
+            b.HasIndex(x => x.TeacherLessonPlanId).HasDatabaseName("idx_teaching_assignments_teacher_lesson");
+        });
+
+        builder.Entity<TeacherLessonPlan>(b =>
+        {
+            b.ToTable("teacher_lesson_plans");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            b.Property(x => x.HskLevelId).HasMaxLength(50).IsRequired().HasDefaultValue("level-hsk-1");
+            b.Property(x => x.Topic).HasMaxLength(200).IsRequired();
+            b.Property(x => x.Status).HasMaxLength(20).IsRequired().HasDefaultValue("DRAFT");
+            b.Property(x => x.SourceType).HasMaxLength(20).IsRequired().HasDefaultValue("MANUAL");
+            b.Property(x => x.SectionsJson).IsRequired().HasDefaultValue("{}");
+
+            b.HasOne(x => x.Teacher)
+                .WithMany()
+                .HasForeignKey(x => x.TeacherId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasIndex(x => new { x.TeacherId, x.Status }).HasDatabaseName("idx_teacher_lesson_plans_teacher_status");
+            b.HasIndex(x => x.HskLevelId).HasDatabaseName("idx_teacher_lesson_plans_hsk");
+        });
+
+        builder.Entity<TeacherLessonSnapshot>(b =>
+        {
+            b.ToTable("teacher_lesson_snapshots");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            b.Property(x => x.HskLevelId).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Topic).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SectionsJson).IsRequired();
+
+            b.HasOne(x => x.LessonPlan)
+                .WithMany(p => p.Snapshots)
+                .HasForeignKey(x => x.LessonPlanId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasIndex(x => new { x.LessonPlanId, x.Version }).HasDatabaseName("idx_teacher_lesson_snapshots_plan_version");
+        });
+
+        builder.Entity<TeacherStudentNote>(b =>
+        {
+            b.ToTable("teacher_student_notes");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Category).HasMaxLength(30).IsRequired().HasDefaultValue("GENERAL");
+            b.Property(x => x.Note).HasMaxLength(2000).IsRequired();
+
+            b.HasOne(x => x.Teacher)
+                .WithMany()
+                .HasForeignKey(x => x.TeacherId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasOne(x => x.Student)
+                .WithMany()
+                .HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasOne(x => x.TeachingClass)
+                .WithMany()
+                .HasForeignKey(x => x.ClassId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(x => new { x.TeacherId, x.StudentId }).HasDatabaseName("idx_teacher_student_notes_teacher_student");
         });
 
         builder.Entity<AssignmentQuestion>(b =>

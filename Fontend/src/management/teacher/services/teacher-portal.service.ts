@@ -35,6 +35,7 @@ import type {
 import { DAY_OF_WEEK_LABELS } from '../types/class.types';
 import type {
   TeacherDashboardDTO,
+  TeacherDashboardFilter,
   UpcomingTeachingSession,
 } from '../types/dashboard.types';
 
@@ -159,8 +160,17 @@ class TeacherPortalService {
      1. DASHBOARD SERVICE
      ========================================================================== */
 
-  async getDashboard(): Promise<TeacherDashboardDTO> {
-    const res = await fetch(getApiUrl('/teacher/dashboard'), {
+  async getDashboard(filter?: TeacherDashboardFilter): Promise<TeacherDashboardDTO> {
+    const params = new URLSearchParams();
+    if (filter?.range) params.append('range', filter.range);
+    if (filter?.startDate) params.append('startDate', filter.startDate);
+    if (filter?.endDate) params.append('endDate', filter.endDate);
+    if (filter?.classId && filter.classId !== 'ALL') params.append('classId', filter.classId);
+    if (filter?.status && filter.status !== 'ALL') params.append('status', filter.status);
+    if (filter?.metricGroup && filter.metricGroup !== 'all') params.append('metricGroup', filter.metricGroup);
+
+    const qs = params.toString();
+    const res = await fetch(getApiUrl(qs ? `/teacher/dashboard?${qs}` : '/teacher/dashboard'), {
       method: 'GET',
       headers: getAuthHeaders(),
     });
@@ -570,6 +580,38 @@ class TeacherPortalService {
       userCache.set(c.id, c);
     }
     return data;
+  }
+
+  async getStudentCalendar(from?: string, to?: string): Promise<Array<{
+    id: string;
+    classId: string;
+    className: string;
+    classCode: string;
+    sessionDate: string;
+    dayOfWeek: string;
+    startTime: string;
+    endTime: string;
+    status: string;
+    locationType: string;
+    meetingUrl?: string | null;
+    roomLocation?: string | null;
+    topic?: string | null;
+    lessonPlanId?: string | null;
+    lessonPlanTitle?: string | null;
+  }>> {
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const qs = params.toString();
+    const res = await fetch(getApiUrl(`/student/calendar${qs ? `?${qs}` : ''}`), {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      return [];
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
   }
 
   async getMyEnrolledClassById(classId: string, _ignoredStudentId?: string): Promise<StudentEnrolledClassDTO> {

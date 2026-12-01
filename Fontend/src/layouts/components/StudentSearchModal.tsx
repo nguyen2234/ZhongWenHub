@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -8,28 +8,26 @@ import {
   ClipboardList,
   Languages,
   BookText,
-  Headphones,
-  Mic,
-  FileText,
-  PenTool,
   Dumbbell,
-  GraduationCap as ExamIcon,
-  Gamepad2,
   Users,
   CheckCircle2,
   Sparkles,
-  Radio,
-  FileCheck,
   BrainCircuit,
-  TrendingUp,
-  Trophy,
-  Award,
   User,
   Settings,
   X,
   ArrowRight,
   Film,
+  Loader2,
+  AlertCircle,
+  Package,
+  MessageSquare,
 } from 'lucide-react';
+import { defaultApiConfig } from '../../core/api/client/api-config';
+import { authTokenService } from '../../core/api/client/auth-token.service';
+
+const getApiUrl = (path: string) =>
+  `${defaultApiConfig.baseUrl.replace(/\/$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
 
 export interface StudentSearchModalProps {
   isOpen: boolean;
@@ -39,42 +37,38 @@ export interface StudentSearchModalProps {
 interface SearchItem {
   id: string;
   title: string;
+  subtitle?: string;
   category: string;
   path: string;
   icon: React.ElementType;
   badge?: string;
 }
 
-const SEARCH_ITEMS: SearchItem[] = [
-  { id: '1', title: 'Dashboard Học tập', category: 'Tổng quan', path: '/dashboard', icon: LayoutDashboard },
-  { id: '2', title: 'Lộ trình HSK 1 → HSK 7–9', category: 'Tổng quan', path: '/learning-path', icon: BookOpen },
-  { id: '3', title: 'Bài 8: 你想喝什么？(Bạn muốn uống gì?)', category: 'Học tập', path: '/lesson', icon: GraduationCap, badge: 'Đang học' },
-  { id: '4', title: 'Kho từ vựng & Spaced Repetition', category: 'Học tập', path: '/vocabulary', icon: Languages, badge: '18 từ đến hạn' },
-  { id: '5', title: 'Ngữ pháp HSK cấu trúc & ví dụ', category: 'Học tập', path: '/grammar', icon: BookText },
-  { id: '6', title: 'Luyện kỹ năng Nghe (Listening)', category: 'Kỹ năng', path: '/skills/listening', icon: Headphones },
-  { id: '7', title: 'Luyện kỹ năng Nói (Speaking)', category: 'Kỹ năng', path: '/skills/speaking', icon: Mic },
-  { id: '8', title: 'Luyện kỹ năng Đọc (Reading)', category: 'Kỹ năng', path: '/skills/reading', icon: FileText },
-  { id: '9', title: 'Luyện kỹ năng Viết (Writing)', category: 'Kỹ năng', path: '/skills/writing', icon: PenTool },
-  { id: '10', title: 'Bài tập luyện tiếng Trung', category: 'Khóa học', path: '/practice', icon: Dumbbell },
-  { id: '11', title: 'Thi thử HSK Chuẩn hóa có bấm giờ', category: 'Luyện tập', path: '/mock-exams', icon: ExamIcon, badge: 'HSK 1-6' },
-  { id: '12', title: 'Trò chơi Học tiếng Trung (Ghép từ, Lật thẻ)', category: 'Luyện tập', path: '/games', icon: Gamepad2, badge: 'Game' },
-  { id: '12b', title: 'Học qua Video song ngữ tương tác', category: 'Khóa học', path: '/videos', icon: Film, badge: 'Mới' },
-  { id: '13', title: 'Lớp học của tôi & Giảng viên', category: 'Lớp học', path: '/classes', icon: Users },
-  { id: '14', title: 'Bài tập về nhà được giao', category: 'Lớp học', path: '/homework', icon: ClipboardList, badge: '2 mới' },
-  { id: '15', title: 'Kết quả học tập & Nhận xét', category: 'Lớp học', path: '/learning-results', icon: CheckCircle2 },
-  { id: '16', title: 'AI Tutor Trò chuyện thông minh', category: 'Luyện tập', path: '/ai-tutor', icon: Sparkles, badge: 'AI' },
-  { id: '17', title: 'Hội thoại AI Live (Kippy giọng Bắc Kinh)', category: 'Luyện tập', path: '/ai-live', icon: Radio, badge: 'Live' },
-  { id: '18', title: 'Viết thư & AI Chấm điểm bài viết', category: 'Luyện tập', path: '/ai-grading', icon: FileCheck },
-  { id: '19', title: 'Phân tích Năng lực AI & Radar kỹ năng', category: 'Trợ lý AI', path: '/ai-analytics', icon: BrainCircuit },
-  { id: '20', title: 'Tiến độ học tập & Thời gian học', category: 'Thành tích', path: '/progress', icon: TrendingUp },
-  { id: '21', title: 'Bảng xếp hạng Học viên tuần này', category: 'Thành tích', path: '/leaderboard', icon: Trophy },
-  { id: '22', title: 'Thành tựu & Bộ sưu tập Huy hiệu', category: 'Thành tích', path: '/achievements', icon: Award },
-  { id: '23', title: 'Hồ sơ học viên & Mục tiêu HSK', category: 'Cá nhân', path: '/profile', icon: User },
-  { id: '24', title: 'Cài đặt hệ thống & Giao diện', category: 'Cá nhân', path: '/settings', icon: Settings },
+const QUICK_NAV_ITEMS: SearchItem[] = [
+  { id: 'nav-dashboard', title: 'Dashboard Học tập', category: 'Tổng quan', path: '/dashboard', icon: LayoutDashboard },
+  { id: 'nav-path', title: 'Lộ trình học tập & Giáo trình HSK', category: 'Học tập', path: '/learning-path', icon: BookOpen },
+  { id: 'nav-vocab', title: 'Kho từ vựng & Flashcard', category: 'Học tập', path: '/vocabulary', icon: Languages },
+  { id: 'nav-grammar', title: 'Ngữ pháp HSK cấu trúc & ví dụ', category: 'Học tập', path: '/grammar', icon: BookText },
+  { id: 'nav-practice', title: 'Bài tập luyện tiếng Trung', category: 'Luyện tập', path: '/practice', icon: Dumbbell },
+  { id: 'nav-mock', title: 'Thi thử HSK Chuẩn hóa', category: 'Luyện tập', path: '/mock-exams', icon: GraduationCap, badge: 'HSK 1-6' },
+  { id: 'nav-videos', title: 'Học qua Video song ngữ', category: 'Học tập', path: '/videos', icon: Film },
+  { id: 'nav-classes', title: 'Lớp học của tôi', category: 'Học cùng giáo viên', path: '/classes', icon: Users },
+  { id: 'nav-packages', title: 'Đăng ký lớp học & Gói dạy học', category: 'Học cùng giáo viên', path: '/packages', icon: Package },
+  { id: 'nav-homework', title: 'Bài tập được giao', category: 'Học cùng giáo viên', path: '/homework', icon: ClipboardList },
+  { id: 'nav-results', title: 'Kết quả học tập & Nhận xét', category: 'Học cùng giáo viên', path: '/learning-results', icon: CheckCircle2 },
+  { id: 'nav-conversation', title: 'Hội thoại giao tiếp AI', category: 'Luyện tập', path: '/conversation', icon: MessageSquare },
+  { id: 'nav-aitutor', title: 'AI Tutor & Phòng nói AI Live', category: 'Trợ lý AI', path: '/ai-tutor', icon: Sparkles, badge: 'AI' },
+  { id: 'nav-diagnostic', title: 'Kiểm tra đầu vào (Placement Test)', category: 'Trợ lý AI', path: '/diagnostic-assessment', icon: BrainCircuit },
+  { id: 'nav-profile', title: 'Hồ sơ học viên', category: 'Cá nhân', path: '/profile', icon: User },
+  { id: 'nav-settings', title: 'Cài đặt hệ thống', category: 'Cá nhân', path: '/settings', icon: Settings },
 ];
 
 export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, onClose }) => {
   const [query, setQuery] = useState('');
+  const [remoteResults, setRemoteResults] = useState<SearchItem[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -87,13 +81,131 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const executeRemoteSearch = useCallback(async (trimmedQuery: string, signal: AbortSignal) => {
+    setIsLoading(true);
+    setErrorMsg(null);
+    try {
+      const encoded = encodeURIComponent(trimmedQuery);
+      const token = authTokenService.getAccessToken();
+      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+      const [lessonsRes, vocabRes, packagesRes] = await Promise.all([
+        fetch(getApiUrl(`/content/lessons?search=${encoded}&publishedOnly=true&pageSize=5`), { headers, signal }),
+        fetch(getApiUrl(`/content/vocabularies?search=${encoded}&publishedOnly=true&pageSize=5`), { headers, signal }),
+        fetch(getApiUrl('/teacher/packages/published'), { headers, signal }),
+      ]);
+
+      if (signal.aborted) return;
+
+      if (!lessonsRes.ok && !vocabRes.ok) {
+        throw new Error('Không thể tải kết quả tìm kiếm từ máy chủ.');
+      }
+
+      const nextItems: SearchItem[] = [];
+
+      if (lessonsRes.ok) {
+        const lessonsPayload = await lessonsRes.json();
+        const lessonRows = Array.isArray(lessonsPayload?.items)
+          ? lessonsPayload.items
+          : Array.isArray(lessonsPayload)
+            ? lessonsPayload
+            : [];
+        for (const l of lessonRows.slice(0, 5)) {
+          nextItems.push({
+            id: `lesson-${l.id}`,
+            title: l.titleZh ? `${l.titleZh} — ${l.titleVi || ''}`.trim() : l.titleVi || `Bài ${l.lessonNumber}`,
+            subtitle: `Bài học HSK ${l.hskLevel || ''}`.trim(),
+            category: 'Bài học',
+            path: `/lesson?id=${l.id}`,
+            icon: GraduationCap,
+            badge: 'Bài học',
+          });
+        }
+      }
+
+      if (vocabRes.ok) {
+        const vocabPayload = await vocabRes.json();
+        const vocabRows = Array.isArray(vocabPayload?.items)
+          ? vocabPayload.items
+          : Array.isArray(vocabPayload)
+            ? vocabPayload
+            : [];
+        for (const v of vocabRows.slice(0, 5)) {
+          nextItems.push({
+            id: `vocab-${v.id}`,
+            title: `${v.hanzi || ''} (${v.pinyin || ''}) — ${v.meaningVi || ''}`.trim(),
+            subtitle: `Từ vựng HSK ${v.hskLevel || 1}`,
+            category: 'Từ vựng',
+            path: `/vocabulary?search=${encodeURIComponent(v.hanzi || trimmedQuery)}`,
+            icon: Languages,
+            badge: `HSK ${v.hskLevel || 1}`,
+          });
+        }
+      }
+
+      if (packagesRes.ok) {
+        const pkgRows = await packagesRes.json();
+        const list = Array.isArray(pkgRows) ? pkgRows : [];
+        const qLower = trimmedQuery.toLowerCase();
+        for (const p of list.filter((x: any) =>
+          String(x.title || '').toLowerCase().includes(qLower) ||
+          String(x.description || '').toLowerCase().includes(qLower) ||
+          String(x.teacherName || '').toLowerCase().includes(qLower)
+        ).slice(0, 3)) {
+          nextItems.push({
+            id: `pkg-${p.id}`,
+            title: p.title,
+            subtitle: `Giảng viên: ${p.teacherName || 'Trung tâm'}`,
+            category: 'Gói dạy học',
+            path: '/packages',
+            icon: Package,
+            badge: 'Lớp học',
+          });
+        }
+      }
+
+      if (!signal.aborted) {
+        setRemoteResults(nextItems);
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || signal.aborted) return;
+      setErrorMsg(err?.message || 'Lỗi kết nối khi tìm kiếm.');
+      setRemoteResults([]);
+    } finally {
+      if (!signal.aborted) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void executeRemoteSearch(trimmed, controller.signal);
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, query, retryToken, executeRemoteSearch]);
+
   if (!isOpen) return null;
 
-  const filtered = SEARCH_ITEMS.filter(
+  const trimmedLower = query.trim().toLowerCase();
+  const quickMatches = QUICK_NAV_ITEMS.filter(
     (item) =>
-      item.title.toLowerCase().includes(query.toLowerCase()) ||
-      item.category.toLowerCase().includes(query.toLowerCase())
+      !trimmedLower ||
+      item.title.toLowerCase().includes(trimmedLower) ||
+      item.category.toLowerCase().includes(trimmedLower)
   );
+
+  const combinedResults = trimmedLower ? [...remoteResults, ...quickMatches] : quickMatches;
 
   const handleSelect = (path: string) => {
     navigate(path);
@@ -116,9 +228,11 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-label="Tìm kiếm học tập"
         style={{
           width: '100%',
-          maxWidth: '560px',
+          maxWidth: '580px',
           backgroundColor: '#ffffff',
           borderRadius: '16px',
           border: '1.5px solid #e2e8f0',
@@ -130,7 +244,6 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Search Input Bar */}
         <div
           style={{
             display: 'flex',
@@ -143,10 +256,19 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
           <Search size={18} style={{ color: '#4338ca', flexShrink: 0 }} />
           <input
             type="text"
-            placeholder="Tìm kiếm tính năng, bài học, ngữ pháp (⌘K)..."
+            placeholder="Tìm từ vựng, bài học HSK, lớp học hoặc tính năng..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setQuery(val);
+              if (!val.trim()) {
+                setRemoteResults([]);
+                setIsLoading(false);
+                setErrorMsg(null);
+              }
+            }}
             autoFocus
+            data-testid="student-search-input"
             style={{
               flex: 1,
               border: 'none',
@@ -157,9 +279,11 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
               backgroundColor: 'transparent',
             }}
           />
+          {isLoading && <Loader2 size={16} className="animate-spin" style={{ color: '#4338ca', flexShrink: 0 }} />}
           <button
             type="button"
             onClick={onClose}
+            aria-label="Đóng tìm kiếm"
             style={{
               background: 'none',
               border: 'none',
@@ -172,9 +296,52 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
           </button>
         </div>
 
-        {/* Results List */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
-          {filtered.length === 0 ? (
+          {errorMsg && (
+            <div
+              role="alert"
+              style={{
+                margin: '6px 4px 10px',
+                padding: '10px 12px',
+                borderRadius: '10px',
+                backgroundColor: '#fef2f2',
+                border: '1px solid #fecaca',
+                color: '#991b1b',
+                fontSize: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <AlertCircle size={14} />
+                {errorMsg}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRetryToken((t) => t + 1)}
+                style={{
+                  border: '1px solid #fca5a5',
+                  background: '#ffffff',
+                  color: '#991b1b',
+                  borderRadius: '6px',
+                  padding: '3px 8px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Thử lại
+              </button>
+            </div>
+          )}
+
+          {isLoading && combinedResults.length === 0 ? (
+            <div style={{ padding: '32px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+              Đang tìm kiếm dữ liệu thực tế...
+            </div>
+          ) : combinedResults.length === 0 ? (
             <div
               style={{
                 padding: '32px 16px',
@@ -183,16 +350,21 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
                 fontSize: '13px',
               }}
             >
-              Không tìm thấy tính năng nào khớp với "{query}"
+              Không tìm thấy kết quả nào khớp với &quot;{query}&quot;
             </div>
           ) : (
-            filtered.map((item) => {
+            combinedResults.map((item) => {
               const Icon = item.icon;
               return (
-                <div
+                <button
                   key={item.id}
+                  type="button"
                   onClick={() => handleSelect(item.path)}
                   style={{
+                    width: '100%',
+                    border: 'none',
+                    background: 'transparent',
+                    textAlign: 'left',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -202,7 +374,6 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
                     transition: 'all 0.15s ease',
                     gap: '12px',
                   }}
-                  className="search-item-hover"
                   onMouseEnter={(e) => {
                     e.currentTarget.style.backgroundColor = '#f1f5f9';
                   }}
@@ -240,7 +411,7 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
                         {item.title}
                       </span>
                       <span style={{ fontSize: '11px', color: '#64748b' }}>
-                        {item.category} • {item.path}
+                        {item.subtitle || `${item.category} • ${item.path}`}
                       </span>
                     </div>
                   </div>
@@ -262,13 +433,12 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
                     )}
                     <ArrowRight size={14} style={{ color: '#94a3b8' }} />
                   </div>
-                </div>
+                </button>
               );
             })
           )}
         </div>
 
-        {/* Footer shortcuts info */}
         <div
           style={{
             padding: '8px 16px',
@@ -282,7 +452,7 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
           }}
         >
           <span>Nhấn <kbd style={{ padding: '1px 5px', borderRadius: '4px', background: '#e2e8f0', color: '#334155', fontWeight: 600 }}>Esc</kbd> để đóng</span>
-          <span>Chọn để chuyển hướng ngay lập tức</span>
+          <span>Tìm kiếm bài học, từ vựng &amp; lớp học</span>
         </div>
       </div>
     </div>

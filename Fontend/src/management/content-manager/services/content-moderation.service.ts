@@ -1,289 +1,313 @@
+import { httpClient } from '../../../core/api/client/http-client';
 import type {
   ModerationItem,
   ModerationStatus,
   ModerationContentType,
 } from '../types/content-manager.types';
-import { INITIAL_MODERATION_ITEMS } from '../data/mockContentManagerData';
-import { contentAuditService } from './content-audit.service';
+
+interface PagedResult<T> {
+  items: T[];
+}
+
+interface RawLesson {
+  id: string;
+  title?: string;
+  hanziTitle?: string;
+  pinyinTitle?: string;
+  hskLevel?: number;
+  status?: string;
+  updatedAt?: string;
+  createdAt?: string;
+  reviewedByName?: string;
+  reviewNotes?: string;
+}
+
+interface RawVocab {
+  id: string;
+  hanzi?: string;
+  pinyin?: string;
+  meaningVi?: string;
+  hskLevel?: number;
+  status?: string;
+  updatedAt?: string;
+  createdAt?: string;
+}
+
+interface RawGrammar {
+  id: string;
+  title?: string;
+  code?: string;
+  structure?: string;
+  explanationVi?: string;
+  hskLevel?: number;
+  status?: string;
+  updatedAt?: string;
+  createdAt?: string;
+}
+
+function normalizeStatus(raw?: string): ModerationStatus {
+  const s = (raw || 'DRAFT').toUpperCase();
+  if (s === 'PUBLISHED' || s === 'PENDING_REVIEW' || s === 'ARCHIVED') {
+    return s;
+  }
+  return 'DRAFT';
+}
 
 class ContentModerationService {
-  private items: ModerationItem[] = [...INITIAL_MODERATION_ITEMS];
+  private items: ModerationItem[] = [];
 
-  resetToInitial(): void {
-    this.items = [...INITIAL_MODERATION_ITEMS];
-  }
-
-  getModerationItems(filter?: {
+  async fetchModerationItems(filters?: {
     status?: ModerationStatus;
     contentType?: ModerationContentType;
-    search?: string;
     hskLevel?: number;
+    search?: string;
+  }): Promise<ModerationItem[]> {
+    const [lessonsRes, vocabsRes, grammarRes] = await Promise.allSettled([
+      httpClient.get<PagedResult<RawLesson>>('/content/lessons?pageSize=100'),
+      httpClient.get<PagedResult<RawVocab>>('/content/vocabularies?pageSize=100'),
+      httpClient.get<PagedResult<RawGrammar>>('/content/grammar?pageSize=100'),
+    ]);
+
+    const mapped: ModerationItem[] = [];
+
+    if (lessonsRes.status === 'fulfilled') {
+      for (const l of lessonsRes.value?.items ?? []) {
+        const title = l.hanziTitle || l.title || 'Bài học chưa đặt tên';
+        mapped.push({
+          id: `lesson:${l.id}`,
+          contentId: l.id,
+          contentType: 'CURRICULUM_LESSON',
+          title,
+          hskLevel: l.hskLevel ?? 1,
+          authorName: l.reviewedByName || 'Giảng viên / Biên tập',
+          authorRole: 'TEACHER',
+          status: normalizeStatus(l.status),
+          priority: 'MEDIUM',
+          version: 1,
+          submittedAt: l.createdAt || new Date().toISOString(),
+          updatedAt: l.updatedAt || l.createdAt || new Date().toISOString(),
+          reviewedBy: l.reviewedByName,
+          reviewNotes: l.reviewNotes,
+          changesSummary: l.reviewNotes || 'Bài học trong giáo trình HSK',
+          previewData: {
+            title,
+            subtitle: l.pinyinTitle,
+            hanzi: l.hanziTitle,
+            pinyin: l.pinyinTitle,
+          },
+        });
+      }
+    }
+
+    if (vocabsRes.status === 'fulfilled') {
+      for (const v of vocabsRes.value?.items ?? []) {
+        mapped.push({
+          id: `vocab:${v.id}`,
+          contentId: v.id,
+          contentType: 'HSK_CHARACTER',
+          title: `${v.hanzi ?? ''} (${v.pinyin ?? ''}) — ${v.meaningVi ?? ''}`,
+          hskLevel: v.hskLevel ?? 1,
+          authorName: 'Biên tập HSK',
+          authorRole: 'CONTENT_MANAGER',
+          status: normalizeStatus(v.status),
+          priority: 'MEDIUM',
+          version: 1,
+          submittedAt: v.createdAt || new Date().toISOString(),
+          updatedAt: v.updatedAt || v.createdAt || new Date().toISOString(),
+          changesSummary: `Từ vựng HSK ${v.hskLevel ?? 1}`,
+          previewData: {
+            title: v.hanzi ?? '',
+            hanzi: v.hanzi,
+            pinyin: v.pinyin,
+            meaning: v.meaningVi,
+          },
+        });
+      }
+    }
+
+    if (grammarRes.status === 'fulfilled') {
+      for (const g of grammarRes.value?.items ?? []) {
+        mapped.push({
+          id: `grammar:${g.id}`,
+          contentId: g.id,
+          contentType: 'GRAMMAR_POINT',
+          title: g.title || g.code || 'Điểm ngữ pháp',
+          hskLevel: g.hskLevel ?? 1,
+          authorName: 'Biên tập HSK',
+          authorRole: 'CONTENT_MANAGER',
+          status: normalizeStatus(g.status),
+          priority: 'MEDIUM',
+          version: 1,
+          submittedAt: g.createdAt || new Date().toISOString(),
+          updatedAt: g.updatedAt || g.createdAt || new Date().toISOString(),
+          changesSummary: g.structure || 'Điểm ngữ pháp HSK',
+          previewData: {
+            title: g.title || g.code || '',
+            structure: g.structure,
+            explanation: g.explanationVi,
+          },
+        });
+      }
+    }
+
+    this.items = mapped.sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    );
+    return this.getModerationItems(filters);
+  }
+
+  getModerationItems(filters?: {
+    status?: ModerationStatus;
+    contentType?: ModerationContentType;
+    hskLevel?: number;
+    search?: string;
   }): ModerationItem[] {
     let result = [...this.items];
-
-    if (filter?.status) {
-      result = result.filter((item) => item.status === filter.status);
+    if (filters?.status) {
+      result = result.filter((item) => item.status === filters.status);
     }
-    if (filter?.contentType) {
-      result = result.filter((item) => item.contentType === filter.contentType);
+    if (filters?.contentType) {
+      result = result.filter((item) => item.contentType === filters.contentType);
     }
-    if (filter?.hskLevel) {
-      result = result.filter((item) => item.hskLevel === filter.hskLevel);
+    if (filters?.hskLevel) {
+      result = result.filter((item) => item.hskLevel === filters.hskLevel);
     }
-    if (filter?.search?.trim()) {
-      const q = filter.search.toLowerCase().trim();
+    if (filters?.search?.trim()) {
+      const q = filters.search.toLowerCase().trim();
       result = result.filter(
         (item) =>
           item.title.toLowerCase().includes(q) ||
           item.authorName.toLowerCase().includes(q) ||
-          item.contentId.toLowerCase().includes(q) ||
-          (item.previewData.hanzi && item.previewData.hanzi.toLowerCase().includes(q)) ||
-          (item.previewData.pinyin && item.previewData.pinyin.toLowerCase().includes(q))
+          item.contentId.toLowerCase().includes(q)
       );
     }
-
     return result;
   }
 
-  getModerationItemById(id: string): ModerationItem | undefined {
-    return this.items.find((item) => item.id === id);
+  private resolveReviewEndpoint(item: ModerationItem): string {
+    if (item.contentType === 'HSK_CHARACTER') {
+      return `/content/vocabularies/${item.contentId}/review`;
+    }
+    if (item.contentType === 'GRAMMAR_POINT') {
+      return `/content/grammar/${item.contentId}/review`;
+    }
+    return `/content/lessons/${item.contentId}/review`;
   }
 
-  /**
-   * Phê duyệt và xuất bản bài giảng do giáo viên gửi lên
-   */
-  approveAndPublish(id: string, notes?: string, reviewerName = 'Nguyễn Văn Minh'): ModerationItem {
-    const index = this.items.findIndex((item) => item.id === id);
+  async approveAndPublish(id: string, notes = ''): Promise<ModerationItem> {
+    const index = this.items.findIndex((i) => i.id === id);
     if (index === -1) throw new Error(`Không tìm thấy học liệu với ID: ${id}`);
-
     const existing = this.items[index];
-    const newVersion = existing.version + 1;
-    const now = new Date().toISOString();
 
+    await httpClient.put(this.resolveReviewEndpoint(existing), {
+      status: 'PUBLISHED',
+      reviewNotes: notes || 'Đã thẩm định và xuất bản.',
+    });
+
+    const now = new Date().toISOString();
     const updated: ModerationItem = {
       ...existing,
       status: 'PUBLISHED',
-      version: newVersion,
-      reviewedBy: reviewerName,
-      reviewNotes: notes || 'Học liệu đã được thẩm định chuẩn kiến thức và phát hành chính thức.',
+      reviewNotes: notes || 'Đã thẩm định và xuất bản.',
       publishedAt: now,
       updatedAt: now,
       rejectionReason: undefined,
     };
-
     this.items[index] = updated;
-
-    // Log to Audit Snapshots
-    contentAuditService.createSnapshot({
-      contentId: updated.contentId,
-      contentType: updated.contentType,
-      contentTitle: updated.title,
-      version: newVersion,
-      status: 'PUBLISHED',
-      changedBy: reviewerName,
-      changedByRole: 'Quản lý học liệu',
-      changeType: 'PUBLISH',
-      summary: `Phê duyệt và xuất bản phiên bản v${newVersion}. Ghi chú: ${notes || 'Đạt chuẩn kiểm duyệt.'}`,
-      snapshotPayload: updated.previewData,
-    });
-
     return updated;
   }
 
-  /**
-   * Từ chối bài giảng và gửi lý do trả về cho giáo viên
-   */
-  rejectItem(id: string, reason: string, reviewerName = 'Nguyễn Văn Minh'): ModerationItem {
+  async rejectItem(id: string, reason: string): Promise<ModerationItem> {
     if (!reason.trim()) throw new Error('Bắt buộc cung cấp lý do từ chối để giáo viên chỉnh sửa.');
-
-    const index = this.items.findIndex((item) => item.id === id);
+    const index = this.items.findIndex((i) => i.id === id);
     if (index === -1) throw new Error(`Không tìm thấy học liệu với ID: ${id}`);
-
     const existing = this.items[index];
-    const now = new Date().toISOString();
+
+    await httpClient.put(this.resolveReviewEndpoint(existing), {
+      status: 'DRAFT',
+      reviewNotes: reason.trim(),
+    });
 
     const updated: ModerationItem = {
       ...existing,
       status: 'DRAFT',
-      rejectionReason: reason,
-      reviewedBy: reviewerName,
-      updatedAt: now,
+      rejectionReason: reason.trim(),
+      updatedAt: new Date().toISOString(),
     };
-
     this.items[index] = updated;
-
-    contentAuditService.createSnapshot({
-      contentId: updated.contentId,
-      contentType: updated.contentType,
-      contentTitle: updated.title,
-      version: updated.version,
-      status: 'DRAFT',
-      changedBy: reviewerName,
-      changedByRole: 'Quản lý học liệu',
-      changeType: 'UPDATE',
-      summary: `Từ chối duyệt bài: ${reason}`,
-      snapshotPayload: updated.previewData,
-    });
-
     return updated;
   }
 
-  /**
-   * Content Manager tự tạo và tự xuất bản nội dung (không cần Admin duyệt)
-   */
-  selfPublish(
-    payload: {
-      contentId: string;
-      contentType: ModerationContentType;
-      title: string;
-      hskLevel: number;
-      previewData: ModerationItem['previewData'];
-      changesSummary: string;
-    },
-    authorName = 'Nguyễn Văn Minh'
-  ): ModerationItem {
-    const now = new Date().toISOString();
-    const newItem: ModerationItem = {
-      id: `mod-self-${Date.now()}`,
-      contentId: payload.contentId,
-      contentType: payload.contentType,
-      title: payload.title,
-      hskLevel: payload.hskLevel,
-      authorName,
-      authorRole: 'CONTENT_MANAGER',
-      status: 'PUBLISHED',
-      priority: 'MEDIUM',
-      version: 1,
-      submittedAt: now,
-      updatedAt: now,
-      publishedAt: now,
-      reviewedBy: authorName,
-      reviewNotes: 'Nội dung do Content Manager tự biên soạn và trực tiếp xuất bản.',
-      changesSummary: payload.changesSummary,
-      previewData: payload.previewData,
-    };
-
-    this.items.unshift(newItem);
-
-    contentAuditService.createSnapshot({
-      contentId: newItem.contentId,
-      contentType: newItem.contentType,
-      contentTitle: newItem.title,
-      version: 1,
-      status: 'PUBLISHED',
-      changedBy: authorName,
-      changedByRole: 'Quản lý học liệu',
-      changeType: 'PUBLISH',
-      summary: `Tự biên soạn và xuất bản: ${payload.changesSummary}`,
-      snapshotPayload: payload.previewData,
-    });
-
-    return newItem;
-  }
-
-  /**
-   * Tạm thu hồi nội dung đã xuất bản về DRAFT khi phát hiện lỗi nghiêm trọng
-   */
-  unpublishToDraft(id: string, reason?: string, actor = 'Nguyễn Văn Minh'): ModerationItem {
-    const index = this.items.findIndex((item) => item.id === id);
+  async unpublishToDraft(id: string, reason: string): Promise<ModerationItem> {
+    const index = this.items.findIndex((i) => i.id === id);
     if (index === -1) throw new Error(`Không tìm thấy học liệu với ID: ${id}`);
-
     const existing = this.items[index];
-    const now = new Date().toISOString();
+
+    await httpClient.put(this.resolveReviewEndpoint(existing), {
+      status: 'DRAFT',
+      reviewNotes: reason || 'Thu hồi về bản nháp để hiệu đính.',
+    });
 
     const updated: ModerationItem = {
       ...existing,
       status: 'DRAFT',
-      updatedAt: now,
-      reviewNotes: reason ? `Tạm thu hồi: ${reason}` : 'Tạm thu hồi về bản nháp để hiệu chỉnh.',
+      reviewNotes: reason || 'Thu hồi về bản nháp để hiệu đính.',
+      updatedAt: new Date().toISOString(),
     };
-
     this.items[index] = updated;
-
-    contentAuditService.createSnapshot({
-      contentId: updated.contentId,
-      contentType: updated.contentType,
-      contentTitle: updated.title,
-      version: updated.version,
-      status: 'DRAFT',
-      changedBy: actor,
-      changedByRole: 'Quản lý học liệu',
-      changeType: 'UNPUBLISH',
-      summary: reason ? `Thu hồi nội dung: ${reason}` : 'Thu hồi nội dung về bản nháp.',
-      snapshotPayload: updated.previewData,
-    });
-
     return updated;
   }
 
-  /**
-   * Lưu trữ học liệu (Archive)
-   */
-  archiveItem(id: string, reason?: string, actor = 'Nguyễn Văn Minh'): ModerationItem {
-    const index = this.items.findIndex((item) => item.id === id);
-    if (index === -1) throw new Error(`Không tìm thấy học liệu với ID: ${id}`);
-
-    const existing = this.items[index];
-    const now = new Date().toISOString();
-
-    const updated: ModerationItem = {
-      ...existing,
-      status: 'ARCHIVED',
-      updatedAt: now,
-      rejectionReason: reason,
-    };
-
-    this.items[index] = updated;
-
-    contentAuditService.createSnapshot({
-      contentId: updated.contentId,
-      contentType: updated.contentType,
-      contentTitle: updated.title,
-      version: updated.version,
-      status: 'ARCHIVED',
-      changedBy: actor,
-      changedByRole: 'Quản lý học liệu',
-      changeType: 'UPDATE',
-      summary: reason ? `Lưu trữ học liệu: ${reason}` : 'Chuyển học liệu vào kho lưu trữ.',
-      snapshotPayload: updated.previewData,
-    });
-
-    return updated;
+  async restoreItem(id: string): Promise<ModerationItem> {
+    return this.approveAndPublish(id, 'Khôi phục xuất bản');
   }
 
-  /**
-   * Khôi phục học liệu đã lưu trữ
-   */
-  restoreItem(id: string, actor = 'Nguyễn Văn Minh'): ModerationItem {
-    const index = this.items.findIndex((item) => item.id === id);
-    if (index === -1) throw new Error(`Không tìm thấy học liệu với ID: ${id}`);
+  async selfPublish(payload: {
+    contentId: string;
+    contentType: ModerationContentType;
+    title: string;
+    hskLevel: number;
+    previewData: ModerationItem['previewData'];
+    changesSummary: string;
+  }): Promise<ModerationItem> {
+    if (payload.contentType === 'HSK_CHARACTER') {
+      const created = await httpClient.post<{ id: string }>('/content/vocabularies', {
+        hanzi: payload.previewData.hanzi || payload.title,
+        pinyin: payload.previewData.pinyin || 'hànzì',
+        meaningVi: payload.previewData.meaning || payload.title,
+        hskLevel: payload.hskLevel,
+        status: 'PUBLISHED',
+      });
+      await this.fetchModerationItems();
+      const found = this.items.find((i) => i.contentId === created.id);
+      if (!found) {
+        throw new Error('Không thể tải lại học liệu từ vựng vừa tạo.');
+      }
+      return found;
+    }
 
-    const existing = this.items[index];
-    const now = new Date().toISOString();
+    if (payload.contentType === 'GRAMMAR_POINT') {
+      const created = await httpClient.post<{ id: string }>('/content/grammar', {
+        code: payload.contentId || `GR-HSK${payload.hskLevel}-${Date.now().toString().slice(-4)}`,
+        title: payload.title,
+        pinyinTitle: payload.previewData.pinyin || payload.title,
+        category: 'Ngữ pháp',
+        structureFormula: payload.previewData.structure || payload.title,
+        explanation: payload.previewData.explanation || payload.changesSummary,
+        hskLevel: payload.hskLevel,
+        status: 'PUBLISHED',
+      });
+      await this.fetchModerationItems();
+      const found = this.items.find((i) => i.contentId === created.id);
+      if (!found) {
+        throw new Error('Không thể tải lại điểm ngữ pháp vừa tạo.');
+      }
+      return found;
+    }
 
-    const updated: ModerationItem = {
-      ...existing,
-      status: 'DRAFT',
-      updatedAt: now,
-      rejectionReason: undefined,
-    };
-
-    this.items[index] = updated;
-
-    contentAuditService.createSnapshot({
-      contentId: updated.contentId,
-      contentType: updated.contentType,
-      contentTitle: updated.title,
-      version: updated.version,
-      status: 'DRAFT',
-      changedBy: actor,
-      changedByRole: 'Quản lý học liệu',
-      changeType: 'RESTORE',
-      summary: 'Khôi phục học liệu từ kho lưu trữ về bản nháp.',
-      snapshotPayload: updated.previewData,
-    });
-
-    return updated;
+    throw new Error(
+      `Loại học liệu '${payload.contentType}' chưa hỗ trợ tự xuất bản nhanh. Vui lòng tạo từ mục quản lý chuyên biệt.`
+    );
   }
 }
 

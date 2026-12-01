@@ -1,0 +1,70 @@
+using ZhongWenHub.Data.Persistence;
+
+namespace ZhongWenHub.UnitTests;
+
+public class DatabaseSafetyGuardTests
+{
+    [Theory]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_FreshTest;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Clean_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Clean_01234567-89ab-cdef-0123-456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Prod;Trusted_Connection=True;TrustServerCertificate=True;", "Production")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Staging;Trusted_Connection=True;TrustServerCertificate=True;", "Staging")]
+    public void ValidateRuntimeConnection_AllowsValidEnvironmentAndDatabasePairs(string connectionString, string environmentName)
+    {
+        var ex = Record.Exception(() => DatabaseSafetyGuard.ValidateRuntimeConnection(connectionString, environmentName));
+        Assert.Null(ex);
+    }
+
+    [Theory]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Prod;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=master;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Trusted_Connection=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Clean_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_FreshTest;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=master;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Prod;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Staging;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Production")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Staging")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Prodution")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;", "Production")]
+    public void ValidateRuntimeConnection_FailsClosedOnInvalidPairs(string connectionString, string environmentName)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            DatabaseSafetyGuard.ValidateRuntimeConnection(connectionString, environmentName));
+
+        Assert.Contains("DB_SAFETY_VIOLATION", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Production")]
+    public void AssertSafeForAutoMigrationOrSeed_RejectsProtectedDevDatabase(string connectionString, string environmentName)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            DatabaseSafetyGuard.AssertSafeForAutoMigrationOrSeed(connectionString, environmentName));
+
+        Assert.Contains("DB_SAFETY_VIOLATION", ex.Message);
+    }
+
+    [Fact]
+    public void AssertSafeToDropTestDatabase_AllowsOnlyCleanGuidDatabase()
+    {
+        var cleanConn = "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Clean_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;";
+        Assert.Null(Record.Exception(() => DatabaseSafetyGuard.AssertSafeToDropTestDatabase(cleanConn)));
+
+        foreach (var protectedDb in new[] { "ZhongWenHub_Dev", "ZhongWenHub_Test", "ZhongWenHub_FreshTest" })
+        {
+            var conn = $"Server=.\\SQLEXPRESS;Database={protectedDb};Trusted_Connection=True;TrustServerCertificate=True;";
+            var ex = Assert.Throws<InvalidOperationException>(() => DatabaseSafetyGuard.AssertSafeToDropTestDatabase(conn));
+            Assert.Contains("DB_SAFETY_VIOLATION", ex.Message);
+        }
+    }
+}

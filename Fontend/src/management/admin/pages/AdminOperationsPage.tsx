@@ -1,12 +1,13 @@
 import React from 'react';
 import { PageHeader } from '../../shared/components';
 import { AdminAIManagementView } from './operations/AdminAIManagementView';
-import { AdminAnalyticsView } from './operations/AdminAnalyticsView';
 import { AdminSupportRequestsView } from './operations/AdminSupportRequestsView';
 import { AdminSystemSettingsView } from './operations/AdminSystemSettingsView';
+import { AdminVipPlansView } from './operations/AdminVipPlansView';
+import { AdminTeachingPackagesView } from './operations/AdminTeachingPackagesView';
 import './admin-operations.css';
 
-export type PageKind = 'ai-management' | 'analytics' | 'support-requests' | 'settings';
+export type PageKind = 'ai-management' | 'support-requests' | 'settings' | 'vip-plans' | 'teaching-packages';
 
 export interface AdminOperationsPageProps {
   kind: PageKind;
@@ -15,12 +16,8 @@ export interface AdminOperationsPageProps {
 export const AdminOperationsPage: React.FC<AdminOperationsPageProps> = ({ kind }) => {
   const titles: Record<PageKind, { title: string; subtitle: string }> = {
     'ai-management': {
-      title: 'Giám sát Vận hành Trí tuệ Nhân tạo (AI Operations)',
-      subtitle: 'Theo dõi chỉ số hiệu năng, thời gian phản hồi, hạn mức quota và nhật ký vận hành các dịch vụ AI.',
-    },
-    analytics: {
-      title: 'Báo cáo & Phân tích Đào tạo (Platform Analytics)',
-      subtitle: 'Tổng hợp chỉ số học tập, phân bố học viên theo cấp độ HSK, tỷ lệ hoàn thành và thời lượng học tích lũy.',
+      title: 'Quản lý AI Tutor & Provider',
+      subtitle: 'Cấu hình provider, model routing, kiểm tra kết nối và giám sát AI usage thực tế.',
     },
     'support-requests': {
       title: 'Giám sát Xử lý Yêu cầu Hỗ trợ (Support Oversight)',
@@ -29,6 +26,14 @@ export const AdminOperationsPage: React.FC<AdminOperationsPageProps> = ({ kind }
     settings: {
       title: 'Cấu hình Hệ thống & Vận hành (System Settings)',
       subtitle: 'Thiết lập định danh nền tảng, bộ nhận diện thương hiệu, chính sách phiên đăng nhập và chế độ bảo trì.',
+    },
+    'vip-plans': {
+      title: 'Quản lý 3 Gói VIP & Quyền lợi (Free / Basic / Premium)',
+      subtitle: 'Chỉnh sửa tên, giá tiền, thời hạn, mô tả, trạng thái mở bán và ma trận quyền tính năng theo gói.',
+    },
+    'teaching-packages': {
+      title: 'Quản lý Gói dạy học (Teaching Packages Oversight)',
+      subtitle: 'Giám sát danh sách gói dạy học của giáo viên, học phí, số buổi, lớp liên kết và lượt đăng ký.',
     },
   };
 
@@ -42,9 +47,10 @@ export const AdminOperationsPage: React.FC<AdminOperationsPageProps> = ({ kind }
       <PageHeader title={title} subtitle={subtitle} />
 
       {kind === 'ai-management' && <AdminAIManagementView />}
-      {kind === 'analytics' && <AdminAnalyticsView />}
       {kind === 'support-requests' && <AdminSupportRequestsView />}
       {kind === 'settings' && <AdminSystemSettingsView />}
+      {kind === 'vip-plans' && <AdminVipPlansView />}
+      {kind === 'teaching-packages' && <AdminTeachingPackagesView />}
     </div>
   );
 };

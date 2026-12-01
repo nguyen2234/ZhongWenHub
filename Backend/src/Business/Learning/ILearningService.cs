@@ -21,4 +21,8 @@ public interface ILearningService
     Task<StudentLearningStateDto> RecordSrsReviewAsync(Guid userId, SrsReviewRequestDto dto, CancellationToken cancellationToken = default);
     Task<StudentLearningStateDto> CompleteSrsSessionAsync(Guid userId, CompleteSrsSessionDto dto, CancellationToken cancellationToken = default);
     Task<StudentLearningStateDto> AddVocabularyAsync(Guid userId, AddVocabularyRequestDto dto, CancellationToken cancellationToken = default);
+    Task<StudentLearningStateDto> RemoveVocabularyAsync(Guid userId, string vocabularyId, CancellationToken cancellationToken = default);
+    Task<StudentLearningStateDto> UpdateVocabularyStatusAsync(Guid userId, string vocabularyId, string status, string? hanzi = null, string? pinyin = null, CancellationToken cancellationToken = default);
+    Task<DailyCheckInResultDto> CheckInTodayAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<List<DailyVocabularySlideDto>> GetRandomDailyVocabulariesAsync(int count = 5, CancellationToken cancellationToken = default);
 }

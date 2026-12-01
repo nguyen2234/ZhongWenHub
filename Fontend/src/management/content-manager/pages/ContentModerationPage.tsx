@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   Plus,
@@ -26,6 +26,17 @@ export const ContentModerationPage: React.FC = () => {
   const [selectedItem, setSelectedItem] = useState<ModerationItem | null>(null);
   const [isSelfPublishOpen, setIsSelfPublishOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [dataTick, setDataTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void contentModerationService.fetchModerationItems().then(() => {
+      if (active) setDataTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
 
   // Pagination state
   const [page, setPage] = useState(1);
@@ -39,7 +50,7 @@ export const ContentModerationPage: React.FC = () => {
       hskLevel: selectedHsk === 'ALL' ? undefined : Number(selectedHsk),
       search: searchQuery,
     });
-  }, [activeTab, selectedType, selectedHsk, searchQuery, refreshKey]);
+  }, [activeTab, selectedType, selectedHsk, searchQuery, refreshKey, dataTick]);
 
   const totalPages = Math.ceil(items.length / pageSize) || 1;
   const paginatedItems = useMemo(() => {
@@ -57,28 +68,28 @@ export const ContentModerationPage: React.FC = () => {
       DRAFT: all.filter((i) => i.status === 'DRAFT').length,
       ARCHIVED: all.filter((i) => i.status === 'ARCHIVED').length,
     };
-  }, [refreshKey]);
+  }, [refreshKey, dataTick]);
 
-  const handleApprovePublish = (item: ModerationItem, notes: string) => {
-    contentModerationService.approveAndPublish(item.id, notes);
+  const handleApprovePublish = async (item: ModerationItem, notes: string) => {
+    await contentModerationService.approveAndPublish(item.id, notes);
     setSelectedItem(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleReject = (item: ModerationItem, reason: string) => {
-    contentModerationService.rejectItem(item.id, reason);
+  const handleReject = async (item: ModerationItem, reason: string) => {
+    await contentModerationService.rejectItem(item.id, reason);
     setSelectedItem(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleUnpublish = (item: ModerationItem, reason: string) => {
-    contentModerationService.unpublishToDraft(item.id, reason);
+  const handleUnpublish = async (item: ModerationItem, reason: string) => {
+    await contentModerationService.unpublishToDraft(item.id, reason);
     setSelectedItem(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleRestore = (item: ModerationItem) => {
-    contentModerationService.restoreItem(item.id);
+  const handleRestore = async (item: ModerationItem) => {
+    await contentModerationService.restoreItem(item.id);
     setRefreshKey((k) => k + 1);
   };
 
@@ -384,8 +395,8 @@ export const ContentModerationPage: React.FC = () => {
       <SelfPublishModal
         isOpen={isSelfPublishOpen}
         onClose={() => setIsSelfPublishOpen(false)}
-        onPublish={(payload) => {
-          contentModerationService.selfPublish(payload);
+        onPublish={async (payload) => {
+          await contentModerationService.selfPublish(payload);
           setRefreshKey((k) => k + 1);
         }}
       />

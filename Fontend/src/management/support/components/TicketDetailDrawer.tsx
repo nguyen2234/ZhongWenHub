@@ -6,47 +6,69 @@ import {
   Share2,
   MessageSquare,
   Lock,
-  ExternalLink,
   Send,
   History,
+  Paperclip,
+  Download,
+  Sparkles,
+  FileText,
+  UserCheck,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import type { SupportTicket, TicketStatus } from '../types/support-ticket.types';
-import type { ModerationContentType } from '../../content-manager/types/content-manager.types';
+import type {
+  SupportTicket,
+  TicketStatus,
+  SupportResponseTemplate,
+  SupportAiAssistResponse,
+} from '../types/support-ticket.types';
+import { supportTicketService } from '../services/support-ticket.service';
 import { EscalateIssueModal } from './EscalateIssueModal';
 
 export interface TicketDetailDrawerProps {
   ticket: SupportTicket | null;
   onClose: () => void;
   onUpdateStatus: (id: string, status: TicketStatus, note?: string) => void;
-  onAssign: (id: string, assigneeName: string) => void;
-  onAddNote: (id: string, content: string, isInternal: boolean) => void;
-  onEscalate: (
-    ticketId: string,
-    payload: {
-      targetContentId: string;
-      targetContentType: ModerationContentType;
-      targetContentTitle: string;
-      title: string;
-      description: string;
-      issueType: any;
-      priority: any;
-      reportedBy: string;
-    }
-  ) => void;
+  onClaim: (id: string) => void;
+  onAddNote: (id: string, content: string, isInternal: boolean) => Promise<void> | void;
+  onEscalate: (ticketId: string, payload: { targetRole: string; reason: string; contentIssueId?: string }) => void;
+  onTicketUpdated?: (ticket: SupportTicket) => void;
 }
+
+const ALLOWED_NEXT_STATUSES: Record<TicketStatus, TicketStatus[]> = {
+  NEW: ['IN_PROGRESS', 'WAITING_STUDENT', 'RESOLVED', 'CLOSED'],
+  REOPENED: ['IN_PROGRESS', 'WAITING_STUDENT', 'RESOLVED', 'CLOSED'],
+  IN_PROGRESS: ['WAITING_STUDENT', 'RESOLVED', 'CLOSED'],
+  WAITING_STUDENT: ['IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+  ESCALATED: ['IN_PROGRESS', 'WAITING_STUDENT', 'RESOLVED', 'CLOSED'],
+  RESOLVED: ['CLOSED', 'REOPENED'],
+  CLOSED: ['REOPENED'],
+};
 
 export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
   ticket,
   onClose,
   onUpdateStatus,
-  onAssign,
+  onClaim,
   onAddNote,
   onEscalate,
+  onTicketUpdated,
 }) => {
   const [noteContent, setNoteContent] = useState('');
-  const [isInternal, setIsInternal] = useState(true);
+  const [isInternal, setIsInternal] = useState(false);
   const [isEscalateModalOpen, setIsEscalateModalOpen] = useState(false);
+  const [templates, setTemplates] = useState<SupportResponseTemplate[]>([]);
+  const [aiAssist, setAiAssist] = useState<SupportAiAssistResponse | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [prevTicketId, setPrevTicketId] = useState<string | undefined>(ticket?.id);
+
+  if (ticket?.id !== prevTicketId) {
+    setPrevTicketId(ticket?.id);
+    setAiAssist(null);
+    setActionError(null);
+    setNoteContent('');
+    setIsInternal(false);
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -56,14 +78,75 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  const ticketId = ticket?.id;
+  useEffect(() => {
+    if (!ticketId) return;
+    let active = true;
+    void supportTicketService
+      .getResponseTemplatesAsync(undefined, undefined, false)
+      .then((list) => {
+        if (active) setTemplates(list);
+      })
+      .catch(() => {
+        if (active) setTemplates([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ticketId]);
+
   if (!ticket) return null;
 
-  const handleSendNote = (e: React.FormEvent) => {
+  const handleSendNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!noteContent.trim()) return;
-    onAddNote(ticket.id, noteContent.trim(), isInternal);
-    setNoteContent('');
+    setActionError(null);
+    try {
+      await onAddNote(ticket.id, noteContent.trim(), isInternal);
+      setNoteContent('');
+    } catch (err: any) {
+      setActionError(err?.message || 'Không thể lưu phản hồi.');
+    }
   };
+
+  const handleTemplateSelect = (templateId: string) => {
+    const tpl = templates.find((t) => t.id === templateId);
+    if (!tpl) return;
+    // Insert into composer only; never auto-send
+    setIsInternal(false);
+    setNoteContent((prev) => (prev.trim() ? `${prev.trim()}\n\n${tpl.content}` : tpl.content));
+  };
+
+  const handleAiAssist = async () => {
+    setAiLoading(true);
+    setActionError(null);
+    try {
+      const res = await supportTicketService.generateAiAssistAsync(ticket.id);
+      setAiAssist(res);
+    } catch (err: any) {
+      setActionError(err?.message || 'Không thể phân tích AI cho yêu cầu này.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setActionError(null);
+    try {
+      const updated = await supportTicketService.uploadAttachmentAsync(ticket.id, file);
+      onTicketUpdated?.(updated);
+    } catch (err: any) {
+      setActionError(err?.message || 'Không thể tải lên tệp đính kèm.');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const nextStatuses = ALLOWED_NEXT_STATUSES[ticket.status] || [];
 
   return (
     <div
@@ -83,353 +166,375 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
       <div
         style={{
           width: '100%',
-          maxWidth: '620px',
+          maxWidth: '680px',
           height: '100%',
-          backgroundColor: 'var(--surface)',
-          borderLeft: '1px solid var(--border-strong)',
+          backgroundColor: 'var(--surface, #ffffff)',
+          borderLeft: '1px solid var(--border-strong, #cbd5e1)',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: 'var(--shadow-2xl)',
-          animation: 'mgmt-slide-in 0.22s ease',
+          overflow: 'hidden',
         }}
       >
-        {/* Drawer Header */}
         <div
           style={{
             padding: '16px 20px',
-            borderBottom: '1px solid var(--border)',
+            borderBottom: '1px solid var(--border, #e2e8f0)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            backgroundColor: 'var(--surface)',
+            gap: '12px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span
-              style={{
-                fontSize: '12px',
-                fontWeight: 800,
-                color: 'var(--foreground)',
-                fontFamily: 'monospace',
-                backgroundColor: 'var(--secondary)',
-                padding: '2px 8px',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
-              {ticket.id}
-            </span>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: 'var(--radius-full)',
-                backgroundColor:
-                  ticket.priority === 'URGENT'
-                    ? '#fff1f2'
-                    : ticket.priority === 'HIGH'
-                    ? '#fffbeb'
-                    : 'var(--secondary)',
-                color:
-                  ticket.priority === 'URGENT'
-                    ? '#be123c'
-                    : ticket.priority === 'HIGH'
-                    ? '#b45309'
-                    : 'var(--muted)',
-              }}
-            >
-              {ticket.priority}
-            </span>
+          <div>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#0284c7' }}>
+              {ticket.ticketCode || ticket.id} · {ticket.category} · {ticket.priority}
+            </div>
+            <h3 id="ticket-drawer-title" style={{ margin: '2px 0 0', fontSize: '16px', fontWeight: 700 }}>
+              {ticket.subject}
+            </h3>
           </div>
-
           <button
             type="button"
             onClick={onClose}
-            className="ds-btn ds-btn-ghost ds-btn-icon"
-            style={{ width: '32px', height: '32px' }}
-            aria-label="Đóng chi tiết vé"
+            aria-label="Đóng chi tiết"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px' }}
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          {/* Subject & Description */}
-          <div>
-            <h2 id="ticket-drawer-title" style={{ margin: '0 0 8px 0', fontSize: '17px', fontWeight: 700, color: 'var(--foreground)' }}>
-              {ticket.subject}
-            </h2>
-            <div
-              style={{
-                padding: '12px 14px',
-                backgroundColor: 'var(--background)',
-                borderRadius: 'var(--radius-lg)',
-                border: '1px solid var(--border)',
-                fontSize: '13.5px',
-                lineHeight: 1.6,
-                color: 'var(--foreground)',
-              }}
-            >
-              {ticket.description}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {actionError && (
+            <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '13px' }}>
+              {actionError}
             </div>
-          </div>
+          )}
 
-          {/* Student Info & SLA Grid */}
+          {/* Metadata & SLA */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(2, 1fr)',
-              gap: '12px',
-              padding: '14px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'var(--background)',
-              border: '1px solid var(--border)',
-              fontSize: '12.5px',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gap: '10px',
+              padding: '12px',
+              borderRadius: '10px',
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              fontSize: '13px',
             }}
           >
-            <div>
-              <div style={{ color: 'var(--muted)', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <User size={13} /> Học viên gửi phản ánh
-              </div>
-              <strong style={{ color: 'var(--foreground)' }}>{ticket.studentName}</strong>
-              <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>{ticket.studentEmail}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <User size={14} />
+              <span>
+                <strong>{ticket.studentName}</strong> ({ticket.requesterRole || 'STUDENT'})
+              </span>
             </div>
-
-            <div>
-              <div style={{ color: 'var(--muted)', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Clock size={13} /> Thời hạn SLA
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontWeight: 600, color: ticket.isOverdue ? 'var(--danger)' : 'var(--foreground)' }}>
-                  {new Date(ticket.slaDeadline).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                </span>
-                {ticket.isOverdue && (
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      color: '#be123c',
-                      backgroundColor: '#fff1f2',
-                      padding: '1px 6px',
-                      borderRadius: 'var(--radius-full)',
-                    }}
-                  >
-                    Quá hạn
-                  </span>
-                )}
-              </div>
+            <div>Email: {ticket.studentEmail}</div>
+            <div>Trạng thái: <strong>{ticket.status}</strong></div>
+            <div>Phụ trách: <strong>{ticket.assigneeName}</strong></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Clock size={14} />
+              <span>
+                Hạn xử lý: {new Date(ticket.slaDeadline).toLocaleString('vi-VN')}
+                {ticket.isOverdue ? ' (Quá hạn)' : ticket.isDueSoon ? ' (Sắp quá hạn)' : ''}
+              </span>
             </div>
-          </div>
-
-          {/* Operational Controls: Status & Assignee */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, 1fr)',
-              gap: '12px',
-              padding: '14px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'var(--surface)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--muted)', marginBottom: '4px' }}>
-                Trạng thái xử lý
-              </label>
-              <select
-                value={ticket.status}
-                onChange={(e) => onUpdateStatus(ticket.id, e.target.value as TicketStatus)}
-                style={{
-                  width: '100%',
-                  height: '36px',
-                  padding: '0 8px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-strong)',
-                  backgroundColor: 'var(--background)',
-                  color: 'var(--foreground)',
-                  fontSize: '12.5px',
-                  fontWeight: 600,
-                }}
-              >
-                <option value="NEW">Mới (NEW)</option>
-                <option value="IN_PROGRESS">Đang xử lý (IN_PROGRESS)</option>
-                <option value="WAITING_STUDENT">Chờ phản hồi học viên</option>
-                <option value="RESOLVED">Đã giải quyết (RESOLVED)</option>
-                <option value="CLOSED">Đã đóng (CLOSED)</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--muted)', marginBottom: '4px' }}>
-                Người phụ trách
-              </label>
-              <select
-                value={ticket.assigneeName}
-                onChange={(e) => onAssign(ticket.id, e.target.value)}
-                style={{
-                  width: '100%',
-                  height: '36px',
-                  padding: '0 8px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-strong)',
-                  backgroundColor: 'var(--background)',
-                  color: 'var(--foreground)',
-                  fontSize: '12.5px',
-                }}
-              >
-                <option value="Chưa phân công">Chưa phân công</option>
-                <option value="Trần Thuỳ Trang (Support)">Trần Thuỳ Trang (Support)</option>
-                <option value="Phạm Văn Dũng (Kỹ thuật)">Phạm Văn Dũng (Kỹ thuật)</option>
-                <option value="Lê Bảo Ngọc (CSKH)">Lê Bảo Ngọc (CSKH)</option>
-              </select>
-            </div>
-          </div>
-
-          {/* C3. Cross-Portal Escalation Banner / Action */}
-          <div
-            style={{
-              padding: '14px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: ticket.contentIssueId ? '#f0fdf4' : 'var(--primary-light)',
-              border: `1px solid ${ticket.contentIssueId ? '#bbf7d0' : 'rgba(230, 0, 18, 0.2)'}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: ticket.contentIssueId ? '#166534' : 'var(--primary)' }}>
-                {ticket.contentIssueId ? 'Đã liên kết Ban Quản lý học liệu' : 'Phát hiện lỗi học liệu từ vé này?'}
+            {ticket.firstResponseDeadline && (
+              <div>
+                Phản hồi đầu: {ticket.firstRespondedAt ? 'Đã phản hồi' : new Date(ticket.firstResponseDeadline).toLocaleString('vi-VN')}
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '2px' }}>
-                {ticket.contentIssueId
-                  ? `Mã hồ sơ học liệu: ${ticket.contentIssueId}. Đang được Content Manager xử lý.`
-                  : 'Chuyển trực tiếp sang Content Manager để kiểm tra Pinyin, dịch nghĩa hoặc file âm thanh.'}
-              </div>
-            </div>
-
-            {ticket.contentIssueId ? (
-              <Link
-                to="/management/content-manager/issues"
-                className="ds-btn ds-btn-secondary"
-                style={{ height: '32px', fontSize: '12px', gap: '4px' }}
-              >
-                <span>Xem tại Content Manager</span>
-                <ExternalLink size={13} />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsEscalateModalOpen(true)}
-                className="ds-btn ds-btn-primary"
-                style={{ height: '32px', fontSize: '12px', gap: '6px' }}
-              >
-                <Share2 size={13} /> Chuyển tiếp lỗi học liệu
-              </button>
             )}
           </div>
 
-          {/* Notes & Responses List */}
-          <div>
-            <h4
+          {/* Actions bar */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => onClaim(ticket.id)}
               style={{
-                margin: '0 0 10px 0',
+                padding: '7px 12px',
+                borderRadius: '8px',
+                border: '1px solid #0284c7',
+                backgroundColor: '#f0f9ff',
+                color: '#0369a1',
                 fontSize: '13px',
-                fontWeight: 700,
-                color: 'var(--foreground)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.4px',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
               }}
             >
-              Trao đổi & Ghi chú xử lý ({ticket.notes.length})
-            </h4>
+              <UserCheck size={14} /> Tiếp nhận
+            </button>
 
-            {ticket.notes.length === 0 ? (
-              <p style={{ fontSize: '12.5px', color: 'var(--muted)', margin: 0, fontStyle: 'italic' }}>
-                Chưa có ghi chú nào. Hãy soạn ghi chú hoặc gửi phản hồi bên dưới.
-              </p>
+            {nextStatuses.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => onUpdateStatus(ticket.id, st)}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  backgroundColor: '#ffffff',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Chuyển: {st}
+              </button>
+            ))}
+
+            {ticket.status !== 'RESOLVED' && ticket.status !== 'CLOSED' && (
+              <button
+                type="button"
+                onClick={() => setIsEscalateModalOpen(true)}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid #f59e0b',
+                  backgroundColor: '#fffbeb',
+                  color: '#b45309',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                }}
+              >
+                <Share2 size={14} /> Chuyển cấp
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void handleAiAssist()}
+              disabled={aiLoading}
+              style={{
+                padding: '7px 12px',
+                borderRadius: '8px',
+                border: '1px solid #8b5cf6',
+                backgroundColor: '#f5f3ff',
+                color: '#6d28d9',
+                fontSize: '13px',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Sparkles size={14} /> {aiLoading ? 'Đang phân tích...' : 'Gợi ý AI'}
+            </button>
+          </div>
+
+          {ticket.escalatedToRole && (
+            <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', fontSize: '13px' }}>
+              <strong>Đã chuyển cấp lên {ticket.escalatedToRole}</strong> bởi {ticket.escalatedByName}: {ticket.escalationReason}
+            </div>
+          )}
+
+          {/* Description */}
+          <div style={{ padding: '12px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '14px', whiteSpace: 'pre-wrap' }}>
+            {ticket.description}
+          </div>
+
+          {/* AI Assistant Panel */}
+          {aiAssist && (
+            <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontWeight: 700, color: '#5b21b6' }}>Trợ lý AI Support (chỉ mang tính gợi ý)</div>
+              {!aiAssist.available ? (
+                <div style={{ color: '#6b7280' }}>{aiAssist.errorMessage || aiAssist.statusCode}</div>
+              ) : (
+                <>
+                  <div><strong>Tóm tắt:</strong> {aiAssist.summary}</div>
+                  <div><strong>Đề xuất phân loại:</strong> {aiAssist.suggestedCategory} · <strong>Ưu tiên:</strong> {aiAssist.suggestedPriority}</div>
+                  <div><strong>Hướng xử lý:</strong> {aiAssist.suggestedActionPlan}</div>
+                  {aiAssist.suggestedArticleTitles.length > 0 && (
+                    <div><strong>Bài viết KB gợi ý:</strong> {aiAssist.suggestedArticleTitles.join(', ')}</div>
+                  )}
+                  {aiAssist.draftReply && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsInternal(false);
+                          setNoteContent(aiAssist.draftReply);
+                        }}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '6px',
+                          border: '1px solid #7c3aed',
+                          backgroundColor: '#ffffff',
+                          color: '#6d28d9',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Chèn bản nháp vào ô trả lời
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Attachments */}
+          <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <strong style={{ fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <Paperclip size={14} /> Tệp đính kèm ({ticket.attachments?.length || 0})
+              </strong>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#0284c7', cursor: 'pointer' }}>
+                {uploading ? 'Đang tải...' : '+ Tải tệp lên'}
+                <input type="file" onChange={(e) => void handleFileUpload(e)} style={{ display: 'none' }} />
+              </label>
+            </div>
+            {(ticket.attachments?.length || 0) === 0 ? (
+              <div style={{ fontSize: '12px', color: '#64748b' }}>Chưa có tệp đính kèm.</div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {ticket.notes.map((n) => (
-                  <div
-                    key={n.id}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {ticket.attachments!.map((att) => (
+                  <button
+                    key={att.id}
+                    type="button"
+                    onClick={() => {
+                      setActionError(null);
+                      void supportTicketService
+                        .downloadAttachmentAsync(ticket.id, att.id, att.fileName)
+                        .catch((err: any) => setActionError(err?.message || 'Không thể tải tệp đính kèm.'));
+                    }}
                     style={{
-                      padding: '10px 12px',
-                      borderRadius: 'var(--radius-md)',
-                      backgroundColor: n.isInternal ? '#fffbeb' : 'var(--background)',
-                      border: `1px solid ${n.isInternal ? '#fef3c7' : 'var(--border)'}`,
-                      fontSize: '12.5px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      fontSize: '12px',
+                      padding: '6px 8px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      backgroundColor: '#f8fafc',
+                      color: '#0f172a',
+                      cursor: 'pointer',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        {n.isInternal ? <Lock size={12} color="#b45309" /> : <MessageSquare size={12} />}
-                        <strong style={{ color: n.isInternal ? '#b45309' : 'var(--foreground)' }}>
-                          {n.author} {n.isInternal && '(Nội bộ CSKH)'}
-                        </strong>
-                      </div>
-                      <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                        {new Date(n.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                    <div style={{ color: 'var(--foreground)', lineHeight: 1.5 }}>{n.content}</div>
-                  </div>
+                    <span>{att.fileName} ({Math.max(1, Math.round(att.sizeBytes / 1024))} KB)</span>
+                    <Download size={13} />
+                  </button>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Add Note Form */}
-          <form
-            onSubmit={handleSendNote}
-            style={{
-              padding: '12px',
-              borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border)',
-              backgroundColor: 'var(--surface)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', cursor: 'pointer' }}>
-                <input
-                  type="radio"
-                  name="noteType"
-                  checked={isInternal}
-                  onChange={() => setIsInternal(true)}
-                />
-                <span style={{ fontWeight: isInternal ? 700 : 400 }}>Ghi chú nội bộ</span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', cursor: 'pointer' }}>
-                <input
-                  type="radio"
-                  name="noteType"
-                  checked={!isInternal}
-                  onChange={() => setIsInternal(false)}
-                />
-                <span style={{ fontWeight: !isInternal ? 700 : 400 }}>Phản hồi học viên (Demo)</span>
-              </label>
+          {/* Conversation & Internal Notes */}
+          <div>
+            <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <MessageSquare size={14} /> Trao đổi & Ghi chú nội bộ ({ticket.notes.length})
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {ticket.notes.map((n) => (
+                <div
+                  key={n.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: n.isInternal ? '1px dashed #f59e0b' : '1px solid #e2e8f0',
+                    backgroundColor: n.isInternal ? '#fffbeb' : '#ffffff',
+                    fontSize: '13px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', marginBottom: '4px' }}>
+                    <span>
+                      <strong>{n.author}</strong> ({n.authorRole || 'SUPPORT'}) {n.isInternal ? '· Ghi chú nội bộ' : '· Công khai'}
+                    </span>
+                    <span>{new Date(n.createdAt).toLocaleString('vi-VN')}</span>
+                  </div>
+                  <div style={{ whiteSpace: 'pre-wrap' }}>{n.content}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Reply / Note Composer */}
+          <form onSubmit={handleSendNote} style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '8px', borderTop: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsInternal(false)}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    border: '1px solid',
+                    borderColor: !isInternal ? '#0284c7' : '#cbd5e1',
+                    backgroundColor: !isInternal ? '#f0f9ff' : '#ffffff',
+                    color: !isInternal ? '#0369a1' : '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Phản hồi người dùng
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsInternal(true)}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    border: '1px solid',
+                    borderColor: isInternal ? '#d97706' : '#cbd5e1',
+                    backgroundColor: isInternal ? '#fffbeb' : '#ffffff',
+                    color: isInternal ? '#b45309' : '#475569',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Lock size={12} /> Ghi chú nội bộ
+                </button>
+              </div>
+
+              {templates.length > 0 && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <FileText size={13} color="#64748b" />
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      handleTemplateSelect(e.target.value);
+                      e.target.value = '';
+                    }}
+                    style={{ fontSize: '12px', padding: '5px 8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                  >
+                    <option value="">Chèn mẫu phản hồi...</option>
+                    {templates.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             <textarea
-              rows={2}
+              rows={3}
               value={noteContent}
               onChange={(e) => setNoteContent(e.target.value)}
-              placeholder={isInternal ? 'Nhập ghi chú kỹ thuật, lưu ý cho đồng nghiệp...' : 'Soạn nội dung phản hồi gửi đến học viên...'}
+              placeholder={isInternal ? 'Nhập ghi chú nội bộ (người gửi sẽ không nhìn thấy)...' : 'Nhập nội dung phản hồi gửi tới người dùng...'}
               style={{
                 width: '100%',
-                padding: '8px 10px',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-strong)',
-                backgroundColor: 'var(--background)',
-                color: 'var(--foreground)',
-                fontSize: '12.5px',
+                padding: '10px 12px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                fontSize: '13px',
               }}
             />
 
@@ -437,73 +542,38 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
               <button
                 type="submit"
                 disabled={!noteContent.trim()}
-                className="ds-btn ds-btn-secondary"
-                style={{ height: '32px', fontSize: '12px', gap: '4px' }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: isInternal ? '#d97706' : '#0284c7',
+                  color: '#ffffff',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                }}
               >
-                <Send size={13} /> Gửi ghi chú
+                <Send size={14} /> {isInternal ? 'Lưu ghi chú nội bộ' : 'Gửi phản hồi'}
               </button>
             </div>
           </form>
 
-          {/* Activity Timeline */}
+          {/* Audit History */}
           <div>
-            <h4
-              style={{
-                margin: '0 0 10px 0',
-                fontSize: '13px',
-                fontWeight: 700,
-                color: 'var(--foreground)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.4px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
-            >
-              <History size={14} /> Lịch sử hoạt động ({ticket.history.length})
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <History size={14} /> Lịch sử hoạt động
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#475569' }}>
               {ticket.history.map((h) => (
-                <div
-                  key={h.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '8px',
-                    color: 'var(--muted)',
-                  }}
-                >
-                  <span style={{ color: 'var(--primary)', marginTop: '2px' }}>•</span>
-                  <div style={{ flex: 1 }}>
-                    <span style={{ fontWeight: 600, color: 'var(--foreground)' }}>{h.actorName}:</span>{' '}
-                    <span>{h.action}</span>
-                    <span style={{ fontSize: '11px', color: 'var(--muted)', marginLeft: '6px' }}>
-                      ({new Date(h.timestamp).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})
-                    </span>
-                  </div>
+                <div key={h.id}>
+                  • <strong>{h.actorName}</strong> ({h.actorRole}): {h.action} — {new Date(h.timestamp).toLocaleString('vi-VN')}
                 </div>
               ))}
             </div>
           </div>
-        </div>
-
-        {/* Drawer Footer */}
-        <div
-          style={{
-            padding: '12px 20px',
-            borderTop: '1px solid var(--border)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            backgroundColor: 'var(--surface)',
-          }}
-        >
-          <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-            Mô phỏng quy trình CSKH & Đào tạo ZhongWenHub.
-          </span>
-          <button type="button" onClick={onClose} className="ds-btn ds-btn-secondary">
-            Đóng
-          </button>
         </div>
       </div>
 
@@ -519,4 +589,3 @@ export const TicketDetailDrawer: React.FC<TicketDetailDrawerProps> = ({
     </div>
   );
 };
-export default TicketDetailDrawer;

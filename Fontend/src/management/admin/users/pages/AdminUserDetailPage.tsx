@@ -761,6 +761,86 @@ export const AdminUserDetailPage: React.FC = () => {
               </button>
             )}
           </div>
+
+          {/* Role-specific: Related Classes */}
+          {user.relatedClasses && user.relatedClasses.length > 0 && (
+            <div className="user-detail-card">
+              <h3 className="user-detail-section-title" style={{ marginBottom: '12px' }}>
+                Lớp học liên quan ({user.relatedClasses.length})
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {user.relatedClasses.map((cls) => (
+                  <div key={cls.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: '8px' }}>
+                    <span style={{ fontWeight: 600 }}>{cls.name}</span>
+                    <span style={{ color: 'var(--muted)' }}>
+                      {cls.status} {cls.studentCount > 0 ? `· ${cls.studentCount} học viên` : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Role-specific: Teaching Packages (Teachers) */}
+          {user.teachingPackages && user.teachingPackages.length > 0 && (
+            <div className="user-detail-card">
+              <h3 className="user-detail-section-title" style={{ marginBottom: '12px' }}>
+                Gói dạy học ({user.teachingPackages.length})
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {user.teachingPackages.map((pkg) => (
+                  <div key={pkg.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: '8px' }}>
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{pkg.title}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                        {pkg.totalSessions} buổi · {pkg.enrollmentCount} lượt đăng ký
+                      </div>
+                    </div>
+                    <span style={{ fontWeight: 700 }}>{pkg.priceVnd.toLocaleString('vi-VN')} ₫</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Role-specific: Subscription History */}
+          {user.subscriptionHistory && user.subscriptionHistory.length > 0 && (
+            <div className="user-detail-card">
+              <h3 className="user-detail-section-title" style={{ marginBottom: '12px' }}>
+                Lịch sử đăng ký gói ({user.subscriptionHistory.length})
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {user.subscriptionHistory.map((sub) => (
+                  <div key={sub.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: '8px' }}>
+                    <span style={{ fontWeight: 600 }}>{sub.plan}</span>
+                    <span style={{ color: 'var(--muted)' }}>
+                      {new Date(sub.startDate).toLocaleDateString('vi-VN')} · {sub.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Support Tickets */}
+          {user.supportTickets && user.supportTickets.length > 0 && (
+            <div className="user-detail-card">
+              <h3 className="user-detail-section-title" style={{ marginBottom: '12px' }}>
+                Báo cáo hỗ trợ liên quan ({user.supportTickets.length})
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {user.supportTickets.map((t) => (
+                  <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: '8px' }}>
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{t.ticketCode}: {t.subject}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--muted)' }}>{t.priority}</div>
+                    </div>
+                    <span style={{ fontWeight: 600 }}>{t.status}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

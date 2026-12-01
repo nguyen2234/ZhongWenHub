@@ -30,10 +30,10 @@ export function generateRecommendations(
       id: 'rec-srs-due',
       priority: 1,
       category: 'srs-due',
-      title: `Ôn tập ${dueCount} từ vựng đến hạn`,
-      reason: 'Thuật toán Spaced Repetition đề xuất ôn lại ngay hôm nay để tránh quên.',
+      title: `Ôn tập ${dueCount} từ vựng cần ôn`,
+      reason: 'Các từ vựng đã lưu đang đến lượt ôn tập bằng Flashcard.',
       actionLabel: 'Ôn tập ngay ➜',
-      destinationRoute: '/srs-review',
+      destinationRoute: '/vocabulary',
       badge: `${dueCount} từ`,
       badgeVariant: 'streak',
     });

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   BookOpen,
   Clock,
@@ -28,48 +28,64 @@ export const ContentManagerDashboardPage: React.FC = () => {
   const [selectedIssue, setSelectedIssue] = useState<ContentIssue | null>(null);
   const [isSelfPublishOpen, setIsSelfPublishOpen] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      contentAuditService.fetchAuditData(),
+      contentModerationService.fetchModerationItems(),
+      contentIssuesService.fetchIssues(),
+    ]).then(() => {
+      if (active) setDataTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
+
+  const [dataTick, setDataTick] = useState(0);
+
   // Load metrics & active items
   const metrics = useMemo(() => {
     return contentAuditService.getQualityMetrics();
-  }, [refreshKey]);
+  }, [refreshKey, dataTick]);
 
   const pendingModerationItems = useMemo(() => {
     return contentModerationService.getModerationItems({ status: 'PENDING_REVIEW' }).slice(0, 5);
-  }, [refreshKey]);
+  }, [refreshKey, dataTick]);
 
   const urgentIssues = useMemo(() => {
     return contentIssuesService.getIssues().filter((i) => i.status !== 'CLOSED').slice(0, 5);
-  }, [refreshKey]);
+  }, [refreshKey, dataTick]);
 
-  const handleApprovePublish = (item: ModerationItem, notes: string) => {
-    contentModerationService.approveAndPublish(item.id, notes);
+  const handleApprovePublish = async (item: ModerationItem, notes: string) => {
+    await contentModerationService.approveAndPublish(item.id, notes);
     setSelectedModItem(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleReject = (item: ModerationItem, reason: string) => {
-    contentModerationService.rejectItem(item.id, reason);
+  const handleReject = async (item: ModerationItem, reason: string) => {
+    await contentModerationService.rejectItem(item.id, reason);
     setSelectedModItem(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleUnpublish = (item: ModerationItem, reason: string) => {
-    contentModerationService.unpublishToDraft(item.id, reason);
+  const handleUnpublish = async (item: ModerationItem, reason: string) => {
+    await contentModerationService.unpublishToDraft(item.id, reason);
     setSelectedModItem(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleResolveIssue = (issueId: string, notes: string, feedback: string) => {
-    contentIssuesService.resolveIssue(issueId, notes, feedback);
+  const handleResolveIssue = async (issueId: string, notes: string, feedback: string) => {
+    await contentIssuesService.resolveIssue(issueId, notes, feedback);
     setSelectedIssue(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleAssignIssue = (issueId: string) => {
-    contentIssuesService.assignToContentManager(issueId);
+  const handleAssignIssue = async (issueId: string) => {
+    const updated = await contentIssuesService.assignToContentManager(issueId);
     setRefreshKey((k) => k + 1);
     if (selectedIssue) {
-      setSelectedIssue(contentIssuesService.getIssueById(issueId) || null);
+      setSelectedIssue(updated);
     }
   };
 
@@ -416,13 +432,13 @@ export const ContentManagerDashboardPage: React.FC = () => {
         onClose={() => setSelectedIssue(null)}
         onAssignToMe={handleAssignIssue}
         onResolve={handleResolveIssue}
-        onReopen={(issueId, reason) => {
-          contentIssuesService.reopenIssue(issueId, reason);
+        onReopen={async (issueId, reason) => {
+          await contentIssuesService.reopenIssue(issueId, reason);
           setRefreshKey((k) => k + 1);
           setSelectedIssue(null);
         }}
-        onCloseIssue={(issueId) => {
-          contentIssuesService.closeIssue(issueId);
+        onCloseIssue={async (issueId) => {
+          await contentIssuesService.closeIssue(issueId);
           setRefreshKey((k) => k + 1);
           setSelectedIssue(null);
         }}
@@ -431,8 +447,8 @@ export const ContentManagerDashboardPage: React.FC = () => {
       <SelfPublishModal
         isOpen={isSelfPublishOpen}
         onClose={() => setIsSelfPublishOpen(false)}
-        onPublish={(payload) => {
-          contentModerationService.selfPublish(payload);
+        onPublish={async (payload) => {
+          await contentModerationService.selfPublish(payload);
           setRefreshKey((k) => k + 1);
         }}
       />

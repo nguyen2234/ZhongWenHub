@@ -30,16 +30,16 @@ public class TeacherClassesController : BaseApiController
     }
 
     /// <summary>
-    /// Lấy toàn bộ dữ liệu tổng hợp cho Teacher Dashboard (KPIs, lịch dạy sắp tới, lớp đang dạy)
+    /// Lấy toàn bộ dữ liệu tổng hợp cho Teacher Dashboard (KPIs, biểu đồ, bộ lọc và công việc cần xử lý)
     /// </summary>
     [HttpGet("dashboard")]
     [Authorize(Policy = PolicyConstants.TeacherAccess)]
     [ProducesResponseType(typeof(TeacherDashboardDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetDashboard(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetDashboard([FromQuery] TeacherDashboardFilterDto? filter, CancellationToken cancellationToken)
     {
         try
         {
-            var data = await _teacherClassService.GetDashboardAsync(cancellationToken);
+            var data = await _teacherClassService.GetDashboardAsync(filter, cancellationToken);
             return Ok(data);
         }
         catch (UnauthorizedAccessException ex)

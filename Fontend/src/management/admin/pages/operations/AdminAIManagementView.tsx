@@ -1,99 +1,188 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Bot,
   Shield,
   Activity,
-  Sliders,
   Cpu,
-  Zap,
+  Plus,
+  Trash2,
+  PlugZap,
+  Save,
+  AlertCircle,
   CheckCircle2,
-  Database,
+  RefreshCw,
 } from 'lucide-react';
-import { adminOperationsService, type AIServiceModel, type AIOperationsStats } from '../../services/admin-operations.service';
+import {
+  adminOperationsService,
+  type AIServiceModel,
+  type AIOperationsStats,
+  type AiProviderProfile,
+  type TestAiConnectionResult,
+} from '../../services/admin-operations.service';
 
-const INITIAL_AI_SERVICES: AIServiceModel[] = [
-  {
-    id: 'ai-tutor',
-    name: 'AI Tutor (Trợ lý đối thoại)',
-    role: 'Hội thoại tiếng Trung, giải đáp ngữ pháp và sửa lỗi ngữ cảnh',
-    provider: 'Google Gemini 2.5 Flash',
-    latencyMs: null as any,
-    uptime: null as any,
-    usagePercent: 0,
-    status: 'UNKNOWN',
-    description: 'Hỗ trợ hội thoại và phân tích ngữ pháp tiếng Trung HSK 1-6.',
-  },
-  {
-    id: 'ai-live',
-    name: 'AI Live (Luyện phát âm & Phản xạ)',
-    role: 'Nhận diện giọng nói (ASR) và đánh giá ngữ điệu Pinyin',
-    provider: 'Whisper-Large-v3 & FunASR Speech',
-    latencyMs: null as any,
-    uptime: null as any,
-    usagePercent: 0,
-    status: 'UNKNOWN',
-    description: 'Chấm điểm 4 thanh điệu tiếng Trung, phát hiện phát âm sai phụ âm đầu và vần.',
-  },
-  {
-    id: 'ai-grading',
-    name: 'AI Grading (Chấm bài tập & Đoạn văn)',
-    role: 'Chấm điểm tự động bài tập viết chữ Hán và dịch câu',
-    provider: 'Gemini 2.5 Pro Pedagogical',
-    latencyMs: null as any,
-    uptime: null as any,
-    usagePercent: 0,
-    status: 'UNKNOWN',
-    description: 'Hỗ trợ giáo viên chấm bài tập về nhà và gợi ý nhận xét.',
-  },
-  {
-    id: 'ai-analytics',
-    name: 'AI Analytics (Gợi ý lộ trình thích ứng)',
-    role: 'Phân tích điểm yếu kiến thức và lập lịch ôn tập ngắt quãng (SRS)',
-    provider: 'ZhongWenHub Adaptive Pedagogical Engine',
-    latencyMs: null as any,
-    uptime: null as any,
-    usagePercent: 0,
-    status: 'UNKNOWN',
-    description: 'Cá nhân hóa danh sách từ vựng cần ôn luyện hôm nay dựa trên SRS.',
-  },
+const SUPPORTED_AI_FEATURES: { key: string; label: string }[] = [
+  { key: 'AI_TUTOR', label: 'AI Tutor (Hỏi đáp ngữ pháp & từ vựng)' },
+  { key: 'AI_CONVERSATION', label: 'Hội thoại AI (Luyện giao tiếp)' },
+  { key: 'AI_EXERCISE_GEN', label: 'Bài tập AI cá nhân hóa & Chấm bài' },
+  { key: 'AI_LEARNING_EXPLAIN', label: 'Phân tích lỗi sai & Giải thích' },
 ];
 
-const INCIDENT_LOGS: Array<{ id: string; time: string; service: string; event: string; level: string }> = [];
-
 export const AdminAIManagementView: React.FC = () => {
-  const [quotaThreshold, setQuotaThreshold] = useState<number>(85);
-  const [services, setServices] = useState<AIServiceModel[]>(INITIAL_AI_SERVICES);
+  const [services, setServices] = useState<AIServiceModel[]>([]);
   const [aiStats, setAiStats] = useState<AIOperationsStats | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  useEffect(() => {
+  const [profiles, setProfiles] = useState<AiProviderProfile[]>([]);
+  const [featureRouting, setFeatureRouting] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, TestAiConnectionResult>>({});
+
+  const loadAll = useCallback(async () => {
     setIsLoading(true);
-    adminOperationsService.getAIOperationsStats().then((data) => {
-      if (data) {
-        setAiStats(data);
-        if (data.services && data.services.length > 0) {
-          setServices(data.services);
-        }
+    try {
+      const [statsData, cfg] = await Promise.all([
+        adminOperationsService.getAIOperationsStats(),
+        adminOperationsService.getAiProviderConfig().catch(() => null),
+      ]);
+      if (statsData) {
+        setAiStats(statsData);
+        setServices(Array.isArray(statsData.services) ? statsData.services : []);
       }
-    }).finally(() => {
+      if (cfg) {
+        setProfiles(
+          Array.isArray(cfg.providers) && cfg.providers.length > 0
+            ? cfg.providers.map((p) => ({ ...p, apiKey: '' }))
+            : [
+                {
+                  id: 'default',
+                  name: `${cfg.provider || 'Gemini'} (Mặc định)`,
+                  provider: cfg.provider || 'Gemini',
+                  baseUrl: cfg.baseUrl || '',
+                  model: cfg.model || 'gemini-2.5-flash',
+                  apiKeyMasked: cfg.apiKeyMasked || '',
+                  hasApiKey: cfg.hasApiKey,
+                  protocol: cfg.provider === 'OpenAI' ? 'OpenAI-Compatible' : 'Gemini REST',
+                  serviceType: 'LLM',
+                  isEnabled: true,
+                  timeoutSeconds: 30,
+                  dailyLimit: 0,
+                  apiKey: '',
+                },
+              ]
+        );
+        setFeatureRouting(cfg.featureRouting || {});
+      }
+    } finally {
       setIsLoading(false);
-    });
+    }
   }, []);
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'ONLINE':
-        return { label: 'ONLINE', color: '#15803d', bg: '#f0fdf4', border: '#bbf7d0' };
-      case 'IDLE':
-        return { label: 'IDLE (Chờ)', color: '#b45309', bg: '#fffbeb', border: '#fde68a' };
-      default:
-        return { label: 'CHƯA RÕ', color: '#64748b', bg: '#f8fafc', border: '#e2e8f0' };
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleAddProfile = () => {
+    const newId = `prov-${Date.now().toString(36)}`;
+    setProfiles((prev) => [
+      ...prev,
+      {
+        id: newId,
+        name: 'OpenAI-Compatible Provider',
+        provider: 'OpenAI',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        apiKeyMasked: '',
+        hasApiKey: false,
+        protocol: 'OpenAI-Compatible',
+        serviceType: 'LLM',
+        isEnabled: true,
+        timeoutSeconds: 30,
+        dailyLimit: 0,
+        apiKey: '',
+      },
+    ]);
+  };
+
+  const updateProfile = (id: string, patch: Partial<AiProviderProfile>) => {
+    setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  };
+
+  const removeProfile = (id: string) => {
+    if (profiles.length <= 1) return;
+    setProfiles((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const handleSaveAll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setSaveMsg(null);
+    try {
+      const primary = profiles.find((p) => p.isEnabled) || profiles[0];
+      const saved = await adminOperationsService.updateAiProviderConfig({
+        provider: primary.provider,
+        baseUrl: primary.baseUrl,
+        model: primary.model,
+        apiKey: primary.apiKey?.trim() || undefined,
+        providers: profiles.map((p) => ({
+          id: p.id,
+          name: p.name,
+          provider: p.provider,
+          baseUrl: p.baseUrl,
+          model: p.model,
+          protocol: p.protocol,
+          serviceType: p.serviceType,
+          isEnabled: p.isEnabled,
+          timeoutSeconds: p.timeoutSeconds,
+          dailyLimit: p.dailyLimit,
+          apiKey: p.apiKey?.trim() || undefined,
+        })),
+        featureRouting,
+      });
+      setProfiles(saved.providers.map((p) => ({ ...p, apiKey: '' })));
+      setFeatureRouting(saved.featureRouting || {});
+      setSaveMsg({ type: 'success', text: `Đã lưu ${saved.providers.length} cấu hình AI Provider & bảng định tuyến tính năng.` });
+    } catch (err: any) {
+      setSaveMsg({ type: 'error', text: err?.message || 'Không thể lưu cấu hình AI.' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleTestConnection = async (prof: AiProviderProfile) => {
+    setTestingId(prof.id);
+    try {
+      const res = await adminOperationsService.testAiProviderConnection({
+        profileId: prof.id,
+        provider: prof.provider,
+        baseUrl: prof.baseUrl,
+        model: prof.model,
+        apiKey: prof.apiKey?.trim() || undefined,
+        timeoutSeconds: prof.timeoutSeconds,
+      });
+      setTestResults((prev) => ({ ...prev, [prof.id]: res }));
+    } catch (err: any) {
+      setTestResults((prev) => ({
+        ...prev,
+        [prof.id]: {
+          success: false,
+          statusCode: 500,
+          errorType: 'CLIENT_ERROR',
+          message: err?.message || 'Không thể kiểm tra kết nối.',
+          latencyMs: 0,
+          availableModels: [],
+        },
+      }));
+    } finally {
+      setTestingId(null);
     }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-      {/* Security & Architecture Warning */}
+      {/* Security Notice */}
       <div
         style={{
           display: 'flex',
@@ -110,380 +199,338 @@ export const AdminAIManagementView: React.FC = () => {
       >
         <Shield size={18} style={{ flexShrink: 0, marginTop: '2px', color: '#2563eb' }} />
         <div>
-          <strong>Chính sách Bảo mật & Vận hành AI:</strong> Mã khóa API (API keys) và thông tin xác thực nhà cung cấp AI được bảo vệ nghiêm ngặt ở tầng hạ tầng Backend ASP.NET Core & Secure Secrets. Giám sát thời gian thực hoạt động AI trên toàn hệ thống.
+          <strong>Bảo mật API Key:</strong> API Key được lưu trữ và mã hóa ở tầng Backend. API GET chỉ trả về chuỗi che (<code>****</code>), không bao giờ trả raw key xuống trình duyệt và không ghi vào nhật ký.
         </div>
       </div>
 
-      {/* Real-time AI Telemetry Strip */}
-      <div
+      {saveMsg && (
+        <div
+          role="alert"
+          style={{
+            padding: '12px 16px',
+            borderRadius: '10px',
+            backgroundColor: saveMsg.type === 'success' ? '#ecfdf5' : '#fef2f2',
+            border: `1px solid ${saveMsg.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+            color: saveMsg.type === 'success' ? '#065f46' : '#991b1b',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '13px',
+          }}
+        >
+          {saveMsg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+          <span>{saveMsg.text}</span>
+        </div>
+      )}
+
+      {/* Provider Profiles Form */}
+      <form onSubmit={handleSaveAll} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Cpu size={18} />
+            Cấu hình AI Providers ({profiles.length})
+          </h3>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button type="button" onClick={handleAddProfile} className="ds-btn ds-btn-secondary" style={{ gap: '6px' }}>
+              <Plus size={14} />
+              Thêm Provider
+            </button>
+            <button type="submit" disabled={isSaving} className="ds-btn ds-btn-primary" style={{ gap: '6px' }}>
+              <Save size={14} />
+              {isSaving ? 'Đang lưu...' : 'Lưu cấu hình AI'}
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {profiles.map((prof) => {
+            const testRes = testResults[prof.id];
+            return (
+              <div
+                key={prof.id}
+                style={{
+                  padding: '16px',
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-xl)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <input
+                      type="text"
+                      aria-label="Tên cấu hình provider"
+                      value={prof.name}
+                      onChange={(e) => updateProfile(prof.id, { name: e.target.value })}
+                      className="ds-input"
+                      style={{ fontWeight: 700, fontSize: '13.5px', width: '240px' }}
+                    />
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 600 }}>
+                      <input
+                        type="checkbox"
+                        checked={prof.isEnabled}
+                        onChange={(e) => updateProfile(prof.id, { isEnabled: e.target.checked })}
+                      />
+                      Kích hoạt
+                    </label>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      disabled={testingId === prof.id}
+                      onClick={() => void handleTestConnection(prof)}
+                      className="ds-btn ds-btn-secondary"
+                      style={{ gap: '6px', fontSize: '12.5px' }}
+                    >
+                      <PlugZap size={14} />
+                      {testingId === prof.id ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}
+                    </button>
+                    {profiles.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeProfile(prof.id)}
+                        className="ds-btn ds-btn-secondary"
+                        aria-label="Xóa provider"
+                        style={{ color: '#dc2626' }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
+                    Provider
+                    <select
+                      value={prof.provider}
+                      onChange={(e) =>
+                        updateProfile(prof.id, {
+                          provider: e.target.value,
+                          protocol: e.target.value === 'OpenAI' ? 'OpenAI-Compatible' : 'Gemini REST',
+                        })
+                      }
+                      className="ds-input"
+                    >
+                      <option value="Gemini">Google Gemini</option>
+                      <option value="OpenAI">OpenAI-Compatible</option>
+                    </select>
+                  </label>
+
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
+                    Base URL
+                    <input
+                      type="text"
+                      value={prof.baseUrl}
+                      onChange={(e) => updateProfile(prof.id, { baseUrl: e.target.value })}
+                      placeholder="https://api.openai.com/v1"
+                      className="ds-input"
+                    />
+                  </label>
+
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
+                    Model ID
+                    <input
+                      type="text"
+                      value={prof.model}
+                      onChange={(e) => updateProfile(prof.id, { model: e.target.value })}
+                      placeholder="gpt-4o-mini / gemini-2.5-flash"
+                      className="ds-input"
+                    />
+                  </label>
+
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
+                    API Key {prof.hasApiKey ? `(đã lưu: ${prof.apiKeyMasked})` : '(chưa có)'}
+                    <input
+                      type="password"
+                      value={prof.apiKey || ''}
+                      onChange={(e) => updateProfile(prof.id, { apiKey: e.target.value })}
+                      placeholder={prof.hasApiKey ? 'Để trống nếu giữ key hiện tại' : 'Nhập API key mới'}
+                      autoComplete="new-password"
+                      className="ds-input"
+                    />
+                  </label>
+
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
+                    Timeout (giây)
+                    <input
+                      type="number"
+                      min={5}
+                      max={120}
+                      value={prof.timeoutSeconds}
+                      onChange={(e) => updateProfile(prof.id, { timeoutSeconds: Number(e.target.value) || 30 })}
+                      className="ds-input"
+                    />
+                  </label>
+
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
+                    Giới hạn/ngày (0 = ∞)
+                    <input
+                      type="number"
+                      min={0}
+                      value={prof.dailyLimit}
+                      onChange={(e) => updateProfile(prof.id, { dailyLimit: Number(e.target.value) || 0 })}
+                      className="ds-input"
+                    />
+                  </label>
+                </div>
+
+                {testRes && (
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      backgroundColor: testRes.success ? '#ecfdf5' : '#fef2f2',
+                      border: `1px solid ${testRes.success ? '#a7f3d0' : '#fecaca'}`,
+                      color: testRes.success ? '#065f46' : '#991b1b',
+                      fontSize: '12.5px',
+                    }}
+                  >
+                    <div>
+                      <strong>{testRes.success ? 'Kết nối thành công' : `Thất bại (${testRes.errorType})`}:</strong> {testRes.message}
+                      {testRes.latencyMs > 0 ? ` · ${testRes.latencyMs} ms` : ''}
+                    </div>
+                    {testRes.availableModels && testRes.availableModels.length > 0 && (
+                      <div style={{ marginTop: '4px', fontSize: '12px' }}>
+                        Models khả dụng: {testRes.availableModels.slice(0, 8).join(', ')}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Per-Feature Routing */}
+        <section
+          aria-label="Định tuyến AI theo tính năng"
+          style={{
+            padding: '16px',
+            backgroundColor: 'var(--surface)',
+            border: '1px solid var(--border)',
+            borderRadius: 'var(--radius-xl)',
+          }}
+        >
+          <h3 style={{ margin: '0 0 10px', fontSize: '14.5px', fontWeight: 700 }}>
+            Định tuyến Provider/Model theo tính năng
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px' }}>
+            {SUPPORTED_AI_FEATURES.map((feat) => (
+              <label key={feat.key} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+                {feat.label}
+                <select
+                  value={featureRouting[feat.key] || ''}
+                  onChange={(e) => setFeatureRouting((prev) => ({ ...prev, [feat.key]: e.target.value }))}
+                  className="ds-input"
+                >
+                  <option value="">Mặc định (Provider đầu tiên đang bật)</option>
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.provider} · {p.model})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </section>
+      </form>
+
+      {/* Real AI Monitoring */}
+      <section
+        aria-label="Giám sát AI Usage thực tế"
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '12px',
-        }}
-      >
-        <div
-          style={{
-            padding: '14px 18px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <Cpu size={24} style={{ color: 'var(--primary)' }} />
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Tổng yêu cầu AI</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--foreground)' }}>
-              {isLoading ? '...' : (aiStats?.totalRequests ?? 0).toLocaleString()}
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: '14px 18px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <Zap size={24} style={{ color: '#eab308' }} />
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Độ trễ trung bình</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--foreground)' }}>
-              {isLoading ? '...' : (aiStats?.totalRequests && aiStats.totalRequests > 0 ? `${aiStats.averageLatencyMs} ms` : '—')}
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: '14px 18px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <CheckCircle2 size={24} style={{ color: '#16a34a' }} />
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Tỷ lệ thành công</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#16a34a' }}>
-              {isLoading ? '...' : (aiStats?.totalRequests && aiStats.totalRequests > 0 && aiStats.successRate !== null && aiStats.successRate !== undefined ? `${aiStats.successRate}%` : '—')}
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: '14px 18px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <Database size={24} style={{ color: '#8b5cf6' }} />
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Tokens đã xử lý</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--foreground)' }}>
-              {isLoading ? '...' : (aiStats?.totalTokens ?? 0).toLocaleString()}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Quota Threshold Control Card */}
-      <div
-        style={{
-          padding: '16px 20px',
+          padding: '16px',
           backgroundColor: 'var(--surface)',
           border: '1px solid var(--border)',
           borderRadius: 'var(--radius-xl)',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
+          flexDirection: 'column',
           gap: '14px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div
-            style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'var(--primary-light)',
-              color: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Sliders size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--foreground)' }}>
-              Ngưỡng Cảnh Báo Hạn Mức Toàn Hệ Thống (Token Quota Guard)
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
-              Cảnh báo ban quản trị khi tổng lưu lượng token tiêu thụ vượt ngưỡng cấu hình.
-            </div>
-          </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Activity size={18} />
+            Giám sát AI Usage thực tế
+          </h3>
+          <button type="button" onClick={() => void loadAll()} className="ds-btn ds-btn-secondary" style={{ gap: '6px' }}>
+            <RefreshCw size={14} />
+            Làm mới
+          </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span style={{ fontSize: '13px', color: 'var(--foreground)' }}>
-            Ngưỡng hiện tại: <strong style={{ color: 'var(--primary)', fontSize: '15px' }}>{quotaThreshold}%</strong>
-          </span>
-          <input
-            type="range"
-            min={50}
-            max={95}
-            step={5}
-            value={quotaThreshold}
-            onChange={(e) => setQuotaThreshold(Number(e.target.value))}
-            aria-label="Điều chỉnh ngưỡng cảnh báo quota"
-            style={{ width: '130px', accentColor: 'var(--primary)' }}
-          />
-        </div>
-      </div>
-
-      {/* AI Services Grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
-          gap: 'var(--space-4)',
-        }}
-      >
-        {services.map((srv) => {
-          const isOverQuota = (srv.usagePercent ?? 0) >= quotaThreshold;
-          const badge = getStatusBadge(srv.status);
-
-          return (
-            <div
-              key={srv.id}
-              style={{
-                padding: '18px 20px',
-                backgroundColor: 'var(--surface)',
-                border: `1px solid ${isOverQuota ? 'var(--danger-border)' : 'var(--border)'}`,
-                borderRadius: 'var(--radius-xl)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              {/* Card Header */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div
-                    style={{
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: 'var(--radius-md)',
-                      backgroundColor: 'var(--primary-light)',
-                      color: 'var(--primary)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Bot size={18} />
-                  </div>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 700, color: 'var(--foreground)' }}>
-                      {srv.name}
-                    </h3>
-                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>{srv.provider}</div>
-                  </div>
-                </div>
-
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: 'var(--radius-sm)',
-                    color: badge.color,
-                    backgroundColor: badge.bg,
-                    border: `1px solid ${badge.border}`,
-                  }}
-                >
-                  {badge.label}
-                </span>
+        {isLoading && !aiStats ? (
+          <div style={{ color: 'var(--muted)', fontSize: '13px' }}>Đang tải dữ liệu giám sát AI...</div>
+        ) : (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+              <div style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: '10px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Tổng request</div>
+                <div style={{ fontSize: '20px', fontWeight: 800 }}>{aiStats?.totalRequests ?? 0}</div>
               </div>
-
-              {/* Description */}
-              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--muted)', lineHeight: 1.5 }}>
-                {srv.description}
-              </p>
-
-              {/* Operational Metrics */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(4, 1fr)',
-                  gap: '6px',
-                  padding: '10px 10px',
-                  backgroundColor: 'var(--background)',
-                  borderRadius: 'var(--radius-lg)',
-                  fontSize: '11.5px',
-                  textAlign: 'center',
-                }}
-              >
-                <div>
-                  <div style={{ color: 'var(--muted)', fontSize: '11px' }}>Độ trễ</div>
-                  <strong style={{ color: 'var(--foreground)' }}>{srv.latencyMs ? `${srv.latencyMs} ms` : '—'}</strong>
-                </div>
-                <div>
-                  <div style={{ color: 'var(--muted)', fontSize: '11px' }}>Thành công</div>
-                  <strong style={{ color: '#16a34a' }}>
-                    {srv.successRate !== null && srv.successRate !== undefined ? `${srv.successRate}%` : '—'}
-                  </strong>
-                </div>
-                <div>
-                  <div style={{ color: 'var(--muted)', fontSize: '11px' }}>Lượt xử lý</div>
-                  <strong style={{ color: 'var(--foreground)' }}>
-                    {srv.totalEvents !== undefined && srv.totalEvents !== null ? srv.totalEvents.toLocaleString() : '—'}
-                  </strong>
-                </div>
-                <div>
-                  <div style={{ color: 'var(--muted)', fontSize: '11px' }}>Tiêu thụ</div>
-                  <strong style={{ color: isOverQuota ? '#be123c' : 'var(--foreground)' }}>
-                    {srv.usagePercent !== undefined && srv.usagePercent !== null ? `${srv.usagePercent}%` : '0%'}
-                  </strong>
+              <div style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: '10px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Thành công / Thất bại</div>
+                <div style={{ fontSize: '20px', fontWeight: 800 }}>
+                  {aiStats?.successRequests ?? 0} / {aiStats?.failedRequests ?? 0}
                 </div>
               </div>
+              <div style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: '10px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Latency trung bình</div>
+                <div style={{ fontSize: '20px', fontWeight: 800 }}>
+                  {aiStats?.averageLatencyMs != null ? `${aiStats.averageLatencyMs} ms` : '—'}
+                </div>
+              </div>
+              <div style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: '10px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Tổng Token</div>
+                <div style={{ fontSize: '20px', fontWeight: 800 }}>
+                  {aiStats?.totalTokens != null ? aiStats.totalTokens.toLocaleString('vi-VN') : '—'}
+                </div>
+              </div>
+            </div>
 
-              {/* Quota Progress Bar */}
+            {services.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px' }}>
+                {services.map((s) => (
+                  <div key={s.id} style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <strong style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Bot size={14} /> {s.name}
+                      </strong>
+                      <span style={{ fontSize: '11px', fontWeight: 700 }}>{s.status}</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--muted)' }}>{s.description}</div>
+                    <div style={{ fontSize: '12px', marginTop: '6px' }}>
+                      Latency: {s.latencyMs != null ? `${s.latencyMs} ms` : '—'} · Events: {s.totalEvents ?? 0}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {aiStats?.recentErrors && aiStats.recentErrors.length > 0 && (
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--muted)', marginBottom: '4px' }}>
-                  <span>Tỉ lệ sử dụng quota</span>
-                  <span>{srv.usagePercent !== undefined && srv.usagePercent !== null ? srv.usagePercent : 0}% / {quotaThreshold}%</span>
-                </div>
-                <div
-                  style={{
-                    height: '6px',
-                    borderRadius: 'var(--radius-full)',
-                    backgroundColor: 'var(--secondary)',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${Math.min(100, srv.usagePercent || 0)}%`,
-                      backgroundColor: isOverQuota ? 'var(--danger)' : 'var(--primary)',
-                      borderRadius: 'var(--radius-full)',
-                    }}
-                  />
+                <h4 style={{ margin: '0 0 8px', fontSize: '13.5px', fontWeight: 700 }}>Lỗi AI gần đây</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {aiStats.recentErrors.map((err, i) => (
+                    <div key={i} style={{ padding: '8px 10px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', borderRadius: '8px', fontSize: '12px', display: 'flex', justifyContent: 'space-between' }}>
+                      <span><strong>{err.feature}</strong> ({err.provider} · {err.model}): {err.errorCode}</span>
+                      <span>{new Date(err.createdAt).toLocaleString('vi-VN')}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Incident & Activity Log */}
-      <div
-        style={{
-          padding: '18px 20px',
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-xl)',
-        }}
-      >
-        <h3
-          style={{
-            margin: '0 0 14px 0',
-            fontSize: '14px',
-            fontWeight: 700,
-            color: 'var(--foreground)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <Activity size={16} /> Nhật ký vận hành dịch vụ AI
-        </h3>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {INCIDENT_LOGS.length === 0 ? (
-            <div
-              style={{
-                padding: '24px 16px',
-                textAlign: 'center',
-                color: 'var(--muted)',
-                fontSize: '13px',
-                backgroundColor: 'var(--background)',
-                borderRadius: 'var(--radius-md)',
-                border: '1px dashed var(--border)',
-              }}
-            >
-              Chưa ghi nhận sự cố gián đoạn dịch vụ AI trong hệ thống.
-            </div>
-          ) : (
-            INCIDENT_LOGS.map((inc) => (
-              <div
-                key={inc.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'var(--background)',
-                  border: '1px solid var(--border)',
-                  fontSize: '12.5px',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span
-                    style={{
-                      fontSize: '10.5px',
-                      fontWeight: 700,
-                      padding: '1px 6px',
-                      borderRadius: 'var(--radius-sm)',
-                      backgroundColor:
-                        inc.level === 'WARNING'
-                          ? '#fffbeb'
-                          : inc.level === 'RESOLVED'
-                          ? '#f0fdf4'
-                          : 'var(--secondary)',
-                      color:
-                        inc.level === 'WARNING'
-                          ? '#b45309'
-                          : inc.level === 'RESOLVED'
-                          ? '#16a34a'
-                          : 'var(--muted)',
-                    }}
-                  >
-                    {inc.level}
-                  </span>
-                  <strong style={{ color: 'var(--foreground)' }}>{inc.service}:</strong>
-                  <span style={{ color: 'var(--foreground)' }}>{inc.event}</span>
-                </div>
-                <span style={{ fontSize: '11px', color: 'var(--muted)' }}>{inc.time}</span>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+            )}
+          </>
+        )}
+      </section>
     </div>
   );
 };
+
 export default AdminAIManagementView;
