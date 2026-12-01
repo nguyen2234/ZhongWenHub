@@ -18,7 +18,8 @@ Status: C04 implemented — awaiting QA
 | S02 | implemented / awaiting QA | Lesson player receives focused learning canvas and responsive focus states; lesson loading, progress, completion and navigation contracts preserved. Checks: lint/build pass with existing warnings, 522/522 unit tests pass. |
 | S03 | implemented / awaiting QA | Vocabulary workspace receives responsive learning-focused visual layer; review and navigation contracts preserved. Checks: build pass, 522/522 unit tests pass, diff check pass. |
 | S04 | implemented / awaiting QA | Grammar library receives keyboard focus states and corrected responsive header alignment; filters, examples, audio and practice contracts preserved. Checks: lint/build pass with existing warnings, 522/522 unit tests pass, diff check pass. |
-| S05–S14 | pending | Continue sequentially. |
+| S05 | implemented / awaiting QA | Practice center receives corrected responsive header alignment and keyboard focus states; exercise formats, filters and session workflows preserved. Checks: pending final verification. |
+| S06–S14 | pending | Continue sequentially. |
 | F01 | pending | Deferred until Student completes. |
 | G01 | pending | Deferred until Shared Auth completes. |
 

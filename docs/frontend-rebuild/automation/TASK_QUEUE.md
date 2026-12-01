@@ -16,6 +16,7 @@
 | T00–T10 | Teacher workspace | teacher routes/modules | C11 | Sequential teacher rebuild | implemented / awaiting QA |
 | S00–S03 | Student workspace | student routes/modules | T10 | Sequential student rebuild | implemented / awaiting QA |
 | S04 | Student Grammar | grammar routes/modules | S03 | Preserve filters, examples, practice and audio | implemented / awaiting QA |
-| S05–S14 | Student workspace | student routes/modules | S04 | Sequential student rebuild | pending |
+| S05 | Student Practice | practice routes/modules | S04 | Preserve exercise formats, filters and sessions | implemented / awaiting QA |
+| S06–S14 | Student workspace | student routes/modules | S05 | Sequential student rebuild | pending |
 | F01 | Shared auth | auth routes/modules | S14 | Login/register/recovery/onboarding | implemented / awaiting QA |
 | G01 | Global integration | route coverage/shared visual files | F01 | Scoped integration checks | implemented / awaiting QA |
