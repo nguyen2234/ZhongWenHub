@@ -1,13 +1,17 @@
 # Frontend rebuild progress
 
-Branch: codex/c00-content-manager-foundation-dashboard
-Original baseline: 978b7e8d4fc7b05774bdbd769cdfc4509cdaff45
-Current phase: Content Manager — foundation dashboard
-Next feature: C01 Content Manager HSK repository
+Branch: codex/c01-content-manager-hsk-repository
+Current phase: Content Manager
+Next feature: C01 — HSK repository
+Status: C01 implemented — awaiting QA
 
 | Feature | Status | Evidence / limitations |
 |---|---|---|
-| A10 | implemented — awaiting QA | Admin VIP plans presentation completed on baseline branch; QA remains with Antigravity. |
-| A11 | implemented — awaiting QA | Rebuilt teaching packages presentation with overview metrics, status filters, responsive data table, loading, empty, error, success and refresh states. Existing API and status patch handler retained. QA remains with Antigravity. |
-| A12 | pending | Admin Final Integration QA remains with Antigravity; the user authorized continuing to the next roadmap group without waiting. |
-| C00 | implemented — awaiting QA | Rebuilt the Content Manager dashboard presentation with burgundy editorial header, operational metrics, moderation and issue queues, HSK quality overview, responsive states, and visible loading, empty, error and success feedback. Existing services, routes, drawers, modal and action handlers retained. Local QA remains pending. |
+| C01 | implemented / awaiting QA | Reused existing HSK repository handlers, tabs, drawers, import and service contracts. Added scoped warm editorial burgundy visual layer and responsive focus treatment. Removed unused `Check` import in AdminVipPlansView as prerequisite. Targeted diff check passed; frontend checks pending. |
+| C02–C11 | pending | Continue sequentially after C01. |
+| T00–T10 | pending | Deferred until Content Manager completes. |
+| S00–S14 | pending | Deferred until Teacher completes. |
+| F01 | pending | Deferred until Student completes. |
+| G01 | pending | Deferred until Shared Auth completes. |
+
+QA remains independent and pending.

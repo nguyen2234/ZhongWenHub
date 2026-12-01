@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Check, CheckCircle2, Crown, Loader2, Save, ShieldCheck, Users } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Crown, Loader2, Save, ShieldCheck, Users } from 'lucide-react';
 import { subscriptionService, type AdminSubscriberItemDto, type SubscriptionPlanDto } from '../../../../features/subscription/services/subscription.service';
 import './admin-vip-plans.css';
 
