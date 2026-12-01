@@ -657,3 +657,12 @@
 .lcm-question-bank .ds-btn-primary { background: var(--question-accent); border-color: var(--question-accent); }
 .lcm-question-bank .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }
 @media (max-width: 640px) { .lcm-question-bank > .page-header, .lcm-question-bank > .ds-page-header { padding: 18px; } }
+/* C06 exam repository management surface */
+.lcm-exam-repository { --exam-accent: #642638; --exam-border: #e7deda; color: #251d20; }
+.lcm-exam-repository > .page-header, .lcm-exam-repository > .ds-page-header { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border: 1px solid var(--exam-border); border-radius: 18px; padding: 22px 24px; }
+.lcm-exam-repository .ds-card { border-color: var(--exam-border); }
+.lcm-exam-repository table thead th { background: #faf4f2; color: #71666a; }
+.lcm-exam-repository table tbody tr:hover td { background: #fff8f6; }
+.lcm-exam-repository button:focus-visible, .lcm-exam-repository input:focus-visible, .lcm-exam-repository select:focus-visible, .lcm-exam-repository textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
+.lcm-exam-repository .ds-btn-primary { background: var(--exam-accent); border-color: var(--exam-accent); }
+.lcm-exam-repository .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }

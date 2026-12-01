@@ -277,7 +277,7 @@ export const AdminExamRepositoryPage: React.FC = () => {
   ];
 
   return (
-    <div className="lcm-page">
+    <div className="lcm-page lcm-exam-repository">
       <PageHeader
         title="Kho đề thi"
         subtitle="Quản lý bộ đề luyện tập, đề thi thử HSK 1 – HSK 6 (HSK 2.0) liên kết trực tiếp Ngân hàng câu hỏi."
