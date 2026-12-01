@@ -1,10 +1,10 @@
 # Frontend rebuild progress
 
-Branch: codex/a05-admin-support-staff
+Branch: codex/a08-admin-support-inbox
 Original baseline: ab71f9f65aba59236e2a497e37b8c495be9dc0bb
 Current phase: Admin first
-Next feature after review: A08
-Status: A08-PRE IMPLEMENTED — AWAITING REVIEW
+Next feature after review: A09
+Status: A08 IMPLEMENTED — AWAITING QA
 
 A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks are not part of this baseline.
 
@@ -15,11 +15,12 @@ A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks a
 | A02 | implemented — awaiting QA and review | Rebuilt Admin user list presentation with scoped summary, filters, desktop table and mobile rows. Existing API, search, server pagination, sorting, selection, create and lock actions retained. Build passed. Targeted lint passed with existing React Compiler warnings. 21 related tests passed. Browser QA remains with Antigravity. |
 | A03 | implemented — awaiting QA and review | Rebuilt user detail, edit form, password reset, wallet adjustment, subscription update and account status confirmation. Existing API handlers, validation and role guards retained. Build passed. Targeted lint passed with existing React Compiler warnings. 14 related tests passed. Browser QA remains with Antigravity. |
 | A04 | implemented — awaiting QA and review | Rebuilt Admin teacher overview, responsive list, sorting, selection, detail/edit drawer, creation and teaching status flows. Existing service handlers, validation and confirmation flows retained. Build and targeted lint passed; browser QA remains with Antigravity. |
-| A05 | implemented — awaiting QA and review | Rebuilt Admin support staff directory with burgundy scoped presentation, KPI strip, filters, responsive table/cards, detail/edit drawer, create modal, work status, account lock and deactivation flows. Existing service, validation, handlers and permissions retained. Targeted lint/build checks run; browser QA remains with Antigravity. |
-| A06 | implemented — awaiting QA and review | Rebuilt Admin roles and permissions workspace with role navigation, grouped permission catalog, role detail and description editing, read-only policy treatment, unsaved state, confirmation on role switching, loading/error/retry and result feedback. Permission catalog, RBAC semantics and backend contracts retained; only supported role description persistence is wired. |
+| A05 | deprecated | Superseded by the A08-PRE support simplification. |
+| A06 | adjusted for Support removal | Support role and permission entries removed as part of A08-PRE simplification. |
 | A07 | implemented — awaiting QA and review | Rebuilt Admin AI operations workspace with provider profiles, secure masked API key handling, provider CRUD and enable/disable controls, connection testing, timeout/daily limit settings, feature routing, usage metrics, recent errors, loading/empty/error feedback and burgundy Operations styling. Existing service contracts and backend provider configuration semantics retained. |
-| A08-PRE | implemented — awaiting review | Removed the independent Support role workflow. Existing Support memberships are revoked by migration without deleting accounts; login and Admin user role assignment reject SUPPORT. Admin support requests use a simple email response and close flow. Support portal, staff management route, and role catalog entries were removed from active Admin UX. |
-| A06–A12 | pending | Run sequentially after preceding reviews |
+| A08-PRE | implemented, pending integration and migration validation | Removed the independent Support role workflow. Existing Support memberships are revoked by migration without deleting accounts; login and Admin user role assignment reject SUPPORT. Admin support requests use a simple email response and close flow. Support portal, staff management route, and role catalog entries were removed from active Admin UX. |
+| A08 | implemented, awaiting QA | Rebuilt Admin support requests as a responsive email inbox with overview, search/status filters, request detail and sender, email composer, delivery feedback/retry, sent response history and close state. Existing A08-PRE service/API preserved. Reply composer clears and keys by selected request to prevent carrying response text between requests; blocks sends for closed or already sent requests. Lightweight frontend build/type check completed; full browser/API QA is assigned to Antigravity at A12. |
+| A09–A12 | pending | Continue after A08 review; A12 owns Admin integration QA |
 | Other roles | deferred | Do not implement until Admin approved and user selects next role |
 
 Statuses: pending → implemented (awaiting review) → approved/integrated; blocked if meaningful implementation impossible. Only user approval counts. Each task updates one row with changed module, test results, screenshot references (if accessible), remaining limitations and next candidate. A new task must use the latest approved branch HEAD, not reset to original baseline. Do not claim tests or approvals that did not occur.

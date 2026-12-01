@@ -1,19 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Check, Clock3, Mail, RefreshCw, Search, Send, UserRound } from 'lucide-react';
+import { AlertCircle, Archive, Check, CheckCheck, ChevronLeft, Clock3, Inbox, Mail, RefreshCw, Search, Send, UserRound } from 'lucide-react';
 import { adminOperationsService, type AdminSupportRequest } from '../../services/admin-operations.service';
+import './admin-support-inbox.css';
 
+type StatusFilter = 'ALL' | 'NEW' | 'RESOLVED' | 'CLOSED';
 const statusLabel: Record<string, string> = { NEW: 'Chưa phản hồi', IN_PROGRESS: 'Chưa phản hồi', WAITING_STUDENT: 'Chưa phản hồi', RESOLVED: 'Đã phản hồi', CLOSED: 'Đã đóng' };
+const date = (value: string, options?: Intl.DateTimeFormatOptions) => new Date(value).toLocaleString('vi-VN', options ?? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export const AdminSupportRequestsView: React.FC = () => {
   const [items, setItems] = useState<AdminSupportRequest[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('ALL');
+  const [status, setStatus] = useState<StatusFilter>('ALL');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [mobileDetail, setMobileDetail] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -30,55 +35,58 @@ export const AdminSupportRequestsView: React.FC = () => {
   const selected = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId]);
   const counts = useMemo(() => ({ open: items.filter((item) => !['RESOLVED', 'CLOSED'].includes(item.status)).length, replied: items.filter((item) => item.status === 'RESOLVED').length, closed: items.filter((item) => item.status === 'CLOSED').length }), [items]);
 
+  const selectItem = (id: string) => { setSelectedId(id); setMessage(''); setNotice(''); setError(''); setMobileDetail(true); };
   const sendResponse = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected || !message.trim() || sending) return;
+    if (!selected || !message.trim() || sending || selected.status === 'CLOSED' || selected.responseDeliveryStatus === 'SENT' || !!selected.adminResponseSentAt) return;
+    const requestId = selected.id;
     setSending(true); setError(''); setNotice('');
     try {
-      const updated = await adminOperationsService.sendAdminSupportResponse(selected.id, message.trim());
+      const updated = await adminOperationsService.sendAdminSupportResponse(requestId, message.trim());
       setItems((current) => current.map((item) => item.id === updated.id ? updated : item));
-      setMessage(''); setNotice('Email phản hồi đã được gửi.');
+      if (selectedId === requestId) setMessage('');
+      setNotice('Email phản hồi đã được gửi.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Gửi email phản hồi thất bại. Bạn có thể thử lại.'); }
     finally { setSending(false); }
   };
 
   const closeRequest = async () => {
-    if (!selected) return;
-    try { const updated = await adminOperationsService.closeAdminSupportRequest(selected.id); setItems((current) => current.map((item) => item.id === updated.id ? updated : item)); setNotice('Yêu cầu đã được đóng.'); setError(''); }
+    if (!selected || closing || selected.status === 'CLOSED') return;
+    const requestId = selected.id;
+    setClosing(true); setError(''); setNotice('');
+    try { const updated = await adminOperationsService.closeAdminSupportRequest(requestId); setItems((current) => current.map((item) => item.id === updated.id ? updated : item)); setNotice('Yêu cầu đã được đóng.'); }
     catch (e) { setError(e instanceof Error ? e.message : 'Không thể đóng yêu cầu.'); }
+    finally { setClosing(false); }
   };
 
-  return <section style={{ display: 'grid', gap: 18, color: '#251d20' }}>
-    <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 16, flexWrap: 'wrap' }}>
-      <div><p style={{ margin: '0 0 6px', color: '#71666a', fontSize: 13 }}>VẬN HÀNH / HỖ TRỢ</p><h2 style={{ margin: 0, fontSize: 25 }}>Yêu cầu hỗ trợ</h2><p style={{ margin: '7px 0 0', color: '#71666a' }}>Tiếp nhận yêu cầu và phản hồi trực tiếp qua email.</p></div>
-      <button type="button" className="ds-btn ds-btn-secondary" onClick={() => void load()}><RefreshCw size={15} /> Làm mới</button>
-    </header>
-    <div style={{ display: 'flex', gap: 28, padding: '14px 0', borderBlock: '1px solid #e7deda', flexWrap: 'wrap' }}>
-      <span><b>{counts.open}</b> <small>Chưa phản hồi</small></span><span><b>{counts.replied}</b> <small>Đã phản hồi</small></span><span><b>{counts.closed}</b> <small>Đã đóng</small></span>
-    </div>
-    {(error || notice) && <div role={error ? 'alert' : 'status'} style={{ padding: 12, background: error ? '#fff1f0' : '#eef6ef', color: error ? '#9a3128' : '#315d3a', display: 'flex', alignItems: 'center', gap: 8 }}>{error ? <AlertCircle size={16} /> : <Check size={16} />}{error || notice}</div>}
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(270px, .8fr) minmax(0, 1.7fr)', minHeight: 570, border: '1px solid #e7deda', background: '#fff' }}>
-      <aside style={{ borderRight: '1px solid #e7deda', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <div style={{ padding: 14, display: 'grid', gap: 10, borderBottom: '1px solid #e7deda' }}>
-          <label style={{ position: 'relative' }}><Search size={15} style={{ position: 'absolute', left: 10, top: 11, color: '#71666a' }} /><input className="ds-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm người gửi, email, nội dung" style={{ width: '100%', paddingLeft: 32 }} /></label>
-          <select className="ds-input" aria-label="Lọc trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}><option value="ALL">Tất cả yêu cầu</option><option value="NEW">Chưa phản hồi</option><option value="RESOLVED">Đã phản hồi</option><option value="CLOSED">Đã đóng</option></select>
-        </div>
-        <div style={{ overflowY: 'auto', flex: 1 }}>
-          {loading && !items.length ? <p style={{ padding: 20, color: '#71666a' }}>Đang tải yêu cầu…</p> : !items.length ? <p style={{ padding: 20, color: '#71666a' }}>Chưa có yêu cầu phù hợp.</p> : items.map((item) => <button key={item.id} type="button" onClick={() => { setSelectedId(item.id); setNotice(''); }} style={{ width: '100%', textAlign: 'left', padding: 15, border: 0, borderBottom: '1px solid #eee8e5', borderLeft: selectedId === item.id ? '3px solid #642638' : '3px solid transparent', background: selectedId === item.id ? '#faf6f5' : '#fff', cursor: 'pointer' }}>
-            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: '#71666a' }}><span>{item.ticketCode}</span><span>{statusLabel[item.status] || item.status}</span></span><strong style={{ display: 'block', marginTop: 8 }}>{item.subject}</strong><span style={{ display: 'block', marginTop: 5, fontSize: 13, color: '#71666a' }}>{item.requesterName} · {new Date(item.createdAt).toLocaleDateString('vi-VN')}</span>
-          </button>)}
-        </div>
+  const deliveryFailed = selected?.responseDeliveryStatus === 'FAILED';
+  const hasSuccessfulResponse = !!selected && (selected.responseDeliveryStatus === 'SENT' || !!selected.adminResponseSentAt);
+  const canReply = !!selected && selected.status !== 'CLOSED' && !hasSuccessfulResponse;
+  return <section className="support-inbox" aria-label="Hộp thư hỗ trợ">
+    <header className="si-heading"><div><p className="si-kicker">TRUNG TÂM HỖ TRỢ</p><h2>Hộp thư hỗ trợ</h2><p>Theo dõi yêu cầu và trả lời người học qua email.</p></div><button className="si-icon-button" type="button" onClick={() => void load()} disabled={loading} aria-label="Làm mới danh sách"><RefreshCw size={17} className={loading ? 'si-spin' : ''}/></button></header>
+
+    <div className="si-overview" aria-label="Tổng quan yêu cầu"><div className="si-overview-title"><Inbox size={17}/><span>Yêu cầu hỗ trợ</span></div><div className="si-metric"><strong>{counts.open}</strong><span>Chưa phản hồi</span></div><div className="si-metric"><strong>{counts.replied}</strong><span>Đã phản hồi</span></div><div className="si-metric"><strong>{counts.closed}</strong><span>Đã đóng</span></div><span className="si-total">{items.length} kết quả</span></div>
+
+    {(error || notice) && <div className={`si-feedback ${error ? 'is-error' : 'is-success'}`} role={error ? 'alert' : 'status'}>{error ? <AlertCircle size={17}/> : <Check size={17}/>}<span>{error || notice}</span></div>}
+
+    <div className={`si-workspace ${mobileDetail ? 'si-mobile-detail' : ''}`}>
+      <aside className="si-list-pane" aria-label="Danh sách yêu cầu">
+        <div className="si-list-tools"><label className="si-search"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm tên, email hoặc nội dung" aria-label="Tìm yêu cầu"/></label><div className="si-filters" role="group" aria-label="Lọc trạng thái">{([['ALL', 'Tất cả'], ['NEW', 'Chưa phản hồi'], ['RESOLVED', 'Đã phản hồi'], ['CLOSED', 'Đã đóng']] as [StatusFilter, string][]).map(([value, label]) => <button key={value} type="button" onClick={() => setStatus(value)} className={status === value ? 'active' : ''}>{label}</button>)}</div></div>
+        <div className="si-list-caption"><span>HỘP THƯ ĐẾN</span><span>{items.length}</span></div>
+        <div className="si-request-list" aria-live="polite">{loading && !items.length ? <div className="si-list-empty"><RefreshCw size={20} className="si-spin"/><span>Đang tải yêu cầu…</span></div> : !items.length ? <div className="si-list-empty"><Inbox size={23}/><strong>Chưa có yêu cầu phù hợp</strong><span>Thay đổi từ khóa hoặc bộ lọc.</span></div> : items.map((item) => <button key={item.id} type="button" onClick={() => selectItem(item.id)} disabled={sending} className={`si-request ${selectedId === item.id ? 'selected' : ''}`} aria-current={selectedId === item.id ? 'true' : undefined}><span className="si-request-top"><span className={`si-status-dot ${item.status === 'CLOSED' ? 'closed' : item.status === 'RESOLVED' ? 'replied' : ''}`}/><strong>{item.requesterName}</strong><time>{date(item.createdAt, { day: '2-digit', month: 'short' })}</time></span><span className="si-request-subject">{item.subject}</span><span className="si-request-preview">{item.description.replace(/\s+/g, ' ')}</span><span className="si-request-bottom"><span>{item.ticketCode}</span><span>{statusLabel[item.status] || item.status}</span></span></button>)}</div>
       </aside>
-      <article style={{ padding: '22px clamp(16px, 3vw, 34px)', minWidth: 0 }}>
-        {!selected ? <div style={{ padding: '60px 10px', textAlign: 'center', color: '#71666a' }}><Mail size={24} /><p>Chọn một yêu cầu để xem nội dung.</p></div> : <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', alignItems: 'start' }}><div><small style={{ color: '#71666a' }}>{selected.ticketCode} · {selected.category}</small><h3 style={{ margin: '7px 0', fontSize: 21 }}>{selected.subject}</h3></div><span style={{ color: '#642638', fontSize: 13, fontWeight: 600 }}>{statusLabel[selected.status] || selected.status}</span></div>
-          <div style={{ display: 'flex', gap: 16, color: '#71666a', fontSize: 13, flexWrap: 'wrap', paddingBottom: 18, borderBottom: '1px solid #e7deda' }}><span><UserRound size={14} /> {selected.requesterName}</span><a href={`mailto:${selected.requesterEmail}`} style={{ color: 'inherit' }}>{selected.requesterEmail}</a><span><Clock3 size={14} /> {new Date(selected.createdAt).toLocaleString('vi-VN')}</span></div>
-          <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.65, padding: '22px 0', minHeight: 100 }}>{selected.description}</div>
-          {selected.adminResponse && <div style={{ padding: 14, background: '#faf6f5', borderLeft: '3px solid #642638', marginBottom: 18 }}><small style={{ color: '#71666a' }}>Phản hồi {selected.adminResponderName || 'Admin'} · {selected.adminResponseSentAt ? new Date(selected.adminResponseSentAt).toLocaleString('vi-VN') : ''}</small><p style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>{selected.adminResponse}</p></div>}
-          {selected.status !== 'CLOSED' && <form onSubmit={(e) => void sendResponse(e)} style={{ borderTop: '1px solid #e7deda', paddingTop: 18 }}><label htmlFor="support-response" style={{ display: 'block', fontWeight: 650, marginBottom: 8 }}>Soạn email phản hồi</label><textarea id="support-response" className="ds-input" rows={5} maxLength={4000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Viết nội dung gửi tới email người yêu cầu…" style={{ width: '100%', resize: 'vertical' }} /><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 10, flexWrap: 'wrap' }}><span style={{ color: '#71666a', fontSize: 12 }}>{message.length}/4000 · Gửi tới {selected.requesterEmail}</span><button type="submit" disabled={sending || !message.trim()} className="ds-btn ds-btn-primary"><Send size={15} />{sending ? 'Đang gửi…' : selected.responseDeliveryStatus === 'FAILED' ? 'Gửi lại email' : 'Gửi email phản hồi'}</button></div></form>}
-          <footer style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 18 }}>{selected.status !== 'CLOSED' && <button type="button" className="ds-btn ds-btn-secondary" onClick={() => void closeRequest()}>Đóng yêu cầu</button>}</footer>
-        </>}
-      </article>
+
+      <article className="si-detail-pane" aria-label="Chi tiết yêu cầu">{!selected ? <div className="si-detail-empty"><Mail size={27}/><strong>Chọn một yêu cầu</strong><span>Nội dung và lịch sử trao đổi sẽ xuất hiện tại đây.</span></div> : <>
+        <div className="si-detail-header"><button className="si-back" type="button" onClick={() => setMobileDetail(false)}><ChevronLeft size={17}/> Danh sách</button><div className="si-ticket-meta"><span>{selected.ticketCode}</span><span className="si-meta-separator">·</span><span>{selected.category}</span><span className={`si-status-pill ${selected.status === 'CLOSED' ? 'closed' : selected.status === 'RESOLVED' ? 'replied' : ''}`}><span className="si-status-dot"/>{statusLabel[selected.status] || selected.status}</span></div><h3>{selected.subject}</h3><span className="si-priority">{selected.priority}</span></div>
+        <div className="si-person"><div className="si-avatar"><UserRound size={18}/></div><div className="si-person-main"><strong>{selected.requesterName}</strong><span>Người gửi yêu cầu · {date(selected.createdAt)}</span></div><div className="si-recipient"><span>ĐỊA CHỈ NHẬN EMAIL</span><a href={`mailto:${selected.requesterEmail}`}><Mail size={14}/>{selected.requesterEmail}</a></div></div>
+
+        <div className="si-conversation"><div className="si-timeline-label"><span>NỘI DUNG YÊU CẦU</span><time><Clock3 size={13}/>{date(selected.createdAt, { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div><div className="si-message si-original"><div className="si-message-author"><span className="si-avatar small"><UserRound size={14}/></span><strong>{selected.requesterName}</strong><span>Người gửi</span></div><p>{selected.description}</p></div>
+          {selected.adminResponse && <><div className="si-timeline-label si-response-label"><span>LỊCH SỬ PHẢN HỒI</span><span className={`si-delivery ${selected.responseDeliveryStatus === 'FAILED' ? 'failed' : 'sent'}`}>{selected.responseDeliveryStatus === 'FAILED' ? <><AlertCircle size={13}/>Gửi thất bại</> : <><CheckCheck size={13}/>Đã gửi</>}</span></div><div className="si-message si-admin-message"><div className="si-message-author"><span className="si-avatar small admin"><Mail size={13}/></span><strong>{selected.adminResponderName || 'Admin'}</strong><time>{selected.adminResponseSentAt ? date(selected.adminResponseSentAt, { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</time></div><p>{selected.adminResponse}</p></div></>}
+        </div>
+
+        {canReply ? <form className="si-composer" onSubmit={(e) => void sendResponse(e)}><div className="si-composer-title"><div><strong>{deliveryFailed ? 'Gửi lại email phản hồi' : 'Soạn phản hồi'}</strong><span>{deliveryFailed ? 'Email trước chưa gửi được. Nội dung được giữ lại để thử lại.' : 'Phản hồi sẽ được gửi trực tiếp đến địa chỉ bên trên.'}</span></div><span className="si-composer-mark"><Mail size={15}/> EMAIL</span></div><textarea key={selected.id} value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={4000} placeholder="Viết nội dung phản hồi…" aria-label="Nội dung email phản hồi"/><div className="si-composer-footer"><span>{message.length}/4000 ký tự</span><button type="submit" disabled={sending || !message.trim()} className="si-send-button"><Send size={15}/>{sending ? 'Đang gửi…' : deliveryFailed ? 'Gửi lại email' : 'Gửi phản hồi'}</button></div></form> : selected.status === 'CLOSED' ? <div className="si-closed-notice"><Archive size={16}/><span>Yêu cầu đã đóng. Không thể gửi phản hồi mới.</span></div> : <div className="si-sent-notice"><CheckCheck size={17}/><span>Đã gửi phản hồi. Yêu cầu không thể nhận phản hồi trùng.</span></div>}
+        <div className="si-detail-actions">{selected.status !== 'CLOSED' && <button type="button" className="si-close-button" onClick={() => void closeRequest()} disabled={closing}><Archive size={15}/>{closing ? 'Đang đóng…' : 'Đóng yêu cầu'}</button>}</div>
+      </>}</article>
     </div>
   </section>;
 };

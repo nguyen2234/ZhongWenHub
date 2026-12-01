@@ -20,8 +20,8 @@ export const AdminOperationsPage: React.FC<AdminOperationsPageProps> = ({ kind }
       subtitle: 'Cấu hình provider, model routing, kiểm tra kết nối và giám sát AI usage thực tế.',
     },
     'support-requests': {
-      title: 'Giám sát Xử lý Yêu cầu Hỗ trợ (Support Oversight)',
-      subtitle: 'Theo dõi tiến độ giải quyết ticket toàn sàn, phân bổ nhân sự và xử lý khiếu nại vượt cấp (SLA Escalations).',
+      title: 'Hộp thư hỗ trợ',
+      subtitle: 'Tiếp nhận yêu cầu và phản hồi trực tiếp qua email.',
     },
     settings: {
       title: 'Cấu hình Hệ thống & Vận hành (System Settings)',
