@@ -29,3 +29,7 @@
 - **MCP Global**: Tái sử dụng `serena`, `context7`, `microsoft-learn`, `playwright`, `chrome_devtools`; không cài đặt lại hay tạo MCP trùng lặp.
 - **Tối ưu token & Vòng lặp**: Review theo nhóm chức năng hoặc cuối Phase (mặc định 1 vòng, tối đa 2 vòng nếu có finding nghiêm trọng); bao gồm staged, unstaged và untracked files thuộc phạm vi; không cắt cứng diff ở 60.000 ký tự.
 - **An toàn tối thiểu**: `ZhongWenHub_Dev` luôn zero-write; không thao tác trên `Study_AI`; không tự commit/push/merge; không dùng mock data thay thế nghiệp vụ thật.
+
+
+## 5. Scoped Codex Cloud frontend rebuild (redesign/vibe-coding only)
+When user explicitly asks Codex Cloud to implement a rebuild feature ID, Codex Cloud is authorized as implementation writer for that feature only, notwithstanding the local CLI/Antigravity split above. Local Codex CLI and unrelated tasks retain existing rules. Do not delegate the requested Cloud implementation. Read docs/frontend-rebuild/REBUILD_ROADMAP.md (relevant feature row only), DESIGN_SYSTEM.md, REBUILD_PROGRESS.md and Fontend/.agents/skills/ui-ux/SKILL.md (just build it) with needed references. Admin first; one feature per task; create a fresh visual layer with deep burgundy, preserve business logic, API, routes, RBAC and other roles. No brief/wireframe approval unless user asks. Stop after feature implementation and verification for user review. User explicitly authorizes maintaining those three context documents; no extra report files. No automatic commit/push/merge. Database safety and other rules remain unchanged.
