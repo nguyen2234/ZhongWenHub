@@ -25,3 +25,4 @@ A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks a
 | Other roles | deferred | Do not implement until Admin approved and user selects next role |
 
 Statuses: pending → implemented (awaiting review) → approved/integrated; blocked if meaningful implementation impossible. Only user approval counts. Each task updates one row with changed module, test results, screenshot references (if accessible), remaining limitations and next candidate. A new task must use the latest approved branch HEAD, not reset to original baseline. Do not claim tests or approvals that did not occur.
+
