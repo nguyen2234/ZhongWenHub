@@ -752,3 +752,7 @@
 .teacher-grading-page { --teacher-accent:#8f2438; }
 .teacher-grading-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
 .teacher-grading-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-packages-page { --teacher-accent:#8f2438; }
+.teacher-packages-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-packages-page .ds-btn-primary:hover { background:#65172a; }
