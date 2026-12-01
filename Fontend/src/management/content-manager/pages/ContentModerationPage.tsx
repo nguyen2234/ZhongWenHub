@@ -402,5 +402,6 @@ export const ContentModerationPage: React.FC = () => {
         }}
       />
     </div>
+    </div>
   );
 };

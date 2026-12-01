@@ -24,3 +24,6 @@ QA remains independent and pending.
 - Preserved question CRUD, validation, filters, pagination, review, import, generation and service contracts.
 - Verification: lint/build successful with existing warnings; 522 tests passed, 0 failed.
 - Status: implemented / awaiting QA. Next C06.
+
+- C10 integrated with C00-C09; C11 implementation-side checkpoint complete on 2026-12-02. Lint/build/tests pass with known warnings; awaiting independent QA.
+
