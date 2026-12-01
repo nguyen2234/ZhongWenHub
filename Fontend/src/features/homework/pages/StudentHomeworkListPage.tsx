@@ -7,6 +7,7 @@ import { authTokenService } from '../../../core/api/client/auth-token.service';
 import type { StudentHomeworkSummaryDTO, StudentAssignmentAttempt } from '../types/student-homework.types';
 import { HomeworkFilterTabs, type HomeworkFilterStatus } from '../components/list/HomeworkFilterTabs';
 import { HomeworkCard } from '../components/list/HomeworkCard';
+import '../student-homework-page.css';
 
 export const StudentHomeworkListPage: React.FC = () => {
   const { student: currentStudent } = useCurrentStudent();
@@ -151,7 +152,7 @@ export const StudentHomeworkListPage: React.FC = () => {
   }, [assignments, activeAttemptMap, submittedMap, currentTab, searchQuery, selectedHsk, selectedClassId, sortBy]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
+    <div className="student-homework-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
       {/* Page Header */}
       <div
         style={{
