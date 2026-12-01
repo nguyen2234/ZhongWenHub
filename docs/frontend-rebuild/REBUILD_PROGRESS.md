@@ -13,7 +13,9 @@ Status: C04 implemented — awaiting QA
 | C04 | implemented / awaiting QA | Grammar management visual layer; filters, CRUD, drawers and services preserved; lint/build/tests pass (522/522). |
 | C05–C11 | pending | Continue sequentially. |
 | T00–T10 | pending | Deferred until Content Manager completes. |
-| S00–S14 | pending | Deferred until Teacher completes. |
+| S00 | implemented / awaiting QA | Student foundation and learning-first dashboard visual layer. Checks: lint/build pass with existing warnings, 522/522 unit tests pass. |
+| S01 | implemented / awaiting QA | Learning Path mode navigation and responsive learning-path visual layer; personalized, HSK and beginner flows preserved. Checks: lint/build pass with existing warnings, 522/522 unit tests pass. |
+| S02–S14 | pending | Continue sequentially. |
 | F01 | pending | Deferred until Student completes. |
 | G01 | pending | Deferred until Shared Auth completes. |
 

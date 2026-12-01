@@ -1,0 +1,31 @@
+.student-learning-path-page {
+  --learning-ink: #271b2b;
+  --learning-muted: #746676;
+  --learning-wash: #fff7f5;
+  color: var(--learning-ink);
+  max-width: 1180px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.student-learning-path-page > :first-child {
+  align-self: flex-start;
+  border: 1px solid rgba(117, 32, 54, 0.12);
+  background: linear-gradient(135deg, #fff8f4 0%, #fff 72%);
+  box-shadow: 0 10px 24px rgba(67, 25, 45, 0.08);
+}
+
+.student-learning-path-page button:focus-visible,
+.student-learning-path-page a:focus-visible {
+  outline: 3px solid rgba(183, 74, 91, 0.45);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .student-learning-path-page { padding: 0 4px; }
+  .student-learning-path-page > :first-child {
+    align-self: stretch;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+}
