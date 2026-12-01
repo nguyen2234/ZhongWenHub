@@ -1,352 +1,40 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { Crown, Save, Loader2, AlertCircle, CheckCircle2, Users, ShieldCheck } from 'lucide-react';
-import {
-  subscriptionService,
-  type AdminSubscriberItemDto,
-  type SubscriptionPlanDto,
-} from '../../../../features/subscription/services/subscription.service';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Check, CheckCircle2, Crown, Loader2, Save, ShieldCheck, Users } from 'lucide-react';
+import { subscriptionService, type AdminSubscriberItemDto, type SubscriptionPlanDto } from '../../../../features/subscription/services/subscription.service';
+import './admin-vip-plans.css';
 
-const ENTITLEMENT_FEATURES: { key: string; label: string }[] = [
-  { key: 'flashcard', label: 'Flashcard' },
-  { key: 'saved_vocabulary', label: 'Từ vựng đã lưu' },
-  { key: 'grammar', label: 'Ngữ pháp' },
-  { key: 'video_learning', label: 'Học qua video' },
-  { key: 'basic_exercises', label: 'Bài tập cơ bản' },
-  { key: 'ai_personalized_exercises', label: 'Bài tập AI cá nhân hóa' },
-  { key: 'ai_conversation', label: 'Hội thoại AI' },
-  { key: 'ai_tutor', label: 'AI Tutor' },
-  { key: 'ai_error_analysis', label: 'Phân tích lỗi sai' },
-];
+const FEATURES = [
+  ['flashcard', 'Flashcard'], ['saved_vocabulary', 'Từ vựng đã lưu'], ['grammar', 'Ngữ pháp'],
+  ['video_learning', 'Học qua video'], ['basic_exercises', 'Bài tập cơ bản'], ['ai_personalized_exercises', 'Bài tập AI cá nhân hóa'],
+  ['ai_conversation', 'Hội thoại AI'], ['ai_tutor', 'AI Tutor'], ['ai_error_analysis', 'Phân tích lỗi sai'],
+] as const;
+const money = (value: number) => value === 0 ? 'Miễn phí' : `${value.toLocaleString('vi-VN')} ₫`;
+const limit = (value: number) => value < 0 ? 'Không giới hạn' : value.toLocaleString('vi-VN');
 
 export const AdminVipPlansView: React.FC = () => {
   const [plans, setPlans] = useState<SubscriptionPlanDto[]>([]);
   const [subscribers, setSubscribers] = useState<AdminSubscriberItemDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [savingCode, setSavingCode] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  const loadPlans = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [plansData, subsData] = await Promise.all([
-        subscriptionService.getAdminPlans(),
-        subscriptionService.getAdminSubscribers().catch(() => [] as AdminSubscriberItemDto[]),
-      ]);
-      setPlans(plansData);
-      setSubscribers(subsData);
-    } catch (err: any) {
-      setError(err?.message || 'Không thể tải cấu hình 3 gói VIP.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadPlans();
-  }, [loadPlans]);
-
-  const updateLocalPlan = (code: string, patch: Partial<SubscriptionPlanDto>) => {
-    setPlans((prev) => prev.map((p) => (p.code === code ? { ...p, ...patch } : p)));
-  };
-
-  const toggleFeatureEntitlement = (code: string, featureKey: string, enabled: boolean) => {
-    setPlans((prev) =>
-      prev.map((p) => {
-        if (p.code !== code) return p;
-        return {
-          ...p,
-          featureEntitlements: {
-            ...(p.featureEntitlements || {}),
-            [featureKey]: enabled,
-          },
-        };
-      })
-    );
-  };
-
-  const handleSave = async (plan: SubscriptionPlanDto) => {
-    setSavingCode(plan.code);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      const updated = await subscriptionService.updateAdminPlan(plan.code, {
-        name: plan.name,
-        description: plan.description,
-        monthlyPriceVnd: plan.monthlyPriceVnd,
-        defaultDurationMonths: plan.defaultDurationMonths ?? 1,
-        isActive: plan.isActive ?? true,
-        aiTutorDailyLimit: plan.aiTutorDailyLimit,
-        mockExamMonthlyLimit: plan.mockExamMonthlyLimit,
-        hasAdvancedAiPath: plan.hasAdvancedAiPath,
-        hasPriorityAiGrading: plan.hasPriorityAiGrading,
-        isAdFree: plan.isAdFree,
-        features: plan.features,
-        featureEntitlements: plan.featureEntitlements,
-      });
-      setPlans((prev) => prev.map((p) => (p.code === updated.code ? updated : p)));
-      setSuccessMsg(`Đã lưu cấu hình gói ${updated.name} (${updated.code}).`);
-    } catch (err: any) {
-      setError(err?.message || `Không thể cập nhật gói ${plan.code}.`);
-    } finally {
-      setSavingCode(null);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-        <Loader2 size={24} className="animate-spin" />
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {error && (
-        <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: '#FFF0F1', border: '1px solid #fed7da', color: '#c92a2a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <AlertCircle size={16} />
-          <span>{error}</span>
-        </div>
-      )}
-      {successMsg && (
-        <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <CheckCircle2 size={16} />
-          <span>{successMsg}</span>
-        </div>
-      )}
-
-      {/* 3 Plan Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
-        {plans.map((plan) => {
-          const isFree = plan.code === 'Free';
-          return (
-            <div key={plan.code} style={{ padding: '20px', borderRadius: '14px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Crown size={18} style={{ color: 'var(--primary)' }} />
-                  <strong style={{ fontSize: '16px' }}>Gói {plan.code}</strong>
-                </div>
-                {!isFree && (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600 }}>
-                    <input
-                      type="checkbox"
-                      checked={plan.isActive ?? true}
-                      onChange={(e) => updateLocalPlan(plan.code, { isActive: e.target.checked })}
-                    />
-                    Mở bán
-                  </label>
-                )}
-              </div>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
-                Tên hiển thị
-                <input
-                  type="text"
-                  value={plan.name}
-                  onChange={(e) => updateLocalPlan(plan.code, { name: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
-                Mô tả
-                <textarea
-                  rows={2}
-                  value={plan.description}
-                  onChange={(e) => updateLocalPlan(plan.code, { description: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                />
-              </label>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
-                  Giá/tháng (VND)
-                  <input
-                    type="number"
-                    min={0}
-                    disabled={isFree}
-                    value={plan.monthlyPriceVnd}
-                    onChange={(e) => updateLocalPlan(plan.code, { monthlyPriceVnd: Number(e.target.value) || 0 })}
-                    style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                </label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
-                  Thời hạn mặc định (tháng)
-                  <input
-                    type="number"
-                    min={1}
-                    max={24}
-                    value={plan.defaultDurationMonths ?? 1}
-                    onChange={(e) => updateLocalPlan(plan.code, { defaultDurationMonths: Number(e.target.value) || 1 })}
-                    style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                </label>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
-                  AI Tutor/ngày (-1 = ∞)
-                  <input
-                    type="number"
-                    min={-1}
-                    value={plan.aiTutorDailyLimit}
-                    onChange={(e) => updateLocalPlan(plan.code, { aiTutorDailyLimit: Number(e.target.value) })}
-                    style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                </label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 600 }}>
-                  Đề thi/tháng (-1 = ∞)
-                  <input
-                    type="number"
-                    min={-1}
-                    value={plan.mockExamMonthlyLimit}
-                    onChange={(e) => updateLocalPlan(plan.code, { mockExamMonthlyLimit: Number(e.target.value) })}
-                    style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)' }}
-                  />
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <input
-                    type="checkbox"
-                    checked={plan.hasAdvancedAiPath}
-                    onChange={(e) => updateLocalPlan(plan.code, { hasAdvancedAiPath: e.target.checked })}
-                  />
-                  Lộ trình AI nâng cao
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <input
-                    type="checkbox"
-                    checked={plan.hasPriorityAiGrading}
-                    onChange={(e) => updateLocalPlan(plan.code, { hasPriorityAiGrading: e.target.checked })}
-                  />
-                  Chấm bài AI ưu tiên
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <input
-                    type="checkbox"
-                    checked={plan.isAdFree}
-                    onChange={(e) => updateLocalPlan(plan.code, { isAdFree: e.target.checked })}
-                  />
-                  Không quảng cáo
-                </label>
-              </div>
-
-              <button
-                type="button"
-                disabled={savingCode === plan.code}
-                onClick={() => void handleSave(plan)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  padding: '10px 14px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: 'var(--primary)',
-                  color: '#ffffff',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                <Save size={15} />
-                <span>{savingCode === plan.code ? 'Đang lưu...' : `Lưu gói ${plan.code}`}</span>
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Feature Entitlement Matrix */}
-      <section
-        aria-label="Ma trận quyền tính năng theo gói VIP"
-        style={{ padding: '20px', borderRadius: '14px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-          <ShieldCheck size={18} />
-          <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700 }}>Ma trận quyền tính năng (Feature Entitlement Matrix)</h3>
-        </div>
-        <p style={{ margin: '0 0 12px', fontSize: '12.5px', color: 'var(--muted)' }}>
-          Cấu hình quyền truy cập từng tính năng thực tế trên hệ thống. Bấm &quot;Lưu gói&quot; ở thẻ tương ứng để áp dụng xuống Backend.
-        </p>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
-                <th style={{ padding: '8px 10px' }}>Tính năng</th>
-                {plans.map((p) => (
-                  <th key={p.code} style={{ padding: '8px 10px', textAlign: 'center' }}>{p.name} ({p.code})</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ENTITLEMENT_FEATURES.map((feat) => (
-                <tr key={feat.key} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 10px', fontWeight: 600 }}>{feat.label}</td>
-                  {plans.map((p) => {
-                    const checked = p.featureEntitlements?.[feat.key] ?? true;
-                    return (
-                      <td key={p.code} style={{ padding: '8px 10px', textAlign: 'center' }}>
-                        <input
-                          type="checkbox"
-                          aria-label={`${feat.label} - ${p.code}`}
-                          checked={checked}
-                          onChange={(e) => toggleFeatureEntitlement(p.code, feat.key, e.target.checked)}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Subscribers & History */}
-      <section
-        aria-label="Danh sách người đăng ký VIP"
-        style={{ padding: '20px', borderRadius: '14px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-          <Users size={18} />
-          <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700 }}>Người dùng đang sử dụng / lịch sử gói VIP ({subscribers.length})</h3>
-        </div>
-        {subscribers.length === 0 ? (
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>Chưa có dữ liệu đăng ký gói VIP.</p>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
-                  <th style={{ padding: '8px 10px' }}>Người dùng</th>
-                  <th style={{ padding: '8px 10px' }}>Email</th>
-                  <th style={{ padding: '8px 10px' }}>Gói</th>
-                  <th style={{ padding: '8px 10px' }}>Bắt đầu</th>
-                  <th style={{ padding: '8px 10px' }}>Hết hạn</th>
-                  <th style={{ padding: '8px 10px' }}>Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {subscribers.map((s) => (
-                  <tr key={s.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>{s.userName}</td>
-                    <td style={{ padding: '8px 10px', color: 'var(--muted)' }}>{s.userEmail}</td>
-                    <td style={{ padding: '8px 10px', fontWeight: 700 }}>{s.plan}</td>
-                    <td style={{ padding: '8px 10px' }}>{new Date(s.startDate).toLocaleDateString('vi-VN')}</td>
-                    <td style={{ padding: '8px 10px' }}>{s.endDate ? new Date(s.endDate).toLocaleDateString('vi-VN') : 'Không giới hạn'}</td>
-                    <td style={{ padding: '8px 10px' }}>{s.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
-  );
+  const [loading, setLoading] = useState(true); const [subscriberError, setSubscriberError] = useState(false);
+  const [savingCode, setSavingCode] = useState<string | null>(null); const [error, setError] = useState<string | null>(null); const [success, setSuccess] = useState<string | null>(null);
+  const load = useCallback(async () => { setLoading(true); setError(null); setSubscriberError(false); try { const plansData = await subscriptionService.getAdminPlans(); setPlans(plansData); try { setSubscribers(await subscriptionService.getAdminSubscribers()); } catch { setSubscriberError(true); setSubscribers([]); } } catch (e: any) { setError(e?.message || 'Không thể tải cấu hình gói VIP.'); } finally { setLoading(false); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  const patch = (code: string, value: Partial<SubscriptionPlanDto>) => setPlans(ps => ps.map(p => p.code === code ? { ...p, ...value } : p));
+  const toggle = (code: string, key: string, value: boolean) => setPlans(ps => ps.map(p => p.code === code ? { ...p, featureEntitlements: { ...(p.featureEntitlements || {}), [key]: value } } : p));
+  const save = async (plan: SubscriptionPlanDto) => { setSavingCode(plan.code); setError(null); setSuccess(null); try { const updated = await subscriptionService.updateAdminPlan(plan.code, { name: plan.name, description: plan.description, monthlyPriceVnd: plan.monthlyPriceVnd, defaultDurationMonths: plan.defaultDurationMonths ?? 1, isActive: plan.isActive ?? true, aiTutorDailyLimit: plan.aiTutorDailyLimit, mockExamMonthlyLimit: plan.mockExamMonthlyLimit, hasAdvancedAiPath: plan.hasAdvancedAiPath, hasPriorityAiGrading: plan.hasPriorityAiGrading, isAdFree: plan.isAdFree, features: plan.features, featureEntitlements: plan.featureEntitlements }); setPlans(ps => ps.map(p => p.code === updated.code ? updated : p)); setSuccess(`Đã lưu ${updated.name}.`); } catch (e: any) { setError(e?.message || `Không thể lưu gói ${plan.code}.`); } finally { setSavingCode(null); } };
+  if (loading) return <div className="a10-state"><Loader2 className="a10-spin" size={26} /><span>Đang tải cấu hình gói...</span></div>;
+  if (error && plans.length === 0) return <div className="a10-state a10-error"><AlertCircle size={22} /><div><strong>Không tải được dữ liệu</strong><p>{error}</p><button onClick={() => void load()}>Thử lại</button></div></div>;
+  return <div className="a10-vip">
+    <header className="a10-hero"><div><span className="a10-eyebrow">SUBSCRIPTION CONTROL</span><h1>Quản lý gói VIP</h1><p>Điều chỉnh giá, quyền lợi và hạn mức trên cùng một màn hình.</p></div><div className="a10-summary"><strong>{plans.length}</strong><span>gói đang cấu hình</span></div></header>
+    {error && <div className="a10-alert error"><AlertCircle size={17} />{error}</div>}{success && <div className="a10-alert success"><CheckCircle2 size={17} />{success}</div>}
+    <section className="a10-plan-grid">{plans.map(plan => { const free = plan.code.toLowerCase() === 'free'; return <article className={`a10-plan ${free ? 'free' : ''}`} key={plan.code}>
+      <div className="a10-plan-head"><div><span className="a10-plan-code"><Crown size={15} />{plan.code}</span><h2>{plan.name}</h2></div>{!free && <label className="a10-switch"><input type="checkbox" checked={plan.isActive ?? true} onChange={e => patch(plan.code, { isActive: e.target.checked })} /><span />{plan.isActive === false ? 'Tạm dừng' : 'Mở bán'}</label>}</div>
+      <label>Tên hiển thị<input value={plan.name} onChange={e => patch(plan.code, { name: e.target.value })} /></label><label>Mô tả<textarea rows={2} value={plan.description} onChange={e => patch(plan.code, { description: e.target.value })} /></label>
+      <div className="a10-fields"><label>Giá bán/tháng<input type="number" min={0} disabled={free} value={plan.monthlyPriceVnd} onChange={e => patch(plan.code, { monthlyPriceVnd: Number(e.target.value) || 0 })} /><small>{money(plan.monthlyPriceVnd)}</small></label><label>Thời hạn (tháng)<input type="number" min={1} value={plan.defaultDurationMonths ?? 1} onChange={e => patch(plan.code, { defaultDurationMonths: Number(e.target.value) || 1 })} /></label></div>
+      <div className="a10-fields"><label>AI Tutor/ngày<input type="number" min={-1} value={plan.aiTutorDailyLimit} onChange={e => patch(plan.code, { aiTutorDailyLimit: Number(e.target.value) })} /><small>{limit(plan.aiTutorDailyLimit)}</small></label><label>Đề thi/tháng<input type="number" min={-1} value={plan.mockExamMonthlyLimit} onChange={e => patch(plan.code, { mockExamMonthlyLimit: Number(e.target.value) })} /><small>{limit(plan.mockExamMonthlyLimit)}</small></label></div>
+      <div className="a10-checks">{[['hasAdvancedAiPath', 'Lộ trình AI nâng cao'], ['hasPriorityAiGrading', 'Chấm bài AI ưu tiên'], ['isAdFree', 'Không quảng cáo']].map(([key, label]) => <label key={key}><input type="checkbox" checked={Boolean(plan[key as keyof SubscriptionPlanDto])} onChange={e => patch(plan.code, { [key]: e.target.checked })} />{label}</label>)}</div>
+      <button className="a10-save" disabled={savingCode === plan.code} onClick={() => void save(plan)}>{savingCode === plan.code ? <Loader2 className="a10-spin" size={16} /> : <Save size={16} />}{savingCode === plan.code ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
+    </article>; })}</section>
+    <section className="a10-panel"><div className="a10-section-title"><div><ShieldCheck size={18} /><div><h2>Ma trận quyền tính năng</h2><p>Bật/tắt quyền truy cập theo từng gói. Lưu ở thẻ gói để áp dụng.</p></div></div></div><div className="a10-table-wrap"><table><thead><tr><th>Tính năng</th>{plans.map(p => <th key={p.code}>{p.name}<small>{p.code}</small></th>)}</tr></thead><tbody>{FEATURES.map(([key, label]) => <tr key={key}><td>{label}</td>{plans.map(p => <td key={p.code}><input type="checkbox" aria-label={`${label} - ${p.code}`} checked={p.featureEntitlements?.[key] ?? true} onChange={e => toggle(p.code, key, e.target.checked)} /></td>)}</tr>)}</tbody></table></div></section>
+    <section className="a10-panel"><div className="a10-section-title"><div><Users size={18} /><div><h2>Người đăng ký & lịch sử sử dụng</h2><p>{subscriberError ? 'Không thể tải danh sách người đăng ký.' : `${subscribers.length} bản ghi`}</p></div></div></div>{subscriberError ? <div className="a10-empty error">Danh sách người đăng ký đang gặp lỗi tải dữ liệu. <button onClick={() => void load()}>Tải lại</button></div> : subscribers.length === 0 ? <div className="a10-empty">Chưa có người đăng ký trong hệ thống.</div> : <div className="a10-table-wrap"><table><thead><tr><th>Người dùng</th><th>Email</th><th>Gói</th><th>Bắt đầu</th><th>Hết hạn</th><th>Trạng thái</th></tr></thead><tbody>{subscribers.map(s => <tr key={s.id}><td><strong>{s.userName}</strong></td><td>{s.userEmail}</td><td><span className="a10-badge">{s.plan}</span></td><td>{new Date(s.startDate).toLocaleDateString('vi-VN')}</td><td>{s.endDate ? new Date(s.endDate).toLocaleDateString('vi-VN') : 'Không giới hạn'}</td><td>{s.status}</td></tr>)}</tbody></table></div>}</section>
+  </div>;
 };
