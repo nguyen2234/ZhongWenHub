@@ -736,3 +736,7 @@
   gap: var(--space-4);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
 }
+
+.teacher-students-page { --teacher-accent:#8f2438; }
+.teacher-students-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-students-page .ds-btn-primary:hover { background:#65172a; }
