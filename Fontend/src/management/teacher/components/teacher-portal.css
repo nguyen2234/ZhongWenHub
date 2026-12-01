@@ -7,6 +7,34 @@
    - Responsive thân thiện tại 375px, 768px, 1024px, 1440px
    ========================================================================== */
 
+/* T00 foundation: calm editorial workspace with a warm burgundy accent. */
+.teacher-dashboard-page {
+  --teacher-accent: #8f2438;
+  --teacher-accent-strong: #65172a;
+  --teacher-ink: #271b20;
+  color: var(--teacher-ink);
+}
+.teacher-dashboard-page > section,
+.teacher-dashboard-page > div > section {
+  border-color: #e6d9dc !important;
+  border-radius: 16px !important;
+}
+.teacher-dashboard-page .ds-btn-primary {
+  background: var(--teacher-accent);
+  border-color: var(--teacher-accent);
+}
+.teacher-dashboard-page .ds-btn-primary:hover {
+  background: var(--teacher-accent-strong);
+  border-color: var(--teacher-accent-strong);
+}
+.teacher-dashboard-page .ds-input:focus,
+.teacher-dashboard-page select:focus {
+  border-color: var(--teacher-accent);
+  box-shadow: 0 0 0 3px rgba(143, 36, 56, 0.12);
+}
+.teacher-dashboard-page a { color: var(--teacher-accent); }
+.teacher-dashboard-page a:hover { color: var(--teacher-accent-strong); }
+
 /* ===== 1. DASHBOARD SPLIT 7:5 ===== */
 .teacher-dashboard-split {
   display: grid;

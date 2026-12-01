@@ -251,7 +251,7 @@ export const TeacherDashboardPage: React.FC = () => {
   const todaySessions = dashboardData.upcomingSessions.filter((s) => s.isToday);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+    <div className="teacher-dashboard-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
       <PageHeader
         title="Tổng quan giảng dạy"
         subtitle={`Giảng viên: ${dashboardData.teacherName} • Theo dõi lớp học, lịch dạy, chấm bài và tiến độ học sinh.`}
