@@ -31,7 +31,6 @@ const ROLE_FILTER_OPTIONS: Array<{ value: 'ALL' | string; label: string }> = [
   { value: 'STUDENT', label: 'Học viên' },
   { value: 'TEACHER', label: 'Giáo viên' },
   { value: 'CONTENT_MANAGER', label: 'Quản lý nội dung' },
-  { value: 'SUPPORT', label: 'Hỗ trợ viên' },
   { value: 'ADMIN', label: 'Quản trị viên' },
 ];
 

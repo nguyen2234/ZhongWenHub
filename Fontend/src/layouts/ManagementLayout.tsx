@@ -4,7 +4,6 @@ import { ManagementSidebar, ManagementHeader } from '../management/shared/compon
 import {
   ADMIN_NAV_GROUPS,
   TEACHER_NAV_GROUPS,
-  SUPPORT_NAV_GROUPS,
   CONTENT_MANAGER_NAV_GROUPS,
 } from '../management/shared/config/navigation.config';
 import { managementAuthService } from '../management/shared/services/management-auth.service';
@@ -29,7 +28,6 @@ const OtherManagementLayout: React.FC = () => {
     const path = location.pathname;
     if (path.startsWith('/management/teacher')) return 'TEACHER';
     if (path.startsWith('/management/content-manager')) return 'CONTENT_MANAGER';
-    if (path.startsWith('/management/support')) return 'SUPPORT';
     if (path.startsWith('/management/admin')) return 'ADMIN';
     return session?.role || 'ADMIN';
   }, [location.pathname, session?.role]);
@@ -76,8 +74,6 @@ const OtherManagementLayout: React.FC = () => {
         return CONTENT_MANAGER_NAV_GROUPS;
       case 'TEACHER':
         return TEACHER_NAV_GROUPS;
-      case 'SUPPORT':
-        return SUPPORT_NAV_GROUPS;
       default:
         return ADMIN_NAV_GROUPS;
     }

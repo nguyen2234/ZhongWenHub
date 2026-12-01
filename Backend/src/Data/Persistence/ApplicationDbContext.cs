@@ -1100,6 +1100,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(t => t.LastStaffReplyAt).HasColumnType("datetime2");
             b.Property(t => t.NotesJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]").IsRequired();
             b.Property(t => t.HistoryJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]").IsRequired();
+            b.Property(t => t.AdminResponse).HasMaxLength(4000);
+            b.Property(t => t.AdminResponderName).HasMaxLength(150);
+            b.Property(t => t.ResponseDeliveryStatus).HasMaxLength(30);
             b.Property(t => t.CreatedAt).HasColumnType("datetime2").IsRequired();
             b.Property(t => t.UpdatedAt).HasColumnType("datetime2");
 

@@ -4,7 +4,7 @@ Branch: codex/a05-admin-support-staff
 Original baseline: ab71f9f65aba59236e2a497e37b8c495be9dc0bb
 Current phase: Admin first
 Next feature after review: A08
-Status: A07 IMPLEMENTED — AWAITING QA AND REVIEW
+Status: A08-PRE IMPLEMENTED — AWAITING REVIEW
 
 A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks are not part of this baseline.
 
@@ -18,6 +18,7 @@ A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks a
 | A05 | implemented — awaiting QA and review | Rebuilt Admin support staff directory with burgundy scoped presentation, KPI strip, filters, responsive table/cards, detail/edit drawer, create modal, work status, account lock and deactivation flows. Existing service, validation, handlers and permissions retained. Targeted lint/build checks run; browser QA remains with Antigravity. |
 | A06 | implemented — awaiting QA and review | Rebuilt Admin roles and permissions workspace with role navigation, grouped permission catalog, role detail and description editing, read-only policy treatment, unsaved state, confirmation on role switching, loading/error/retry and result feedback. Permission catalog, RBAC semantics and backend contracts retained; only supported role description persistence is wired. |
 | A07 | implemented — awaiting QA and review | Rebuilt Admin AI operations workspace with provider profiles, secure masked API key handling, provider CRUD and enable/disable controls, connection testing, timeout/daily limit settings, feature routing, usage metrics, recent errors, loading/empty/error feedback and burgundy Operations styling. Existing service contracts and backend provider configuration semantics retained. |
+| A08-PRE | implemented — awaiting review | Removed the independent Support role workflow. Existing Support memberships are revoked by migration without deleting accounts; login and Admin user role assignment reject SUPPORT. Admin support requests use a simple email response and close flow. Support portal, staff management route, and role catalog entries were removed from active Admin UX. |
 | A06–A12 | pending | Run sequentially after preceding reviews |
 | Other roles | deferred | Do not implement until Admin approved and user selects next role |
 

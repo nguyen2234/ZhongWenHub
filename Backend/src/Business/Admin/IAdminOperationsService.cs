@@ -23,4 +23,8 @@ public interface IAdminOperationsService
     Task<List<AdminTeachingPackageOversightDto>> GetAdminTeachingPackagesAsync(CancellationToken cancellationToken = default);
 
     Task<AdminTeachingPackageOversightDto?> UpdateAdminTeachingPackageStatusAsync(Guid packageId, string status, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ZhongWenHub.Business.Support.AdminSupportRequestDto>> GetAdminSupportRequestsAsync(string? status, string? search, CancellationToken cancellationToken = default);
+    Task<ZhongWenHub.Business.Support.AdminSupportRequestDto> SendAdminSupportResponseAsync(Guid ticketId, Guid adminId, string adminName, ZhongWenHub.Business.Support.SendAdminSupportResponseDto dto, CancellationToken cancellationToken = default);
+    Task<ZhongWenHub.Business.Support.AdminSupportRequestDto> CloseAdminSupportRequestAsync(Guid ticketId, CancellationToken cancellationToken = default);
 }

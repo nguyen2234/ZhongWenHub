@@ -103,12 +103,12 @@ describe('Auth Registration & Onboarding Removal Verification', () => {
   });
 
   // Test 4: Role default paths coverage
-  it('should have complete and valid default paths for all 5 system roles', () => {
+  it('should have complete and valid default paths for all 4 system roles', () => {
     expect(ROLE_DEFAULT_PATHS.STUDENT).toBe('/dashboard');
     expect(ROLE_DEFAULT_PATHS.TEACHER).toBe('/management/teacher/dashboard');
     expect(ROLE_DEFAULT_PATHS.ADMIN).toBe('/management/admin/dashboard');
     expect(ROLE_DEFAULT_PATHS.CONTENT_MANAGER).toBe('/management/content-manager/dashboard');
-    expect(ROLE_DEFAULT_PATHS.SUPPORT).toBe('/management/support/dashboard');
+    expect(Object.keys(ROLE_DEFAULT_PATHS)).toHaveLength(4);
   });
 
   // Test 5: Verify AI Tutor & learning state compatibility without mandatory onboarding

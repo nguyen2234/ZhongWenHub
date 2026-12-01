@@ -8,7 +8,6 @@ import {
   ADMIN_NAV_GROUPS,
   CONTENT_MANAGER_NAV_GROUPS,
   TEACHER_NAV_GROUPS,
-  SUPPORT_NAV_GROUPS,
 } from '../management/shared/config/navigation.config';
 import { HANBEEGO_STUDENT_NAV_GROUPS } from '../config/student-navigation.config';
 
@@ -23,14 +22,12 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       expect(ADMIN_NAV_GROUPS.length).toBeGreaterThan(0);
       expect(CONTENT_MANAGER_NAV_GROUPS.length).toBeGreaterThan(0);
       expect(TEACHER_NAV_GROUPS.length).toBeGreaterThan(0);
-      expect(SUPPORT_NAV_GROUPS.length).toBeGreaterThan(0);
 
       // Verify all items start with /management/
       const allMgmtItems = [
         ...ADMIN_NAV_GROUPS.flatMap((g) => g.items),
         ...CONTENT_MANAGER_NAV_GROUPS.flatMap((g) => g.items),
         ...TEACHER_NAV_GROUPS.flatMap((g) => g.items),
-        ...SUPPORT_NAV_GROUPS.flatMap((g) => g.items),
       ];
 
       allMgmtItems.forEach((item) => {
@@ -42,7 +39,7 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
     });
 
     it('ensures each management group has unique IDs and non-empty titles', () => {
-      const groups = [...ADMIN_NAV_GROUPS, ...CONTENT_MANAGER_NAV_GROUPS, ...TEACHER_NAV_GROUPS, ...SUPPORT_NAV_GROUPS];
+      const groups = [...ADMIN_NAV_GROUPS, ...TEACHER_NAV_GROUPS, ...CONTENT_MANAGER_NAV_GROUPS];
       groups.forEach((g) => {
         expect(g.id.length).toBeGreaterThan(0);
         expect(g.title.length).toBeGreaterThan(0);

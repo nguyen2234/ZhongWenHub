@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using ZhongWenHub.Business.Admin;
 using ZhongWenHub.Business.Admin.DTOs;
 using ZhongWenHub.Data.Constants;
+using System.Security.Claims;
 
 namespace ZhongWenHub.Api.Controllers;
 
@@ -19,6 +20,30 @@ public class AdminOperationsController : BaseApiController
     public AdminOperationsController(IAdminOperationsService operationsService)
     {
         _operationsService = operationsService;
+    }
+
+    [HttpGet("support-requests")]
+    public async Task<IActionResult> GetSupportRequests([FromQuery] string? status, [FromQuery] string? search, CancellationToken cancellationToken)
+        => Ok(await _operationsService.GetAdminSupportRequestsAsync(status, search, cancellationToken));
+
+    [HttpPost("support-requests/{id:guid}/response")]
+    public async Task<IActionResult> SendSupportResponse(Guid id, [FromBody] ZhongWenHub.Business.Support.SendAdminSupportResponseDto dto, CancellationToken cancellationToken)
+    {
+        var rawId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(rawId, out var adminId)) return Unauthorized();
+        var name = User.FindFirstValue("displayName") ?? User.Identity?.Name ?? "Admin";
+        try { return Ok(await _operationsService.SendAdminSupportResponseAsync(id, adminId, name, dto, cancellationToken)); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return StatusCode(503, new { message = ex.Message }); }
+        catch (System.Net.Mail.SmtpException ex) { return StatusCode(502, new { message = "Không gửi được email phản hồi. Có thể thử gửi lại." }); }
+    }
+
+    [HttpPost("support-requests/{id:guid}/close")]
+    public async Task<IActionResult> CloseSupportRequest(Guid id, CancellationToken cancellationToken)
+    {
+        try { return Ok(await _operationsService.CloseAdminSupportRequestAsync(id, cancellationToken)); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
     }
 
     [HttpGet("ai-stats")]

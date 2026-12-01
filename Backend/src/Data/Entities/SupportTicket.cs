@@ -96,4 +96,17 @@ public class SupportTicket : BaseEntity
     public string NotesJson { get; set; } = "[]";
 
     public string HistoryJson { get; set; } = "[]";
+
+    [MaxLength(4000)]
+    public string? AdminResponse { get; set; }
+
+    public DateTime? AdminResponseSentAt { get; set; }
+
+    public Guid? AdminResponderId { get; set; }
+
+    [MaxLength(150)]
+    public string? AdminResponderName { get; set; }
+
+    [MaxLength(30)]
+    public string? ResponseDeliveryStatus { get; set; }
 }

@@ -36,10 +36,10 @@ public class SupportWorkspaceController : BaseApiController
         ?? "Support Staff";
 
     private bool IsSupportOrAdmin() =>
-        User.IsInRole(RoleConstants.Support) || User.IsInRole(RoleConstants.Admin);
+        User.IsInRole(RoleConstants.Admin);
 
     [HttpGet("inbox")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> GetInbox(
         [FromQuery] string? filter = null,
         [FromQuery] string? search = null,
@@ -51,7 +51,7 @@ public class SupportWorkspaceController : BaseApiController
     }
 
     [HttpGet("analytics")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> GetAnalytics(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
@@ -65,7 +65,7 @@ public class SupportWorkspaceController : BaseApiController
     }
 
     [HttpGet("users")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> SearchUsers([FromQuery] string? search = null, CancellationToken cancellationToken = default)
     {
         var userId = GetCurrentUserId();
@@ -74,7 +74,7 @@ public class SupportWorkspaceController : BaseApiController
     }
 
     [HttpGet("users/{id:guid}")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> GetUserDetail(Guid id, CancellationToken cancellationToken = default)
     {
         var userId = GetCurrentUserId();
@@ -94,27 +94,27 @@ public class SupportWorkspaceController : BaseApiController
     }
 
     [HttpPost("knowledge-base")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> CreateKnowledgeArticle([FromBody] UpsertKnowledgeArticleDto dto, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
         if (!userId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Vui lòng đăng nhập.");
-        var canPublish = User.IsInRole(RoleConstants.Admin) || User.IsInRole(RoleConstants.Support);
+        var canPublish = User.IsInRole(RoleConstants.Admin);
         return Ok(await _workspaceService.UpsertKnowledgeArticleAsync(null, userId.Value, GetCurrentActorName(), canPublish, dto, cancellationToken));
     }
 
     [HttpPut("knowledge-base/{id:guid}")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> UpdateKnowledgeArticle(Guid id, [FromBody] UpsertKnowledgeArticleDto dto, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
         if (!userId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Vui lòng đăng nhập.");
-        var canPublish = User.IsInRole(RoleConstants.Admin) || User.IsInRole(RoleConstants.Support);
+        var canPublish = User.IsInRole(RoleConstants.Admin);
         return Ok(await _workspaceService.UpsertKnowledgeArticleAsync(id, userId.Value, GetCurrentActorName(), canPublish, dto, cancellationToken));
     }
 
     [HttpPatch("knowledge-base/{id:guid}/publish")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> SetArticlePublished(Guid id, [FromQuery] bool isPublished = true, CancellationToken cancellationToken = default)
     {
         var userId = GetCurrentUserId();
@@ -123,7 +123,7 @@ public class SupportWorkspaceController : BaseApiController
     }
 
     [HttpGet("templates")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> GetTemplates(
         [FromQuery] string? category = null,
         [FromQuery] string? search = null,
@@ -134,7 +134,7 @@ public class SupportWorkspaceController : BaseApiController
     }
 
     [HttpPost("templates")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> CreateTemplate([FromBody] UpsertResponseTemplateDto dto, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
@@ -143,7 +143,7 @@ public class SupportWorkspaceController : BaseApiController
     }
 
     [HttpPut("templates/{id:guid}")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> UpdateTemplate(Guid id, [FromBody] UpsertResponseTemplateDto dto, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
@@ -152,7 +152,7 @@ public class SupportWorkspaceController : BaseApiController
     }
 
     [HttpPost("tickets/{id:guid}/ai-assist")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> GenerateTicketAssistance(Guid id, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();

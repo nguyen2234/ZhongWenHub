@@ -32,12 +32,10 @@ public class SupportTicketsController : BaseApiController
         ?? User.Identity?.Name
         ?? "Support Staff";
 
-    private bool IsSupportOrAdmin() =>
-        User.IsInRole(RoleConstants.Support) || User.IsInRole(RoleConstants.Admin);
+    private bool IsSupportOrAdmin() => User.IsInRole(RoleConstants.Admin);
 
     private string GetCurrentActorRole() =>
         User.IsInRole(RoleConstants.Admin) ? RoleConstants.Admin
-        : User.IsInRole(RoleConstants.Support) ? RoleConstants.Support
         : User.IsInRole(RoleConstants.Teacher) ? RoleConstants.Teacher
         : User.IsInRole(RoleConstants.ContentManager) ? RoleConstants.ContentManager
         : RoleConstants.Student;
@@ -60,7 +58,7 @@ public class SupportTicketsController : BaseApiController
     }
 
     [HttpGet]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> GetAllTickets(
         [FromQuery] string? status = null,
         [FromQuery] string? priority = null,
@@ -72,7 +70,7 @@ public class SupportTicketsController : BaseApiController
     }
 
     [HttpGet("query")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> QueryTickets(
         [FromQuery] SupportTicketQueryDto query,
         CancellationToken cancellationToken = default)
@@ -83,7 +81,7 @@ public class SupportTicketsController : BaseApiController
     }
 
     [HttpGet("metrics")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> GetMetrics(CancellationToken cancellationToken)
     {
         return Ok(await _supportTicketService.GetMetricsAsync(cancellationToken));
@@ -105,17 +103,17 @@ public class SupportTicketsController : BaseApiController
     }
 
     [HttpPatch("{id:guid}/status")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] UpdateTicketStatusDto dto, CancellationToken cancellationToken)
     {
         return Ok(await _supportTicketService.UpdateStatusAsync(id, GetCurrentActorName(), dto, cancellationToken));
     }
 
     [HttpPost("{id:guid}/notes")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> AddNote(Guid id, [FromBody] AddTicketNoteDto dto, CancellationToken cancellationToken)
     {
-        var role = User.IsInRole(RoleConstants.Admin) ? RoleConstants.Admin : RoleConstants.Support;
+        var role = RoleConstants.Admin;
         return Ok(await _supportTicketService.AddNoteAsync(id, GetCurrentActorName(), role, dto, cancellationToken));
     }
 
@@ -135,14 +133,14 @@ public class SupportTicketsController : BaseApiController
     }
 
     [HttpPatch("{id:guid}/assign")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> AssignTicket(Guid id, [FromBody] AssignTicketDto dto, CancellationToken cancellationToken)
     {
         return Ok(await _supportTicketService.AssignTicketAsync(id, GetCurrentActorName(), dto, cancellationToken));
     }
 
     [HttpPost("{id:guid}/claim")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> ClaimTicket(Guid id, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
@@ -158,7 +156,7 @@ public class SupportTicketsController : BaseApiController
     }
 
     [HttpPost("{id:guid}/escalate")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<IActionResult> EscalateTicket(Guid id, [FromBody] EscalateTicketDto dto, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();

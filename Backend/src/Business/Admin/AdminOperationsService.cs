@@ -12,6 +12,7 @@ using ZhongWenHub.Business.Admin.DTOs;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Persistence;
+using ZhongWenHub.Business.Support;
 
 namespace ZhongWenHub.Business.Admin;
 
@@ -23,6 +24,7 @@ public class AdminOperationsService : IAdminOperationsService
     private readonly System.Net.Http.HttpMessageHandler? _httpMessageHandler;
     private readonly Func<string, CancellationToken, Task<System.Net.IPAddress[]>>? _dnsResolver;
     private readonly ZhongWenHub.Business.AITutor.GeminiOptions? _geminiOptions;
+    private readonly IAdminSupportEmailSender? _supportEmailSender;
     private static readonly SemaphoreSlim _settingsLock = new(1, 1);
     private static readonly string SettingsFilePath = Path.Combine(AppContext.BaseDirectory, "system-settings.json");
 
@@ -32,7 +34,8 @@ public class AdminOperationsService : IAdminOperationsService
         ILogger<AdminOperationsService> logger,
         System.Net.Http.HttpMessageHandler? httpMessageHandler = null,
         Func<string, CancellationToken, Task<System.Net.IPAddress[]>>? dnsResolver = null,
-        Microsoft.Extensions.Options.IOptions<ZhongWenHub.Business.AITutor.GeminiOptions>? geminiOptions = null)
+        Microsoft.Extensions.Options.IOptions<ZhongWenHub.Business.AITutor.GeminiOptions>? geminiOptions = null,
+        IAdminSupportEmailSender? supportEmailSender = null)
     {
         _dbContext = dbContext;
         _userManager = userManager;
@@ -40,7 +43,46 @@ public class AdminOperationsService : IAdminOperationsService
         _httpMessageHandler = httpMessageHandler;
         _dnsResolver = dnsResolver;
         _geminiOptions = geminiOptions?.Value;
+        _supportEmailSender = supportEmailSender;
     }
+
+    public async Task<IReadOnlyList<AdminSupportRequestDto>> GetAdminSupportRequestsAsync(string? status, string? search, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.SupportTickets.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("ALL", StringComparison.OrdinalIgnoreCase)) query = query.Where(t => t.Status == status);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(t => t.TicketCode.Contains(search) || t.Subject.Contains(search) || t.StudentEmail.Contains(search) || t.StudentName.Contains(search));
+        return await query.OrderByDescending(t => t.CreatedAt).Select(t => new AdminSupportRequestDto(t.Id, t.TicketCode, t.StudentName, t.StudentEmail, t.Subject, t.Description, t.Category, t.Priority, t.Status, t.CreatedAt, t.AdminResponse, t.AdminResponseSentAt, t.AdminResponderName, t.ResponseDeliveryStatus)).ToListAsync(cancellationToken);
+    }
+
+    public async Task<AdminSupportRequestDto> SendAdminSupportResponseAsync(Guid ticketId, Guid adminId, string adminName, SendAdminSupportResponseDto dto, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Message) || dto.Message.Length > 4000) throw new ArgumentException("Nội dung phản hồi không hợp lệ.", nameof(dto.Message));
+        var ticket = await _dbContext.SupportTickets.FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken) ?? throw new KeyNotFoundException("Không tìm thấy yêu cầu hỗ trợ.");
+        if (ticket.Status == "CLOSED") throw new InvalidOperationException("Yêu cầu đã đóng và không thể gửi phản hồi.");
+        if (ticket.ResponseDeliveryStatus == "SENT" || ticket.AdminResponseSentAt.HasValue) throw new InvalidOperationException("Yêu cầu này đã được phản hồi qua email.");
+        try
+        {
+            if (_supportEmailSender is null) throw new InvalidOperationException("Dịch vụ email hỗ trợ chưa được đăng ký.");
+            await _supportEmailSender.SendAsync(ticket.StudentEmail, ticket.Subject, dto.Message.Trim(), cancellationToken);
+            ticket.AdminResponse = dto.Message.Trim(); ticket.AdminResponseSentAt = DateTime.UtcNow; ticket.AdminResponderId = adminId; ticket.AdminResponderName = adminName; ticket.ResponseDeliveryStatus = "SENT"; ticket.Status = "RESOLVED"; ticket.UpdatedAt = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            ticket.ResponseDeliveryStatus = "FAILED";
+            await _dbContext.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+        return MapSupport(ticket);
+    }
+
+    public async Task<AdminSupportRequestDto> CloseAdminSupportRequestAsync(Guid ticketId, CancellationToken cancellationToken = default)
+    {
+        var ticket = await _dbContext.SupportTickets.FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken) ?? throw new KeyNotFoundException("Không tìm thấy yêu cầu hỗ trợ.");
+        ticket.Status = "CLOSED"; ticket.ClosedAt = DateTime.UtcNow; ticket.UpdatedAt = DateTime.UtcNow; await _dbContext.SaveChangesAsync(cancellationToken); return MapSupport(ticket);
+    }
+
+    private static AdminSupportRequestDto MapSupport(SupportTicket t) => new(t.Id, t.TicketCode, t.StudentName, t.StudentEmail, t.Subject, t.Description, t.Category, t.Priority, t.Status, t.CreatedAt, t.AdminResponse, t.AdminResponseSentAt, t.AdminResponderName, t.ResponseDeliveryStatus);
 
     public async Task<AdminAIOperationsStatsDto> GetAIOperationsStatsAsync(CancellationToken cancellationToken = default)
     {

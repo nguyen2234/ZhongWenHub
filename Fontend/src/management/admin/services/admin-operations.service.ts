@@ -112,6 +112,12 @@ export interface SystemSettings {
   lastUpdatedAt?: string;
 }
 
+export interface AdminSupportRequest {
+  id: string; ticketCode: string; requesterName: string; requesterEmail: string; subject: string; description: string;
+  category: string; priority: string; status: string; createdAt: string; adminResponse?: string | null;
+  adminResponseSentAt?: string | null; adminResponderName?: string | null; responseDeliveryStatus?: string | null;
+}
+
 class AdminOperationsService {
   private getHeaders(): Record<string, string> {
     const token = authTokenService.getAccessToken();
@@ -228,6 +234,25 @@ class AdminOperationsService {
       const err = await res.json().catch(() => null);
       throw new Error(err?.detail || err?.message || `Kiểm tra kết nối thất bại (HTTP ${res.status}).`);
     }
+    return await res.json();
+  }
+
+  public async getAdminSupportRequests(status = 'ALL', search = ''): Promise<AdminSupportRequest[]> {
+    const params = new URLSearchParams({ status }); if (search.trim()) params.set('search', search.trim());
+    const res = await fetch(getApiUrl(`admin/operations/support-requests?${params}`), { headers: this.getHeaders(), credentials: 'include' });
+    if (!res.ok) throw new Error(`Không tải được yêu cầu hỗ trợ (HTTP ${res.status}).`);
+    return await res.json();
+  }
+
+  public async sendAdminSupportResponse(id: string, message: string): Promise<AdminSupportRequest> {
+    const res = await fetch(getApiUrl(`admin/operations/support-requests/${id}/response`), { method: 'POST', headers: this.getHeaders(), credentials: 'include', body: JSON.stringify({ message }) });
+    if (!res.ok) { const err = await res.json().catch(() => null); throw new Error(err?.message || `Gửi email thất bại (HTTP ${res.status}).`); }
+    return await res.json();
+  }
+
+  public async closeAdminSupportRequest(id: string): Promise<AdminSupportRequest> {
+    const res = await fetch(getApiUrl(`admin/operations/support-requests/${id}/close`), { method: 'POST', headers: this.getHeaders(), credentials: 'include' });
+    if (!res.ok) throw new Error(`Không thể đóng yêu cầu (HTTP ${res.status}).`);
     return await res.json();
   }
 }

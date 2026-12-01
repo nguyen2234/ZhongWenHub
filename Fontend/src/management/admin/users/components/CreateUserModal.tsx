@@ -23,7 +23,6 @@ const ROLE_OPTIONS: Array<{ value: UserRole; label: string; desc: string }> = [
   { value: 'STUDENT', label: 'Học viên (Student)', desc: 'Tham gia học tập, luyện tập và làm bài tập' },
   { value: 'TEACHER', label: 'Giáo viên (Teacher)', desc: 'Giảng dạy, quản lý lớp và chấm điểm' },
   { value: 'CONTENT_MANAGER', label: 'Quản lý nội dung (Content Manager)', desc: 'Biên soạn, kiểm duyệt giáo trình và học liệu' },
-  { value: 'SUPPORT', label: 'Hỗ trợ viên (Support)', desc: 'Tiếp nhận và giải quyết yêu cầu hỗ trợ học viên' },
   { value: 'ADMIN', label: 'Quản trị viên (Admin)', desc: 'Toàn quyền cấu hình, vận hành và quản lý tài khoản' },
 ];
 

@@ -3,7 +3,6 @@ import { describe, it, expect } from 'bun:test';
 import {
   ADMIN_NAV_GROUPS,
   TEACHER_NAV_GROUPS,
-  SUPPORT_NAV_GROUPS,
   getNavItemsForRole,
 } from '../management/shared/config/navigation.config';
 import { managementRoutes } from '../app/router/management.routes';
@@ -73,16 +72,13 @@ describe('FE-10.1: Admin Web Console Redesign Suite', () => {
   describe('2. Multi-Role Navigation & Workspace Switcher', () => {
     it('provides distinct navigation groups for Teacher and Support roles', () => {
       expect(TEACHER_NAV_GROUPS.length).toBeGreaterThanOrEqual(2);
-      expect(SUPPORT_NAV_GROUPS.length).toBeGreaterThanOrEqual(2);
 
       const adminItems = getNavItemsForRole('ADMIN');
       const teacherItems = getNavItemsForRole('TEACHER');
-      const supportItems = getNavItemsForRole('SUPPORT');
 
       expect(adminItems.length).toBeGreaterThanOrEqual(8);
       expect(teacherItems.length).toBe(11);
       expect(teacherItems.every((i) => i.roles.includes('TEACHER'))).toBe(true);
-      expect(supportItems.every((i) => i.roles.includes('SUPPORT'))).toBe(true);
     });
   });
 
@@ -97,7 +93,6 @@ describe('FE-10.1: Admin Web Console Redesign Suite', () => {
       expect(registeredPaths).toContain('dashboard');
       expect(registeredPaths).toContain('users');
       expect(registeredPaths).toContain('teachers');
-      expect(registeredPaths).toContain('support-staff');
       expect(registeredPaths).toContain('roles');
       expect(registeredPaths).toContain('hsk-repository');
       expect(registeredPaths).toContain('curriculum');

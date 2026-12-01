@@ -53,8 +53,6 @@ export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
         return 'Quản lý học liệu & Kiểm duyệt';
       case 'TEACHER':
         return 'Giáo viên & Đào tạo';
-      case 'SUPPORT':
-        return 'Hỗ trợ CSKH';
       default:
         return 'Quản trị viên Hệ thống';
     }

@@ -152,11 +152,8 @@ public static class DependencyInjection
             options.AddPolicy(PolicyConstants.TeacherAccess, policy =>
                 policy.RequireRole(RoleConstants.Admin, RoleConstants.Teacher));
 
-            options.AddPolicy(PolicyConstants.SupportAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.Support));
-
             options.AddPolicy(PolicyConstants.StudentAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Teacher, RoleConstants.Support, RoleConstants.Student));
+                policy.RequireRole(RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Teacher, RoleConstants.Student));
 
             options.AddPolicy(PolicyConstants.SystemSettingsManage, policy =>
                 policy.RequireRole(RoleConstants.Admin));
@@ -175,6 +172,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAdminOperationsService, AdminOperationsService>();
+        services.AddScoped<IAdminSupportEmailSender, AdminSupportEmailSender>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ILearningService, LearningService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();

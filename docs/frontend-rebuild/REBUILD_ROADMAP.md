@@ -17,7 +17,7 @@ All paths below relative to /management/admin. Base module M = Fontend/src/manag
 | A02 | User list /users | M/users/pages/AdminUsersPage.tsx, M/users/components, M/users/services | A00 | New list/table/filter/pagination/create UI; preserve existing search, actions, permissions, loading/error/empty states. |
 | A03 | User detail/edit /users/:id, /users/:id/edit | M/users/pages/AdminUserDetailPage.tsx, AdminUserEditPage.tsx and relevant components/services | A02 | New detail/edit and existing account actions including wallet/subscription/password if present; validation, confirmations and API intact. |
 | A04 | Teachers /teachers | M/teachers | A00 | New directory, filters, detail drawer and existing create/status actions; verify permissions and state handling. |
-| A05 | Support staff /support-staff | M/support-staff | A00 | New directory, detail and existing create/status actions; preserve real workflows. |
+| A05 | Support staff /support-staff | M/support-staff | A00 | Deprecated and removed by A08-PRE business redesign; support is administered directly by Admin. |
 | A06 | Roles /roles | M/roles | A00 | New permission management UI; preserve exact RBAC semantics, unsaved changes and save behavior; test unauthorized access. |
 | A07 | AI /ai-management (+ /ai redirect) | M/pages/AdminOperationsPage.tsx, M/pages/operations/AdminAIManagementView.tsx, M/services/admin-operations.service.ts | A00 | New AI controls/status UI; preserve existing settings and validation. |
 | A08 | Support requests /support-requests | M/pages/operations/AdminSupportRequestsView.tsx and operations wrapper/service | A07 (shared wrapper only) | New support list/detail/actions; verify existing workflow and states. |
@@ -35,7 +35,7 @@ Each group is an initial feature candidate; split complex workflows before codin
 |---|---|---|
 | C00–C11 | CONTENT_MANAGER | shell/dashboard; hsk-repository; curriculum; curriculum/lessons/:lessonId/edit; grammar; question-bank; exams; videos; moderation; issues; audit-history + quality-metrics; integration review |
 | T00–T10 | TEACHER | shell/dashboard; calendar; classes + classes/:classId; students + students/:studentId; lessons; assignments; grading; packages; ai-analytics; support + settings; integration review |
-| P00–P08 | SUPPORT | shell/dashboard; tickets + my-tickets + escalations; inbox; users; knowledge-base; templates; analytics; notifications + settings; integration review |
+| P00–P08 | SUPPORT | Removed by A08-PRE; support is administered directly by Admin. |
 | S00–S14 | STUDENT | shell/dashboard; learning-path; lesson + lesson/:lessonId + focus variants; vocabulary; grammar; practice; mock-exams; games; videos + videos/:videoId; classes + packages; homework + detail/run/result; AI routes (split tutor/live/conversation, grading/analytics, learning/exercises/diagnostic); learning-results/progress/leaderboard/achievements; subscription/support/profile/settings (split); integration review |
 | F01 | Shared auth | /login, /register, /forgot-password, /reset-password, /onboarding; split into features before implementation |
 | G01 | Global | cross-role integration, route coverage, design consistency, legacy UI cleanup, final verification |

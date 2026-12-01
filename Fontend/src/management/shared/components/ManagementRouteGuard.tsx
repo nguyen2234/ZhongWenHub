@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navigate, useParams, useLocation, Link } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import type { UserRole } from '../../../types/roles';
@@ -42,8 +42,6 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
       targetPortalRole = 'TEACHER';
     } else if (path.startsWith('/management/content-manager') && (userRoles.has('CONTENT_MANAGER') || isSuperOrAdmin)) {
       targetPortalRole = 'CONTENT_MANAGER';
-    } else if (path.startsWith('/management/support') && (userRoles.has('SUPPORT') || isSuperOrAdmin)) {
-      targetPortalRole = 'SUPPORT';
     } else if (path.startsWith('/management/admin') && isSuperOrAdmin) {
       targetPortalRole = 'ADMIN';
     }

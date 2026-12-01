@@ -31,7 +31,6 @@ public static class DbInitializer
                 { RoleConstants.Admin, "Quản trị viên toàn quyền hệ thống" },
                 { RoleConstants.ContentManager, "Quản lý nội dung học liệu HSK, từ vựng, ngữ pháp, video" },
                 { RoleConstants.Teacher, "Giáo viên giảng dạy, tạo bài tập, đánh giá" },
-                { RoleConstants.Support, "Nhân viên hỗ trợ học viên và xử lý ticket" },
                 { RoleConstants.Student, "Học viên học tiếng Trung" }
             };
 
@@ -198,52 +197,6 @@ public static class DbInitializer
                     DurationMonths: 0
                 ),
 
-                // 4. 5 CHĂM SÓC VIÊN (SUPPORT) - Không ví, không gói
-                (
-                    Email: "support.dieulinh.demo@zhongwenhub.edu.vn",
-                    Username: "support_dieulinh_demo",
-                    DisplayName: "Cao Diệu Linh",
-                    Role: RoleConstants.Support,
-                    Balance: 0m,
-                    Plan: (string?)null,
-                    DurationMonths: 0
-                ),
-                (
-                    Email: "support.tuankiet.demo@zhongwenhub.edu.vn",
-                    Username: "support_tuankiet_demo",
-                    DisplayName: "Trần Tuấn Kiệt",
-                    Role: RoleConstants.Support,
-                    Balance: 0m,
-                    Plan: (string?)null,
-                    DurationMonths: 0
-                ),
-                (
-                    Email: "support.baongoc.demo@zhongwenhub.edu.vn",
-                    Username: "support_baongoc_demo",
-                    DisplayName: "Lê Bảo Ngọc",
-                    Role: RoleConstants.Support,
-                    Balance: 0m,
-                    Plan: (string?)null,
-                    DurationMonths: 0
-                ),
-                (
-                    Email: "support.huunghia.demo@zhongwenhub.edu.vn",
-                    Username: "support_huunghia_demo",
-                    DisplayName: "Vũ Hữu Nghĩa",
-                    Role: RoleConstants.Support,
-                    Balance: 0m,
-                    Plan: (string?)null,
-                    DurationMonths: 0
-                ),
-                (
-                    Email: "support.kimngan.demo@zhongwenhub.edu.vn",
-                    Username: "support_kimngan_demo",
-                    DisplayName: "Tạ Kim Ngân",
-                    Role: RoleConstants.Support,
-                    Balance: 0m,
-                    Plan: (string?)null,
-                    DurationMonths: 0
-                )
             };
 
             foreach (var userDef in seedUsers)

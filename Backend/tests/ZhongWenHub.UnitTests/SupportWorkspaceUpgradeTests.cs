@@ -279,7 +279,7 @@ public class SupportWorkspaceUpgradeTests
             new ApplicationUser { Id = support1Id, UserName = "sup1_inbox", Email = "sup1_inbox@test.local", DisplayName = "Support One" },
             new ApplicationUser { Id = support2Id, UserName = "sup2_inbox", Email = "sup2_inbox@test.local", DisplayName = "Support Two" });
         db.Roles.AddRange(
-            new ApplicationRole { Id = supRoleId, Name = RoleConstants.Support, NormalizedName = RoleConstants.Support },
+            new ApplicationRole { Id = supRoleId, Name = RoleConstants.Admin, NormalizedName = RoleConstants.Admin },
             new ApplicationRole { Id = stuRoleId, Name = RoleConstants.Student, NormalizedName = RoleConstants.Student });
         db.UserRoles.AddRange(
             new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = support1Id, RoleId = supRoleId },

@@ -239,7 +239,7 @@ public class AdminUserService : IAdminUserService
             : new Dictionary<Guid, int>();
 
         // Support staff oversight bulk counts
-        var supportIds = rolesGrouped.Where(kv => kv.Value.Contains(RoleConstants.Support)).Select(kv => kv.Key).ToList();
+        var supportIds = new List<Guid>();
         var supportTicketCounts = supportIds.Count > 0
             ? await _dbContext.SupportTickets.AsNoTracking()
                 .Where(t => t.AssigneeId.HasValue && supportIds.Contains(t.AssigneeId.Value))
@@ -260,13 +260,6 @@ public class AdminUserService : IAdminUserService
                 dto.ClassCount = tClasses.Count;
                 dto.StudentCount = tClasses.Sum(c => classMemberCounts.TryGetValue(c.Id, out var cnt) ? cnt : 0);
                 dto.PackageCount = teacherPackages.TryGetValue(u.Id, out var pkgCnt) ? pkgCnt : 0;
-            }
-            if (userRoles.Contains(RoleConstants.Support))
-            {
-                var sTickets = supportTicketCounts.Where(t => t.AssigneeId == u.Id).ToList();
-                dto.AssignedTicketsOpen = sTickets.Count(t => t.Status == "NEW");
-                dto.AssignedTicketsInProgress = sTickets.Count(t => t.Status == "IN_PROGRESS" || t.Status == "WAITING_STUDENT");
-                dto.AssignedTicketsResolved = sTickets.Count(t => t.Status == "RESOLVED" || t.Status == "CLOSED");
             }
             return dto;
         }).ToList();
@@ -369,7 +362,7 @@ public class AdminUserService : IAdminUserService
         var rolesList = await _roleManager.Roles.AsNoTracking().ToListAsync(cancellationToken);
         var studentRoleId = rolesList.FirstOrDefault(r => r.Name == RoleConstants.Student)?.Id;
         var teacherRoleId = rolesList.FirstOrDefault(r => r.Name == RoleConstants.Teacher)?.Id;
-        var staffRoleNames = new[] { RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Support };
+        var staffRoleNames = new[] { RoleConstants.Admin, RoleConstants.ContentManager };
         var staffRoleIds = rolesList.Where(r => r.Name != null && staffRoleNames.Contains(r.Name)).Select(r => r.Id).ToList();
 
         // Base filtered users query
@@ -860,16 +853,6 @@ public class AdminUserService : IAdminUserService
             .ToListAsync(cancellationToken);
         detail.SupportTickets = relatedTickets;
 
-        if (roles.Contains(RoleConstants.Support))
-        {
-            var assigned = await _dbContext.SupportTickets.AsNoTracking()
-                .Where(t => t.AssigneeId == user.Id)
-                .Select(t => t.Status)
-                .ToListAsync(cancellationToken);
-            detail.AssignedTicketsOpen = assigned.Count(s => s == "NEW");
-            detail.AssignedTicketsInProgress = assigned.Count(s => s == "IN_PROGRESS" || s == "WAITING_STUDENT");
-            detail.AssignedTicketsResolved = assigned.Count(s => s == "RESOLVED" || s == "CLOSED");
-        }
 
         return detail;
 
@@ -920,6 +903,11 @@ public class AdminUserService : IAdminUserService
             ? dto.Roles
 
             : new List<string> { RoleConstants.Student };
+
+        if (targetRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
+        {
+            return (false, null, "Vai trò SUPPORT đã bị loại bỏ. Chức năng hỗ trợ được quản lý trong Admin.", 400);
+        }
 
 
 
@@ -1583,6 +1571,11 @@ public class AdminUserService : IAdminUserService
 
         }
 
+        if (newRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
+        {
+            return (false, null, "Vai trò SUPPORT đã bị loại bỏ. Chức năng hỗ trợ được quản lý trong Admin.", 400);
+        }
+
 
 
         // Validate all new roles exist
@@ -1839,7 +1832,7 @@ public class AdminUserService : IAdminUserService
 
 
 
-        // Order by known hierarchy: SUPER_ADMIN, ADMIN, CONTENT_MANAGER, TEACHER, SUPPORT, STUDENT
+        // Order by known hierarchy: ADMIN, CONTENT_MANAGER, TEACHER, STUDENT
 
         var order = new List<string>
 
@@ -1851,7 +1844,6 @@ public class AdminUserService : IAdminUserService
 
             RoleConstants.Teacher,
 
-            RoleConstants.Support,
 
             RoleConstants.Student
 
@@ -1975,10 +1967,6 @@ public class AdminUserService : IAdminUserService
 
                 "TEACHER_VIEW", "TEACHER_ASSIGN", "TEACHER_EVALUATE",
 
-                "SUPPORT_STAFF_VIEW", "SUPPORT_STAFF_ASSIGN",
-
-                "TICKET_VIEW", "TICKET_ASSIGN", "TICKET_REPLY", "TICKET_CLOSE",
-
                 "CONTENT_ISSUE_VIEW", "CONTENT_ISSUE_ASSIGN", "CONTENT_ISSUE_RESOLVE",
 
                 "SYSTEM_CONFIG_VIEW", "SYSTEM_CONFIG_UPDATE",
@@ -2010,14 +1998,6 @@ public class AdminUserService : IAdminUserService
                 "CONTENT_ISSUE_VIEW", "CONTENT_ISSUE_ASSIGN", "CONTENT_ISSUE_RESOLVE",
 
                 "CONTENT_AUDIT_VIEW", "CONTENT_REPORT_VIEW"
-
-            },
-
-            "SUPPORT" => new List<string>
-
-            {
-
-                "USER_VIEW", "SUPPORT_STAFF_VIEW", "TICKET_VIEW", "TICKET_ASSIGN", "TICKET_REPLY", "TICKET_CLOSE", "REPORT_VIEW"
 
             },
 

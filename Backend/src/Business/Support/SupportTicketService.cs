@@ -107,7 +107,7 @@ public sealed class SupportTicketService : ISupportTicketService
         if (roleNames.Any(r => string.Equals(r, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))) return RoleConstants.Admin;
         if (roleNames.Any(r => string.Equals(r, RoleConstants.Teacher, StringComparison.OrdinalIgnoreCase))) return RoleConstants.Teacher;
         if (roleNames.Any(r => string.Equals(r, RoleConstants.ContentManager, StringComparison.OrdinalIgnoreCase))) return RoleConstants.ContentManager;
-        if (roleNames.Any(r => string.Equals(r, RoleConstants.Support, StringComparison.OrdinalIgnoreCase))) return RoleConstants.Support;
+
         return RoleConstants.Student;
     }
 
@@ -184,8 +184,8 @@ public sealed class SupportTicketService : ISupportTicketService
             cancellationToken);
 
         await _notificationService.CreateNotificationsForRoleAsync(
-            RoleConstants.Support,
-            "Báo cáo hỗ trợ mới",
+            RoleConstants.Admin,
+            "Yêu cầu hỗ trợ mới",
             $"[{ticket.TicketCode}] {ticket.Subject} (từ {ticket.StudentName})",
             "INFO",
             "/management/support/tickets",
@@ -610,7 +610,7 @@ public sealed class SupportTicketService : ISupportTicketService
             else
             {
                 await _notificationService.CreateNotificationsForRoleAsync(
-                    RoleConstants.Support,
+                    RoleConstants.Admin,
                     $"Tin nhắn mới trên [{ticket.TicketCode}]",
                     $"{actorName} vừa phản hồi: {preview}",
                     "INFO",
@@ -652,7 +652,7 @@ public sealed class SupportTicketService : ISupportTicketService
                     from ur in _dbContext.UserRoles.AsNoTracking()
                     join r in _dbContext.Roles.AsNoTracking() on ur.RoleId equals r.Id
                     where ur.UserId == dto.AssigneeId.Value &&
-                          (r.Name == RoleConstants.Support || r.Name == RoleConstants.Admin)
+                          (r.Name == RoleConstants.Admin || r.Name == RoleConstants.Admin)
                     select r.Id
                 ).AnyAsync(cancellationToken);
 
@@ -829,12 +829,12 @@ public sealed class SupportTicketService : ISupportTicketService
                 $"[Chuyển cấp -> {targetRole}] {reason}",
                 now,
                 true,
-                RoleConstants.Support));
+                RoleConstants.Admin));
 
             history.Add(new TicketActivityDto(
                 $"hist-{Guid.NewGuid():N}"[..12],
                 actorName,
-                RoleConstants.Support,
+                RoleConstants.Admin,
                 $"Chuyển cấp yêu cầu lên {targetRole}: {reason}",
                 now));
 
@@ -995,7 +995,7 @@ public sealed class SupportTicketService : ISupportTicketService
                 else
                 {
                     await _notificationService.CreateNotificationsForRoleAsync(
-                        RoleConstants.Support,
+                        RoleConstants.Admin,
                         $"Yêu cầu [{ticket.TicketCode}] được mở lại",
                         $"{actorName} đã mở lại yêu cầu \"{ticket.Subject}\".",
                         "WARNING",
@@ -1544,7 +1544,7 @@ public sealed class SupportTicketService : ISupportTicketService
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             await _notificationService.CreateNotificationsForRoleAsync(
-                RoleConstants.Support,
+                RoleConstants.Admin,
                 $"Đã xử lý chuyển cấp [{ticket.TicketCode}]",
                 $"{actorName} đã xử lý \"{ticket.Subject}\": {feedbackToSupport.Trim()}",
                 "SUCCESS",

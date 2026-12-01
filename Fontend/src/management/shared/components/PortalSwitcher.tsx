@@ -5,7 +5,6 @@ import {
   Users,
   BookOpenCheck,
   ShieldCheck,
-  LifeBuoy,
   ChevronDown,
   Check,
   ArrowRight,
@@ -16,7 +15,7 @@ import { useAuthContext } from '../../../features/auth/context/AuthContext';
 import { managementAuthService } from '../services/management-auth.service';
 import { adminRolePermissionService } from '../../admin/roles/services/role-permission.service';
 
-export type PortalType = 'STUDENT' | 'TEACHER' | 'CONTENT_MANAGER' | 'ADMIN' | 'SUPPORT';
+export type PortalType = 'STUDENT' | 'TEACHER' | 'CONTENT_MANAGER' | 'ADMIN';
 
 export interface PortalDef {
   id: PortalType;
@@ -33,7 +32,6 @@ export interface PortalDef {
 export const getActivePortalLabel = (pathname: string): string => {
   if (pathname.startsWith('/management/teacher')) return 'Cổng Giáo Viên';
   if (pathname.startsWith('/management/content-manager')) return 'Cổng Quản Lý Học Liệu';
-  if (pathname.startsWith('/management/support')) return 'Cổng Hỗ Trợ';
   if (pathname.startsWith('/management/admin')) return 'Cổng Quản Trị Hệ Thống';
   return 'Cổng Học Viên';
 };
@@ -71,17 +69,6 @@ export const PORTAL_DEFINITIONS: PortalDef[] = [
     accentColor: '#d97706',
     bgColor: '#fffbeb',
     allowedRoles: ['CONTENT_MANAGER', 'ADMIN'],
-  },
-  {
-    id: 'SUPPORT',
-    name: 'Cổng Hỗ Trợ',
-    shortName: 'Hỗ trợ',
-    description: 'Tiếp nhận yêu cầu, hộp thư hỗ trợ, kho kiến thức & SLA',
-    path: '/management/support/dashboard',
-    icon: LifeBuoy,
-    accentColor: '#0284c7',
-    bgColor: '#f0f9ff',
-    allowedRoles: ['SUPPORT', 'ADMIN'],
   },
   {
     id: 'ADMIN',
@@ -169,19 +156,6 @@ export const PortalSwitcher: React.FC<PortalSwitcherProps> = ({
     if (path.startsWith('/management/admin')) {
       return PORTAL_DEFINITIONS.find((p) => p.id === 'ADMIN')!;
     }
-    if (path.startsWith('/management/support')) {
-      return {
-        id: 'SUPPORT',
-        name: 'Cổng Hỗ Trợ',
-        shortName: 'Hỗ trợ',
-        description: 'Tiếp nhận & xử lý yêu cầu hỗ trợ',
-        path: '/management/support/dashboard',
-        icon: Users,
-        accentColor: '#0284c7',
-        bgColor: '#f0f9ff',
-        allowedRoles: ['SUPPORT'],
-      };
-    }
     return PORTAL_DEFINITIONS.find((p) => p.id === 'STUDENT')!;
   }, [location.pathname]);
 
@@ -219,22 +193,7 @@ export const PortalSwitcher: React.FC<PortalSwitcherProps> = ({
 
   // Embedded dropdown section variant (inside top-right user profile menu)
   if (variant === 'menu') {
-    const allMenuPortals: PortalDef[] = userRoles.has('SUPPORT') && !permittedPortals.some((p) => p.id === 'SUPPORT')
-      ? [
-          ...permittedPortals,
-          {
-            id: 'SUPPORT',
-            name: 'Cổng Hỗ Trợ',
-            shortName: 'Hỗ trợ',
-            description: 'Tiếp nhận & xử lý yêu cầu hỗ trợ',
-            path: '/management/support/dashboard',
-            icon: Users,
-            accentColor: '#0284c7',
-            bgColor: '#f0f9ff',
-            allowedRoles: ['SUPPORT'],
-          },
-        ]
-      : permittedPortals;
+    const allMenuPortals = permittedPortals;
 
     if (allMenuPortals.length <= 1) {
       return null;

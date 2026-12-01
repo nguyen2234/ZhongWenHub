@@ -108,13 +108,6 @@ public class SystemController : BaseApiController
         return Ok(new { message = "Truy cập thành công với chính sách TeacherAccess." });
     }
 
-    [HttpGet("support-test")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
-    public IActionResult SupportOnly()
-    {
-        return Ok(new { message = "Truy cập thành công với chính sách SupportAccess." });
-    }
-
     [HttpGet("content-manager-test")]
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     public IActionResult ContentManagerOnly()

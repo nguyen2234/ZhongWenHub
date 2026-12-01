@@ -86,8 +86,8 @@ public class SupportAndNotificationServiceTests
         db.Roles.Add(new ApplicationRole
         {
             Id = supportRoleId,
-            Name = "SUPPORT",
-            NormalizedName = "SUPPORT"
+            Name = "ADMIN",
+            NormalizedName = "ADMIN"
         });
         db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>
         {

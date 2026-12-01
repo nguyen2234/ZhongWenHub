@@ -25,15 +25,13 @@ function resolvePrimaryRole(roles?: string[]): UserRole {
   if (roles.includes('ADMIN')) return 'ADMIN';
   if (roles.includes('CONTENT_MANAGER')) return 'CONTENT_MANAGER';
   if (roles.includes('TEACHER')) return 'TEACHER';
-  if (roles.includes('SUPPORT')) return 'SUPPORT';
   return 'STUDENT';
 }
 
-function getSystemRoleCode(role: string): 'ADMIN' | 'CONTENT_MANAGER' | 'TEACHER' | 'SUPPORT' | 'STUDENT' {
+function getSystemRoleCode(role: string): 'ADMIN' | 'CONTENT_MANAGER' | 'TEACHER' | 'STUDENT' {
   if (role === 'ADMIN') return 'ADMIN';
   if (role === 'CONTENT_MANAGER') return 'CONTENT_MANAGER';
   if (role === 'TEACHER') return 'TEACHER';
-  if (role === 'SUPPORT') return 'SUPPORT';
   return 'STUDENT';
 }
 
@@ -109,10 +107,6 @@ export const authService = {
         role = 'CONTENT_MANAGER';
         id = 'usr-cm-01';
         name = 'Nguyễn Văn Minh (CM)';
-      } else if (emailLower.includes('support')) {
-        role = 'SUPPORT';
-        id = 'usr-support-01';
-        name = 'Hoàng Long (Support)';
       } else if (emailLower.includes('student') || emailLower.includes('demo') || emailLower === 'usr-st-01') {
         role = 'STUDENT';
         id = DEFAULT_DEMO_STUDENT_ID;

@@ -49,9 +49,14 @@ public class AuthService : IAuthService
 
         // Determine user roles strictly from database (cannot be spoofed by client)
         var userRoles = await _userManager.GetRolesAsync(user);
+        if (userRoles.Count == 0 || userRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
+        {
+            await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không còn vai trò được hỗ trợ.", cancellationToken);
+            return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản không có vai trò được phép truy cập hệ thống.");
+        }
         var isExemptFromLockout = userRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase);
 
-        // Auto-lockout from repeated password failures applies only to non-admin roles (STUDENT, TEACHER, CONTENT_MANAGER, SUPPORT)
+        // Auto-lockout from repeated password failures applies only to non-admin roles.
         if (!isExemptFromLockout && await _userManager.IsLockedOutAsync(user))
         {
             var lockoutEnd = await _userManager.GetLockoutEndDateAsync(user);

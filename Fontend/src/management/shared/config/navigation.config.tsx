@@ -2,25 +2,22 @@ import {
   LayoutDashboard,
   Users,
   GraduationCap,
-  Headphones,
   ShieldCheck,
   BookOpen,
   FolderKanban,
   FileText,
   CheckSquare,
-  LifeBuoy,
   BarChart3,
   Settings,
   Bot,
   Video,
   ShieldAlert,
   History,
-  ClipboardList,
   Calendar,
   Package,
   ClipboardCheck,
-  MessageSquare,
-  Bell,
+  ClipboardList,
+  LifeBuoy,
 } from 'lucide-react';
 import type { ManagementNavGroup } from '../types';
 
@@ -54,13 +51,6 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Đội ngũ Giáo viên',
         path: '/management/admin/teachers',
         icon: <GraduationCap size={17} />,
-        roles: ['ADMIN'],
-      },
-      {
-        id: 'admin-support-staff',
-        label: 'Nhân viên hỗ trợ',
-        path: '/management/admin/support-staff',
-        icon: <Headphones size={17} />,
         roles: ['ADMIN'],
       },
       {
@@ -232,116 +222,6 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
   },
 ];
 
-export const SUPPORT_NAV_GROUPS: ManagementNavGroup[] = [
-  {
-    id: 'support-overview',
-    title: 'TỔNG QUAN',
-    items: [
-      {
-        id: 'support-dashboard',
-        label: 'Dashboard',
-        path: '/management/support/dashboard',
-        icon: <LayoutDashboard size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-    ],
-  },
-  {
-    id: 'support-services',
-    title: 'HỖ TRỢ KHÁCH HÀNG',
-    items: [
-      {
-        id: 'support-tickets',
-        label: 'Tất cả yêu cầu',
-        path: '/management/support/tickets',
-        icon: <LifeBuoy size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-      {
-        id: 'support-my-tickets',
-        label: 'Yêu cầu của tôi',
-        path: '/management/support/my-tickets',
-        icon: <ClipboardList size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-      {
-        id: 'support-inbox',
-        label: 'Hộp thư hỗ trợ',
-        path: '/management/support/inbox',
-        icon: <MessageSquare size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-      {
-        id: 'support-escalations',
-        label: 'Yêu cầu chuyển cấp',
-        path: '/management/support/escalations',
-        icon: <ShieldAlert size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-    ],
-  },
-  {
-    id: 'support-knowledge',
-    title: 'TRA CỨU VÀ KIẾN THỨC',
-    items: [
-      {
-        id: 'support-users',
-        label: 'Tra cứu người dùng',
-        path: '/management/support/users',
-        icon: <Users size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-      {
-        id: 'support-kb',
-        label: 'Kho kiến thức',
-        path: '/management/support/knowledge-base',
-        icon: <BookOpen size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-      {
-        id: 'support-templates',
-        label: 'Mẫu phản hồi',
-        path: '/management/support/templates',
-        icon: <FileText size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-    ],
-  },
-  {
-    id: 'support-reports',
-    title: 'BÁO CÁO',
-    items: [
-      {
-        id: 'support-analytics',
-        label: 'Thống kê hỗ trợ',
-        path: '/management/support/analytics',
-        icon: <BarChart3 size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-    ],
-  },
-  {
-    id: 'support-personal',
-    title: 'CÁ NHÂN',
-    items: [
-      {
-        id: 'support-notifications',
-        label: 'Thông báo',
-        path: '/management/support/notifications',
-        icon: <Bell size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-      {
-        id: 'support-settings',
-        label: 'Cài đặt cá nhân',
-        path: '/management/support/settings',
-        icon: <Settings size={17} />,
-        roles: ['SUPPORT', 'ADMIN'],
-      },
-    ],
-  },
-];
-
 export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
   {
     id: 'cm-overview',
@@ -442,14 +322,12 @@ export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
   },
 ];
 
-export const getNavItemsForRole = (role: 'ADMIN' | 'TEACHER' | 'SUPPORT' | 'CONTENT_MANAGER') => {
+export const getNavItemsForRole = (role: 'ADMIN' | 'TEACHER' | 'CONTENT_MANAGER') => {
   switch (role) {
     case 'CONTENT_MANAGER':
       return CONTENT_MANAGER_NAV_GROUPS.flatMap((g) => g.items);
     case 'TEACHER':
       return TEACHER_NAV_GROUPS.flatMap((g) => g.items);
-    case 'SUPPORT':
-      return SUPPORT_NAV_GROUPS.flatMap((g) => g.items);
     default:
       return ADMIN_NAV_GROUPS.flatMap((g) => g.items);
   }

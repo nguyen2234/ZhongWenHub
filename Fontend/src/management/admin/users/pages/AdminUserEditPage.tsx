@@ -33,7 +33,6 @@ const ROLE_OPTIONS: Array<{ value: UserRole; label: string; desc: string }> = [
   { value: 'STUDENT', label: 'Học viên (STUDENT)', desc: 'Học viên học tiếng Trung trên hệ thống' },
   { value: 'TEACHER', label: 'Giáo viên (TEACHER)', desc: 'Giáo viên giảng dạy, tạo bài tập' },
   { value: 'CONTENT_MANAGER', label: 'Quản lý nội dung (CONTENT_MANAGER)', desc: 'Biên tập học liệu, từ vựng, bài học' },
-  { value: 'SUPPORT', label: 'Hỗ trợ viên (SUPPORT)', desc: 'Chăm sóc học viên và hỗ trợ kỹ thuật' },
   { value: 'ADMIN', label: 'Quản trị viên (ADMIN)', desc: 'Toàn quyền quản trị hệ thống' },
 ];
 

@@ -18,13 +18,6 @@ import { TeacherGradingPage } from '../../management/teacher/pages/TeacherGradin
 import { TeacherAIAnalyticsPage } from '../../management/teacher/pages/TeacherAIAnalyticsPage';
 import { TeacherSupportPage } from '../../management/teacher/pages/TeacherSupportPage';
 import { TeacherSettingsPage } from '../../management/teacher/pages/TeacherSettingsPage';
-import { SupportDashboardPage } from '../../management/support/pages/SupportDashboardPage';
-import { SupportInboxPage } from '../../management/support/pages/SupportInboxPage';
-import { SupportUserLookupPage } from '../../management/support/pages/SupportUserLookupPage';
-import { SupportKnowledgeBasePage } from '../../management/support/pages/SupportKnowledgeBasePage';
-import { SupportTemplatesPage } from '../../management/support/pages/SupportTemplatesPage';
-import { SupportAnalyticsPage } from '../../management/support/pages/SupportAnalyticsPage';
-import { SupportPersonalPage } from '../../management/support/pages/SupportPersonalPage';
 
 import {
   AdminUsersPage,
@@ -32,7 +25,6 @@ import {
   AdminUserEditPage,
 } from '../../management/admin/users';
 import { AdminTeachersPage } from '../../management/admin/teachers/pages/AdminTeachersPage';
-import { AdminSupportStaffPage } from '../../management/admin/support-staff/pages/AdminSupportStaffPage';
 import { AdminRolesPage } from '../../management/admin/roles/pages/AdminRolesPage';
 import { AdminHskRepositoryPage } from '../../management/admin/content/pages/AdminHskRepositoryPage';
 import { AdminCurriculumPage } from '../../management/admin/content/pages/AdminCurriculumPage';
@@ -56,7 +48,7 @@ export const managementRoutes: RouteObject[] = [
   {
     path: '/management',
     element: (
-      <ManagementRouteGuard requiredRole={['ADMIN', 'CONTENT_MANAGER', 'TEACHER', 'SUPPORT']}>
+      <ManagementRouteGuard requiredRole={['ADMIN', 'CONTENT_MANAGER', 'TEACHER']}>
         <ManagementLayout />
       </ManagementRouteGuard>
     ),
@@ -114,14 +106,6 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole="ADMIN">
                 <AdminTeachersPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'support-staff',
-            element: (
-              <ManagementRouteGuard requiredRole="ADMIN">
-                <AdminSupportStaffPage />
               </ManagementRouteGuard>
             ),
           },
@@ -464,107 +448,6 @@ export const managementRoutes: RouteObject[] = [
           {
             path: '*',
             element: <Navigate to="/management/content-manager/dashboard" replace />,
-          },
-        ],
-      },
-      {
-        path: 'support',
-        children: [
-          {
-            index: true,
-            element: <Navigate to="/management/support/dashboard" replace />,
-          },
-          {
-            path: 'dashboard',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportDashboardPage mode="dashboard" />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'tickets',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportDashboardPage mode="all" />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'my-tickets',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportDashboardPage mode="mine" />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'inbox',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportInboxPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'escalations',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportDashboardPage mode="escalations" />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'users',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportUserLookupPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'knowledge-base',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportKnowledgeBasePage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'templates',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportTemplatesPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'analytics',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportAnalyticsPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'notifications',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportPersonalPage section="notifications" />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'settings',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportPersonalPage section="settings" />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: '*',
-            element: <Navigate to="/management/support/dashboard" replace />,
           },
         ],
       },

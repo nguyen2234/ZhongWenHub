@@ -2844,6 +2844,23 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.SupportTicket", b =>
                 {
+                    b.Property<string>("AdminResponse")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<Guid?>("AdminResponderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AdminResponderName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("AdminResponseSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ResponseDeliveryStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");

@@ -48,13 +48,12 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       }
     });
 
-    it('preserves governance: users, teachers, support-staff, roles, AI, vip-plans, teaching-packages, support-requests, settings', () => {
+    it('preserves governance: users, teachers, roles, AI, vip-plans, teaching-packages, support-requests, settings', () => {
       const allPaths = ADMIN_NAV_GROUPS.flatMap((g) => g.items).map((i) => i.path);
       const requiredGovernancePaths = [
         '/management/admin/dashboard',
         '/management/admin/users',
         '/management/admin/teachers',
-        '/management/admin/support-staff',
         '/management/admin/roles',
         '/management/admin/ai-management',
         '/management/admin/vip-plans',
@@ -201,13 +200,7 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       expect(managementAuthService.canAccessWorkspace('CONTENT_MANAGER')).toBe(false);
       expect(managementAuthService.canAccessWorkspace('ADMIN')).toBe(false);
 
-      // 2. Support Session
-      managementAuthService.switchRole('SUPPORT');
-      expect(managementAuthService.canManageContent()).toBe(false);
-      expect(managementAuthService.canAccessWorkspace('CONTENT_MANAGER')).toBe(false);
-      expect(managementAuthService.canAccessWorkspace('ADMIN')).toBe(false);
-
-      // 3. Teacher Session
+      // 2. Teacher Session
       managementAuthService.switchRole('TEACHER');
       expect(managementAuthService.canManageContent()).toBe(false); // Teacher cannot approve/publish or manage canonical content
       expect(managementAuthService.canAccessWorkspace('CONTENT_MANAGER')).toBe(false);
@@ -253,7 +246,6 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       expect(ROLE_DEFAULT_PATHS.ADMIN).toBe('/management/admin/dashboard');
       expect(ROLE_DEFAULT_PATHS.CONTENT_MANAGER).toBe('/management/content-manager/dashboard');
       expect(ROLE_DEFAULT_PATHS.TEACHER).toBe('/management/teacher/dashboard');
-      expect(ROLE_DEFAULT_PATHS.SUPPORT).toBe('/management/support/dashboard');
       expect(ROLE_DEFAULT_PATHS.STUDENT).toBe('/dashboard');
     });
 

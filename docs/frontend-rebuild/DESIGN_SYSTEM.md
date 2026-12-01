@@ -1,6 +1,6 @@
 # Rebuild design system
 
-Status: A00 approved / integrated at 789b91f. Admin shell only.
+Status: A00 approved / integrated at 789b91f. Admin shell only. A08-PRE consolidates support requests into the Admin operations area; no separate Support portal or staff-management interface remains active.
 
 ## Decisions
 - Brand and semantic tokens: scoped to `.admin-shell`. Deep burgundy `#642638` for the seal, active navigation and emphasis, ink `#251d20`, muted text `#71666a`, paper `#f7f4f2`, line `#e7deda`. CSS variables live in `Fontend/src/management/admin/shell/admin-shell.css`.
