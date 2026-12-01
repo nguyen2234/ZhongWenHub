@@ -264,7 +264,7 @@ export const DashboardPage: React.FC<DashboardProps> = ({
   const heroLandscapeUrl = `${basePath}/images/dashboard/hero-landscape.webp`;
 
   return (
-    <div className="hanbeego-dashboard-layout">
+    <div className="student-dashboard-page hanbeego-dashboard-layout">
       {/* =====================================================================
           MAIN COLUMN (Sections 1 to 6)
           ===================================================================== */}
@@ -1748,3 +1748,4 @@ export const DashboardPage: React.FC<DashboardProps> = ({
 };
 
 export default DashboardPage;
+

@@ -413,3 +413,8 @@
     font-size: 18px;
   }
 }
+
+.student-dashboard-page { max-width: 1440px; margin: 0 auto; padding: clamp(18px, 3vw, 36px); color: #271b1d; }
+.student-dashboard-page .dashboard-main-column { gap: clamp(18px, 2.4vw, 28px); }
+.student-dashboard-page .hero-banner-container { border: 1px solid rgba(127,29,45,.16); box-shadow: 0 18px 45px rgba(67,25,32,.12); border-radius: 24px; overflow: hidden; }
+.student-dashboard-page button:focus-visible, .student-dashboard-page a:focus-visible { outline: 3px solid #d97786; outline-offset: 3px; }
