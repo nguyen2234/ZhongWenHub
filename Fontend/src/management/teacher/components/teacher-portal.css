@@ -35,6 +35,16 @@
 .teacher-dashboard-page a { color: var(--teacher-accent); }
 .teacher-dashboard-page a:hover { color: var(--teacher-accent-strong); }
 
+.teacher-calendar-page {
+  --teacher-accent: #8f2438;
+  --teacher-accent-strong: #65172a;
+}
+.teacher-calendar-page .ds-btn-primary { background: var(--teacher-accent); border-color: var(--teacher-accent); }
+.teacher-calendar-page .ds-btn-primary:hover { background: var(--teacher-accent-strong); border-color: var(--teacher-accent-strong); }
+.teacher-calendar-page [role='grid'] { border: 1px solid #e6d9dc; border-radius: 16px; overflow: hidden; }
+.teacher-calendar-page [role='gridcell'] { min-height: 92px; transition: background .15s ease; }
+.teacher-calendar-page [role='gridcell']:hover { background: #fff6f7; }
+
 /* ===== 1. DASHBOARD SPLIT 7:5 ===== */
 .teacher-dashboard-split {
   display: grid;
