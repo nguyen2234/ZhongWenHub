@@ -1,8 +1,8 @@
 # Context checkpoint
 
-- Current: S07 Student Games implemented / awaiting independent QA.
-- Branch: codex/s07-student-games
+- Current: S08 Student Videos implemented / awaiting independent QA.
+- Branch: codex/s08-student-videos
 - Remote SHA: pending push verification
-- Next: S08 Videos.
+- Next: S09 Classes & Packages.
 - Verification: bun install --frozen-lockfile pass; bun run lint pass with existing warnings; bun run build pass with warnings; bun test src/tests 522 pass, 0 fail; git diff --check pass.
 - Safety: frontend only, no backend/database writes, no merge, QA pending.

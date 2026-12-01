@@ -21,7 +21,8 @@ Status: C04 implemented — awaiting QA
 | S05 | implemented / awaiting QA | Practice center receives corrected responsive header alignment and keyboard focus states; exercise formats, filters and session workflows preserved. Checks: pending final verification. |
 | S06 | implemented / awaiting QA | Mock exam page receives scoped responsive learning layout and focus-visible states; real exam loading, timer, questions and result flows preserved. Checks: pending final verification. |
 | S07 | implemented / awaiting QA | Games page receives scoped responsive learning shell and keyboard focus states; matching, streak, timer and result workflows preserved. Checks: pending final verification. |
-| S08–S14 | pending | Continue sequentially. |
+| S08 | implemented / awaiting QA | Video library receives scoped responsive shell and keyboard focus states; search, filters, playback and detail navigation preserved. Checks: lint pass, build pass after JSX correction, 522/522 unit tests pass, diff check pass. |
+| S09–S14 | pending | Continue sequentially. |
 | F01 | pending | Deferred until Student completes. |
 | G01 | pending | Deferred until Shared Auth completes. |
 

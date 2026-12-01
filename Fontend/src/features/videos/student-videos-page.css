@@ -1,0 +1,2 @@
+.student-videos-page button:focus-visible, .student-videos-page a:focus-visible { outline: 3px solid rgba(230,0,18,.3); outline-offset: 3px; }
+@media (max-width: 640px) { .student-videos-page { padding-bottom: 88px; } }
