@@ -3,14 +3,14 @@
 Branch: redesign/vibe-coding
 Original baseline: ab71f9f65aba59236e2a497e37b8c495be9dc0bb
 Current phase: Admin first
-Next feature after QA and review: A01 — Dashboard
-Status: A00 IMPLEMENTED — AWAITING QA AND REVIEW
+Next feature: A01 — Dashboard (requires a separate task)
+Status: A00 APPROVED / INTEGRATED
 
 A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks are not part of this baseline.
 
 | Feature | Status | Evidence / limitations |
 |---|---|---|
-| A00 | implemented — awaiting QA and review | New Admin rail, header, responsive drawer and scoped burgundy tokens. Frontend build and lint passed. 522 unit tests passed. Local QA and screenshots are assigned to Antigravity. |
+| A00 | approved / integrated | User approved visual direction and QA. Fixed desktop header truncation, collapsed student portal label, drawer collapse control, and AdminShell effect warning. Frontend build and lint passed. 522 unit tests passed. |
 | A01–A12 | pending | Run sequentially after preceding reviews |
 | Other roles | deferred | Do not implement until Admin approved and user selects next role |
 

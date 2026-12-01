@@ -25,10 +25,10 @@
 .admin-shell__collapse { width:100%; }
 .admin-shell__workspace { flex:1;min-width:0;display:flex;flex-direction:column; }
 .admin-shell__header { height:84px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 clamp(20px,3vw,44px);background:#fffdfb;border-bottom:1px solid var(--admin-line); }
-.admin-shell__location { display:flex;flex-direction:column;gap:3px;min-width:0; }
+.admin-shell__location { display:flex;flex-direction:column;gap:3px;min-width:0;flex:1; }
 .admin-shell__location span { font-size:10px;letter-spacing:.12em;font-weight:700;color:#927c81; }
 .admin-shell__location strong { font-size:18px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-.admin-shell__header-actions { display:flex;align-items:center;gap:16px; }
+.admin-shell__header-actions { display:flex;align-items:center;gap:16px;flex:none;min-width:0; }
 .admin-shell__identity { max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600; }
 .admin-shell__logout { width:38px;height:38px;border:0;border-radius:10px;background:#f7e9eb;color:#8d334a;display:grid;place-items:center; }
 .admin-shell__logout:hover { background:#efd9df; }
@@ -38,6 +38,6 @@
 .admin-shell--collapsed .admin-shell__brand { padding:20px 18px; }
 .admin-shell--collapsed .admin-shell__brand-copy,.admin-shell--collapsed .admin-shell__group-label,.admin-shell--collapsed .admin-shell__link-label,.admin-shell--collapsed .admin-shell__badge,.admin-shell--collapsed .admin-shell__rail-foot span { display:none; }
 .admin-shell--collapsed .admin-shell__link,.admin-shell--collapsed .admin-shell__student,.admin-shell--collapsed .admin-shell__collapse { justify-content:center;padding:0; }
-@media(max-width:1023px) { .admin-shell__rail,.admin-shell--collapsed .admin-shell__rail { position:fixed;left:0;top:0;width:min(290px,85vw);transform:translateX(-100%);box-shadow:12px 0 40px #251d2024; } .admin-shell__rail--open { transform:translateX(0) !important; } .admin-shell__scrim { display:block;position:fixed;inset:0;border:0;background:#261a1c80;z-index:50; } .admin-shell__menu,.admin-shell__mobile-close { display:grid;place-items:center;flex:none;width:38px;height:38px;background:transparent;border:0;color:var(--admin-burgundy); } .admin-shell__brand { justify-content:space-between; } .admin-shell__header { justify-content:flex-start;height:72px; } .admin-shell__header-actions { margin-left:auto; } }
+@media(max-width:1023px) { .admin-shell__rail,.admin-shell--collapsed .admin-shell__rail { position:fixed;left:0;top:0;width:min(290px,85vw);transform:translateX(-100%);box-shadow:12px 0 40px #251d2024; } .admin-shell__rail--open { transform:translateX(0) !important; } .admin-shell__scrim { display:block;position:fixed;inset:0;border:0;background:#261a1c80;z-index:50; } .admin-shell__menu,.admin-shell__mobile-close { display:grid;place-items:center;flex:none;width:38px;height:38px;background:transparent;border:0;color:var(--admin-burgundy); } .admin-shell__brand { justify-content:space-between; } .admin-shell__header { justify-content:flex-start;height:72px; } .admin-shell__header-actions { margin-left:auto; } .admin-shell__collapse { display:none; } }
 @media(max-width:1023px) { .admin-shell--collapsed .admin-shell__brand-copy,.admin-shell--collapsed .admin-shell__group-label,.admin-shell--collapsed .admin-shell__link-label,.admin-shell--collapsed .admin-shell__badge,.admin-shell--collapsed .admin-shell__rail-foot span { display:initial; } .admin-shell--collapsed .admin-shell__link,.admin-shell--collapsed .admin-shell__student,.admin-shell--collapsed .admin-shell__collapse { justify-content:flex-start;padding:0 12px; } }
 @media(max-width:640px) { .admin-shell__header { gap:10px;padding:0 14px; } .admin-shell__location strong { font-size:14px; } .admin-shell__header-actions { gap:8px; } .admin-shell__identity { display:none; } .admin-shell__header-actions .portal-switcher-root { display:none !important; } .admin-shell__mobile-portal { display:block; } .admin-shell__main { padding:16px; } }

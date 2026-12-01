@@ -20,7 +20,6 @@ export function AdminShell() {
   const displayName = user?.fullName || session?.name || user?.email || 'Quản trị viên';
 
   useEffect(() => managementAuthService.subscribe(setSession), []);
-  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!mobileOpen) return;
     const previous = document.body.style.overflow;
@@ -34,7 +33,7 @@ export function AdminShell() {
     {mobileOpen && <button className="admin-shell__scrim" type="button" aria-label="Đóng điều hướng" onClick={() => setMobileOpen(false)} />}
     <aside className={`admin-shell__rail ${mobileOpen ? 'admin-shell__rail--open' : ''}`} aria-label="Điều hướng quản trị">
       <div className="admin-shell__brand">
-        <Link to="/management/admin/dashboard" className="admin-shell__brand-link" aria-label="ZhongWenHub quản trị">
+        <Link to="/management/admin/dashboard" className="admin-shell__brand-link" aria-label="ZhongWenHub quản trị" onClick={() => setMobileOpen(false)}>
           <span className="admin-shell__monogram">中</span><span className="admin-shell__brand-copy"><strong>ZhongWenHub</strong><small>KHÔNG GIAN QUẢN TRỊ</small></span>
         </Link>
         <button className="admin-shell__mobile-close" type="button" aria-label="Đóng điều hướng" onClick={() => setMobileOpen(false)}><X size={19} /></button>
@@ -42,13 +41,13 @@ export function AdminShell() {
       <nav className="admin-shell__nav" aria-label="Chức năng quản trị">
         {ADMIN_NAV_GROUPS.map(group => <div className="admin-shell__group" key={group.id}>
           <div className="admin-shell__group-label">{group.title}</div>
-          {group.items.map(item => <NavLink key={item.id} to={item.path} title={collapsed ? item.label : undefined} className={({ isActive }) => `admin-shell__link ${isActive ? 'admin-shell__link--active' : ''}`} end={item.path.endsWith('/dashboard')}>
+          {group.items.map(item => <NavLink key={item.id} to={item.path} title={collapsed ? item.label : undefined} onClick={() => setMobileOpen(false)} className={({ isActive }) => `admin-shell__link ${isActive ? 'admin-shell__link--active' : ''}`} end={item.path.endsWith('/dashboard')}>
             <span className="admin-shell__link-icon">{item.icon}</span><span className="admin-shell__link-label">{item.label}</span>
             {item.badge && <span className="admin-shell__badge">{item.badge}</span>}
           </NavLink>)}
         </div>)}
       </nav>
-      <div className="admin-shell__rail-foot"><div className="admin-shell__mobile-portal"><PortalSwitcher /></div><Link to="/dashboard" className="admin-shell__student"><ArrowLeft size={17} /><span>Cổng học viên</span></Link><button type="button" className="admin-shell__collapse" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Mở rộng điều hướng' : 'Thu gọn điều hướng'}><span>{collapsed ? 'Mở rộng' : 'Thu gọn'}</span></button></div>
+      <div className="admin-shell__rail-foot"><div className="admin-shell__mobile-portal"><PortalSwitcher /></div><Link to="/dashboard" className="admin-shell__student" aria-label="Cổng học viên" onClick={() => setMobileOpen(false)}><ArrowLeft size={17} /><span>Cổng học viên</span></Link><button type="button" className="admin-shell__collapse" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Mở rộng điều hướng' : 'Thu gọn điều hướng'}><span>{collapsed ? 'Mở rộng' : 'Thu gọn'}</span></button></div>
     </aside>
     <div className="admin-shell__workspace">
       <header className="admin-shell__header">
