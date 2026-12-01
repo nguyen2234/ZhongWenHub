@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { Plus } from 'lucide-react';
-import { PageHeader, Pagination, ConfirmDialog, EmptyState, ToastNotification, type ToastMessage } from '../../../shared/components';
+import { Plus, AlertTriangle } from 'lucide-react';
+import { Pagination, ConfirmDialog, ToastNotification, type ToastMessage } from '../../../shared/components';
 import type {
   CreateTeacherDTO,
   TeacherDetail,
@@ -15,13 +15,13 @@ import { adminTeacherService } from '../services/teacher.service';
 import {
   TeacherSummaryStrip,
   TeacherToolbar,
-  TeacherTable,
-  TeacherCardList,
   TeacherDetailDrawer,
   CreateTeacherModal,
   ChangeTeachingStatusModal,
 } from '../components';
 import '../components/teacher-management.css';
+import '../components/a04-teachers.css';
+import { A04TeacherList } from '../components/A04TeacherList';
 
 export const AdminTeachersPage: React.FC = () => {
   // 1. Filter and search state
@@ -296,26 +296,7 @@ export const AdminTeachersPage: React.FC = () => {
 
   return (
     <div className="teacher-management-container">
-      {/* 1. Page Header */}
-      <PageHeader
-        title="Quản lý giáo viên"
-        subtitle="Quản lý hồ sơ, trạng thái và hoạt động giảng dạy trên ZhongWenHub."
-        breadcrumb={
-          <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-            Quản trị / Quản lý giáo viên
-          </span>
-        }
-        actions={
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setIsCreateModalOpen(true)}
-          >
-            <Plus size={16} style={{ marginRight: 6 }} />
-            Thêm giáo viên
-          </button>
-        }
-      />
+      <header className="a04-page-head"><div><p className="a04-eyebrow">ĐỘI NGŨ GIẢNG DẠY</p><h1>Giáo viên</h1></div><button type="button" className="a04-create" onClick={() => setIsCreateModalOpen(true)}><Plus size={17} /> Thêm giáo viên</button></header>
 
       {/* 2. Compact Teacher Summary Strip */}
       <TeacherSummaryStrip kpis={kpis} />
@@ -344,7 +325,7 @@ export const AdminTeachersPage: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '14px' }}>⚠️</span>
+            <AlertTriangle size={18} />
             <span style={{ fontSize: '13px', fontWeight: 600 }}>{syncError}</span>
           </div>
           <button
@@ -365,60 +346,7 @@ export const AdminTeachersPage: React.FC = () => {
         </div>
       )}
 
-      {/* 4. Main Teacher Table / Mobile Cards / Empty State */}
-      {paginatedData.totalItems === 0 ? (
-        <EmptyState
-          title="Không tìm thấy giáo viên"
-          description="Không có giáo viên phù hợp với bộ lọc hoặc từ khóa tìm kiếm hiện tại."
-          action={
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleResetFilters}
-            >
-              Đặt lại bộ lọc
-            </button>
-          }
-        />
-      ) : (
-        <>
-          {/* Desktop Table View (>= 768px) */}
-          <TeacherTable
-            teachers={paginatedData.items}
-            selectedIds={selectedIds}
-            onToggleSelectAll={handleToggleSelectAll}
-            onToggleSelectTeacher={handleToggleSelectTeacher}
-            selectedTeacherId={isDrawerOpen && selectedTeacher ? selectedTeacher.id : null}
-            onSelectTeacher={handleSelectTeacher}
-            onEditTeacher={handleEditTeacher}
-            onChangeTeachingStatus={handleOpenTeachingStatusModal}
-            onToggleLockAccount={handleToggleLockAccount}
-            onDeleteTeacher={handleOpenDeleteConfirmation}
-            sort={sort}
-            onSortChange={handleSortChange}
-          />
-
-          {/* Mobile Card List View (< 768px) */}
-          <TeacherCardList
-            teachers={paginatedData.items}
-            onSelectTeacher={handleSelectTeacher}
-            onEditTeacher={handleEditTeacher}
-            onChangeTeachingStatus={handleOpenTeachingStatusModal}
-            onToggleLockAccount={handleToggleLockAccount}
-          />
-
-          {/* 5. Pagination */}
-          <Pagination
-            currentPage={paginatedData.page}
-            totalPages={paginatedData.totalPages}
-            pageSize={pagination.pageSize}
-            totalItems={paginatedData.totalItems}
-            onPageChange={(page) => setPagination((prev) => ({ ...prev, page }))}
-            onPageSizeChange={(pageSize) => setPagination({ page: 1, pageSize })}
-            pageSizeOptions={[10, 20, 50]}
-          />
-        </>
-      )}
+      {paginatedData.totalItems === 0 ? <div className="a04-empty"><strong>Không tìm thấy giáo viên</strong><span>Không có giáo viên phù hợp với bộ lọc hiện tại.</span><button type="button" onClick={handleResetFilters}>Đặt lại bộ lọc</button></div> : <><A04TeacherList teachers={paginatedData.items} selectedIds={selectedIds} sort={sort} onSortChange={handleSortChange} onToggleSelectAll={handleToggleSelectAll} onToggleSelectTeacher={handleToggleSelectTeacher} onSelectTeacher={handleSelectTeacher} onEditTeacher={handleEditTeacher} onChangeTeachingStatus={handleOpenTeachingStatusModal} onToggleLockAccount={handleToggleLockAccount} onDeleteTeacher={handleOpenDeleteConfirmation} /><Pagination currentPage={paginatedData.page} totalPages={paginatedData.totalPages} pageSize={pagination.pageSize} totalItems={paginatedData.totalItems} onPageChange={(page) => setPagination((prev) => ({ ...prev, page }))} onPageSizeChange={(pageSize) => setPagination({ page: 1, pageSize })} pageSizeOptions={[10, 20, 50]} /></>}
 
       {/* 6. Wide Teacher Detail Drawer (560px) */}
       <TeacherDetailDrawer

@@ -112,9 +112,10 @@ export const CreateTeacherModal: React.FC<CreateTeacherModalProps> = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Thêm hồ sơ giáo viên mới">
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <form onSubmit={handleSubmit} className="a04-create-form">
+        <p className="a04-form-intro">Thông tin tài khoản và năng lực giảng dạy</p>
         {/* Name and Email */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+        <div className="a04-form-grid">
           <div className="drawer-edit-field">
             <label className="drawer-edit-label">
               Họ và tên <span style={{ color: 'var(--danger)' }}>*</span>
@@ -155,7 +156,7 @@ export const CreateTeacherModal: React.FC<CreateTeacherModalProps> = ({
         </div>
 
         {/* Phone & Experience */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+        <div className="a04-form-grid">
           <div className="drawer-edit-field">
             <label className="drawer-edit-label">Số điện thoại liên hệ</label>
             <input
@@ -187,6 +188,7 @@ export const CreateTeacherModal: React.FC<CreateTeacherModalProps> = ({
           </div>
         </div>
 
+        <h3 className="a04-form-section">Chuyên môn giảng dạy</h3>
         {/* Teaching Levels (Multi-select) */}
         <div className="drawer-edit-field">
           <label className="drawer-edit-label">
@@ -235,7 +237,7 @@ export const CreateTeacherModal: React.FC<CreateTeacherModalProps> = ({
         </div>
 
         {/* Qualifications & Teaching Status */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+        <div className="a04-form-grid">
           <div className="drawer-edit-field">
             <label className="drawer-edit-label">Bằng cấp & Học vị</label>
             <input
@@ -299,7 +301,7 @@ export const CreateTeacherModal: React.FC<CreateTeacherModalProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+        <div className="a04-form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Hủy bỏ
           </button>
