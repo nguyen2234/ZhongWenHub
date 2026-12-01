@@ -24,7 +24,7 @@
 | S10 | Student Homework | homework routes/modules | S09 | Preserve filters, detail, runner, submission and results | implemented / awaiting QA |
 | S11 | Student AI Tutor & Learning | AI routes/modules | S10 | Preserve tutor, generator, live, grading and analytics workflows | implemented / awaiting QA |
 | S12 | Learning Results & Achievements | results, progress, leaderboard, achievements | S11 | Learning outcomes and recognition workspace | implemented / awaiting QA |
-| S13 | Subscription, Support, Profile & Settings | student account routes | S12 | Student account and support workspace | pending |
-| S14 | Student Integration Checkpoint | student role routes | S13 | Cross-route student regression checkpoint | pending |
-| F01 | Shared auth | auth routes/modules | S14 | Login/register/recovery/onboarding | implemented / awaiting QA |
-| G01 | Global integration | route coverage/shared visual files | F01 | Scoped integration checks | implemented / awaiting QA |
+| S13 | Subscription, Support, Profile & Settings | student account routes | S12 | Student account and support workspace | implemented / awaiting QA |
+| S14 | Student Integration Checkpoint | student role routes | S13 | Cross-route student regression checkpoint | implemented / awaiting QA |
+| F01 | Shared auth | auth routes/modules | S14 | Login/register/recovery/onboarding visual layer and contracts | implemented / awaiting QA |
+| G01 | Global integration | route coverage/shared visual files | F01 | Scoped integration checks, route audit and regression verification | implemented / awaiting QA |

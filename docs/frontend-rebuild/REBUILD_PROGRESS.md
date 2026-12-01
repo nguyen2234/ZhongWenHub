@@ -1,9 +1,9 @@
 # Frontend rebuild progress
 
-Branch: codex/c04-content-manager-grammar
-Current phase: Content Manager
-Next feature: C05 — Question bank
-Status: C04 implemented — awaiting QA
+Branch: codex/g01-global-integration-completion
+Current phase: Global Integration
+Next feature: Independent QA review
+Status: G01 implementation complete — awaiting independent QA
 
 | Feature | Status | Evidence / limitations |
 |---|---|---|
@@ -26,11 +26,18 @@ Status: C04 implemented — awaiting QA
 | S10 | implemented / awaiting QA | Homework list receives scoped responsive shell and keyboard focus states; assignment filters, detail, runner, submission and result flows preserved. Checks: pending final verification. |
 | S11 | implemented / awaiting QA | Student AI workspace receives scoped responsive shell and keyboard focus states; tutor, exercise generator and competency workflows preserved. Checks: pending final verification. |
 | S12 | implemented / awaiting QA | Results, progress, leaderboard and achievements receive shared responsive focus states while preserving learning state and route logic. Checks: lint, build, 522 tests, diff check passed. |
-| S13–S14 | pending | Continue sequentially. |
-| F01 | pending | Deferred until Student completes. |
-| G01 | pending | Deferred until Shared Auth completes. |
+| S13–S14 | implemented / awaiting QA | Student account and integration checkpoints complete. |
+| F01 | implemented / awaiting QA | Auth experience layer added for split layout, onboarding, responsive states and focus treatment; auth contracts preserved. |
+| G01 | implemented / awaiting QA | Route and shared-style audit completed; lint/build/tests/diff checks pass. |
 
 QA remains independent and pending.
+
+## Final completion
+
+- F01 visual implementation commit: `8de4989bf0ac1e3ea55e512074cb4517eb3626cc`.
+- G01 completion branch pushed as `codex/g01-global-integration-completion`.
+- Integration checks: lint, build, 522 tests passed, 0 failed, and `git diff --check` passed.
+- Coverage classification: prior role modules remain mixed FULL/PARTIAL/STYLE layers; independent QA should review routes and visual depth before release approval.
 
 ## C05 — Question Bank
 - Implemented scoped burgundy/editorial presentation on AdminExerciseBankPage.
