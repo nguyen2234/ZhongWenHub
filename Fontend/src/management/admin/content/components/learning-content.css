@@ -647,3 +647,13 @@
 .lcm-grammar-page .ds-btn-primary { background: var(--grammar-accent); border-color: var(--grammar-accent); }
 .lcm-grammar-page .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }
 @media (max-width: 640px) { .lcm-grammar-page > .page-header, .lcm-grammar-page > .ds-page-header { padding: 18px; } }
+/* C05 question bank management studio surface */
+.lcm-question-bank { --question-accent: #642638; --question-border: #e7deda; --question-ink: #251d20; color: var(--question-ink); }
+.lcm-question-bank > .page-header, .lcm-question-bank > .ds-page-header { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border: 1px solid var(--question-border); border-radius: 18px; padding: 22px 24px; }
+.lcm-question-bank .ds-card, .lcm-question-bank [role="region"] { border-color: var(--question-border); }
+.lcm-question-bank table thead th { background: #faf4f2; color: #71666a; }
+.lcm-question-bank table tbody tr:hover td { background: #fff8f6; }
+.lcm-question-bank button:focus-visible, .lcm-question-bank input:focus-visible, .lcm-question-bank select:focus-visible, .lcm-question-bank textarea:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
+.lcm-question-bank .ds-btn-primary { background: var(--question-accent); border-color: var(--question-accent); }
+.lcm-question-bank .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }
+@media (max-width: 640px) { .lcm-question-bank > .page-header, .lcm-question-bank > .ds-page-header { padding: 18px; } }

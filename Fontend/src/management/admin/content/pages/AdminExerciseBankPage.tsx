@@ -619,7 +619,7 @@ export const AdminExerciseBankPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+    <div className="lcm-question-bank" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       <PageHeader
         title="Ngân hàng Câu hỏi HSK 1–4"
         subtitle="Kho câu hỏi thống nhất phục vụ Giáo trình, Kho đề thi và Luyện tập thích ứng (Adaptive Learning)"

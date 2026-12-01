@@ -18,3 +18,9 @@ Status: C04 implemented — awaiting QA
 | G01 | pending | Deferred until Shared Auth completes. |
 
 QA remains independent and pending.
+
+## C05 — Question Bank
+- Implemented scoped burgundy/editorial presentation on AdminExerciseBankPage.
+- Preserved question CRUD, validation, filters, pagination, review, import, generation and service contracts.
+- Verification: lint/build successful with existing warnings; 522 tests passed, 0 failed.
+- Status: implemented / awaiting QA. Next C06.
