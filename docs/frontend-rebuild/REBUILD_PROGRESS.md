@@ -3,15 +3,15 @@
 Branch: redesign/vibe-coding
 Original baseline: ab71f9f65aba59236e2a497e37b8c495be9dc0bb
 Current phase: Admin first
-Next feature after review: A02 — User list
-Status: A01 IMPLEMENTED — AWAITING QA AND REVIEW
+Next feature: A02 — User list
+Status: A01 APPROVED — READY FOR A02
 
 A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks are not part of this baseline.
 
 | Feature | Status | Evidence / limitations |
 |---|---|---|
 | A00 | approved / integrated | User approved visual direction and QA. Fixed desktop header truncation, collapsed student portal label, drawer collapse control, and AdminShell effect warning. Frontend build and lint passed. 522 unit tests passed. |
-| A01 | implemented — awaiting QA and review | Rebuilt Admin Dashboard presentation with period and dimension filters, operational metrics, daily chart, breakdowns, alerts, recent users and activity. Build passed. Targeted lint passed with existing React Compiler warnings. 25 related tests passed. Browser verification and screenshots assigned to Antigravity. |
+| A01 | approved / integrated | QA PASS & user approved. Rebuilt Admin Dashboard (`AdminDashboardPage.tsx`, `admin-dashboard.css`) with real backend data, 8 KPI groups, 7 chart metrics, filters, Teacher–Class relation, alerts navigation, and responsive 1440/768/375px. Fixed trailing KPI grid gap. Lint (0 errors), build, and 522 unit tests passed. Note for later review: verify backend semantics of `Tổng học viên` (15) vs `+35 mới` in period. |
 | A02–A12 | pending | Run sequentially after preceding reviews |
 | Other roles | deferred | Do not implement until Admin approved and user selects next role |
 

@@ -31,6 +31,7 @@
 .a01-lead-metric small { color:#ead5da;font-size:12px; }
 .a01-metric-list { display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); }
 .a01-metric { padding:20px 22px;border-right:1px solid var(--admin-line);border-bottom:1px solid var(--admin-line);display:flex;flex-direction:column;gap:7px;min-width:0; }
+.a01-metric:last-child:nth-child(3n + 1) { grid-column:1 / -1; }
 .a01-metric span { font-size:12px;color:var(--admin-muted); }
 .a01-metric strong { font-size:23px;font-weight:650;letter-spacing:-.03em;overflow-wrap:anywhere; }
 .a01-metric small { color:var(--admin-muted);font-size:11px;line-height:1.4; }
