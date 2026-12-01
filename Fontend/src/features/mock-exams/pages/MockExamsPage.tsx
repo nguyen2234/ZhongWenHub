@@ -10,6 +10,7 @@ import {
 import { MOCK_HSK_EXAMS } from '../mock/mockExamData';
 import type { HSKExam, ExamQuestion } from '../types/exam.types';
 import { httpClient } from '../../../core/api/client/http-client';
+import '../mock-exams-page.css';
 
 function isIsolatedTestRuntime(): boolean {
   const mode = (import.meta as any)?.env?.MODE;
@@ -223,7 +224,7 @@ export const MockExamsPage: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
+    <div className="student-mock-exams-page" style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
       {/* Banner */}
       <div
         style={{

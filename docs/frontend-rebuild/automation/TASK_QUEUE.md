@@ -17,6 +17,7 @@
 | S00–S03 | Student workspace | student routes/modules | T10 | Sequential student rebuild | implemented / awaiting QA |
 | S04 | Student Grammar | grammar routes/modules | S03 | Preserve filters, examples, practice and audio | implemented / awaiting QA |
 | S05 | Student Practice | practice routes/modules | S04 | Preserve exercise formats, filters and sessions | implemented / awaiting QA |
-| S06–S14 | Student workspace | student routes/modules | S05 | Sequential student rebuild | pending |
+| S06 | Student Mock Exams | mock exam routes/modules | S05 | Preserve exam loading, timer, questions and results | implemented / awaiting QA |
+| S07–S14 | Student workspace | student routes/modules | S06 | Sequential student rebuild | pending |
 | F01 | Shared auth | auth routes/modules | S14 | Login/register/recovery/onboarding | implemented / awaiting QA |
 | G01 | Global integration | route coverage/shared visual files | F01 | Scoped integration checks | implemented / awaiting QA |
