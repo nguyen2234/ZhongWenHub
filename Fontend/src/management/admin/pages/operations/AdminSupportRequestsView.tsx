@@ -25,7 +25,14 @@ export const AdminSupportRequestsView: React.FC = () => {
     try {
       const rows = await adminOperationsService.getAdminSupportRequests(status, query);
       setItems(rows);
-      setSelectedId((current) => current && rows.some((row) => row.id === current) ? current : rows[0]?.id ?? null);
+      setSelectedId((current) => {
+        const nextId = current && rows.some((row) => row.id === current) ? current : rows[0]?.id ?? null;
+        if (nextId !== current) {
+          setMessage('');
+          setNotice('');
+        }
+        return nextId;
+      });
       setError('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Không tải được yêu cầu hỗ trợ.'); }
     finally { setLoading(false); }
@@ -63,7 +70,7 @@ export const AdminSupportRequestsView: React.FC = () => {
   const hasSuccessfulResponse = !!selected && (selected.responseDeliveryStatus === 'SENT' || !!selected.adminResponseSentAt);
   const canReply = !!selected && selected.status !== 'CLOSED' && !hasSuccessfulResponse;
   return <section className="support-inbox" aria-label="Hộp thư hỗ trợ">
-    <header className="si-heading"><div><p className="si-kicker">TRUNG TÂM HỖ TRỢ</p><h2>Hộp thư hỗ trợ</h2><p>Theo dõi yêu cầu và trả lời người học qua email.</p></div><button className="si-icon-button" type="button" onClick={() => void load()} disabled={loading} aria-label="Làm mới danh sách"><RefreshCw size={17} className={loading ? 'si-spin' : ''}/></button></header>
+    <header className="si-heading"><div><p className="si-kicker">TRUNG TÂM HỖ TRỢ</p><h2>Xử lý yêu cầu hỗ trợ</h2><p>Theo dõi yêu cầu và trả lời người học qua email.</p></div><button className="si-icon-button" type="button" onClick={() => void load()} disabled={loading} aria-label="Làm mới danh sách"><RefreshCw size={17} className={loading ? 'si-spin' : ''}/></button></header>
 
     <div className="si-overview" aria-label="Tổng quan yêu cầu"><div className="si-overview-title"><Inbox size={17}/><span>Yêu cầu hỗ trợ</span></div><div className="si-metric"><strong>{counts.open}</strong><span>Chưa phản hồi</span></div><div className="si-metric"><strong>{counts.replied}</strong><span>Đã phản hồi</span></div><div className="si-metric"><strong>{counts.closed}</strong><span>Đã đóng</span></div><span className="si-total">{items.length} kết quả</span></div>
 

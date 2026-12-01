@@ -1,6 +1,6 @@
 # Frontend rebuild progress
 
-Branch: codex/a08-admin-support-inbox
+Branch: anti/admin-qa-fixes-round1
 Original baseline: ab71f9f65aba59236e2a497e37b8c495be9dc0bb
 Current phase: Admin first
 Next feature after review: A09
@@ -19,7 +19,7 @@ A00 introduces an Admin-only shell. Previous unapproved Student redesign tasks a
 | A06 | adjusted for Support removal | Support role and permission entries removed as part of A08-PRE simplification. |
 | A07 | implemented — awaiting QA and review | Rebuilt Admin AI operations workspace with provider profiles, secure masked API key handling, provider CRUD and enable/disable controls, connection testing, timeout/daily limit settings, feature routing, usage metrics, recent errors, loading/empty/error feedback and burgundy Operations styling. Existing service contracts and backend provider configuration semantics retained. |
 | A08-PRE | implemented, pending integration and migration validation | Removed the independent Support role workflow. Existing Support memberships are revoked by migration without deleting accounts; login and Admin user role assignment reject SUPPORT. Admin support requests use a simple email response and close flow. Support portal, staff management route, and role catalog entries were removed from active Admin UX. |
-| A08 | implemented, awaiting QA | Rebuilt Admin support requests as a responsive email inbox with overview, search/status filters, request detail and sender, email composer, delivery feedback/retry, sent response history and close state. Existing A08-PRE service/API preserved. Reply composer clears and keys by selected request to prevent carrying response text between requests; blocks sends for closed or already sent requests. Lightweight frontend build/type check completed; full browser/API QA is assigned to Antigravity at A12. |
+| A08 | implemented, QA Round 1 fixes applied | Rebuilt Admin support requests as a responsive email inbox. QA Round 1 fixed duplicate heading, indirect draft reset on list reload/filter/search, A01 Support filter option, A02 KPI label, A03 date formatting, and A06 initial dirty state. Lint (0 errors), build, 522 FE unit tests, and 429 BE unit tests passed. |
 | A09–A12 | pending | Continue after A08 review; A12 owns Admin integration QA |
 | Other roles | deferred | Do not implement until Admin approved and user selects next role |
 

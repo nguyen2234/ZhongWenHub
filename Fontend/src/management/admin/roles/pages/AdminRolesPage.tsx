@@ -86,7 +86,7 @@ export const AdminRolesPage: React.FC = () => {
       // ADMIN is immutable
       if (savedRole.code === 'ADMIN') return;
 
-      const currentDesc = draftDescriptions[savedRole.code] ?? '';
+      const currentDesc = draftDescriptions[savedRole.code] ?? savedRole.description;
       const isDescChanged = currentDesc.trim() !== savedRole.description.trim();
 
       if (isDescChanged) {
