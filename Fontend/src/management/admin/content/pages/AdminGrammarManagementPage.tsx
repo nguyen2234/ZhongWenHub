@@ -34,6 +34,7 @@ import type {
 import type { TableColumn } from '../../../shared/types';
 import type { ContentStatus } from '../types/common-content.types';
 import type { AdminGrammarStats } from '../../../../core/repositories';
+import '../components/learning-content.css';
 
 const CATEGORIES: GrammarCategory[] = [
   'cơ bản',
@@ -365,7 +366,7 @@ export const AdminGrammarManagementPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+    <div className="lcm-grammar-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       {/* Header */}
       <PageHeader
         title="Quản lý Ngữ pháp (HSK 1 - 6)"

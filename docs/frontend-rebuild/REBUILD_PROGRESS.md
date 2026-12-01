@@ -1,16 +1,17 @@
 # Frontend rebuild progress
 
-Branch: codex/c03-content-manager-lesson-editor
+Branch: codex/c04-content-manager-grammar
 Current phase: Content Manager
-Next feature: C04 — Grammar
-Status: C03 implemented — awaiting QA
+Next feature: C05 — Question bank
+Status: C04 implemented — awaiting QA
 
 | Feature | Status | Evidence / limitations |
 |---|---|---|
 | C01 | implemented / awaiting QA | HSK repository visual layer; contracts preserved. |
 | C02 | implemented / awaiting QA | Curriculum visual layer; readiness and CRUD preserved. |
 | C03 | implemented / awaiting QA | Lesson editor studio; validation/save/publish flows preserved. Checks: lint pass with warnings, build pass with warnings, 522/522 unit tests pass. |
-| C04–C11 | pending | Continue sequentially. |
+| C04 | implemented / awaiting QA | Grammar management visual layer; filters, CRUD, drawers and services preserved; lint/build/tests pass (522/522). |
+| C05–C11 | pending | Continue sequentially. |
 | T00–T10 | pending | Deferred until Content Manager completes. |
 | S00–S14 | pending | Deferred until Teacher completes. |
 | F01 | pending | Deferred until Student completes. |

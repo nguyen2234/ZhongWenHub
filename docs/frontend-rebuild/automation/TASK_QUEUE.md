@@ -5,7 +5,7 @@
 | C01 | HSK repository | AdminHskRepositoryPage and content modules | C00 | Preserve handlers/states | implemented / awaiting QA |
 | C02 | Curriculum | AdminCurriculumPage and curriculum modules | C01 | Preserve readiness/CRUD | implemented / awaiting QA |
 | C03 | Lesson editor | AdminLessonEditorPage and lesson modules | C02 | Preserve validation/save flows | implemented / awaiting QA |
-| C04 | Grammar | AdminGrammarManagementPage and grammar modules | C03 | Preserve filters, CRUD, validation and services | pending |
+| C04 | Grammar | AdminGrammarManagementPage and grammar modules | C03 | Preserve filters, CRUD, validation and services | implemented / awaiting QA |
 | C05 | Question bank | question bank modules | C04 | Preserve question CRUD and validation | pending |
 | C06 | Exams | exam modules | C05 | Preserve exam workflows | pending |
 | C07 | Videos | video management modules | C06 | Preserve upload/status flows | pending |

@@ -637,3 +637,13 @@
 .lcm-lesson-editor .ds-btn-primary { background: var(--editor-accent); border-color: var(--editor-accent); }
 .lcm-lesson-editor .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }
 @media (max-width: 767px) { .lcm-lesson-editor { gap: 12px !important; } .lcm-lesson-editor > div:first-child { padding: 14px !important; } }
+/* C04 grammar management surface */
+.lcm-grammar-page { --grammar-accent: #642638; --grammar-ink: #251d20; --grammar-border: #e7deda; color: var(--grammar-ink); }
+.lcm-grammar-page > .page-header, .lcm-grammar-page > .ds-page-header { background: linear-gradient(120deg, #fffaf8 0%, #f7efed 100%); border: 1px solid var(--grammar-border); border-radius: 18px; padding: 22px 24px; }
+.lcm-grammar-page > div > .ds-card, .lcm-grammar-page > div[style*='backgroundColor'] { border-color: var(--grammar-border) !important; }
+.lcm-grammar-page table thead th { background: #faf4f2; color: #71666a; }
+.lcm-grammar-page table tbody tr:hover td { background: #fff8f6; }
+.lcm-grammar-page button:focus-visible, .lcm-grammar-page input:focus-visible, .lcm-grammar-page select:focus-visible { outline: 3px solid #d5a5b2; outline-offset: 2px; }
+.lcm-grammar-page .ds-btn-primary { background: var(--grammar-accent); border-color: var(--grammar-accent); }
+.lcm-grammar-page .ds-btn-primary:hover { background: #4f1d2c; border-color: #4f1d2c; }
+@media (max-width: 640px) { .lcm-grammar-page > .page-header, .lcm-grammar-page > .ds-page-header { padding: 18px; } }
