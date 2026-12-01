@@ -744,3 +744,7 @@
 .teacher-lessons-page { --teacher-accent:#8f2438; }
 .teacher-lessons-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
 .teacher-lessons-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-assignments-page { --teacher-accent:#8f2438; }
+.teacher-assignments-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-assignments-page .ds-btn-primary:hover { background:#65172a; }
