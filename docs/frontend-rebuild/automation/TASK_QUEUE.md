@@ -22,6 +22,7 @@
 | S08 | Student Videos | video routes/modules | S07 | Preserve search, filters, playback and detail flows | implemented / awaiting QA |
 | S09 | Student Classes & Packages | classes/package routes/modules | S08 | Preserve enrollment, calendar and package service flows | implemented / awaiting QA |
 | S10 | Student Homework | homework routes/modules | S09 | Preserve filters, detail, runner, submission and results | implemented / awaiting QA |
-| S11–S14 | Student workspace | student routes/modules | S10 | Sequential student rebuild | pending |
+| S11 | Student AI Tutor & Learning | AI routes/modules | S10 | Preserve tutor, generator, live, grading and analytics workflows | implemented / awaiting QA |
+| S12–S14 | Student workspace | student routes/modules | S11 | Sequential student rebuild | pending |
 | F01 | Shared auth | auth routes/modules | S14 | Login/register/recovery/onboarding | implemented / awaiting QA |
 | G01 | Global integration | route coverage/shared visual files | F01 | Scoped integration checks | implemented / awaiting QA |
