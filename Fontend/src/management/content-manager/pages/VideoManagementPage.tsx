@@ -190,7 +190,7 @@ export const VideoManagementPage: React.FC = () => {
   }, [videos, totalItems]);
 
   return (
-    <div className="management-page-container lcm-video-management" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="management-page-container lcm-video-management">
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -218,95 +218,8 @@ export const VideoManagementPage: React.FC = () => {
         </div>
       )}
 
-      {/* Top Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
-              Quản lý Video Học Tập
-            </h1>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 800,
-                color: 'var(--primary, #E60012)',
-                backgroundColor: '#FFF0F1',
-                padding: '2px 8px',
-                borderRadius: '999px',
-                border: '1px solid #fed7da',
-              }}
-            >
-              Giai đoạn 2
-            </span>
-          </div>
-          <p style={{ margin: '4px 0 0 0', fontSize: '13.5px', color: '#64748b' }}>
-            Quản trị học liệu video YouTube, upload video tự lưu trữ, phân quyền và kiểm soát xuất bản
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setEditingVideo(null);
-            setIsEditorOpen(true);
-          }}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 18px',
-            borderRadius: '10px',
-            border: 'none',
-            backgroundColor: 'var(--primary, #E60012)',
-            color: '#ffffff',
-            fontSize: '13.5px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(230, 0, 18, 0.25)',
-          }}
-        >
-          <Plus size={16} />
-          <span>Thêm video mới</span>
-        </button>
-      </div>
-
-      {/* Stat Tiles */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '14px',
-          marginBottom: '20px',
-        }}
-      >
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '16px', border: '1px solid #e2e8f0' }}>
-          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Tổng số video</span>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>
-            {stats.total}
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '16px', border: '1px solid #e2e8f0' }}>
-          <span style={{ fontSize: '12px', color: '#16a34a', fontWeight: 600 }}>Trang hiện tại: Đã xuất bản</span>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#16a34a', marginTop: '4px' }}>
-            {stats.pagePublished}
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '16px', border: '1px solid #e2e8f0' }}>
-          <span style={{ fontSize: '12px', color: '#d97706', fontWeight: 600 }}>Trang hiện tại: Bản nháp</span>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#d97706', marginTop: '4px' }}>
-            {stats.pageDraft}
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '16px', border: '1px solid #e2e8f0' }}>
-          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Trang hiện tại: Đã ẩn</span>
-          <div style={{ fontSize: '24px', fontWeight: 900, color: '#64748b', marginTop: '4px' }}>
-            {stats.pageHidden}
-          </div>
-        </div>
-      </div>
+      <header className="lcm-video-header"><div><span className="lcm-video-kicker">HỌC LIỆU / VIDEO</span><h1>Thư viện video</h1><p>Quản lý nguồn video, quyền truy cập và trạng thái xuất bản.</p></div><button type="button" className="lcm-video-create" onClick={() => { setEditingVideo(null); setIsEditorOpen(true); }}><Plus size={16} /> Thêm video</button></header>
+      <section className="lcm-video-metrics" aria-label="Thống kê video"><div><span>Tổng video</span><strong>{stats.total}</strong></div><div><span>Đã xuất bản trên trang</span><strong>{stats.pagePublished}</strong></div><div><span>Bản nháp trên trang</span><strong>{stats.pageDraft}</strong></div><div><span>Đang ẩn trên trang</span><strong>{stats.pageHidden}</strong></div></section>
 
       {/* Filter and Search Bar */}
       <div

@@ -1,3 +1,4 @@
+import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ClipboardList,
@@ -13,7 +14,7 @@ import {
   Trash2,
   AlertCircle,
 } from 'lucide-react';
-import { PageHeader, StatCard, DataTable, ConfirmDialog } from '../../../shared/components';
+import { DataTable, ConfirmDialog } from '../../../shared/components';
 import { ContentStatusBadge } from '../components/ContentStatusBadge';
 import { ExamFormModal } from '../components/ExamFormModal';
 import { ExamQuestionsModal } from '../components/ExamQuestionsModal';
@@ -278,7 +279,7 @@ export const AdminExamRepositoryPage: React.FC = () => {
 
   return (
     <div className="lcm-page lcm-exam-repository">
-      <PageHeader
+      <ContentWorkspaceHeader
         title="Kho đề thi"
         subtitle="Quản lý bộ đề luyện tập, đề thi thử HSK 1 – HSK 6 (HSK 2.0) liên kết trực tiếp Ngân hàng câu hỏi."
         actions={
@@ -336,11 +337,11 @@ export const AdminExamRepositoryPage: React.FC = () => {
         </div>
       )}
 
-      <div className="ds-grid-4" style={{ marginBottom: 'var(--space-4)' }}>
-        <StatCard title="Tổng số đề thi" value={stats.total} icon={<ClipboardList size={18} />} />
-        <StatCard title="Đã xuất bản" value={stats.published} icon={<CheckCircle2 size={18} />} />
-        <StatCard title="Chờ duyệt" value={stats.pending} icon={<Send size={18} />} />
-        <StatCard title="Nháp / Lưu trữ" value={stats.draft + stats.archived} icon={<Archive size={18} />} />
+      <div className="lcm-exam-metrics" style={{ marginBottom: 'var(--space-4)' }}>
+        <ContentWorkspaceMetric title="Tổng số đề thi" value={stats.total} icon={<ClipboardList size={18} />} />
+        <ContentWorkspaceMetric title="Đã xuất bản" value={stats.published} icon={<CheckCircle2 size={18} />} />
+        <ContentWorkspaceMetric title="Chờ duyệt" value={stats.pending} icon={<Send size={18} />} />
+        <ContentWorkspaceMetric title="Nháp / Lưu trữ" value={stats.draft + stats.archived} icon={<Archive size={18} />} />
       </div>
 
       {/* Filters */}

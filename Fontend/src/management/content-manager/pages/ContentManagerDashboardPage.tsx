@@ -96,7 +96,7 @@ export const ContentManagerDashboardPage: React.FC = () => {
   ];
 
   return (
-    <main className="cm-container">
+    <div className="cm-container">
       <header className="cm-hero">
         <div className="cm-hero-copy">
           <div className="cm-eyebrow"><span className="cm-eyebrow-mark"><Sparkles size={13} /></span> CONTENT OPERATIONS <span className="cm-eyebrow-divider" /> WORKSPACE</div>
@@ -179,7 +179,7 @@ export const ContentManagerDashboardPage: React.FC = () => {
         onReopen={async (issueId, reason) => { await contentIssuesService.reopenIssue(issueId, reason); setSelectedIssue(null); announceSuccess('Báo cáo đã được mở lại.'); }}
         onCloseIssue={async (issueId) => { await contentIssuesService.closeIssue(issueId); setSelectedIssue(null); announceSuccess('Báo cáo đã được đóng.'); }} />
       <SelfPublishModal isOpen={isSelfPublishOpen} onClose={() => setIsSelfPublishOpen(false)} onPublish={async (payload) => { await contentModerationService.selfPublish(payload); setIsSelfPublishOpen(false); announceSuccess('Học liệu đã được tạo và xuất bản.'); }} />
-    </main>
+    </div>
   );
 };
 

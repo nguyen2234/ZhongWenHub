@@ -1,3 +1,4 @@
+import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -13,8 +14,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import {
-  PageHeader,
-  StatCard,
   TableToolbar,
   DataTable,
   Pagination,
@@ -368,7 +367,7 @@ export const AdminGrammarManagementPage: React.FC = () => {
   return (
     <div className="lcm-grammar-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       {/* Header */}
-      <PageHeader
+      <ContentWorkspaceHeader
         title="Quản lý Ngữ pháp (HSK 1 - 6)"
         subtitle="Hệ thống quản lý và chuẩn hóa các điểm ngữ pháp, cấu trúc mẫu câu và bài tập tương tác liên kết"
         breadcrumb={
@@ -443,22 +442,22 @@ export const AdminGrammarManagementPage: React.FC = () => {
           gap: 'var(--space-3)',
         }}
       >
-        <StatCard
+        <ContentWorkspaceMetric
           title="Tổng điểm ngữ pháp"
           value={stats.total}
           icon={<BookOpen size={20} color="var(--primary)" />}
         />
-        <StatCard
+        <ContentWorkspaceMetric
           title="Đã xuất bản (Live)"
           value={stats.published}
           icon={<CheckCircle2 size={20} color="#16A34A" />}
         />
-        <StatCard
+        <ContentWorkspaceMetric
           title="Đang chờ duyệt"
           value={stats.pending ?? 0}
           icon={<Clock size={20} color="#EAB308" />}
         />
-        <StatCard
+        <ContentWorkspaceMetric
           title="Bản nháp (Draft)"
           value={stats.draft}
           icon={<FileText size={20} color="#64748B" />}
