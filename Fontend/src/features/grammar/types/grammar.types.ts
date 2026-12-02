@@ -15,6 +15,7 @@ export interface GrammarPracticeExercise {
 
 export interface GrammarPoint {
   id: string;
+  code?: string;
   title: string;
   pinyinTitle: string;
   hskLevel: number; // 1 to 6
@@ -25,4 +26,5 @@ export interface GrammarPoint {
   usageNote?: string;
   difficulty: 'Dễ' | 'Trung bình' | 'Khá';
   practice?: GrammarPracticeExercise;
+  lessonId?: string | null;
 }
