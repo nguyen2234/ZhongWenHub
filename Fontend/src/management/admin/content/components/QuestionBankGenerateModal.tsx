@@ -1,3 +1,4 @@
+import './content-studio-workflow.css';
 import React, { useState } from 'react';
 import { Sparkles, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { questionBankService, type GenerateQuestionsResult } from '../services/question-bank.service';
@@ -48,36 +49,15 @@ export const QuestionBankGenerateModal: React.FC<QuestionBankGenerateModalProps>
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 60,
-        backgroundColor: 'rgba(15, 23, 42, 0.55)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-      }}
+    <div className="cs-workflow-backdrop"
     >
       <div
         role="dialog"
+        aria-modal="true"
+        className="cs-workflow-dialog"
         aria-label="Sinh câu hỏi HSK tự động"
-        style={{
-          width: '100%',
-          maxWidth: '680px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          backgroundColor: 'var(--surface)',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border)',
-          padding: '20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '14px',
-        }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <header className="cs-workflow-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={18} color="var(--primary)" />
             <h3 style={{ margin: 0, fontSize: 'var(--text-base)', fontWeight: 700 }}>
@@ -87,23 +67,15 @@ export const QuestionBankGenerateModal: React.FC<QuestionBankGenerateModalProps>
           <button type="button" className="ds-btn ds-btn-ghost" onClick={onClose} style={{ padding: '4px' }}>
             <X size={18} />
           </button>
-        </div>
+        </header>
 
-        <div
-          style={{
-            fontSize: 'var(--text-xs)',
-            padding: '10px 12px',
-            borderRadius: 'var(--radius-sm)',
-            backgroundColor: '#FFFBEB',
-            border: '1px solid #FDE68A',
-            color: '#92400E',
-          }}
-        >
+        <div className="cs-workflow-notice">
           Quy tắc kiểm duyệt: Câu hỏi được sinh tự động từ kho Từ vựng & Ngữ pháp chuẩn HSK 1–4 luôn ở trạng thái{' '}
           <strong>DRAFT / PENDING_REVIEW</strong>, tuyệt đối không tự xuất bản lên giao diện học viên.
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>
+        <section className="cs-workflow-section"><h4>Quy tắc tạo câu hỏi</h4>
+        <div className="cs-generate-grid">
           <label style={{ fontSize: 'var(--text-xs)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <span style={{ fontWeight: 600 }}>Cấp độ HSK</span>
             <select className="ds-input" value={hskLevel} onChange={(e) => setHskLevel(Number(e.target.value))}>
@@ -157,14 +129,16 @@ export const QuestionBankGenerateModal: React.FC<QuestionBankGenerateModalProps>
           </label>
         </div>
 
+        </section>
         {error && (
-          <div style={{ color: '#DC2626', fontSize: 'var(--text-xs)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div role="alert" style={{ color: '#DC2626', fontSize: 'var(--text-xs)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <AlertCircle size={15} />
             <span>{error}</span>
           </div>
         )}
 
         {result && (
+          <section className="cs-workflow-result" role="status">
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div
               style={{
@@ -205,9 +179,10 @@ export const QuestionBankGenerateModal: React.FC<QuestionBankGenerateModalProps>
               </div>
             ))}
           </div>
+          </section>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+        <div className="cs-workflow-footer">
           <button type="button" className="ds-btn ds-btn-ghost" onClick={onClose}>
             Đóng
           </button>
