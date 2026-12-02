@@ -149,12 +149,24 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Logout_RevokesTokenAndClearsCookie()
     {
+        var email = $"logout_test_{Guid.NewGuid():N}@zhongwenhub.edu.vn";
+        var password = "LogoutTestPassword123!";
+        var regResponse = await _client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequestDto
+        {
+            Email = email,
+            FullName = "Logout Tester",
+            Password = password,
+            ConfirmPassword = password
+        });
+        Assert.Equal(HttpStatusCode.Created, regResponse.StatusCode);
+
         // Login
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
         {
-            UsernameOrEmail = "support@zhongwenhub.edu.vn",
-            Password = "SupportPassword123!"
+            UsernameOrEmail = email,
+            Password = password
         });
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
         var cookieHeader = loginResponse.Headers.GetValues("Set-Cookie").First(c => c.Contains("refreshToken="));
         var rawCookieToken = ExtractRefreshTokenFromCookie(cookieHeader);
 
@@ -354,7 +366,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task Student_AfterFiveFailedAttempts_IsLockedOut()
+    public async Task Student_RepeatedWrongPasswords_IsNotLockedOutAndCanLoginWithCorrectPassword()
     {
         var studentEmail = $"student_lockout_{Guid.NewGuid():N}@zhongwenhub.edu.vn";
         var password = "StudentValidPassword123!";
@@ -369,8 +381,8 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         });
         Assert.Equal(HttpStatusCode.Created, regRes.StatusCode);
 
-        // Fail 5 times
-        for (int i = 0; i < 5; i++)
+        // Fail 6 times -> must return 401 Unauthorized, never automatic lockout
+        for (int i = 0; i < 6; i++)
         {
             var wrongRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
             {
@@ -380,17 +392,14 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             Assert.Equal(HttpStatusCode.Unauthorized, wrongRes.StatusCode);
         }
 
-        // 6th attempt should be blocked with 403 Forbidden (Lockout triggered)
-        var lockedRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
+        // 7th attempt with correct password must succeed
+        var okRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
         {
             UsernameOrEmail = studentEmail,
             Password = password
         });
 
-        Assert.Equal(HttpStatusCode.Forbidden, lockedRes.StatusCode);
-        var problem = await lockedRes.Content.ReadFromJsonAsync<ApiProblemDetailsDto>(_jsonOptions);
-        Assert.NotNull(problem);
-        Assert.Equal("Tài khoản bị khóa", problem.Title);
+        Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
     }
 
     [Fact]

@@ -43,7 +43,7 @@ public class AuthService : IAuthService
 
         if (user == null || user.IsDeleted)
         {
-            await RecordAuditAsync(null, identifier, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không tồn tại.", cancellationToken);
+            _logger.LogWarning("Đăng nhập thất bại: tài khoản không tồn tại hoặc đã bị xóa. IP: {IpAddress}", ipAddress);
             return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
         }
 
@@ -51,15 +51,8 @@ public class AuthService : IAuthService
         var userRoles = await _userManager.GetRolesAsync(user);
         if (!HasExactlyOneSupportedRole(userRoles))
         {
-            await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không còn vai trò được hỗ trợ.", cancellationToken);
+            _logger.LogWarning("Đăng nhập thất bại: tài khoản {UserId} không còn vai trò được hỗ trợ. IP: {IpAddress}", user.Id, ipAddress);
             return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
-        }
-        // Identity lockout applies uniformly to every role, including ADMIN.
-        if (await _userManager.IsLockedOutAsync(user))
-        {
-            var lockoutEnd = await _userManager.GetLockoutEndDateAsync(user);
-            await RecordAuditAsync(user.Id, user.UserName, "LOGIN_LOCKED", ipAddress, userAgent, false, $"Tài khoản bị tạm khóa đến {lockoutEnd}.", cancellationToken);
-            return AuthResultDto.Failed(403, "Tài khoản bị khóa", "Tài khoản của bạn đã bị khóa tạm thời do nhập sai quá nhiều lần. Vui lòng thử lại sau.");
         }
 
         // Manual status lock or suspension applies to ALL users, including ADMIN and SUPER_ADMIN
@@ -82,30 +75,12 @@ public class AuthService : IAuthService
         var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);
         if (!isPasswordValid)
         {
-            var accessFailedResult = await _userManager.AccessFailedAsync(user);
-            if (!accessFailedResult.Succeeded)
-            {
-                _logger.LogWarning("Không thể cập nhật AccessFailedCount cho user {UserId}: {Errors}",
-                    user.Id, string.Join("; ", accessFailedResult.Errors.Select(e => e.Description)));
-            }
-
-            // Record audit without logging password, tokens, or sensitive information
-            await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Sai mật khẩu.", cancellationToken);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _logger.LogWarning("Đăng nhập thất bại: sai mật khẩu cho user {UserId}. IP: {IpAddress}", user.Id, ipAddress);
             return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
         }
 
         try
         {
-            if (user.AccessFailedCount > 0)
-            {
-                var resetResult = await _userManager.ResetAccessFailedCountAsync(user);
-                if (!resetResult.Succeeded)
-                {
-                    await _dbContext.Entry(user).ReloadAsync(cancellationToken);
-                }
-            }
-
             user.LastLoginAt = DateTime.UtcNow;
             var updateResult = await _userManager.UpdateAsync(user);
             if (!updateResult.Succeeded)

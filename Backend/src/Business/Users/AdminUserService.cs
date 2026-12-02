@@ -884,7 +884,8 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
-
+        return await ExecuteInSerializableTransactionAsync<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)>(async () =>
+        {
         await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var email = dto.Email.Trim().ToLowerInvariant();
 
@@ -1025,6 +1026,7 @@ public class AdminUserService : IAdminUserService
         var roles = await _userManager.GetRolesAsync(user);
 
         return (true, MapToDetail(user, roles), null, 201);
+        }, cancellationToken);
 
     }
 
@@ -1135,6 +1137,8 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
+        return await ExecuteInSerializableTransactionAsync<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)>(async () =>
+        {
         await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null || user.IsDeleted) return (false, null, "Không tìm thấy người dùng.", 404);
@@ -1159,6 +1163,7 @@ public class AdminUserService : IAdminUserService
 
         var roles = await _userManager.GetRolesAsync(user);
         return (true, MapToDetail(user, roles), null, 200);
+        }, cancellationToken);
 
     }
 
@@ -1965,6 +1970,17 @@ public class AdminUserService : IAdminUserService
             .ToListAsync(cancellationToken);
 
         return (true, MapToDetail(user, roles, wallet, subscription, allTransactions), null, 200);
+    }
+
+    private async Task<T> ExecuteInSerializableTransactionAsync<T>(
+        Func<Task<T>> operation,
+        CancellationToken cancellationToken)
+    {
+        if (_dbContext.Database.CurrentTransaction != null || !_dbContext.Database.IsRelational())
+            return await operation();
+
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(operation);
     }
 
     private async Task<IDbContextTransaction?> BeginAdminMutationTransactionAsync(CancellationToken cancellationToken)
