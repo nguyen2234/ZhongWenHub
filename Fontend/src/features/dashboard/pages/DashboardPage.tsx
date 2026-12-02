@@ -18,6 +18,7 @@ import { learningApiService } from '../../learning/services/learning-api.service
 import { HSKLevel, ProgressBar } from '../../../design-system';
 import { useCurrentStudent } from '../../auth/services/student-identity.adapter';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import { getDashboardDecorationUrls } from '../dashboard-assets';
 import '../dashboard.css';
 
 export interface DashboardProps {
@@ -213,9 +214,16 @@ export const DashboardPage: React.FC<DashboardProps> = ({
   }, [learningState.hskProgress, learningState.lessonProgress, learningState.completedLessonIds]);
 
   const activeVocabSlide = dailyVocabSlides[vocabSlideIndex] ?? null;
+  const decorationUrls = getDashboardDecorationUrls(import.meta.env.BASE_URL || '/');
 
   return (
-    <main className="student-dashboard-page student-dashboard-v2">
+    <main
+      className="student-dashboard-page student-dashboard-v2"
+      style={{
+        '--bg-hero-landscape': decorationUrls.hero,
+        '--bg-sidebar-landscape': decorationUrls.sidebar,
+      } as React.CSSProperties}
+    >
       <header className="dashboard-welcome">
         <div>
           <p className="dashboard-eyebrow">TỔNG QUAN HỌC TẬP · HSK {currentHskLevel}</p>
