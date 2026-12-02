@@ -25,7 +25,13 @@ export interface ResetPasswordRequest {
   email: string;
   token: string;
   newPassword: string;
-  confirmPassword?: string;
+  confirmPassword: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
 export interface AuthUser {

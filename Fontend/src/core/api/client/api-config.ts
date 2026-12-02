@@ -29,14 +29,21 @@ function parseTrustedOrigins(): string[] {
 // In Bun test runner, default to mock for unit tests. In real browser runtime, default to real HTTP API.
 const isBunTest = typeof (globalThis as unknown as { Bun?: unknown }).Bun !== 'undefined';
 
+export function resolveMockAdapterEnabled(isTestRuntime: boolean, mode: string | undefined, explicitFlag: string | undefined): boolean {
+  return isTestRuntime || (mode !== 'production' && explicitFlag === 'true');
+}
+
+export function resolveAuthMockEnabled(isTestRuntime: boolean, mode: string | undefined): boolean {
+  return isTestRuntime || mode === 'test';
+}
+
 export const defaultApiConfig: ApiConfig = {
   // Can be configured via VITE_API_BASE_URL (e.g., https://api.zhongwenhub.vn/api/v1 or http://localhost:5000/api/v1)
   baseUrl: (import.meta.env?.VITE_API_BASE_URL as string) || '/api/v1',
   timeoutMs: 15000,
   // Flag to toggle between Mock and HTTP adapters in the service container.
-  // In Bun test runner: true (so synchronous unit test fixtures run cleanly).
-  // In real browser runtime: false by default (real SQL Server HTTP API), unless explicitly set to 'true'.
-  useMock: isBunTest || import.meta.env?.VITE_USE_MOCK_API === 'true',
+  // Production builds can never activate mock adapters through a public Vite flag.
+  useMock: resolveMockAdapterEnabled(isBunTest, import.meta.env?.MODE, import.meta.env?.VITE_USE_MOCK_API),
   // Standard credential mode (same-origin by default to restrict cookie leakage)
   credentials: 'same-origin',
   // Explicit trusted origins allowlist
