@@ -1,3 +1,4 @@
+import { ContentStudioToolbar } from '../components/ContentStudioToolbar';
 import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -21,7 +22,6 @@ import {
 } from 'lucide-react';
 import {
   DataTable,
-  TableToolbar,
   Pagination,
 } from '../../../shared/components';
 import { ContentStatusBadge } from '../components/ContentStatusBadge';
@@ -925,7 +925,7 @@ export const AdminExerciseBankPage: React.FC = () => {
           border: '1px solid var(--border)',
         }}
       >
-        <TableToolbar
+        <ContentStudioToolbar
           searchQuery={filters.search}
           onSearchChange={(q) => {
             setFilters((prev) => ({ ...prev, search: q }));

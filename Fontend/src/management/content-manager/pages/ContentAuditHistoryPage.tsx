@@ -1,3 +1,4 @@
+import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Eye, CheckCircle2 } from 'lucide-react';
 import { contentAuditService } from '../services/content-audit.service';
@@ -63,15 +64,7 @@ export const ContentAuditHistoryPage: React.FC = () => {
 
   return (
     <div className="cm-container lcm-audit-page">
-      {/* 1. Header */}
-      <div className="cm-header-row">
-        <div className="cm-title-group">
-          <h1 className="cm-page-title">Lịch sử phiên bản & Nhật ký kiểm toán (Audit Log)</h1>
-          <p className="cm-page-subtitle">
-            Lưu vết toàn bộ thao tác xuất bản, sửa đổi, thu hồi và khôi phục học liệu theo tiêu chuẩn kiểm định giáo dục.
-          </p>
-        </div>
-      </div>
+      <ContentOperationsHeader section="KIỂM TOÁN" title="Lịch sử học liệu" description="Theo dõi phiên bản và mọi thay đổi trong vòng đời học liệu."/>
 
       {/* Success Toast Banner */}
       {successToast && (

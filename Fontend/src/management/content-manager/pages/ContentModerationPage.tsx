@@ -1,3 +1,4 @@
+import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
@@ -96,29 +97,7 @@ export const ContentModerationPage: React.FC = () => {
   return (
     <div className="lcm-moderation-page">
     <div className="cm-container">
-      {/* 1. Header */}
-      <div className="cm-header-row">
-        <div className="cm-title-group">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 className="cm-page-title">Kiểm duyệt & Xuất bản học liệu</h1>
-            <span className="cm-badge cm-badge-pending">
-              {tabCounts.PENDING_REVIEW} chờ duyệt
-            </span>
-          </div>
-          <p className="cm-page-subtitle">
-            Quy trình DRAFT → PENDING_REVIEW → PUBLISHED → ARCHIVED. Thẩm định nội dung và tự xuất bản.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          className="cm-btn cm-btn-primary"
-          onClick={() => setIsSelfPublishOpen(true)}
-        >
-          <Plus size={16} />
-          Tự xuất bản học liệu mới
-        </button>
-      </div>
+      <ContentOperationsHeader section="KIỂM DUYỆT" title="Kiểm duyệt học liệu" description="Thẩm định nội dung, quản lý hàng chờ và xuất bản học liệu." status={<span className="cm-badge">{tabCounts.PENDING_REVIEW} chờ duyệt</span>} action={<button type="button" className="cm-btn cm-btn-primary" onClick={() => setIsSelfPublishOpen(true)}><Plus size={16}/> Tự xuất bản học liệu</button>}/>
 
       {/* 2. Tabs Bar */}
       <div className="cm-tab-bar">

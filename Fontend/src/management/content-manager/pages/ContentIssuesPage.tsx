@@ -1,3 +1,4 @@
+import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Eye } from 'lucide-react';
 import { contentIssuesService } from '../services/content-issues.service';
@@ -92,20 +93,7 @@ export const ContentIssuesPage: React.FC = () => {
 
   return (
     <div className="cm-container lcm-issues-page">
-      {/* 1. Header */}
-      <div className="cm-header-row">
-        <div className="cm-title-group">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 className="cm-page-title">Tiếp nhận & Xử lý báo cáo lỗi học liệu</h1>
-            <span className="cm-badge cm-badge-new">
-              {tabCounts.NEW} mới tiếp nhận
-            </span>
-          </div>
-          <p className="cm-page-subtitle">
-            Quy trình phối hợp Support: NEW → TRIAGED → IN_PROGRESS → RESOLVED → CLOSED. Khắc phục lỗi và phản hồi kết quả.
-          </p>
-        </div>
-      </div>
+      <ContentOperationsHeader section="BÁO CÁO LỖI" title="Vấn đề học liệu" description="Tiếp nhận, phân loại và theo dõi kết quả xử lý phản ánh." status={<span className="cm-badge">{tabCounts.NEW} mới tiếp nhận</span>}/>
 
       {/* 2. Tabs */}
       <div className="cm-tab-bar">

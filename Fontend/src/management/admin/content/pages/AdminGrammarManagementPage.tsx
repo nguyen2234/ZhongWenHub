@@ -1,3 +1,4 @@
+import { ContentStudioToolbar } from '../components/ContentStudioToolbar';
 import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
@@ -14,7 +15,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import {
-  TableToolbar,
   DataTable,
   Pagination,
   ConfirmDialog,
@@ -473,7 +473,7 @@ export const AdminGrammarManagementPage: React.FC = () => {
           border: '1px solid var(--border)',
         }}
       >
-        <TableToolbar
+        <ContentStudioToolbar
           searchQuery={filters.search}
           onSearchChange={(q) => {
             setFilters((prev) => ({ ...prev, search: q }));

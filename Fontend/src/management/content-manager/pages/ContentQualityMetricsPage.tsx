@@ -1,3 +1,4 @@
+import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   TrendingUp,
@@ -27,15 +28,7 @@ export const ContentQualityMetricsPage: React.FC = () => {
 
   return (
     <div className="cm-container lcm-quality-page">
-      {/* 1. Header */}
-      <div className="cm-header-row">
-        <div className="cm-title-group">
-          <h1 className="cm-page-title">Thống kê & Kiểm soát chất lượng học liệu</h1>
-          <p className="cm-page-subtitle">
-            Chỉ số đo lường độ chính xác kiến thức, độ phủ chuẩn hóa HSK 1 - HSK 6 và hiệu suất phản hồi lỗi học liệu.
-          </p>
-        </div>
-      </div>
+      <ContentOperationsHeader section="CHẤT LƯỢNG" title="Chất lượng học liệu" description="Độ phủ chuẩn HSK, chất lượng nội dung và hiệu suất xử lý lỗi."/>
 
       {/* 2. Top Highlights */}
       <div className="cm-metrics-grid">
