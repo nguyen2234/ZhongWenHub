@@ -68,6 +68,7 @@ public class AuthController : BaseApiController
 
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting("LoginRateLimit")]
     [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -106,6 +107,7 @@ public class AuthController : BaseApiController
     [HttpPost("refresh")]
     [HttpPost("refresh-token")]
     [AllowAnonymous]
+    [EnableRateLimiting("LoginRateLimit")]
     [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -140,6 +142,7 @@ public class AuthController : BaseApiController
     }
 
     [HttpPost("logout")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Logout([FromBody] RefreshTokenRequestDto? bodyRequest, CancellationToken cancellationToken)
     {

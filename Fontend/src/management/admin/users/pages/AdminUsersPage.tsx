@@ -18,6 +18,7 @@ import {
 import '../components/user-management.css';
 import '../components/a02-users.css';
 import { A02UserList } from '../components/A02UserList';
+import { AuthAuditPanel } from '../components/AuthAuditPanel';
 
 const isSoleAdmin = (user: UserListItem) => {
   return (
@@ -356,6 +357,9 @@ export const AdminUsersPage: React.FC = () => {
 
       {/* 9. Toast Notification */}
       <ToastNotification toast={toast} onClose={() => setToast(null)} />
+
+      {/* 10. System Auth Audit Log */}
+      <AuthAuditPanel title="Nhật ký bảo mật hệ thống" pageSize={10} />
     </div>
   );
 };

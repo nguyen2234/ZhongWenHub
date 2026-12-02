@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import type { UserRole } from '../types/roles';
 import { ROLE_DEFAULT_PATHS } from '../types/roles';
 import { adminRolePermissionService } from '../management/admin/roles/services/role-permission.service';
+import { managementAuthService } from '../management/shared/services/management-auth.service';
 import { contentModerationService } from '../management/content-manager/services/content-moderation.service';
 import { contentIssuesService } from '../management/content-manager/services/content-issues.service';
 import { contentAuditService } from '../management/content-manager/services/content-audit.service';
@@ -129,18 +130,19 @@ describe('Phase FE-12: Content Manager Workspace & Real API Architecture', () =>
       expect(ROLE_DEFAULT_PATHS.CONTENT_MANAGER).toBe('/management/content-manager/dashboard');
     });
 
-    it('provisions CONTENT_MANAGER with comprehensive moderation permissions', () => {
+    it('provisions CONTENT_MANAGER with native RBAC content management access', () => {
       const cmRole = adminRolePermissionService.getRoleByCode('CONTENT_MANAGER');
       expect(cmRole).toBeDefined();
       expect(cmRole?.code).toBe('CONTENT_MANAGER');
-      expect(cmRole?.permissions || []).toContain('CONTENT_PUBLISH');
-      expect(cmRole?.permissions || []).not.toContain('CONTENT_DELETE');
+      managementAuthService.switchRole('CONTENT_MANAGER');
+      expect(managementAuthService.canManageContent()).toBe(true);
+      expect(managementAuthService.canAccessWorkspace('CONTENT_MANAGER')).toBe(true);
     });
 
-    it('enforces that TEACHER cannot approve or publish content directly', () => {
-      const teacherRole = adminRolePermissionService.getRoleByCode('TEACHER');
-      expect(teacherRole?.permissions).not.toContain('CONTENT_APPROVE');
-      expect(teacherRole?.permissions).not.toContain('CONTENT_PUBLISH');
+    it('enforces that TEACHER cannot access content management approval workspace', () => {
+      managementAuthService.switchRole('TEACHER');
+      expect(managementAuthService.canManageContent()).toBe(false);
+      expect(managementAuthService.canAccessWorkspace('CONTENT_MANAGER')).toBe(false);
     });
   });
 

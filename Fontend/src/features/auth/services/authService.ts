@@ -10,7 +10,6 @@ import type { UserRole } from '../../../types/roles';
 import { defaultApiConfig } from '../../../core/api/client/api-config';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
 import { managementAuthService } from '../../../management/shared/services/management-auth.service';
-import { adminRolePermissionService } from '../../../management/admin/roles/services/role-permission.service';
 import { setDevStudentIdentity, clearStudentIdentity, DEFAULT_DEMO_STUDENT_ID } from './student-identity.adapter';
 import { studentAttemptService } from '../../homework/services/student-attempt.service';
 
@@ -26,13 +25,6 @@ function resolvePrimaryRole(roles?: string[]): UserRole {
   if (roles.includes('ADMIN')) return 'ADMIN';
   if (roles.includes('CONTENT_MANAGER')) return 'CONTENT_MANAGER';
   if (roles.includes('TEACHER')) return 'TEACHER';
-  return 'STUDENT';
-}
-
-function getSystemRoleCode(role: string): 'ADMIN' | 'CONTENT_MANAGER' | 'TEACHER' | 'STUDENT' {
-  if (role === 'ADMIN') return 'ADMIN';
-  if (role === 'CONTENT_MANAGER') return 'CONTENT_MANAGER';
-  if (role === 'TEACHER') return 'TEACHER';
   return 'STUDENT';
 }
 
@@ -137,7 +129,7 @@ export const authService = {
         name: mockUser.fullName,
         email: mockUser.email,
         role: mockUser.role as UserRole,
-        permissions: adminRolePermissionService.getRoleByCode(getSystemRoleCode(role))?.permissions || [],
+        permissions: [],
         avatarUrl: mockUser.avatarUrl,
       });
 
@@ -209,7 +201,7 @@ export const authService = {
         name: data.user.displayName || data.user.username || 'Người dùng',
         email: data.user.email,
         role: authUser.role as UserRole,
-        permissions: adminRolePermissionService.getRoleByCode(getSystemRoleCode(authUser.role || 'STUDENT'))?.permissions || [],
+        permissions: [],
         avatarUrl: data.user.avatarUrl,
       });
 
@@ -268,7 +260,7 @@ export const authService = {
           name: data.user.displayName || data.user.username || 'Người dùng',
           email: data.user.email,
           role: authUser.role as UserRole,
-          permissions: adminRolePermissionService.getRoleByCode(getSystemRoleCode(authUser.role || 'STUDENT'))?.permissions || [],
+          permissions: [],
           avatarUrl: data.user.avatarUrl,
         });
 
@@ -479,7 +471,7 @@ export const authService = {
         name: mockUser.fullName,
         email: mockUser.email,
         role: 'STUDENT',
-        permissions: adminRolePermissionService.getRoleByCode('STUDENT')?.permissions || [],
+        permissions: [],
       });
 
       setDevStudentIdentity(mockUser.id);
@@ -550,7 +542,7 @@ export const authService = {
         name: data.user.displayName || data.user.username || 'Người dùng',
         email: data.user.email,
         role: authUser.role as UserRole,
-        permissions: adminRolePermissionService.getRoleByCode(getSystemRoleCode(authUser.role || 'STUDENT'))?.permissions || [],
+        permissions: [],
         avatarUrl: data.user.avatarUrl,
       });
 
@@ -599,7 +591,7 @@ export const authService = {
         name: mockUser.fullName,
         email: mockUser.email,
         role: 'STUDENT',
-        permissions: adminRolePermissionService.getRoleByCode('STUDENT')?.permissions || [],
+        permissions: [],
         avatarUrl: mockUser.avatarUrl,
       });
 

@@ -10,6 +10,7 @@ public class RefreshToken : BaseEntity
     public string? CreatedByIp { get; set; }
     public string? RevokedByIp { get; set; }
     public string? RevocationReason { get; set; }
+    public bool IsPersistent { get; set; }
 
     public bool IsExpired => DateTime.UtcNow >= ExpiresAt;
     public bool IsRevoked => RevokedAt != null;

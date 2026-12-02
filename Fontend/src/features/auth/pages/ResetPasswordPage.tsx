@@ -59,6 +59,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ onNavigate
     } else if (password.length < 8) {
       setPasswordError('Mật khẩu phải chứa ít nhất 8 ký tự.');
       hasError = true;
+    } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/.test(password)) {
+      setPasswordError('Mật khẩu phải chứa ít nhất một chữ hoa, một chữ thường và một chữ số.');
+      hasError = true;
     }
 
     if (!confirmPassword) {

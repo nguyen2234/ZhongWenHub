@@ -49,6 +49,8 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
 
     if (!formData.fullName.trim()) {
       newErrors.fullName = 'Vui lòng nhập họ và tên.';
+    } else if (formData.fullName.trim().length < 2) {
+      newErrors.fullName = 'Họ và tên phải có ít nhất 2 ký tự.';
     }
 
     if (!formData.email.trim()) {
@@ -61,6 +63,8 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
       newErrors.password = 'Vui lòng nhập mật khẩu.';
     } else if (formData.password.length < 8) {
       newErrors.password = 'Mật khẩu phải có ít nhất 8 ký tự.';
+    } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/.test(formData.password)) {
+      newErrors.password = 'Mật khẩu phải chứa ít nhất một chữ hoa, một chữ thường và một chữ số.';
     }
 
     if (!formData.confirmPassword) {

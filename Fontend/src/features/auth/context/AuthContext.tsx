@@ -3,7 +3,6 @@ import type { AuthUser, LoginRequest, RegisterRequest, AuthResponse } from '../t
 import { authService } from '../services/authService';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
 import { managementAuthService } from '../../../management/shared/services/management-auth.service';
-import { adminRolePermissionService } from '../../../management/admin/roles/services/role-permission.service';
 import type { UserRole } from '../../../types/roles';
 
 export interface AuthContextType {
@@ -30,15 +29,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const primaryRole = (authUser.role || authUser.roles?.[0] || 'STUDENT') as UserRole;
-    const roleCode = primaryRole;
-    const permissions = adminRolePermissionService.getRoleByCode(roleCode)?.permissions || [];
 
     managementAuthService.setSession({
       id: authUser.id,
       name: authUser.fullName,
       email: authUser.email,
       role: primaryRole,
-      permissions,
+      permissions: [],
       avatarUrl: authUser.avatarUrl,
     });
   }, []);
