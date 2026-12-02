@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, ArrowRight, Zap, AlertCircle, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AlertCircle, Target, X } from 'lucide-react';
 import { useLearningState } from '../learning';
 import { ExerciseRenderer, gradeExerciseSubmission } from '../exercise-engine';
+import { AudioPlayerButton } from '../lesson/components/AudioPlayerButton';
 import { ContextBuilder, useAITutor } from '../ai-tutor';
 import { PracticeResult } from './components/PracticeResult';
 import {
@@ -11,6 +12,7 @@ import {
   type SubmitPracticeAnswerPayload,
 } from './services/practice-question-bank.service';
 import type { PracticeMode, PracticeSessionResult } from './types';
+import { collectPracticeAnswers, mapPracticeSubmitResult } from './practice-session-flow';
 import './practice-center.css';
 
 interface PracticeSessionProps {
@@ -107,12 +109,11 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
 
   if (!exercises || exercises.length === 0) {
     return (
-      <div style={{ padding: 'var(--space-8)', textAlign: 'center', color: 'var(--muted)' }}>
-        Không tìm thấy câu hỏi phù hợp cho phiên luyện tập này.
-        <br />
-        <button type="button" className="ds-btn ds-btn-primary" style={{ marginTop: 'var(--space-4)' }} onClick={onExit}>
-          Quay lại Trung tâm luyện tập
-        </button>
+      <div className="practice-empty-session">
+        <AlertCircle size={24} />
+        <strong>Phiên luyện tập không có câu hỏi</strong>
+        <span>Quay lại và thử bộ lọc khác.</span>
+        <button type="button" onClick={onExit}>Quay lại luyện tập</button>
       </div>
     );
   }
@@ -235,35 +236,10 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
     setSubmitError(null);
     try {
       const totalTimeSec = Math.max(5, Math.round((Date.now() - startTime) / 1000));
-      const payload = exercises.map(
-        (ex) =>
-          snapshot[String(ex.id)] || {
-            questionId: String(ex.id),
-            selectedOption: null,
-          }
-      );
+      const payload = collectPracticeAnswers(exercises, snapshot);
 
       const res = await practiceQuestionBankService.submitPracticeSession(backendSessionId, payload, totalTimeSec);
-      const wrongResults = res.questionResults.filter((r) => !r.isCorrect);
-      const weakMap: Record<string, number> = {};
-      wrongResults.forEach((w) => {
-        const key = w.title || `Kỹ năng ${w.skill}`;
-        weakMap[key] = (weakMap[key] || 0) + 1;
-      });
-
-      const finalResult: PracticeSessionResult = {
-        sessionId: res.sessionId,
-        mode,
-        skillTitle: title,
-        hskLevel,
-        totalQuestions: res.totalQuestions,
-        correctAnswers: res.correctCount,
-        accuracy: Math.round(res.accuracy),
-        timeSpentSeconds: res.timeSpentSeconds,
-        xpEarned: res.xpAwarded,
-        weakPoints: Object.entries(weakMap).map(([t, count]) => ({ title: t, count })),
-        mistakeIds: wrongResults.map((w) => w.questionId),
-      };
+      const finalResult = mapPracticeSubmitResult(res, { mode, title, hskLevel });
 
       setBackendQuestionResults(res.questionResults);
       setCompletedResult(finalResult);
@@ -354,168 +330,24 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   const progressPercent = Math.round(((currentIndex + 1) / exercises.length) * 100);
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: 'var(--background)', display: 'flex', flexDirection: 'column' }}>
-      <header
-        style={{
-          height: '60px',
-          borderBottom: '1px solid var(--border)',
-          backgroundColor: 'var(--surface)',
-          padding: '0 var(--space-4)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          position: 'sticky',
-          top: 0,
-          zIndex: 40,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-          <button
-            type="button"
-            onClick={onExit}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '36px',
-              height: '36px',
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid var(--border)',
-              backgroundColor: 'var(--background)',
-              color: 'var(--muted)',
-              cursor: 'pointer',
-            }}
-            title="Thoát phiên luyện tập"
-          >
-            <X size={18} />
-          </button>
-
-          <div>
-            <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--foreground)' }}>{title}</div>
-            <div style={{ fontSize: '10px', color: 'var(--muted)', fontWeight: 500 }}>
-              {subtitle} · HSK {currentExercise?.hskLevel || hskLevel}
-            </div>
-          </div>
+    <div className="practice-session">
+      <header className="practice-session-header">
+        <div className="practice-session-exit">
+          <button type="button" onClick={onExit} title="Thoát phiên luyện tập" aria-label="Thoát phiên luyện tập"><X size={17} /></button>
+          <div><div className="practice-session-title">{title}</div><div className="practice-session-subtitle">{subtitle} · HSK {currentExercise?.hskLevel || hskLevel}</div></div>
         </div>
-
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-3)',
-            minWidth: '140px',
-            maxWidth: '280px',
-            flex: 1,
-            justifyContent: 'center',
-          }}
-        >
-          <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--primary)', whiteSpace: 'nowrap' }}>
-            {currentIndex + 1} / {exercises.length}
-          </span>
-          <div
-            style={{
-              flex: 1,
-              height: '7px',
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: 'var(--border)',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                height: '100%',
-                width: `${progressPercent}%`,
-                backgroundColor: 'var(--primary)',
-                borderRadius: 'var(--radius-full)',
-                transition: 'width 0.25s ease',
-              }}
-            />
-          </div>
+        <div className="practice-session-progress" role="progressbar" aria-label="Tiến độ câu hỏi" aria-valuemin={0} aria-valuemax={exercises.length} aria-valuenow={currentIndex + 1}>
+          <span>{currentIndex + 1} / {exercises.length}</span><div><i style={{ width: `${progressPercent}%` }} /></div>
         </div>
-
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px',
-            fontSize: 'var(--text-xs)',
-            fontWeight: 700,
-            color: 'var(--streak)',
-            backgroundColor: 'var(--streak-bg)',
-            padding: '3px 10px',
-            borderRadius: 'var(--radius-full)',
-          }}
-        >
-          <Zap size={13} />
-          <span>{isBackendGraded ? 'Chấm Server' : '+20 XP'}</span>
-        </div>
+        <span className="practice-session-source">Luyện tập cá nhân · Chấm điểm máy chủ</span>
       </header>
 
-      <main
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          padding: 'var(--space-6) var(--space-4) 170px var(--space-4)',
-          maxWidth: '680px',
-          width: '100%',
-          margin: '0 auto',
-          gap: '12px',
-        }}
-      >
-        {currentExercise.selectionReasonLabel && (
-          <div
-            style={{
-              width: '100%',
-              padding: '8px 12px',
-              borderRadius: '10px',
-              backgroundColor: '#EFF6FF',
-              border: '1px solid #BFDBFE',
-              color: '#1E40AF',
-              fontSize: '12px',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <Sparkles size={14} />
-            <span>Adaptive: {currentExercise.selectionReasonLabel}</span>
-          </div>
-        )}
-
-        {submitError && (
-          <div
-            role="alert"
-            style={{
-              width: '100%',
-              padding: '10px 14px',
-              borderRadius: '10px',
-              backgroundColor: '#FEF2F2',
-              border: '1px solid #FECACA',
-              color: '#991B1B',
-              fontSize: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <AlertCircle size={15} />
-            <span>{submitError}</span>
-          </div>
-        )}
-
-        <div
-          style={{
-            width: '100%',
-            borderRadius: 'var(--radius-2xl)',
-            backgroundColor: 'var(--surface)',
-            border: '1.5px solid var(--border)',
-            padding: 'var(--space-6)',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-          }}
-        >
+      <main className="practice-session-content">
+        <div className="practice-question-context"><span className="practice-question-index">CÂU {String(currentIndex + 1).padStart(2, '0')}</span><span>{currentExercise.skill ?? 'Tổng hợp'}{currentExercise.difficulty ? ` · ${currentExercise.difficulty}` : ''}</span></div>
+        {currentExercise.selectionReasonLabel && <div className="practice-selection-reason"><Target size={15} /><span>{currentExercise.selectionReasonLabel}</span></div>}
+        {submitError && <div className="practice-submit-error" role="alert"><AlertCircle size={16} /><span>{submitError}</span></div>}
+        {currentExercise.audioUrl && currentExercise.type !== 'listen-choice' && <div className="practice-audio-control"><AudioPlayerButton textToSpeak={currentExercise.promptHanzi || currentExercise.promptPinyin || currentExercise.title} audioUrl={currentExercise.audioUrl} variant="outline" size="md" label="Phát âm thanh câu hỏi" /><span>Nghe lại âm thanh câu hỏi</span></div>}
+        <div className="practice-exercise-surface">
           <ExerciseRenderer
             exercise={currentExercise}
             mode={isBackendGraded ? 'exam' : 'practice'}
@@ -553,98 +385,19 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
         </div>
       </main>
 
-      <footer className="practice-session-footer">
-        <div
-          style={{
-            maxWidth: '680px',
-            margin: '0 auto',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-3)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {isBackendGraded && currentIndex > 0 && (
-              <button
-                type="button"
-                className="ds-btn ds-btn-ghost"
-                onClick={() => {
-                  saveCurrentAnswerSnapshot();
-                  setCurrentIndex((prev) => Math.max(0, prev - 1));
-                }}
-              >
-                Quay lại
-              </button>
-            )}
-            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--muted)' }}>
-              {isBackendGraded
-                ? 'Đáp án sẽ được chấm bảo mật khi nộp bài'
-                : hasChecked
-                ? isCurrentCorrect
-                  ? '🎉 Hoàn hảo!'
-                  : '⚠️ Hãy xem lại giải thích'
-                : 'Chọn câu trả lời để kiểm tra'}
-            </span>
-          </div>
-
-          <div>
-            {!isBackendGraded && !hasChecked ? (
-              <button
-                type="button"
-                disabled={!canProceed}
-                onClick={handleCheck}
-                style={{
-                  minWidth: '140px',
-                  padding: '12px 28px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: canProceed ? 'var(--primary)' : 'var(--border)',
-                  color: '#ffffff',
-                  border: 'none',
-                  fontSize: 'var(--text-sm)',
-                  fontWeight: 700,
-                  cursor: canProceed ? 'pointer' : 'not-allowed',
-                }}
-              >
-                KIỂM TRA
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={isSubmittingBackend || (isBackendGraded && !canProceed)}
-                onClick={handleNext}
-                style={{
-                  minWidth: '165px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  padding: '12px 26px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor:
-                    isSubmittingBackend || (isBackendGraded && !canProceed) ? 'var(--border)' : 'var(--primary)',
-                  color: '#ffffff',
-                  border: 'none',
-                  fontSize: 'var(--text-sm)',
-                  fontWeight: 700,
-                  cursor: isSubmittingBackend || (isBackendGraded && !canProceed) ? 'not-allowed' : 'pointer',
-                }}
-              >
-                <span>
-                  {isSubmittingBackend
-                    ? 'Đang chấm điểm...'
-                    : currentIndex < exercises.length - 1
-                    ? 'CÂU TIẾP THEO'
-                    : isBackendGraded
-                    ? 'NỘP BÀI & CHẤM ĐIỂM'
-                    : 'XEM KẾT QUẢ'}
-                </span>
-                <ArrowRight size={16} />
-              </button>
-            )}
-          </div>
+      <footer className="practice-session-footer"><div className="practice-session-footer-inner">
+        <div className="practice-session-feedback-copy">
+          {isBackendGraded ? 'Các đáp án và lời giải sẽ hiển thị sau khi nộp bài.' : hasChecked ? (isCurrentCorrect ? 'Trả lời chính xác.' : 'Xem lại phần giải thích trước khi tiếp tục.') : 'Chọn hoặc nhập câu trả lời để tiếp tục.'}
         </div>
-      </footer>
+        <div className="practice-session-buttons">
+          {isBackendGraded && currentIndex > 0 && <button type="button" onClick={() => { saveCurrentAnswerSnapshot(); setCurrentIndex((prev) => Math.max(0, prev - 1)); }}><ArrowLeft size={15} /> Câu trước</button>}
+          {!isBackendGraded && !hasChecked
+            ? <button className="is-primary" type="button" disabled={!canProceed} onClick={handleCheck}>Kiểm tra câu trả lời</button>
+            : <button className="is-primary" type="button" disabled={isSubmittingBackend || (isBackendGraded && !canProceed)} onClick={handleNext}>
+                <span>{isSubmittingBackend ? 'Đang nộp bài…' : currentIndex < exercises.length - 1 ? 'Câu tiếp theo' : isBackendGraded ? 'Nộp bài và xem kết quả' : 'Xem kết quả'}</span><ArrowRight size={15} />
+              </button>}
+        </div>
+      </div></footer>
     </div>
   );
 };
