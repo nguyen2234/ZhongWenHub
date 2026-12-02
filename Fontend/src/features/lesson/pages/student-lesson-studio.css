@@ -19,6 +19,18 @@
   --lesson-bg-subtle: var(--ls-paper);
   --lesson-surface: var(--ls-surface);
   --lesson-border: var(--ls-line);
+  --lesson-grammar: var(--lesson-study);
+  --lesson-grammar-soft: var(--lesson-study-soft);
+  --lesson-grammar-border: var(--lesson-study-border);
+  --lesson-success: var(--success);
+  --lesson-success-soft: var(--success-bg);
+  --lesson-success-border: var(--success-border);
+  --lesson-error: var(--danger);
+  --lesson-error-soft: var(--danger-bg);
+  --lesson-error-border: var(--danger-border);
+  --lesson-overlay: rgb(37 29 32 / 58%);
+  --lesson-shadow-subtle: 0 2px 12px rgb(37 29 32 / 3%);
+  --lesson-shadow-modal: 0 18px 42px rgb(37 29 32 / 18%);
   color: var(--ls-ink);
   width: 100%;
   max-width: 1500px;

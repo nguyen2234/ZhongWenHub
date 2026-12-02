@@ -281,10 +281,10 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
             <BookOpen size={18} />
           </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--lesson-text-primary, #0f172a)' }}>
+            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--lesson-text-primary)' }}>
               {passage.titleZh}
             </h3>
-            <span style={{ fontSize: '0.85rem', color: 'var(--lesson-text-secondary, #64748b)' }}>{passage.titleVi}</span>
+            <span style={{ fontSize: '0.85rem', color: 'var(--lesson-text-secondary)' }}>{passage.titleVi}</span>
           </div>
         </div>
 
@@ -331,9 +331,9 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
             <span
               key={`tw-${idx}`}
               style={{
-                backgroundColor: 'var(--lesson-study-soft, #eff6ff)',
-                color: 'var(--lesson-study, #2563EB)',
-                border: '1px solid var(--lesson-study-border, #bfdbfe)',
+                backgroundColor: 'var(--lesson-study-soft)',
+                color: 'var(--lesson-study)',
+                border: '1px solid var(--lesson-study-border)',
                 padding: '2px 8px',
                 borderRadius: '6px',
                 fontWeight: 600,
@@ -346,9 +346,9 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
             <span
               key={`tg-${idx}`}
               style={{
-                backgroundColor: 'var(--lesson-grammar-soft, #fffbeb)',
-                color: 'var(--lesson-grammar, #d97706)',
-                border: '1px solid var(--lesson-grammar-border, #fde68a)',
+                backgroundColor: 'var(--lesson-study-soft)',
+                color: 'var(--lesson-study)',
+                border: '1px solid var(--lesson-study-border)',
                 padding: '2px 8px',
                 borderRadius: '6px',
                 fontWeight: 600,
@@ -424,19 +424,19 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                 gap: '6px',
                 fontSize: '14px',
                 fontWeight: 700,
-                color: 'var(--lesson-text-primary, #0f172a)',
+                color: 'var(--lesson-text-primary)',
               }}
             >
-              <HelpCircle size={16} style={{ color: 'var(--lesson-study, #2563EB)' }} />
+              <HelpCircle size={16} style={{ color: 'var(--lesson-study)' }} />
               <span>Câu hỏi đọc hiểu ({totalQuestions} câu)</span>
             </div>
             <span
               style={{
                 fontSize: '12px',
                 fontWeight: 600,
-                color: 'var(--lesson-text-secondary, #64748b)',
-                backgroundColor: 'var(--lesson-bg-subtle, #f8fafc)',
-                border: '1px solid var(--lesson-border, #e2e8f0)',
+                color: 'var(--lesson-text-secondary)',
+                backgroundColor: 'var(--lesson-bg-subtle)',
+                border: '1px solid var(--lesson-border)',
                 padding: '3px 10px',
                 borderRadius: '999px',
               }}
@@ -471,9 +471,9 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                           style={{
                             fontSize: '11.5px',
                             fontWeight: 700,
-                            color: 'var(--lesson-study, #2563EB)',
-                            backgroundColor: 'var(--lesson-study-soft, #eff6ff)',
-                            border: '1px solid var(--lesson-study-border, #bfdbfe)',
+                            color: 'var(--lesson-study)',
+                            backgroundColor: 'var(--lesson-study-soft)',
+                            border: '1px solid var(--lesson-study-border)',
                             padding: '2px 8px',
                             borderRadius: '6px',
                           }}
@@ -488,7 +488,7 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                             fontFamily: 'var(--font-hanzi)',
                             fontWeight: 600,
                             fontSize: '16px',
-                            color: 'var(--lesson-text-primary, #0f172a)',
+                            color: 'var(--lesson-text-primary)',
                             lineHeight: 1.5,
                           }}
                         >
@@ -501,7 +501,7 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                           style={{
                             fontFamily: 'var(--font-pinyin)',
                             fontSize: '13px',
-                            color: 'var(--lesson-study, #2563EB)',
+                            color: 'var(--lesson-study)',
                             marginTop: '3px',
                           }}
                         >
@@ -515,8 +515,8 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                             fontSize: hasQuestionZh ? '13px' : '15px',
                             fontWeight: hasQuestionZh ? 400 : 600,
                             color: hasQuestionZh
-                              ? 'var(--lesson-text-secondary, #64748b)'
-                              : 'var(--lesson-text-primary, #0f172a)',
+                              ? 'var(--lesson-text-secondary)'
+                              : 'var(--lesson-text-primary)',
                             marginTop: hasQuestionZh ? '4px' : '0px',
                           }}
                           data-testid={`question-vi-${qIdx}`}
@@ -582,7 +582,7 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                                   style={{
                                     fontFamily: 'var(--font-pinyin)',
                                     fontSize: '12px',
-                                    color: 'var(--lesson-study, #2563EB)',
+                                    color: 'var(--lesson-study)',
                                   }}
                                 >
                                   {optPinyin}
@@ -596,10 +596,10 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                             </span>
                           </span>
                           {isSubmitted && optIdx === q.correctIndex && (
-                            <CheckCircle2 size={16} color="var(--lesson-success, #16A34A)" style={{ flexShrink: 0 }} />
+                            <CheckCircle2 size={16} color="var(--lesson-success)" style={{ flexShrink: 0 }} />
                           )}
                           {isSubmitted && optIdx === selectedOpt && optIdx !== q.correctIndex && (
-                            <XCircle size={16} color="var(--lesson-error, #DC2626)" style={{ flexShrink: 0 }} />
+                            <XCircle size={16} color="var(--lesson-error)" style={{ flexShrink: 0 }} />
                           )}
                         </button>
                       );
@@ -616,8 +616,8 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                         style={{
                           padding: '7px 16px',
                           borderRadius: '8px',
-                          background: selectedOpt !== undefined ? 'var(--lesson-brand, #E60012)' : 'var(--lesson-border, #e2e8f0)',
-                          color: selectedOpt !== undefined ? '#ffffff' : 'var(--lesson-text-secondary, #94a3b8)',
+                          background: selectedOpt !== undefined ? 'var(--lesson-study)' : 'var(--lesson-border)',
+                          color: selectedOpt !== undefined ? 'var(--lesson-surface)' : 'var(--lesson-text-secondary)',
                           border: 'none',
                           fontWeight: 600,
                           fontSize: '13px',
@@ -633,21 +633,21 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                         style={{
                           padding: '10px 14px',
                           borderRadius: '10px',
-                          background: isCorrect ? 'var(--lesson-success-soft, #ecfdf5)' : 'var(--lesson-error-soft, #fef2f2)',
-                          border: `1px solid ${isCorrect ? 'var(--lesson-success-border, #a7f3d0)' : 'var(--lesson-error-border, #fecaca)'}`,
+                          background: isCorrect ? 'var(--lesson-success-soft)' : 'var(--lesson-error-soft)',
+                          border: `1px solid ${isCorrect ? 'var(--lesson-success-border)' : 'var(--lesson-error-border)'}`,
                           fontSize: '13px',
                         }}
                       >
                         <div
                           style={{
                             fontWeight: 700,
-                            color: isCorrect ? 'var(--lesson-success, #16A34A)' : 'var(--lesson-error, #DC2626)',
+                            color: isCorrect ? 'var(--lesson-success)' : 'var(--lesson-error)',
                             marginBottom: '4px',
                           }}
                         >
                           {isCorrect ? '✓ Chính xác!' : '✗ Chưa đúng!'}
                         </div>
-                        <div style={{ color: 'var(--lesson-text-primary, #334155)' }}>{q.explanation}</div>
+                        <div style={{ color: 'var(--lesson-text-primary)' }}>{q.explanation}</div>
                         {!isCorrect && (
                           <button
                             type="button"
@@ -655,9 +655,9 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
                             style={{
                               marginTop: '8px',
                               padding: '5px 12px',
-                              background: 'var(--lesson-surface, #ffffff)',
-                              border: '1px solid var(--lesson-border, #cbd5e1)',
-                              color: 'var(--lesson-text-primary, #0f172a)',
+                              background: 'var(--lesson-surface)',
+                              border: '1px solid var(--lesson-border)',
+                              color: 'var(--lesson-text-primary)',
                               borderRadius: '6px',
                               fontSize: '12px',
                               fontWeight: 600,

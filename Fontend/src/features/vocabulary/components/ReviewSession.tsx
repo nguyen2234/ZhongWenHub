@@ -1,10 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { type ReviewQueueItem, type SRSRating } from '../types';
-import { calculateNextSRSState } from '../srsEngine';
-import { ReviewHeader } from './ReviewHeader';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Check, RotateCw } from 'lucide-react';
+import type { ReviewQueueItem, SRSRating } from '../types';
 import { Flashcard } from './Flashcard';
-import { ReviewRating } from './ReviewRating';
-import { ReviewResult } from './ReviewResult';
 
 interface ReviewSessionProps {
   queue: ReviewQueueItem[];
@@ -13,177 +10,61 @@ interface ReviewSessionProps {
   onRateCard?: (vocabId: string, rating: SRSRating) => void;
 }
 
-export const ReviewSession: React.FC<ReviewSessionProps> = ({
-  queue: initialQueue,
-  onExit,
-  onFinishSession,
-  onRateCard,
-}) => {
-  const [queue, setQueue] = useState<ReviewQueueItem[]>(initialQueue);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isRevealed, setIsRevealed] = useState(false);
-  const [isFinished, setIsFinished] = useState(false);
+const ratings: { value: SRSRating; label: string; shortcut: string; className: string }[] = [
+  { value: 'again', label: 'Ôn lại', shortcut: '1', className: 'is-again' },
+  { value: 'hard', label: 'Khó', shortcut: '2', className: 'is-hard' },
+  { value: 'good', label: 'Ổn', shortcut: '3', className: 'is-good' },
+  { value: 'easy', label: 'Dễ', shortcut: '4', className: 'is-easy' },
+];
 
-  // Statistics
-  const [goodCount, setGoodCount] = useState(0);
-  const [hardCount, setHardCount] = useState(0);
-  const [againCount, setAgainCount] = useState(0);
+export const ReviewSession: React.FC<ReviewSessionProps> = ({ queue: initialQueue, onExit, onFinishSession, onRateCard }) => {
+  const [queue, setQueue] = useState(initialQueue);
+  const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [completed, setCompleted] = useState(0);
   const [hardItems, setHardItems] = useState<ReviewQueueItem[]>([]);
+  const current = queue[index];
 
-  const currentItem = queue[currentIndex];
+  const reveal = useCallback(() => setRevealed((value) => !value), []);
+  const rate = useCallback((rating: SRSRating) => {
+    if (!revealed || !current) return;
+    onRateCard?.(current.vocabulary.id, rating);
+    if (rating === 'again' || rating === 'hard') setHardItems((items) => [...items, current]);
+    setCompleted((value) => value + 1);
+    if (index < queue.length - 1) { setIndex((value) => value + 1); setRevealed(false); }
+    else { setFinished(true); onFinishSession?.({ count: queue.length }); }
+  }, [revealed, current, onRateCard, index, queue.length, onFinishSession]);
 
-  const handleReveal = useCallback(() => {
-    if (!isRevealed) {
-      setIsRevealed(true);
-    }
-  }, [isRevealed]);
-
-  const handleRate = useCallback(
-    (rating: SRSRating) => {
-      if (!isRevealed || !currentItem) return;
-
-      // Update counters
-      if (rating === 'again') {
-        setAgainCount((c) => c + 1);
-        setHardItems((prev) => [...prev, currentItem]);
-      } else if (rating === 'hard') {
-        setHardCount((c) => c + 1);
-        setHardItems((prev) => [...prev, currentItem]);
-      } else {
-        setGoodCount((c) => c + 1);
-      }
-
-      // Calculate next SRS state via decoupled SRS engine
-      calculateNextSRSState(currentItem.srsState, rating);
-      onRateCard?.(currentItem.vocabulary.id, rating);
-
-      // Move to next card or finish
-      if (currentIndex < queue.length - 1) {
-        setCurrentIndex((i) => i + 1);
-        setIsRevealed(false);
-      } else {
-        setIsFinished(true);
-        onFinishSession?.({ count: queue.length, xp: 30 });
-      }
-    },
-    [isRevealed, currentItem, currentIndex, queue.length, onFinishSession, onRateCard]
-  );
-
-  // Desktop Keyboard Shortcuts: Space = Reveal, 1 = Again, 2 = Hard, 3 = Good, 4 = Easy
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is in an input
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
-        return;
-      }
-
-      if (e.code === 'Space') {
-        e.preventDefault();
-        handleReveal();
-      } else if (isRevealed) {
-        if (e.key === '1') {
-          e.preventDefault();
-          handleRate('again');
-        } else if (e.key === '2') {
-          e.preventDefault();
-          handleRate('hard');
-        } else if (e.key === '3') {
-          e.preventDefault();
-          handleRate('good');
-        } else if (e.key === '4') {
-          e.preventDefault();
-          handleRate('easy');
-        }
-      }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement)?.tagName)) return;
+      if (event.code === 'Space') { event.preventDefault(); if (!revealed) setRevealed(true); }
+      else if (revealed && ['1', '2', '3', '4'].includes(event.key)) rate(ratings[Number(event.key) - 1].value);
     };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [revealed, rate]);
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isRevealed, handleReveal, handleRate]);
-
-  // Handler to restart only hard/again words
-  const handleReviewHardWordsAgain = () => {
-    if (hardItems.length > 0) {
-      setQueue(hardItems);
-      setCurrentIndex(0);
-      setIsRevealed(false);
-      setIsFinished(false);
-      setGoodCount(0);
-      setHardCount(0);
-      setAgainCount(0);
-      setHardItems([]);
-    }
-  };
+  const retry = (items = initialQueue) => { setQueue(items); setIndex(0); setRevealed(false); setFinished(false); setCompleted(0); setHardItems([]); };
+  const progress = queue.length ? Math.min(finished ? 100 : (index / queue.length) * 100, 100) : 0;
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: 'var(--background)',
-      }}
-    >
-      {/* Focus Mode Header (Hidden when finished) */}
-      {!isFinished && (
-        <ReviewHeader
-          currentIndex={currentIndex}
-          totalCards={queue.length}
-          onExit={onExit}
-        />
-      )}
+    <main className="vocab-review-page">
+      <header className="vocab-review-header">
+        <button type="button" onClick={onExit}><ArrowLeft size={17} /> Kho từ vựng</button>
+        <div className="vocab-review-progress"><span>{finished ? queue.length : Math.min(index + 1, queue.length)} / {queue.length} từ</span><div><i style={{ width: `${progress}%` }} /></div></div>
+        <span className="vocab-review-header-label">Ôn tập</span>
+      </header>
 
-      {/* Main Focus Center */}
-      <main
-        style={{
-          flex: 1,
-          width: '100%',
-          maxWidth: '680px',
-          margin: '0 auto',
-          padding: 'var(--space-6) var(--space-4)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 'var(--space-4)',
-        }}
-      >
-        {isFinished ? (
-          <ReviewResult
-            totalReviewed={queue.length}
-            goodCount={goodCount}
-            hardCount={hardCount}
-            againCount={againCount}
-            xpEarned={30}
-            onFinish={onExit}
-            onReviewHardWordsAgain={hardItems.length > 0 ? handleReviewHardWordsAgain : undefined}
-          />
-        ) : currentItem ? (
-          <>
-            {/* The Active Flashcard */}
-            <Flashcard
-              vocabulary={currentItem.vocabulary}
-              isRevealed={isRevealed}
-              onReveal={handleReveal}
-            />
-
-            {/* SRS 4-Rating Buttons (only visible after reveal) */}
-            {isRevealed && (
-              <ReviewRating
-                predictedIntervals={currentItem.predictedIntervals}
-                onRate={handleRate}
-              />
-            )}
-          </>
-        ) : (
-          <div style={{ textAlign: 'center', padding: 'var(--space-8)' }}>
-            <h3>Không có từ vựng cần ôn tập</h3>
-            <button type="button" onClick={onExit}>
-              Quay lại
-            </button>
-          </div>
-        )}
-      </main>
-    </div>
+      <section className="vocab-review-content">
+        {finished ? <div className="vocab-review-finish"><span className="vocab-review-finish-icon"><Check size={25} /></span><p className="vocab-eyebrow">PHIÊN ÔN TẬP</p><h1>Đã ôn xong {completed} từ</h1><p>Các lựa chọn của bạn đã được ghi nhận vào lịch ôn tập.</p><div>{hardItems.length > 0 && <button type="button" className="vocab-review-secondary" onClick={() => retry(hardItems)}><RotateCw size={16} /> Ôn lại {hardItems.length} từ khó</button>}<button type="button" className="vocab-review-primary" onClick={onExit}>Về kho từ vựng</button><button type="button" className="vocab-review-secondary" onClick={() => retry()}><RotateCw size={16} /> Ôn lại phiên này</button></div></div>
+          : current ? <>
+            <div className="vocab-review-instruction"><p className="vocab-eyebrow">NHỚ MẶT CHỮ VÀ Ý NGHĨA</p><h1>Bạn nhớ từ này chứ?</h1></div>
+            <Flashcard vocabulary={current.vocabulary} isRevealed={revealed} onReveal={reveal} />
+            {revealed ? <div className="vocab-review-ratings" aria-label="Đánh giá mức độ ghi nhớ">{ratings.map((rating) => <button key={rating.value} type="button" className={rating.className} onClick={() => rate(rating.value)}><span>{rating.label}</span><small>{current.predictedIntervals[rating.value]} · {rating.shortcut}</small></button>)}</div> : <p className="vocab-review-keyhint">Nhấn Space để hiện đáp án</p>}
+          </> : <div className="vocab-review-finish"><span className="vocab-review-finish-icon"><Check size={24} /></span><h1>Chưa có từ đến hạn ôn</h1><p>Các từ đã lưu sẽ xuất hiện tại đây khi đến lịch ôn tập.</p><button type="button" className="vocab-review-primary" onClick={onExit}>Về kho từ vựng</button></div>}
+      </section>
+    </main>
   );
 };

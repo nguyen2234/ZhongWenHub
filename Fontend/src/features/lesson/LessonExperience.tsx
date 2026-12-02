@@ -193,11 +193,11 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
         minHeight: mode === 'embedded' ? 'auto' : mode === 'modal' ? '100%' : '100vh',
         display: 'flex',
         flexDirection: 'column',
-        backgroundColor: mode === 'embedded' ? '#ffffff' : mode === 'modal' ? '#ffffff' : 'var(--background)',
+        backgroundColor: mode === 'embedded' ? 'var(--lesson-surface)' : mode === 'modal' ? 'var(--lesson-surface)' : 'var(--background)',
         borderRadius: mode === 'embedded' ? '16px' : '0',
-        border: mode === 'embedded' ? '1.5px solid #e2e8f0' : 'none',
+        border: mode === 'embedded' ? '1.5px solid var(--lesson-border)' : 'none',
         overflow: 'hidden',
-        boxShadow: mode === 'embedded' ? '0 2px 12px rgba(0, 0, 0, 0.03)' : 'none',
+        boxShadow: mode === 'embedded' ? 'var(--lesson-shadow-subtle)' : 'none',
         width: '100%',
         boxSizing: 'border-box',
       }}
@@ -232,11 +232,11 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
                       className="zh-practice-step-pill-btn"
                       style={{
                         backgroundColor: isActive
-                          ? 'var(--primary, #E60012)'
+                          ? 'var(--lesson-study)'
                           : isUnlocked
-                          ? '#f1f5f9'
-                          : '#f8fafc',
-                        color: isActive ? '#ffffff' : isUnlocked ? '#475569' : '#cbd5e1',
+                          ? 'var(--lesson-support-soft)'
+                          : 'var(--lesson-bg-subtle)',
+                        color: isActive ? 'var(--lesson-surface)' : isUnlocked ? 'var(--lesson-text-secondary)' : 'var(--lesson-border)',
                       }}
                       title={step.label}
                     >
@@ -287,8 +287,8 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
         <div
           style={{
             padding: '12px 18px',
-            borderBottom: '1px solid #f1f5f9',
-            backgroundColor: '#ffffff',
+            borderBottom: '1px solid var(--lesson-border)',
+            backgroundColor: 'var(--lesson-surface)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -301,8 +301,8 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
               style={{
                 fontSize: '11px',
                 fontWeight: 800,
-                color: 'var(--primary, #E60012)',
-                backgroundColor: '#FFF0F1',
+                color: 'var(--lesson-study)',
+                backgroundColor: 'var(--lesson-study-soft)',
                 padding: '3px 8px',
                 borderRadius: '6px',
                 textTransform: 'uppercase',
@@ -311,7 +311,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
             >
               Bước {currentStepIndex + 1}/{steps.length}
             </span>
-            <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>
+            <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--lesson-text-primary)' }}>
               {steps[currentStepIndex]?.label}
             </span>
           </div>
@@ -336,11 +336,11 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
                     fontWeight: 700,
                     cursor: isUnlocked ? 'pointer' : 'not-allowed',
                     backgroundColor: isActive
-                      ? 'var(--primary, #E60012)'
+                      ? 'var(--lesson-study)'
                       : isUnlocked
-                      ? '#f1f5f9'
-                      : '#f8fafc',
-                    color: isActive ? '#ffffff' : isUnlocked ? '#475569' : '#cbd5e1',
+                      ? 'var(--lesson-support-soft)'
+                      : 'var(--lesson-bg-subtle)',
+                    color: isActive ? 'var(--lesson-surface)' : isUnlocked ? 'var(--lesson-text-secondary)' : 'var(--lesson-border)',
                     transition: 'all 0.15s ease',
                   }}
                   title={step.label}
@@ -423,9 +423,9 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
                 height: '38px',
                 padding: '0 18px',
                 borderRadius: '10px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: currentStepIndex === 0 ? '#f8fafc' : '#ffffff',
-                color: currentStepIndex === 0 ? '#94a3b8' : '#334155',
+                border: '1px solid var(--lesson-border)',
+                backgroundColor: currentStepIndex === 0 ? 'var(--lesson-bg-subtle)' : 'var(--lesson-surface)',
+                color: currentStepIndex === 0 ? 'var(--lesson-text-secondary)' : 'var(--lesson-text-primary)',
                 fontWeight: 600,
                 fontSize: '13.5px',
                 cursor: currentStepIndex === 0 ? 'not-allowed' : 'pointer',
@@ -440,7 +440,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
             </button>
 
             <div className="zh-practice-modal-footer-save-status">
-              <Check size={15} color="#16a34a" />
+              <Check size={15} color="var(--lesson-success)" />
               <span>Tiến độ được tự động lưu</span>
             </div>
 
@@ -452,15 +452,15 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
                 padding: '0 22px',
                 borderRadius: '10px',
                 border: 'none',
-                backgroundColor: 'var(--primary, #E60012)',
-                color: '#ffffff',
+                backgroundColor: 'var(--lesson-study)',
+                color: 'var(--lesson-surface)',
                 fontWeight: 700,
                 fontSize: '13.5px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                boxShadow: '0 2px 8px rgba(230, 0, 18, 0.25)',
+                boxShadow: 'var(--lesson-shadow-subtle)',
                 transition: 'all 0.15s ease',
               }}
             >

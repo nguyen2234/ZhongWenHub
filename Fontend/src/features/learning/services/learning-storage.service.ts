@@ -3,10 +3,6 @@ import type {
   PracticeAttemptRecord,
   DailyActivityRecord,
 } from '../types/learning-state.types';
-import {
-  INITIAL_USER_VOCAB_STATES,
-  INITIAL_SRS_STATES,
-} from '../../vocabulary/data/vocabularyBank';
 
 export const LEARNING_STORAGE_KEY_PREFIX = 'zwh_learning_state_v1_';
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -167,8 +163,8 @@ export function createInitialStudentLearningState(studentId: string = 'usr-st-01
       },
     },
     exerciseAttempts: initialAttempts,
-    userVocabStates: { ...INITIAL_USER_VOCAB_STATES },
-    userSrsStates: { ...INITIAL_SRS_STATES },
+    userVocabStates: {},
+    userSrsStates: {},
     weakKnowledgePoints: [],
     xpTotal: 2180,
     rewardedEventIds: [
