@@ -5,8 +5,6 @@ import { AuthHeader } from './AuthHeader';
 import { AuthInput } from './AuthInput';
 import { PasswordInput } from './PasswordInput';
 import { PasswordStrength } from './PasswordStrength';
-import { SocialLoginButton } from './SocialLoginButton';
-import { AuthDivider } from './AuthDivider';
 import { useAuth } from '../hooks/useAuth';
 import { usePasswordStrength } from '../hooks/usePasswordStrength';
 import type { AuthUser, RegisterRequest } from '../types/auth.types';
@@ -20,7 +18,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   onSuccess,
   onNavigateToLogin,
 }) => {
-  const { isSubmitting, apiError, apiSuccess, register, loginWithGoogle } = useAuth();
+  const { isSubmitting, apiError, apiSuccess, register } = useAuth();
 
   const [formData, setFormData] = useState<RegisterRequest>({
     fullName: '',
@@ -86,26 +84,12 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
     register(formData, onSuccess);
   };
 
-  const handleGoogleAuth = () => {
-    loginWithGoogle(onSuccess);
-  };
-
   return (
     <AuthCard>
       <AuthHeader
         title="Bắt đầu hành trình học tiếng Trung"
         subtitle="Tạo tài khoản miễn phí và bắt đầu học ngay hôm nay."
       />
-
-      {/* Social Google Signup Button */}
-      <SocialLoginButton
-        text="Đăng ký với Google"
-        onClick={handleGoogleAuth}
-        isLoading={isSubmitting}
-        disabled={isSubmitting}
-      />
-
-      <AuthDivider text="hoặc đăng ký bằng email" />
 
       {/* API Feedback Alerts */}
       {apiError && (

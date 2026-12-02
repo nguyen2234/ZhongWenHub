@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, ArrowRight, AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
+import { Mail, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { AuthCard } from './AuthCard';
 import { AuthHeader } from './AuthHeader';
 import { AuthInput } from './AuthInput';
@@ -53,11 +53,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   };
 
   return (
-    <AuthCard className="auth-login-card">
-      <div className="auth-form-eyebrow"><Sparkles size={14} aria-hidden="true" /> KHÔNG GIAN HỌC TẬP CỦA BẠN</div>
+    <AuthCard>
       <AuthHeader
-        title="Mừng bạn trở lại."
-        subtitle="Đăng nhập để tiếp tục hành trình học tiếng Trung."
+        title="Đăng nhập"
+        subtitle="Tiếp tục học tập với tài khoản của bạn."
       />
 
       {/* API Feedback Alerts */}
