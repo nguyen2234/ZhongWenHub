@@ -854,6 +854,21 @@ public class AdminUserService : IAdminUserService
 
     }
 
+    public async Task<PagedResponse<AuthAuditRecordDto>> GetAuthAuditAsync(AuthAuditFilterDto filter, CancellationToken cancellationToken = default)
+    {
+        var page = Math.Max(1, filter.Page);
+        var size = Math.Clamp(filter.PageSize, 1, 100);
+        var query = _dbContext.AuthAuditRecords.AsNoTracking().AsQueryable();
+        if (filter.UserId.HasValue) query = query.Where(x => x.UserId == filter.UserId);
+        if (!string.IsNullOrWhiteSpace(filter.Action)) query = query.Where(x => x.Action == filter.Action);
+        if (filter.Success.HasValue) query = query.Where(x => x.Success == filter.Success);
+        var total = await query.CountAsync(cancellationToken);
+        var items = await query.OrderByDescending(x => x.CreatedAt).Skip((page - 1) * size).Take(size)
+            .Select(x => new AuthAuditRecordDto(x.Id, x.UserId, x.Username, x.Action, x.IpAddress, x.Success, x.Details, x.CreatedAt))
+            .ToListAsync(cancellationToken);
+        return new PagedResponse<AuthAuditRecordDto>(items, total, page, size);
+    }
+
 
 
     public async Task<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)> CreateUserAsync(

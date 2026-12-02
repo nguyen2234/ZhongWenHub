@@ -213,6 +213,18 @@ public class AuthController : BaseApiController
         return Ok(updatedUser);
     }
 
+    [HttpPost("change-password")]
+    [Authorize]
+    [EnableRateLimiting("auth-strict")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDto request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return ProblemDetailsResult(400, "Dữ liệu không hợp lệ", "Vui lòng kiểm tra lại mật khẩu.");
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không thể xác định người dùng.");
+        var result = await _authService.ChangePasswordAsync(userId.Value, request, GetClientIpAddress(), cancellationToken);
+        return result.Success ? Ok(new { message = result.Message }) : ProblemDetailsResult(400, "Đổi mật khẩu thất bại", result.Message);
+    }
+
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     [EnableRateLimiting("LoginRateLimit")]

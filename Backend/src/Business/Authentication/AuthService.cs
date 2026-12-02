@@ -454,6 +454,41 @@ public class AuthService : IAuthService
         return MapToUserDto(user, roles);
     }
 
+    public async Task<(bool Success, string Message)> ChangePasswordAsync(Guid userId, ChangePasswordRequestDto request, string? ipAddress, CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || user.Status != UserStatus.ACTIVE)
+            return (false, "Tài khoản không khả dụng.");
+
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+            var result = await _userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+            if (!result.Succeeded)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return (false, "Mật khẩu hiện tại không đúng hoặc mật khẩu mới không đáp ứng chính sách.");
+            }
+
+            var stampResult = await _userManager.UpdateSecurityStampAsync(user);
+            if (!stampResult.Succeeded)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return (false, "Không thể thu hồi các phiên đăng nhập hiện tại.");
+            }
+
+            var activeTokens = await _dbContext.RefreshTokens
+                .Where(t => t.UserId == userId && t.RevokedAt == null && t.ExpiresAt > DateTime.UtcNow)
+                .ToListAsync(cancellationToken);
+            foreach (var token in activeTokens) token.Revoke(ipAddress, "Mật khẩu đã được thay đổi");
+            await RecordAuditAsync(userId, user.UserName, "PASSWORD_CHANGED", ipAddress, null, true, "Người dùng tự đổi mật khẩu.", cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return (true, "Đổi mật khẩu thành công. Vui lòng đăng nhập lại trên các thiết bị khác.");
+        });
+    }
+
     public async Task<(bool Success, string Message)> ForgotPasswordAsync(
         ForgotPasswordRequestDto request,
         string? ipAddress,

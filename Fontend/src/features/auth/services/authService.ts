@@ -2,6 +2,7 @@ import type {
   LoginRequest,
   RegisterRequest,
   ResetPasswordRequest,
+  ChangePasswordRequest,
   AuthResponse,
   AuthUser,
 } from '../types/auth.types';
@@ -358,6 +359,24 @@ export const authService = {
         }
       }
     }
+  },
+
+  async changePassword(payload: ChangePasswordRequest): Promise<{ success: boolean; message: string }> {
+    if (!payload.currentPassword || !payload.newPassword || payload.newPassword !== payload.confirmPassword) {
+      throw new Error('Vui lòng kiểm tra mật khẩu hiện tại và mật khẩu xác nhận.');
+    }
+    if (!defaultApiConfig.useMock) {
+      const response = await fetch(getApiUrl('auth/change-password'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'include', body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => ({}));
+        throw new Error(problem.detail || problem.title || 'Đổi mật khẩu thất bại.');
+      }
+      return await response.json();
+    }
+    return { success: true, message: 'Đổi mật khẩu thành công.' };
   },
 
   /**
