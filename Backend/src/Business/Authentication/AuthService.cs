@@ -52,7 +52,7 @@ public class AuthService : IAuthService
         if (!HasExactlyOneSupportedRole(userRoles))
         {
             await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không còn vai trò được hỗ trợ.", cancellationToken);
-            return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản không có vai trò được phép truy cập hệ thống.");
+            return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
         }
         // Identity lockout applies uniformly to every role, including ADMIN.
         if (await _userManager.IsLockedOutAsync(user))
@@ -76,7 +76,7 @@ public class AuthService : IAuthService
                 : $"Tài khoản đang ở trạng thái {user.Status}, không thể đăng nhập.";
 
             await RecordAuditAsync(user.Id, user.UserName, "LOGIN_INACTIVE", ipAddress, userAgent, false, $"Trạng thái tài khoản: {user.Status}.{reason}", cancellationToken);
-            return AuthResultDto.Failed(403, statusTitle, statusDetail);
+            return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
         }
 
         var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);

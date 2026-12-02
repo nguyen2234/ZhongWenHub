@@ -2209,8 +2209,12 @@ public class AdminUserService : IAdminUserService
         }
 
         user.UpdatedAt = DateTime.UtcNow;
-        await _userManager.UpdateAsync(user);
-        await _userManager.UpdateSecurityStampAsync(user);
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+            return (false, string.Join("; ", updateResult.Errors.Select(e => e.Description)), 400);
+        var stampResult = await _userManager.UpdateSecurityStampAsync(user);
+        if (!stampResult.Succeeded)
+            return (false, string.Join("; ", stampResult.Errors.Select(e => e.Description)), 400);
 
         var activeTokens = await _dbContext.RefreshTokens
             .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)

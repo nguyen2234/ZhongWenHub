@@ -59,6 +59,11 @@ export const ProfilePage: React.FC = () => {
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   // Sync initial user profile from real backend
   useEffect(() => {
@@ -139,6 +144,20 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
+  const handleChangePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPasswordMessage(null);
+    if (newPassword !== confirmPassword) { setPasswordMessage('Mật khẩu xác nhận không khớp.'); return; }
+    setIsChangingPassword(true);
+    try {
+      const result = await authService.changePassword({ currentPassword, newPassword, confirmPassword });
+      setPasswordMessage(result.message || 'Đổi mật khẩu thành công.');
+      setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
+    } catch (err: unknown) {
+      setPasswordMessage(err instanceof Error ? err.message : 'Không thể đổi mật khẩu.');
+    } finally { setIsChangingPassword(false); }
+  };
+
   const initials = getInitials(name || user?.fullName);
   const studentCode = formatStudentCode(user?.id);
   const joinDate = formatJoinDate(user?.createdAt);
@@ -207,6 +226,16 @@ export const ProfilePage: React.FC = () => {
           </div>
         </div>
       </div>
+      <form onSubmit={handleChangePassword} style={{ background: '#fff', borderRadius: '16px', padding: '24px', marginBottom: '28px', border: '1px solid #e2e8f0' }}>
+        <h3 style={{ marginTop: 0 }}>Đổi mật khẩu</h3>
+        <div style={{ display: 'grid', gap: '10px', maxWidth: '480px' }}>
+          <input required type="password" placeholder="Mật khẩu hiện tại" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
+          <input required type="password" minLength={8} placeholder="Mật khẩu mới" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+          <input required type="password" minLength={8} placeholder="Nhập lại mật khẩu mới" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+          <button type="submit" disabled={isChangingPassword}>{isChangingPassword ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}</button>
+          {passwordMessage && <small>{passwordMessage}</small>}
+        </div>
+      </form>
 
       {/* Secondary Features Access (FE-8 Mobile Access to non-bottom nav features) */}
       <div style={{ marginBottom: '28px' }}>
