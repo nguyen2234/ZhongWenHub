@@ -4,22 +4,17 @@ import {
   HSK_CURRICULUM,
   getAllCurriculumLessons,
 } from '../features/learning/data/curriculumData';
-import {
-  mapUnitToTopic,
-} from '../features/learning-path/components/HskCurriculumView';
 
 describe('Phase FE-5.5: Compact HSK Curriculum & Global Vietnamese Typography', () => {
   describe('1. Compact Curriculum Container & Lesson Rows', () => {
     it('groups all lessons of a topic inside a single topic container', () => {
       const unit = HSK_CURRICULUM[2].units[0];
-      const topic = mapUnitToTopic(unit);
+      expect(unit.lessons.length).toBe(3);
+      expect(unit.vietnameseTitle).toBe('Đời sống & Sinh hoạt hàng ngày');
+      expect(unit.hanziTitle).toBe('生活与起居');
 
-      expect(topic.lessons.length).toBe(3);
-      expect(topic.title).toBe('Đời sống & Sinh hoạt hàng ngày');
-      expect(topic.hanziTitle).toBe('生活与起居');
-
-      // Each lesson contains all fields required for the compact row
-      topic.lessons.forEach((lesson) => {
+      // Published-curriculum metadata remains valid for the learning-state adapters.
+      unit.lessons.forEach((lesson) => {
         expect(lesson.lessonNumber).toBeGreaterThan(0);
         expect(lesson.hanzi.length).toBeGreaterThan(0);
         expect(lesson.pinyin.length).toBeGreaterThan(0);
@@ -34,8 +29,7 @@ describe('Phase FE-5.5: Compact HSK Curriculum & Global Vietnamese Typography', 
     it('supports topics with multiple lessons without duplicate IDs', () => {
       Object.values(HSK_CURRICULUM).forEach((level) => {
         level.units.forEach((unit) => {
-          const topic = mapUnitToTopic(unit);
-          const lessonIds = topic.lessons.map((l) => l.id);
+          const lessonIds = unit.lessons.map((lesson) => lesson.id);
           const uniqueIds = new Set(lessonIds);
           expect(uniqueIds.size).toBe(lessonIds.length);
         });
