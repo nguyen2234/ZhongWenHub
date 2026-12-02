@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import { Mail, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Mail, ArrowRight, AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
 import { AuthCard } from './AuthCard';
 import { AuthHeader } from './AuthHeader';
 import { AuthInput } from './AuthInput';
 import { PasswordInput } from './PasswordInput';
-import { SocialLoginButton } from './SocialLoginButton';
-import { AuthDivider } from './AuthDivider';
 import { useAuth } from '../hooks/useAuth';
 import type { AuthUser, LoginRequest } from '../types/auth.types';
 
@@ -20,7 +18,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   onNavigateToRegister,
   onNavigateToForgotPassword,
 }) => {
-  const { isSubmitting, apiError, apiSuccess, login, loginWithGoogle } = useAuth();
+  const { isSubmitting, apiError, apiSuccess, login } = useAuth();
 
   const [formData, setFormData] = useState<LoginRequest>({
     email: '',
@@ -54,26 +52,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     login(formData, onSuccess);
   };
 
-  const handleGoogleAuth = () => {
-    loginWithGoogle(onSuccess);
-  };
-
   return (
-    <AuthCard>
+    <AuthCard className="auth-login-card">
+      <div className="auth-form-eyebrow"><Sparkles size={14} aria-hidden="true" /> KHÔNG GIAN HỌC TẬP CỦA BẠN</div>
       <AuthHeader
-        title="Chào mừng bạn trở lại 👋"
-        subtitle="Tiếp tục hành trình chinh phục tiếng Trung của bạn."
+        title="Mừng bạn trở lại."
+        subtitle="Đăng nhập để tiếp tục hành trình học tiếng Trung."
       />
-
-      {/* Social Google Login Button */}
-      <SocialLoginButton
-        text="Tiếp tục với Google"
-        onClick={handleGoogleAuth}
-        isLoading={isSubmitting}
-        disabled={isSubmitting}
-      />
-
-      <AuthDivider text="hoặc tiếp tục bằng email" />
 
       {/* API Feedback Alerts */}
       {apiError && (

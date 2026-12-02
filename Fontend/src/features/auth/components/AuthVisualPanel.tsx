@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Sparkles, Brain, Users } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Sparkles, Brain, Users } from 'lucide-react';
 
 export const AuthVisualPanel: React.FC = () => {
   return (
@@ -92,9 +92,12 @@ export const AuthVisualPanel: React.FC = () => {
         </span>
       </div>
 
+      <div className="auth-editorial-grain" aria-hidden="true" />
+      <div className="auth-hero-annotation" aria-hidden="true">汉语 · 语言 · 世界</div>
+
       {/* TOP: Brand Identity Header */}
       <div style={{ position: 'relative', zIndex: 2 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2-5)' }}>
+        <div className="auth-brand-lockup" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2-5)' }}>
           <div
             style={{
               width: '42px',
@@ -133,7 +136,7 @@ export const AuthVisualPanel: React.FC = () => {
       </div>
 
       {/* CENTER: Motivational Headline & Value Proposition */}
-      <div style={{ position: 'relative', zIndex: 2, margin: 'var(--space-8) 0' }}>
+      <div className="auth-hero-copy" style={{ position: 'relative', zIndex: 2, margin: 'var(--space-8) 0' }}>
         {/* Cultural Seal Badge */}
         <div
           style={{
@@ -166,7 +169,7 @@ export const AuthVisualPanel: React.FC = () => {
             marginBottom: 'var(--space-2)',
           }}
         >
-          学中文，连接世界。
+          <span>学中文，</span><br />连接世界。
         </div>
 
         {/* Vietnamese Supporting Text */}
@@ -301,7 +304,7 @@ export const AuthVisualPanel: React.FC = () => {
       </div>
 
       {/* BOTTOM: Learner Community & Footer */}
-      <div style={{ position: 'relative', zIndex: 2 }}>
+      <div className="auth-visual-footer" style={{ position: 'relative', zIndex: 2 }}>
         <div
           style={{
             display: 'flex',
@@ -318,11 +321,12 @@ export const AuthVisualPanel: React.FC = () => {
           }}
         >
           <Users size={15} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-          <span>Hơn <strong>25,000+ học viên</strong> đang cùng chinh phục HSK mỗi ngày</span>
+          <span>Mỗi ngày, thêm một bước gần hơn với thế giới.</span>
+          <ArrowUpRight size={16} aria-hidden="true" />
         </div>
 
         <div style={{ fontSize: '11px', color: 'var(--neutral)' }}>
-          © 2026 ZhongWenHub. Nền tảng EdTech học tiếng Trung thế hệ mới.
+          © 2026 ZhongWenHub · Học ngôn ngữ, mở lối tương lai.
         </div>
       </div>
     </aside>

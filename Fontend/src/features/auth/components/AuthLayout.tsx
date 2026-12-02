@@ -10,11 +10,12 @@ export interface AuthLayoutProps {
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({
   children,
+  activeRoute,
   onNavigate,
 }) => {
   return (
     <div
-      className="auth-split-layout"
+      className={`auth-split-layout${activeRoute === 'login' ? ' auth-login-experience' : ''}`}
       style={{
         minHeight: '100vh',
         width: '100%',
@@ -96,7 +97,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
         </div>
 
         {/* Auth Content Area */}
-        <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+        <div className="auth-content-inner" style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
           {children}
         </div>
       </main>
