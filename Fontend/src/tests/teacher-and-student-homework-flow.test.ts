@@ -286,7 +286,7 @@ describe('Teacher & Student Homework Real API Flow Contracts', () => {
     expect(capturedBody.answers[1].selectedOption).toBe('C'); // 2 -> index 2 -> C
     expect(result.totalScore).toBe(85);
     expect(result.isPassed).toBe(true);
-    expect(result.status).toBe('SUBMITTED');
+    expect(result.status).toBe('GRADED');
   });
 
   it('6. ClassCurriculumTab is cleanly exported and ready for teacher class detail routing', async () => {

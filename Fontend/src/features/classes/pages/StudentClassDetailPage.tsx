@@ -129,7 +129,7 @@ export const StudentClassDetailPage: React.FC = () => {
               : assignments.length === 0 ? <div className="classroom-inline-empty"><BookOpen size={21} /><p>Chưa có bài tập nào được ghi nhận cho lớp này.</p></div>
               : <ul className="classroom-assignment-list">{assignments.slice(0, 5).map((assignment) => <li key={assignment.assignmentId}>
                 <Link to={`/homework/${encodeURIComponent(assignment.assignmentId)}`}><strong>{assignment.title}</strong><ArrowUpRight size={15} /></Link>
-                <div><span>{assignment.isClosed ? 'Đã đóng' : assignment.isOverdue ? 'Quá hạn' : assignment.status.toUpperCase() === 'PUBLISHED' ? 'Đang mở' : 'Chưa mở'}</span>{assignment.dueDate && <span>Hạn {formatClassDate(assignment.dueDate)}</span>}</div>
+                <div><span>{({ NOT_STARTED: 'Cần làm', IN_PROGRESS: 'Đang làm', SUBMITTED: 'Đã nộp', GRADING: 'Chờ chấm', GRADED: 'Đã chấm', LATE: 'Nộp muộn' } as Record<string, string>)[assignment.status.toUpperCase()] ?? assignment.status}</span>{assignment.dueDate && <span>Hạn {formatClassDate(assignment.dueDate)}</span>}</div>
               </li>)}</ul>}
             <Link className="classroom-homework-all" to="/homework">Xem tất cả bài tập <ArrowRight size={15} /></Link>
           </aside>

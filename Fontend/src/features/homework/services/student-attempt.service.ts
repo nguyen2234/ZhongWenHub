@@ -15,6 +15,7 @@ const STORAGE_PREFIX = 'zh_attempt_draft_';
 class StudentAttemptService {
   private attemptsStore: StudentAssignmentAttempt[] = [];
   private lastClientSequence: Record<string, number> = {};
+  private submissionsInFlight = new Map<string, Promise<StudentAssignmentAttempt>>();
 
   constructor() {
     this.hydrateFromStorage();
@@ -45,6 +46,31 @@ class StudentAttemptService {
     } catch (err) {
       console.warn('[StudentAttemptService] Error writing draft to local storage:', err);
     }
+  }
+
+  rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number }, studentId: string): StudentAssignmentAttempt {
+    const existing = this.attemptsStore.find((attempt) => attempt.id === taking.submissionId && attempt.studentId === studentId);
+    const startedAt = taking.startedAt || existing?.startedAt || new Date().toISOString();
+    const expiresAt = taking.timeLimitMinutes && taking.timeLimitMinutes > 0
+      ? new Date(Date.parse(startedAt) + taking.timeLimitMinutes * 60_000).toISOString()
+      : undefined;
+    const attempt: StudentAssignmentAttempt = {
+      id: taking.submissionId,
+      assignmentId: taking.assignmentId,
+      studentId,
+      classId: existing?.classId ?? '',
+      attemptNumber: taking.attemptNumber || existing?.attemptNumber || 1,
+      status: 'IN_PROGRESS',
+      startedAt,
+      expiresAt,
+      timeSpentSeconds: existing?.timeSpentSeconds ?? 0,
+      answers: existing?.answers ?? {},
+      isLate: existing?.isLate ?? false,
+    };
+    if (existing) Object.assign(existing, attempt);
+    else this.attemptsStore.push(attempt);
+    this.syncToStorage(attempt);
+    return { ...attempt };
   }
 
   /**
@@ -241,7 +267,23 @@ class StudentAttemptService {
   /**
    * Submits an attempt to backend for automated server grading and answer protection.
    */
-  async submitAttempt(
+  submitAttempt(
+    attemptId: string,
+    studentId: string,
+    finalAnswers?: Record<string, StudentQuestionAnswer>,
+    finalTimeSpentSeconds?: number
+  ): Promise<StudentAssignmentAttempt> {
+    const pending = this.submissionsInFlight.get(attemptId);
+    if (pending) return pending;
+    const localAttempt = this.attemptsStore.find((attempt) => attempt.id === attemptId && attempt.studentId === studentId);
+    if (localAttempt && localAttempt.status !== 'IN_PROGRESS') return Promise.resolve({ ...localAttempt });
+    const request = this.submitAttemptOnce(attemptId, studentId, finalAnswers, finalTimeSpentSeconds)
+      .finally(() => this.submissionsInFlight.delete(attemptId));
+    this.submissionsInFlight.set(attemptId, request);
+    return request;
+  }
+
+  private async submitAttemptOnce(
     attemptId: string,
     studentId: string,
     finalAnswers?: Record<string, StudentQuestionAnswer>,
@@ -296,7 +338,7 @@ class StudentAttemptService {
         this.attemptsStore.push(attempt);
       }
 
-      attempt.status = 'SUBMITTED';
+      attempt.status = result.status || 'SUBMITTED';
       attempt.submittedAt = result.submittedAt || new Date().toISOString();
       attempt.timeSpentSeconds = result.timeSpentSeconds || finalTimeSpentSeconds || 0;
       attempt.totalScore = result.score ?? result.earnedPoints;
