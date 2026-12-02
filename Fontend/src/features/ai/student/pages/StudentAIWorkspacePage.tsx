@@ -9,13 +9,14 @@ import {
 } from 'lucide-react';
 import { useAITutor } from '../../../ai-tutor';
 import { CompetencyDashboardWidget } from '../../components/CompetencyDashboardWidget';
+import '../student-ai-page.css';
 
 export const StudentAIWorkspacePage: React.FC = () => {
   const navigate = useNavigate();
   const { openAITutor } = useAITutor();
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '20px 16px 48px 16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="student-ai-page" style={{ maxWidth: '1240px', margin: '0 auto', padding: '20px 16px 48px 16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Hero */}
       <div style={{ padding: '24px', borderRadius: '20px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>

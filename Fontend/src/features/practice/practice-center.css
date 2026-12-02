@@ -19,7 +19,7 @@
 /* 1. Header */
 .practice-header {
   display: flex;
-  justifyContent: space-between;
+  justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
   gap: var(--space-4, 16px);
@@ -183,6 +183,14 @@
 .practice-btn-primary:hover {
   background-color: #cc0010;
   box-shadow: 0 4px 14px rgba(230, 0, 18, 0.25);
+}
+
+.practice-btn-primary:focus-visible,
+.practice-action-card button:focus-visible,
+.practice-page-container button:focus-visible,
+.practice-page-container input:focus-visible {
+  outline: 3px solid rgba(230, 0, 18, 0.28);
+  outline-offset: 2px;
 }
 
 /* 3. Quick & Mistake Dual Row */

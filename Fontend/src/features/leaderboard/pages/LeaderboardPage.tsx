@@ -1,12 +1,13 @@
 import React from 'react';
 import { Trophy, Award } from 'lucide-react';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import '../../results/student-results-page.css';
 
 export const LeaderboardPage: React.FC = () => {
   const { user, isAuthenticated } = useAuthContext();
 
   return (
-    <div style={{ maxWidth: '960px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
+    <div className="student-results-page" style={{ maxWidth: '960px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
       {/* Banner */}
       <div
         style={{

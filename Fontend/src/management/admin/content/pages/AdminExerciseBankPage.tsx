@@ -1,3 +1,6 @@
+import { ContentStudioList } from '../components/ContentStudioList';
+import { ContentStudioToolbar } from '../components/ContentStudioToolbar';
+import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -19,10 +22,6 @@ import {
   SearchCheck,
 } from 'lucide-react';
 import {
-  PageHeader,
-  StatCard,
-  DataTable,
-  TableToolbar,
   Pagination,
 } from '../../../shared/components';
 import { ContentStatusBadge } from '../components/ContentStatusBadge';
@@ -619,8 +618,8 @@ export const AdminExerciseBankPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-      <PageHeader
+    <div className="lcm-question-bank" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+      <ContentWorkspaceHeader
         title="Ngân hàng Câu hỏi HSK 1–4"
         subtitle="Kho câu hỏi thống nhất phục vụ Giáo trình, Kho đề thi và Luyện tập thích ứng (Adaptive Learning)"
         breadcrumb={
@@ -779,22 +778,22 @@ export const AdminExerciseBankPage: React.FC = () => {
           gap: 'var(--space-3)',
         }}
       >
-        <StatCard
+        <ContentWorkspaceMetric
           title="Tổng câu hỏi trong kho"
           value={stats.total}
           icon={<HelpCircle size={20} color="var(--primary)" />}
         />
-        <StatCard
+        <ContentWorkspaceMetric
           title="Đã xuất bản (Live)"
           value={stats.published}
           icon={<CheckCircle2 size={20} color="#16A34A" />}
         />
-        <StatCard
+        <ContentWorkspaceMetric
           title="Chờ kiểm duyệt (Review)"
           value={stats.pendingReview}
           icon={<Clock size={20} color="#EAB308" />}
         />
-        <StatCard
+        <ContentWorkspaceMetric
           title="Bản nháp (Draft)"
           value={stats.draft}
           icon={<FileText size={20} color="#64748B" />}
@@ -926,7 +925,7 @@ export const AdminExerciseBankPage: React.FC = () => {
           border: '1px solid var(--border)',
         }}
       >
-        <TableToolbar
+        <ContentStudioToolbar
           searchQuery={filters.search}
           onSearchChange={(q) => {
             setFilters((prev) => ({ ...prev, search: q }));
@@ -1134,7 +1133,7 @@ export const AdminExerciseBankPage: React.FC = () => {
             Đang tải dữ liệu Ngân hàng câu hỏi từ SQL Server...
           </div>
         ) : (
-          <DataTable<AdminExerciseItem>
+          <ContentStudioList<AdminExerciseItem>
             columns={columns}
             data={exerciseList}
             keyExtractor={(item) => item.id}

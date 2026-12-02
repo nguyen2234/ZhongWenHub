@@ -113,6 +113,9 @@ public class TeacherSubmissionItemDto
     public int TimeSpentSeconds { get; set; }
     public string? FeedbackNote { get; set; }
     public DateTime? GradedAt { get; set; }
+    public bool IsResultPublished { get; set; }
+    public DateTime? PublishedAt { get; set; }
+    public bool RetakeRequested { get; set; }
 }
 
 public class TeacherSubmissionDetailDto : TeacherSubmissionItemDto
@@ -120,9 +123,59 @@ public class TeacherSubmissionDetailDto : TeacherSubmissionItemDto
     public List<QuestionReviewItemDto> Answers { get; set; } = new();
 }
 
+public class QuestionGradeInputDto
+{
+    public Guid QuestionId { get; set; }
+    public double PointsEarned { get; set; }
+    [MaxLength(1000)]
+    public string? Comment { get; set; }
+}
+
 public class GradeSubmissionDto
 {
     public double? CustomScore { get; set; }
     [MaxLength(2000)]
     public string? FeedbackNote { get; set; }
+    public bool PublishImmediately { get; set; } = true;
+    public bool RequestRetake { get; set; } = false;
+    public List<QuestionGradeInputDto>? QuestionGrades { get; set; }
+}
+
+public class TeacherGradingFilterDto
+{
+    public Guid? ClassId { get; set; }
+    public Guid? AssignmentId { get; set; }
+    public Guid? StudentId { get; set; }
+    public string Status { get; set; } = "ALL"; // ALL, NOT_SUBMITTED, SUBMITTED, GRADING, GRADED, PUBLISHED
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+public class TeacherGradingQueueItemDto
+{
+    public Guid? SubmissionId { get; set; }
+    public Guid AssignmentId { get; set; }
+    public string AssignmentTitle { get; set; } = string.Empty;
+    public Guid ClassId { get; set; }
+    public string ClassName { get; set; } = string.Empty;
+    public Guid StudentId { get; set; }
+    public string StudentName { get; set; } = string.Empty;
+    public string Status { get; set; } = "SUBMITTED";
+    public double? Score { get; set; }
+    public double MaxScore { get; set; }
+    public bool IsResultPublished { get; set; }
+    public bool RetakeRequested { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? GradedAt { get; set; }
+}
+
+public class AIGradingAssistResponseDto
+{
+    public double SuggestedScore { get; set; }
+    public double MaxScore { get; set; }
+    public string ErrorAnalysis { get; set; } = string.Empty;
+    public string SuggestedFeedback { get; set; } = string.Empty;
+    public List<string> ReviewTopics { get; set; } = new();
+    public string Provider { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
 }

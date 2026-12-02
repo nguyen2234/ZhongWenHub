@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ZhongWenHub.Business.AITutor.DTOs;
+using ZhongWenHub.Business.Subscriptions;
 
 namespace ZhongWenHub.Business.AITutor;
 
@@ -17,6 +18,7 @@ public sealed class AITutorService : IAITutorService
     private readonly IAIProvider _aiProvider;
     private readonly IAITutorContextVerifier _contextVerifier;
     private readonly IAIUsageLogger? _usageLogger;
+    private readonly ISubscriptionService? _subscriptionService;
     private readonly GeminiOptions _options;
     private readonly ILogger<AITutorService> _logger;
 
@@ -25,13 +27,15 @@ public sealed class AITutorService : IAITutorService
         IAITutorContextVerifier contextVerifier,
         IOptions<GeminiOptions> options,
         ILogger<AITutorService> logger,
-        IAIUsageLogger? usageLogger = null)
+        IAIUsageLogger? usageLogger = null,
+        ISubscriptionService? subscriptionService = null)
     {
         _aiProvider = aiProvider;
         _contextVerifier = contextVerifier;
         _options = options.Value;
         _logger = logger;
         _usageLogger = usageLogger;
+        _subscriptionService = subscriptionService;
     }
 
     public async Task<AITutorChatResponseDto> ChatAsync(
@@ -54,6 +58,25 @@ public sealed class AITutorService : IAITutorService
         if (_usageLogger is not null)
         {
             await _usageLogger.EnsureWithinDailyBudgetAsync(userId, cancellationToken);
+
+            if (_subscriptionService is not null)
+            {
+                var entitlements = await _subscriptionService.GetEntitlementsAsync(userId, cancellationToken);
+                if (entitlements.FeatureEntitlements != null &&
+                    entitlements.FeatureEntitlements.TryGetValue("ai_tutor", out var aiTutorAllowed) &&
+                    !aiTutorAllowed)
+                {
+                    throw AITutorException.Forbidden("Gói VIP hiện tại của bạn chưa mở khóa tính năng AI Tutor.");
+                }
+                if (entitlements.AiTutorDailyLimit >= 0)
+                {
+                    var todayRequests = await _usageLogger.GetTodayRequestCountAsync(userId, cancellationToken);
+                    if (todayRequests >= entitlements.AiTutorDailyLimit)
+                    {
+                        throw AITutorException.QuotaExceeded();
+                    }
+                }
+            }
         }
 
         var normalizedMode = !string.IsNullOrWhiteSpace(request.Mode) && AllowedModes.Contains(request.Mode.Trim())

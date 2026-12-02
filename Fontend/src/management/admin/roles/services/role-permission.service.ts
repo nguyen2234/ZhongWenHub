@@ -78,25 +78,6 @@ let INITIAL_ROLES: RoleDetail[] = [
     updatedAt: '2024-03-20T11:00:00Z',
   },
   {
-    id: 'role-support',
-    code: 'SUPPORT',
-    name: 'Nhân viên hỗ trợ',
-    description: 'Tiếp nhận, xử lý vé hỗ trợ, giải đáp thắc mắc và hỗ trợ kỹ thuật cho người dùng.',
-    systemRole: true,
-    userCount: 0,
-    permissions: [
-      'USER_VIEW',
-      'SUPPORT_STAFF_VIEW',
-      'TICKET_VIEW',
-      'TICKET_ASSIGN',
-      'TICKET_REPLY',
-      'TICKET_CLOSE',
-      'REPORT_VIEW',
-    ],
-    createdAt: '2024-02-01T00:00:00Z',
-    updatedAt: '2024-03-18T14:15:00Z',
-  },
-  {
     id: 'role-student',
     code: 'STUDENT',
     name: 'Học viên',
@@ -188,7 +169,7 @@ class RolePermissionService {
 
   /**
    * Cập nhật mô tả vai trò
-   * Cho phép chỉnh sửa mô tả cho TEACHER, SUPPORT, STUDENT
+   * Cho phép chỉnh sửa mô tả cho TEACHER và STUDENT
    */
   public async syncFromBackend(): Promise<{ success: boolean; error?: string }> {
     try {

@@ -1,22 +1,12 @@
 import React, { useState } from 'react';
 import { X, Send, AlertTriangle } from 'lucide-react';
 import type { SupportTicket } from '../types/support-ticket.types';
-import type { ContentIssueType, ModerationContentType } from '../../content-manager/types/content-manager.types';
 
 export interface EscalateIssueModalProps {
   isOpen: boolean;
   ticket: SupportTicket | null;
   onClose: () => void;
-  onConfirm: (payload: {
-    targetContentId: string;
-    targetContentType: ModerationContentType;
-    targetContentTitle: string;
-    title: string;
-    description: string;
-    issueType: ContentIssueType;
-    priority: 'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW';
-    reportedBy: string;
-  }) => void;
+  onConfirm: (payload: { targetRole: string; reason: string; contentIssueId?: string }) => void;
 }
 
 export const EscalateIssueModal: React.FC<EscalateIssueModalProps> = ({
@@ -25,35 +15,27 @@ export const EscalateIssueModal: React.FC<EscalateIssueModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const [contentType, setContentType] = useState<ModerationContentType>('GRAMMAR_POINT');
-  const [contentTitle, setContentTitle] = useState('');
-  const [issueTitle, setIssueTitle] = useState('');
-  const [issueDescription, setIssueDescription] = useState('');
-  const [issueType, setIssueType] = useState<ContentIssueType>('WRONG_MEANING');
-  const [priority, setPriority] = useState<'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW'>('HIGH');
+  const [targetRole, setTargetRole] = useState<'ADMIN' | 'CONTENT_MANAGER' | 'TEACHER'>('CONTENT_MANAGER');
+  const [reason, setReason] = useState('');
+  const [contentIssueId, setContentIssueId] = useState('');
+  const [prevTicketId, setPrevTicketId] = useState<string | undefined>(ticket?.id);
 
-  React.useEffect(() => {
-    if (ticket) {
-      setIssueTitle(`[Support Escalate] ${ticket.subject}`);
-      setIssueDescription(ticket.description);
-      setContentTitle('HSK 3 - Ngữ pháp câu chữ Ba (把)');
-      setPriority(ticket.priority);
-    }
-  }, [ticket]);
+  if (ticket && ticket.id !== prevTicketId) {
+    setPrevTicketId(ticket.id);
+    setTargetRole(ticket.category === 'CONTENT' || ticket.category === 'HSK_CURRICULUM' ? 'CONTENT_MANAGER' : 'ADMIN');
+    setReason('');
+    setContentIssueId(ticket.contentIssueId || '');
+  }
 
   if (!isOpen || !ticket) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!reason.trim()) return;
     onConfirm({
-      targetContentId: 'cnt-auto',
-      targetContentType: contentType,
-      targetContentTitle: contentTitle.trim() || 'Học liệu chung',
-      title: issueTitle.trim(),
-      description: issueDescription.trim(),
-      issueType,
-      priority,
-      reportedBy: ticket.studentName,
+      targetRole,
+      reason: reason.trim(),
+      contentIssueId: contentIssueId.trim() || undefined,
     });
   };
 
@@ -71,198 +53,141 @@ export const EscalateIssueModal: React.FC<EscalateIssueModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 'var(--space-4)',
+        padding: '16px',
       }}
     >
       <div
         style={{
           width: '100%',
-          maxWidth: '560px',
-          backgroundColor: 'var(--surface)',
-          borderRadius: 'var(--radius-xl)',
-          border: '1px solid var(--border-strong)',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: 'var(--shadow-xl)',
+          maxWidth: '540px',
+          backgroundColor: 'var(--surface, #ffffff)',
+          borderRadius: '14px',
+          border: '1px solid var(--border, #e2e8f0)',
+          boxShadow: '0 24px 48px rgba(15, 23, 42, 0.2)',
           overflow: 'hidden',
         }}
       >
-        {/* Header */}
         <div
           style={{
             padding: '16px 20px',
-            borderBottom: '1px solid var(--border)',
+            borderBottom: '1px solid var(--border, #e2e8f0)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: 'var(--radius-md)',
-                backgroundColor: 'rgba(230, 0, 18, 0.1)',
-                color: 'var(--primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <AlertTriangle size={18} />
-            </div>
-            <div>
-              <h3 id="escalate-modal-title" style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--foreground)' }}>
-                Chuyển tiếp báo lỗi học liệu (Content Manager)
-              </h3>
-              <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
-                Tạo hồ sơ lỗi trực tiếp vào cổng Quản lý học liệu từ vé {ticket.id}
-              </span>
-            </div>
+            <AlertTriangle size={18} color="#d97706" />
+            <h3 id="escalate-modal-title" style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>
+              Chuyển cấp yêu cầu [{ticket.ticketCode}]
+            </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="ds-btn ds-btn-ghost ds-btn-icon"
-            style={{ width: '32px', height: '32px' }}
+            aria-label="Đóng"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Form Body */}
         <form onSubmit={handleSubmit} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: 'var(--foreground)', marginBottom: '4px' }}>
-              Loại học liệu bị phản ánh
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+              Bộ phận tiếp nhận có thẩm quyền
             </label>
             <select
-              value={contentType}
-              onChange={(e) => setContentType(e.target.value as ModerationContentType)}
+              value={targetRole}
+              onChange={(e) => setTargetRole(e.target.value as 'ADMIN' | 'CONTENT_MANAGER' | 'TEACHER')}
               style={{
                 width: '100%',
-                height: '38px',
-                padding: '0 10px',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-strong)',
-                backgroundColor: 'var(--surface)',
-                color: 'var(--foreground)',
-                fontSize: '13px',
+                padding: '9px 12px',
+                borderRadius: '8px',
+                border: '1px solid var(--border, #cbd5e1)',
+                fontSize: '14px',
               }}
             >
-              <option value="GRAMMAR_POINT">Điểm ngữ pháp (Grammar Point)</option>
-              <option value="HSK_CHARACTER">Chữ Hán & Từ vựng (HSK Character)</option>
-              <option value="CURRICULUM_LESSON">Bài học giáo trình (Curriculum Lesson)</option>
-              <option value="EXERCISE_QUESTION">Câu hỏi bài tập (Exercise Question)</option>
+              <option value="CONTENT_MANAGER">Quản lý học liệu (Content Manager)</option>
+              <option value="TEACHER">Giáo viên phụ trách (Teacher)</option>
+              <option value="ADMIN">Quản trị viên hệ thống (Admin)</option>
             </select>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: 'var(--foreground)', marginBottom: '4px' }}>
-              Tên / Mã học liệu cần kiểm tra
-            </label>
-            <input
-              type="text"
-              required
-              value={contentTitle}
-              onChange={(e) => setContentTitle(e.target.value)}
-              placeholder="Ví dụ: HSK 3 - Ngữ pháp câu chữ Ba (把)"
-              style={{
-                width: '100%',
-                height: '38px',
-                padding: '0 10px',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-strong)',
-                backgroundColor: 'var(--surface)',
-                color: 'var(--foreground)',
-                fontSize: '13px',
-              }}
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: 'var(--foreground)', marginBottom: '4px' }}>
-                Phân loại lỗi
-              </label>
-              <select
-                value={issueType}
-                onChange={(e) => setIssueType(e.target.value as ContentIssueType)}
-                style={{
-                  width: '100%',
-                  height: '38px',
-                  padding: '0 10px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-strong)',
-                  backgroundColor: 'var(--surface)',
-                  color: 'var(--foreground)',
-                  fontSize: '13px',
-                }}
-              >
-                <option value="WRONG_MEANING">Sai giải nghĩa tiếng Việt</option>
-                <option value="WRONG_PINYIN">Sai phiên âm Pinyin</option>
-                <option value="WRONG_ANSWER">Sai đáp án câu hỏi</option>
-                <option value="AUDIO_ERROR">Lỗi tệp âm thanh Audio</option>
-                <option value="DISPLAY_ERROR">Lỗi hiển thị / Giao diện</option>
-                <option value="OTHER">Lỗi khác</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: 'var(--foreground)', marginBottom: '4px' }}>
-                Mức ưu tiên
-              </label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as any)}
-                style={{
-                  width: '100%',
-                  height: '38px',
-                  padding: '0 10px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-strong)',
-                  backgroundColor: 'var(--surface)',
-                  color: 'var(--foreground)',
-                  fontSize: '13px',
-                }}
-              >
-                <option value="URGENT">Khẩn cấp (URGENT)</option>
-                <option value="HIGH">Cao (HIGH)</option>
-                <option value="MEDIUM">Trung bình (MEDIUM)</option>
-                <option value="LOW">Thấp (LOW)</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: 'var(--foreground)', marginBottom: '4px' }}>
-              Mô tả chi tiết lỗi để Content Manager khắc phục
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+              Lý do chuyển cấp (bắt buộc)
             </label>
             <textarea
-              rows={3}
               required
-              value={issueDescription}
-              onChange={(e) => setIssueDescription(e.target.value)}
+              rows={4}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Mô tả rõ nguyên nhân vượt thẩm quyền Support và thông tin cần xử lý..."
               style={{
                 width: '100%',
-                padding: '8px 10px',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-strong)',
-                backgroundColor: 'var(--surface)',
-                color: 'var(--foreground)',
-                fontSize: '13px',
+                padding: '10px 12px',
+                borderRadius: '8px',
+                border: '1px solid var(--border, #cbd5e1)',
+                fontSize: '14px',
+                resize: 'vertical',
               }}
             />
           </div>
 
-          {/* Footer */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
-            <button type="button" onClick={onClose} className="ds-btn ds-btn-secondary">
+          {targetRole === 'CONTENT_MANAGER' && (
+            <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                Mã học liệu / Issue liên quan (tùy chọn)
+              </label>
+              <input
+                type="text"
+                value={contentIssueId}
+                onChange={(e) => setContentIssueId(e.target.value)}
+                placeholder="Ví dụ: HSK3-GRAM-012"
+                style={{
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border, #cbd5e1)',
+                  fontSize: '14px',
+                }}
+              />
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                border: '1px solid var(--border, #cbd5e1)',
+                backgroundColor: 'transparent',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
               Hủy
             </button>
-            <button type="submit" className="ds-btn ds-btn-primary">
-              <Send size={15} /> Chuyển tiếp ngay
+            <button
+              type="submit"
+              disabled={!reason.trim()}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: '#d97706',
+                color: '#ffffff',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+            >
+              <Send size={15} /> Xác nhận chuyển cấp
             </button>
           </div>
         </form>
@@ -270,4 +195,3 @@ export const EscalateIssueModal: React.FC<EscalateIssueModalProps> = ({
     </div>
   );
 };
-export default EscalateIssueModal;

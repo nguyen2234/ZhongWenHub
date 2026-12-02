@@ -20,4 +20,14 @@ public class AdminUserListItemDto
     public string? Plan { get; set; }
     public DateTime? PlanStartDate { get; set; }
     public DateTime? PlanEndDate { get; set; }
+
+    // Teacher oversight counts
+    public int ClassCount { get; set; }
+    public int StudentCount { get; set; }
+    public int PackageCount { get; set; }
+
+    // Support staff oversight counts
+    public int AssignedTicketsOpen { get; set; }
+    public int AssignedTicketsInProgress { get; set; }
+    public int AssignedTicketsResolved { get; set; }
 }

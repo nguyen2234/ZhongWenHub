@@ -21,12 +21,59 @@ export interface AIServiceModel {
   totalEvents?: number;
 }
 
+export interface AiRecentError {
+  createdAt: string;
+  feature: string;
+  provider: string;
+  model: string;
+  errorCode: string;
+  latencyMs: number;
+}
+
 export interface AIOperationsStats {
   totalRequests: number;
+  successRequests?: number;
+  failedRequests?: number;
   averageLatencyMs?: number | null;
   successRate?: number | null;
   totalTokens?: number | null;
   services: AIServiceModel[];
+  recentErrors?: AiRecentError[];
+}
+
+export interface AiProviderProfile {
+  id: string;
+  name: string;
+  provider: string;
+  baseUrl: string;
+  model: string;
+  apiKeyMasked: string;
+  hasApiKey: boolean;
+  protocol: string;
+  serviceType: string;
+  isEnabled: boolean;
+  timeoutSeconds: number;
+  dailyLimit: number;
+  apiKey?: string;
+}
+
+export interface AiProviderConfigResponse {
+  provider: string;
+  baseUrl: string;
+  model: string;
+  apiKeyMasked: string;
+  hasApiKey: boolean;
+  providers: AiProviderProfile[];
+  featureRouting: Record<string, string>;
+}
+
+export interface TestAiConnectionResult {
+  success: boolean;
+  statusCode: number;
+  errorType: string;
+  message: string;
+  latencyMs: number;
+  availableModels: string[];
 }
 
 export interface HskDistributionItem {
@@ -63,6 +110,12 @@ export interface SystemSettings {
   systemNotice: string;
   isMaintenanceMode: boolean;
   lastUpdatedAt?: string;
+}
+
+export interface AdminSupportRequest {
+  id: string; ticketCode: string; requesterName: string; requesterEmail: string; subject: string; description: string;
+  category: string; priority: string; status: string; createdAt: string; adminResponse?: string | null;
+  adminResponseSentAt?: string | null; adminResponderName?: string | null; responseDeliveryStatus?: string | null;
 }
 
 class AdminOperationsService {
@@ -130,6 +183,76 @@ class AdminOperationsService {
       throw new Error(err?.detail || err?.message || `Lưu cấu hình thất bại (HTTP ${res.status}).`);
     }
 
+    return await res.json();
+  }
+
+  public async getAiProviderConfig(): Promise<AiProviderConfigResponse | null> {
+    const res = await fetch(getApiUrl('admin/operations/ai-config'), {
+      headers: this.getHeaders(),
+      credentials: 'include',
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  }
+
+  public async updateAiProviderConfig(payload: {
+    provider: string;
+    baseUrl: string;
+    model: string;
+    apiKey?: string;
+    providers?: Array<Partial<AiProviderProfile>>;
+    featureRouting?: Record<string, string>;
+  }): Promise<AiProviderConfigResponse> {
+    const res = await fetch(getApiUrl('admin/operations/ai-config'), {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || err?.message || `Lưu cấu hình AI provider thất bại (HTTP ${res.status}).`);
+    }
+    return await res.json();
+  }
+
+  public async testAiProviderConnection(payload: {
+    profileId?: string;
+    provider: string;
+    baseUrl: string;
+    model: string;
+    apiKey?: string;
+    timeoutSeconds?: number;
+  }): Promise<TestAiConnectionResult> {
+    const res = await fetch(getApiUrl('admin/operations/ai-config/test'), {
+      method: 'POST',
+      headers: this.getHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || err?.message || `Kiểm tra kết nối thất bại (HTTP ${res.status}).`);
+    }
+    return await res.json();
+  }
+
+  public async getAdminSupportRequests(status = 'ALL', search = ''): Promise<AdminSupportRequest[]> {
+    const params = new URLSearchParams({ status }); if (search.trim()) params.set('search', search.trim());
+    const res = await fetch(getApiUrl(`admin/operations/support-requests?${params}`), { headers: this.getHeaders(), credentials: 'include' });
+    if (!res.ok) throw new Error(`Không tải được yêu cầu hỗ trợ (HTTP ${res.status}).`);
+    return await res.json();
+  }
+
+  public async sendAdminSupportResponse(id: string, message: string): Promise<AdminSupportRequest> {
+    const res = await fetch(getApiUrl(`admin/operations/support-requests/${id}/response`), { method: 'POST', headers: this.getHeaders(), credentials: 'include', body: JSON.stringify({ message }) });
+    if (!res.ok) { const err = await res.json().catch(() => null); throw new Error(err?.message || `Gửi email thất bại (HTTP ${res.status}).`); }
+    return await res.json();
+  }
+
+  public async closeAdminSupportRequest(id: string): Promise<AdminSupportRequest> {
+    const res = await fetch(getApiUrl(`admin/operations/support-requests/${id}/close`), { method: 'POST', headers: this.getHeaders(), credentials: 'include' });
+    if (!res.ok) throw new Error(`Không thể đóng yêu cầu (HTTP ${res.status}).`);
     return await res.json();
   }
 }

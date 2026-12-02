@@ -1,18 +1,101 @@
 import type { ClassSummaryDTO, LocationType } from './class.types';
 
-/**
- * 4 Chỉ số KPI cốt lõi trên Dashboard Giảng Viên
- */
-export interface TeacherKPIMetrics {
-  activeClassesCount: number;         // Số lớp đang trực tiếp giảng dạy (ACTIVE)
-  totalEnrolledStudents: number;      // Tổng số học viên active trong các lớp
-  pendingSubmissionsCount: number;    // Số bài tập học viên đã nộp chờ chấm (demo-only)
-  weeklyTeachingHours: number;        // Tổng số giờ dạy theo lịch trong tuần
+export type TeacherDashboardRange = 'today' | '7d' | '30d' | '90d' | 'custom';
+export type TeacherDashboardMetricGroup =
+  | 'all'
+  | 'classes'
+  | 'assignments'
+  | 'packages'
+  | 'students'
+  | 'support';
+
+export interface TeacherDashboardFilter {
+  range: TeacherDashboardRange;
+  startDate?: string;
+  endDate?: string;
+  classId?: string;
+  status?: string;
+  metricGroup?: TeacherDashboardMetricGroup;
 }
 
-/**
- * Buổi dạy sắp diễn ra (Upcoming Session - trong 24h tới 7 ngày)
- */
+export interface TeacherKPIMetrics {
+  activeClassesCount: number;
+  totalEnrolledStudents: number;
+  upcomingSessionsCount?: number;
+  activeAssignmentsCount?: number;
+  pendingSubmissionsCount: number;
+  assignmentCompletionRate?: number;
+  pendingPackageEnrollmentsCount?: number;
+  atRiskStudentsCount?: number;
+  unreadSupportCount?: number;
+  weeklyTeachingHours: number;
+}
+
+export interface TeacherDashboardTimePoint {
+  dateKey: string;
+  dateLabel: string;
+  assignmentsAssigned: number;
+  submissionsCount: number;
+  averageScore?: number | null;
+  packageEnrollments: number;
+  learningActivities: number;
+}
+
+export interface TeacherClassPerformanceBar {
+  classId: string;
+  className: string;
+  classCode: string;
+  studentCount: number;
+  averageScore?: number | null;
+  completionRate: number;
+}
+
+export interface TeacherDashboardCharts {
+  timeSeries: TeacherDashboardTimePoint[];
+  classPerformance: TeacherClassPerformanceBar[];
+  completedSubmissions: number;
+  inProgressSubmissions: number;
+  pendingGradingSubmissions: number;
+}
+
+export interface UpcomingDueAssignment {
+  id: string;
+  title: string;
+  classId?: string;
+  className: string;
+  dueDate?: string;
+  submittedCount: number;
+  targetCount: number;
+}
+
+export interface PendingPackageEnrollmentItem {
+  enrollmentId: string;
+  packageId: string;
+  packageTitle: string;
+  studentId: string;
+  studentName: string;
+  agreedPriceVnd: number;
+  createdAt: string;
+}
+
+export interface AtRiskStudentItem {
+  studentId: string;
+  studentName: string;
+  classId: string;
+  className: string;
+  averageScore?: number | null;
+  attendanceRate?: number | null;
+  reason: string;
+}
+
+export interface TeacherSupportSummaryItem {
+  ticketId: string;
+  ticketCode: string;
+  subject: string;
+  status: string;
+  updatedAt: string;
+}
+
 export interface UpcomingTeachingSession {
   id: string;
   classId: string;
@@ -20,23 +103,20 @@ export interface UpcomingTeachingSession {
   classCode: string;
   hskLevelName: string;
   hskLevelColor: string;
-  dayOfWeekText: string;              // vd: "Hôm nay", "Ngày mai", "Thứ Sáu"
-  dateFormatted: string;              // vd: "14/10/2026"
-  timeRange: string;                  // vd: "19:00 – 20:30"
+  dayOfWeekText: string;
+  dateFormatted: string;
+  timeRange: string;
   locationType: LocationType;
   meetingUrl?: string;
   roomLocation?: string;
   enrolledStudentsCount: number;
-  lessonTopicPreview?: string;        // vd: "Bài 8: Đi siêu thị mua hoa quả"
+  lessonTopicPreview?: string;
   isToday: boolean;
 }
 
-/**
- * Bài nộp chờ chấm (Bản xem thử Demo-Only cho Phase 1)
- * Lưu ý: Không cài đặt hành động chấm điểm giả.
- */
 export interface DemoSubmissionItem {
   id: string;
+  assignmentId?: string;
   assignmentTitle: string;
   classId: string;
   className: string;
@@ -45,13 +125,10 @@ export interface DemoSubmissionItem {
   studentAvatarUrl?: string;
   submittedAt: string;
   submittedTimeAgo: string;
-  status: 'SUBMITTED' | 'LATE';
+  status: 'SUBMITTED' | 'GRADING' | 'GRADED' | 'LATE';
   score?: number;
 }
 
-/**
- * Nhật ký hoạt động giảng dạy gần đây
- */
 export interface RecentClassActivity {
   id: string;
   timestamp: string;
@@ -62,29 +139,30 @@ export interface RecentClassActivity {
   classId?: string;
 }
 
-/**
- * Phím tắt điều hướng nhanh (Quick Actions)
- */
 export interface TeacherQuickAction {
   id: string;
   label: string;
   description: string;
   path: string;
-  iconName: 'classes' | 'curriculum' | 'questions' | 'submissions';
+  iconName: string;
   badge?: string;
 }
 
-/**
- * Toàn bộ dữ liệu tổng hợp cho Teacher Dashboard
- */
 export interface TeacherDashboardDTO {
   teacherId: string;
   teacherName: string;
   teacherEmail: string;
+  filterStartUtc?: string;
+  filterEndUtc?: string;
   metrics: TeacherKPIMetrics;
+  charts?: TeacherDashboardCharts;
   upcomingSessions: UpcomingTeachingSession[];
   activeClasses: ClassSummaryDTO[];
+  upcomingDueAssignments?: UpcomingDueAssignment[];
   pendingSubmissions: DemoSubmissionItem[];
+  pendingEnrollments?: PendingPackageEnrollmentItem[];
+  atRiskStudents?: AtRiskStudentItem[];
+  openSupportTickets?: TeacherSupportSummaryItem[];
   recentActivities: RecentClassActivity[];
   quickActions: TeacherQuickAction[];
 }

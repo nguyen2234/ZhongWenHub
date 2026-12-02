@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "2.1.0",
+  "project": "ZhongWenHub",
+  "workflowModel": "lightweight-dual-agent",
+  "mainAgent": {
+    "name": "Agent 1 — Antigravity",
+    "platform": "Antigravity",
+    "roles": [
+      "Orchestrator",
+      "Implementation Developer",
+      "Debugger",
+      "Test Executor",
+      "Progress Manager"
+    ],
+    "singleWriterOnly": true
+  },
+  "reviewer": {
+    "name": "Agent 2 — Codex Local CLI",
+    "platform": "Codex Local CLI",
+    "model": "gpt-6.1-sol",
+    "sandbox": "read-only",
+    "ignoreUserConfig": false,
+    "disablePlugins": true,
+    "reasoning": {
+      "planning": "high",
+      "debugging": "xhigh",
+      "initialReview": "high",
+      "simpleReReview": "high",
+      "complexSecurityReview": "xhigh"
+    },
+    "timeoutSeconds": 1200,
+    "maxAutomaticReviewRounds": 2,
+    "maxConcurrentReviews": 1
+  },
+  "taskRouting": {
+    "defaultRoute": "STANDARD",
+    "supportedRoutes": ["ECO", "STANDARD"],
+    "ECO": {
+      "agents": "Antigravity",
+      "requirePlan": false,
+      "requireCodexReview": false,
+      "canBypassSecurityOrDbGates": false,
+      "useWhen": "Docs, formatting, CSS, renames, and simple CRUD Antigravity handles directly"
+    },
+    "STANDARD": {
+      "agents": "Antigravity + Codex Local CLI",
+      "requirePlan": false,
+      "requirePlanWhenComplex": true,
+      "requireTargetedTests": true,
+      "requireCodexReview": true,
+      "canBypassSecurityOrDbGates": false,
+      "useWhen": "Default for complex logic, SQL, RBAC, subscription entitlement, API, and feature-group reviews"
+    }
+  },
+  "tokenOptimization": {
+    "tokenBudget": 20000000,
+    "maxDiffChars": 0,
+    "excludeDiffPaths": [
+      "node_modules",
+      "bin",
+      "obj",
+      "dist",
+      "package-lock.json",
+      "bun.lockb",
+      "backups",
+      "resources"
+    ],
+    "maxLogErrorLines": 25,
+    "usageMetricsEnabled": true
+  },
+  "policies": {
+    "autoMerge": false,
+    "autoPhaseAdvance": false,
+    "persistentDatabaseWrites": false,
+    "databaseOperationsViaBridgeEnabled": false,
+    "automatedCodexEnabled": true,
+    "allowDirtyWorktreeForReview": true,
+    "requireImmutableSnapshot": false,
+    "protectedDatabases": [
+      "ZhongWenHub_Dev"
+    ],
+    "allowedTestDatabases": [
+      "ZhongWenHub_Test",
+      "ZhongWenHub_FreshTest"
+    ],
+    "allowedTestDatabasePrefix": "ZhongWenHub_Clean_",
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "mcpAllocation": {
+    "antigravity": [
+      "serena",
+      "context7",
+      "microsoft-learn",
+      "playwright",
+      "chrome_devtools"
+    ],
+    "codexReviewer": []
+  }
+}

@@ -7,6 +7,47 @@
    - Responsive thân thiện tại 375px, 768px, 1024px, 1440px
    ========================================================================== */
 
+/* T00 foundation: calm editorial workspace with a warm burgundy accent. */
+.teacher-dashboard-page {
+  --teacher-accent: #8f2438;
+  --teacher-accent-strong: #65172a;
+  --teacher-ink: #271b20;
+  color: var(--teacher-ink);
+}
+.teacher-dashboard-page > section,
+.teacher-dashboard-page > div > section {
+  border-color: #e6d9dc !important;
+  border-radius: 16px !important;
+}
+.teacher-dashboard-page .ds-btn-primary {
+  background: var(--teacher-accent);
+  border-color: var(--teacher-accent);
+}
+.teacher-dashboard-page .ds-btn-primary:hover {
+  background: var(--teacher-accent-strong);
+  border-color: var(--teacher-accent-strong);
+}
+.teacher-dashboard-page .ds-input:focus,
+.teacher-dashboard-page select:focus {
+  border-color: var(--teacher-accent);
+  box-shadow: 0 0 0 3px rgba(143, 36, 56, 0.12);
+}
+.teacher-dashboard-page a { color: var(--teacher-accent); }
+.teacher-dashboard-page a:hover { color: var(--teacher-accent-strong); }
+
+.teacher-calendar-page {
+  --teacher-accent: #8f2438;
+  --teacher-accent-strong: #65172a;
+}
+.teacher-calendar-page .ds-btn-primary { background: var(--teacher-accent); border-color: var(--teacher-accent); }
+.teacher-calendar-page .ds-btn-primary:hover { background: var(--teacher-accent-strong); border-color: var(--teacher-accent-strong); }
+.teacher-calendar-page [role='grid'] { border: 1px solid #e6d9dc; border-radius: 16px; overflow: hidden; }
+.teacher-calendar-page [role='gridcell'] { min-height: 92px; transition: background .15s ease; }
+.teacher-calendar-page [role='gridcell']:hover { background: #fff6f7; }
+.teacher-classes-page { --teacher-accent: #8f2438; }
+.teacher-classes-page .ds-btn-primary { background: var(--teacher-accent); border-color: var(--teacher-accent); }
+.teacher-classes-page .ds-btn-primary:hover { background: #65172a; border-color: #65172a; }
+
 /* ===== 1. DASHBOARD SPLIT 7:5 ===== */
 .teacher-dashboard-split {
   display: grid;
@@ -695,3 +736,31 @@
   gap: var(--space-4);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
 }
+
+.teacher-students-page { --teacher-accent:#8f2438; }
+.teacher-students-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-students-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-lessons-page { --teacher-accent:#8f2438; }
+.teacher-lessons-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-lessons-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-assignments-page { --teacher-accent:#8f2438; }
+.teacher-assignments-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-assignments-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-grading-page { --teacher-accent:#8f2438; }
+.teacher-grading-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-grading-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-packages-page { --teacher-accent:#8f2438; }
+.teacher-packages-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-packages-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-ai-analytics-page { --teacher-accent:#8f2438; }
+.teacher-ai-analytics-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-ai-analytics-page .ds-btn-primary:hover { background:#65172a; }
+
+.teacher-support-settings-page { --teacher-accent:#8f2438; }
+.teacher-support-settings-page .ds-btn-primary { background:#8f2438; border-color:#8f2438; }
+.teacher-support-settings-page .ds-btn-primary:hover { background:#65172a; }

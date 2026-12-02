@@ -12,6 +12,7 @@ describe('PHẦN A — Portal Switcher & RBAC Access Rules', () => {
     expect(ids).toContain('TEACHER');
     expect(ids).toContain('CONTENT_MANAGER');
     expect(ids).toContain('ADMIN');
+    expect(ids).not.toContain('SUPPORT');
 
     const studentPortal = PORTAL_DEFINITIONS.find((p) => p.id === 'STUDENT')!;
     expect(studentPortal.path).toBe('/dashboard');

@@ -294,11 +294,26 @@ export class HttpClient {
         return undefined as unknown as T;
       }
 
-      // Parse JSON response or fallback to text.
+      // Parse JSON response safely or fallback to text (empty/malformed JSON must preserve HTTP status!).
       // NOTE: timeoutId remains active during this phase to guard against slow-drain / hung sockets.
       const contentType = response.headers.get('content-type') || '';
       const isJson = contentType.includes('application/json') || contentType.includes('application/problem+json');
-      const responseData = isJson ? await response.json() : await response.text();
+      let responseData: unknown;
+      if (typeof response.text === 'function') {
+        const rawText = await response.text();
+        responseData = rawText;
+        if (isJson && rawText.trim().length > 0) {
+          try {
+            responseData = JSON.parse(rawText);
+          } catch {
+            responseData = rawText;
+          }
+        } else if (isJson && rawText.trim().length === 0) {
+          responseData = undefined;
+        }
+      } else {
+        responseData = isJson ? await response.json() : undefined;
+      }
 
       if (controller.signal.aborted) {
         if (isTimeout) {
@@ -383,6 +398,10 @@ export class HttpClient {
 
   public put<T>(endpoint: string, body?: unknown, options?: RequestOptions): Promise<T> {
     return this.execute<T>(endpoint, 'PUT', body, options);
+  }
+
+  public patch<T>(endpoint: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    return this.execute<T>(endpoint, 'PATCH', body, options);
   }
 
   public delete<T>(endpoint: string, options?: RequestOptions): Promise<T> {

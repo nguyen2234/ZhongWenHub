@@ -3,6 +3,7 @@ import {
   Award,
   Calendar,
 } from 'lucide-react';
+import '../student-results-page.css';
 
 interface ResultItem {
   id: string;
@@ -51,9 +52,9 @@ const MOCK_RESULTS: ResultItem[] = [
 export const LearningResultsPage: React.FC = () => {
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
+    <div className="student-results-page" style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
       {/* Banner */}
-      <div
+    <div
         style={{
           background: 'linear-gradient(135deg, #0f766e 0%, #115e59 100%)',
           borderRadius: '20px',

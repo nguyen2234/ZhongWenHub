@@ -1,0 +1,15 @@
+.student-vocabulary-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  width: 100%;
+  color: #2b1d2b;
+  background: linear-gradient(180deg, #fffaf8 0%, #fff 42%);
+  padding: clamp(8px, 1.5vw, 20px);
+  border-radius: 24px;
+}
+.student-vocabulary-page > :first-child {
+  border: 1px solid rgba(117, 32, 54, .12);
+  box-shadow: 0 8px 20px rgba(67, 25, 45, .06);
+}
+.student-vocabulary-page button:focus-visible, .student-vocabulary-page a:focus-visible { outline: 3px solid rgba(181, 75, 91, .48); outline-offset: 3px; }
+@media (max-width: 640px) { .student-vocabulary-page { padding: 6px; border-radius: 16px; } }

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using ZhongWenHub.Business.Admin;
 using ZhongWenHub.Business.Admin.DTOs;
 using ZhongWenHub.Data.Constants;
+using System.Security.Claims;
 
 namespace ZhongWenHub.Api.Controllers;
 
@@ -19,6 +20,30 @@ public class AdminOperationsController : BaseApiController
     public AdminOperationsController(IAdminOperationsService operationsService)
     {
         _operationsService = operationsService;
+    }
+
+    [HttpGet("support-requests")]
+    public async Task<IActionResult> GetSupportRequests([FromQuery] string? status, [FromQuery] string? search, CancellationToken cancellationToken)
+        => Ok(await _operationsService.GetAdminSupportRequestsAsync(status, search, cancellationToken));
+
+    [HttpPost("support-requests/{id:guid}/response")]
+    public async Task<IActionResult> SendSupportResponse(Guid id, [FromBody] ZhongWenHub.Business.Support.SendAdminSupportResponseDto dto, CancellationToken cancellationToken)
+    {
+        var rawId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(rawId, out var adminId)) return Unauthorized();
+        var name = User.FindFirstValue("displayName") ?? User.Identity?.Name ?? "Admin";
+        try { return Ok(await _operationsService.SendAdminSupportResponseAsync(id, adminId, name, dto, cancellationToken)); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return StatusCode(503, new { message = ex.Message }); }
+        catch (System.Net.Mail.SmtpException ex) { return StatusCode(502, new { message = "Không gửi được email phản hồi. Có thể thử gửi lại." }); }
+    }
+
+    [HttpPost("support-requests/{id:guid}/close")]
+    public async Task<IActionResult> CloseSupportRequest(Guid id, CancellationToken cancellationToken)
+    {
+        try { return Ok(await _operationsService.CloseAdminSupportRequestAsync(id, cancellationToken)); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
     }
 
     [HttpGet("ai-stats")]
@@ -97,6 +122,66 @@ public class AdminOperationsController : BaseApiController
         catch (InvalidOperationException ex)
         {
             return BadRequest(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpGet("ai-config")]
+    [ProducesResponseType(typeof(AdminAiProviderConfigDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAiProviderConfig(CancellationToken cancellationToken)
+    {
+        return Ok(await _operationsService.GetAiProviderConfigAsync(cancellationToken));
+    }
+
+    [HttpPut("ai-config")]
+    [ProducesResponseType(typeof(AdminAiProviderConfigDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateAiProviderConfig([FromBody] UpdateAdminAiProviderConfigDto dto, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _operationsService.UpdateAiProviderConfigAsync(dto, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("ai-config/test")]
+    [ProducesResponseType(typeof(TestAiConnectionResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> TestAiProviderConnection([FromBody] TestAiConnectionRequestDto dto, CancellationToken cancellationToken)
+    {
+        if (dto == null) return BadRequest(new { message = "Dữ liệu kiểm tra kết nối không hợp lệ." });
+        var result = await _operationsService.TestAiProviderConnectionAsync(dto, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("teaching-packages")]
+    [ProducesResponseType(typeof(List<AdminTeachingPackageOversightDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTeachingPackages(CancellationToken cancellationToken)
+    {
+        return Ok(await _operationsService.GetAdminTeachingPackagesAsync(cancellationToken));
+    }
+
+    [HttpPatch("teaching-packages/{packageId:guid}/status")]
+    [ProducesResponseType(typeof(AdminTeachingPackageOversightDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateTeachingPackageStatus(
+        Guid packageId,
+        [FromBody] UpdateAdminTeachingPackageStatusDto dto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var updated = await _operationsService.UpdateAdminTeachingPackageStatusAsync(packageId, dto?.Status ?? string.Empty, cancellationToken);
+            if (updated == null) return NotFound(new { message = "Không tìm thấy gói dạy học." });
+            return Ok(updated);
         }
         catch (ArgumentException ex)
         {

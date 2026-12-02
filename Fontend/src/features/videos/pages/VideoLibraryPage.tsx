@@ -15,6 +15,7 @@ import {
 import { useVideoLibrary } from '../hooks/useVideoLibrary';
 import { HSKLevel, StickerIllustration } from '../../../design-system';
 import '../videos.css';
+import '../student-videos-page.css';
 
 export const VideoLibraryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -41,7 +42,7 @@ export const VideoLibraryPage: React.FC = () => {
   } = useVideoLibrary({ pageSize: 12 });
 
   return (
-    <div className="video-library-root student-content-container">
+    <div className="video-library-root student-content-container student-videos-page">
       {/* Header Bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -351,8 +352,8 @@ export const VideoLibraryPage: React.FC = () => {
           {videos.map((video) => {
             const isYouTube = video.sourceType.toLowerCase() === 'youtube';
 
-            return (
-              <div
+  return (
+    <div
                 key={video.id}
                 className="video-card-item"
                 onClick={() => navigate(`/videos/${video.id}`)}

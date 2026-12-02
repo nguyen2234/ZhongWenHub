@@ -508,7 +508,7 @@ export const AIExerciseGeneratorPage: React.FC = () => {
               const isLocked = Boolean(result);
               return (
                 <button
-                  key={opt}
+                  key={`${ex.id}-${optIdx}`}
                   type="button"
                   disabled={isLocked}
                   onClick={() => setSelectedIndexes((prev) => ({ ...prev, [ex.id]: optIdx }))}

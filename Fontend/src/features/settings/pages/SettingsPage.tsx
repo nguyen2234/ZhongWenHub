@@ -6,6 +6,7 @@ import {
   Bell,
   Check,
 } from 'lucide-react';
+import '../../student-account.css';
 
 export const SettingsPage: React.FC = () => {
   const [pinyinDefault, setPinyinDefault] = useState(true);

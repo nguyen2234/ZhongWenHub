@@ -183,9 +183,9 @@ public sealed class RecommendationEngineV2 : IRecommendationEngineV2
                     { "algorithm", "SuperMemo SM-2" }
                 },
                 EstimatedMinutes = estimatedTime,
-                DestinationRoute = "/srs-review",
+                DestinationRoute = "/vocabulary",
                 Badge = $"{dueSrsCount} từ",
-                ActionLabel = "Ôn tập SRS ngay"
+                ActionLabel = "Ôn tập Flashcard ngay"
             });
         }
 

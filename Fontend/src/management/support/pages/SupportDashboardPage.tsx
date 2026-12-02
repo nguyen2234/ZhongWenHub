@@ -1,676 +1,410 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   LifeBuoy,
   Search,
   Clock,
   AlertTriangle,
-  Download,
   Eye,
   CheckCircle,
   Inbox,
   UserCheck,
+  ShieldAlert,
 } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader, Pagination } from '../../shared/components';
 import { supportTicketService } from '../services/support-ticket.service';
-import type { SupportTicket, TicketStatus, TicketPriority, TicketCategory } from '../types/support-ticket.types';
+import type {
+  SupportTicket,
+  TicketStatus,
+  TicketPriority,
+  TicketCategory,
+  SupportMetrics,
+} from '../types/support-ticket.types';
 import { TicketDetailDrawer } from '../components/TicketDetailDrawer';
 
-export const SupportDashboardPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TicketStatus | 'ALL'>('ALL');
+const EMPTY_METRICS: SupportMetrics = {
+  total: 0,
+  newCount: 0,
+  inProgress: 0,
+  resolved: 0,
+  urgent: 0,
+  slaOverdue: 0,
+  unassignedCount: 0,
+  escalatedCount: 0,
+  dueSoonCount: 0,
+  avgFirstResponseHours: 0,
+  avgResolutionHours: 0,
+  reopenRatePercent: 0,
+  satisfactionRatePercent: 0,
+};
+
+export interface SupportDashboardPageProps {
+  mode?: 'dashboard' | 'all' | 'mine' | 'escalations';
+}
+
+export const SupportDashboardPage: React.FC<SupportDashboardPageProps> = ({ mode = 'dashboard' }) => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab') as (TicketStatus | 'ALL' | 'UNASSIGNED' | 'OVERDUE') | null;
+  const resolvedInitialTab: TicketStatus | 'ALL' | 'UNASSIGNED' | 'OVERDUE' =
+    mode === 'escalations' ? 'ESCALATED' : (mode === 'all' && tabParam ? tabParam : 'ALL');
+  const [activeTab, setActiveTab] = useState<TicketStatus | 'ALL' | 'UNASSIGNED' | 'OVERDUE'>(resolvedInitialTab);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPriority, setSelectedPriority] = useState<TicketPriority | 'ALL'>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<TicketCategory | 'ALL'>('ALL');
+  const [selectedRole, setSelectedRole] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<string>('createdAt');
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [notification, setNotification] = useState<string | null>(null);
-
-  // Pagination
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [metrics, setMetrics] = useState<SupportMetrics>(EMPTY_METRICS);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [prevMode, setPrevMode] = useState(mode);
 
-  // Metrics
-  const metrics = useMemo(() => {
+  if (mode !== prevMode) {
+    setPrevMode(mode);
+    setPage(1);
+    setActiveTab(mode === 'escalations' ? 'ESCALATED' : (mode === 'all' && tabParam ? tabParam : 'ALL'));
+  }
+
+  const loadSupportData = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [paged, metricsData] = await Promise.all([
+        supportTicketService.queryTicketsAsync({
+          status: activeTab === 'UNASSIGNED' || activeTab === 'OVERDUE' ? 'ALL' : activeTab,
+          unassignedOnly: activeTab === 'UNASSIGNED',
+          overdueOnly: activeTab === 'OVERDUE',
+          assignedToMe: mode === 'mine',
+          escalatedOnly: mode === 'escalations' || activeTab === 'ESCALATED',
+          priority: selectedPriority,
+          category: selectedCategory,
+          requesterRole: selectedRole,
+          search: searchQuery,
+          sortBy,
+          sortDir: sortBy === 'slaDeadline' ? 'asc' : 'desc',
+          page,
+          pageSize,
+        }),
+        supportTicketService.getMetricsAsync(),
+      ]);
+      setTickets(paged.items);
+      setTotalCount(paged.totalCount);
+      setMetrics(metricsData);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Không thể tải danh sách yêu cầu hỗ trợ.');
+      setTickets([]);
+    }
+  }, [activeTab, mode, selectedPriority, selectedCategory, selectedRole, searchQuery, sortBy, page, pageSize]);
+
+  useEffect(() => {
     void refreshKey;
-    return supportTicketService.getMetrics();
-  }, [refreshKey]);
+    const timer = window.setTimeout(() => {
+      void loadSupportData();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadSupportData, refreshKey]);
 
-  // Tickets
-  const tickets = useMemo(() => {
-    void refreshKey;
-    return supportTicketService.getTickets({
-      status: activeTab,
-      priority: selectedPriority,
-      category: selectedCategory,
-      search: searchQuery,
-    });
-  }, [activeTab, selectedPriority, selectedCategory, searchQuery, refreshKey]);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  const totalPages = Math.ceil(tickets.length / pageSize) || 1;
-  const paginatedTickets = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return tickets.slice(start, start + pageSize);
-  }, [tickets, page, pageSize]);
-
-  const handleUpdateStatus = (id: string, newStatus: TicketStatus, note?: string) => {
-    const updated = supportTicketService.updateTicketStatus(id, newStatus, 'Trần Thuỳ Trang (Support)', note);
-    setSelectedTicket(updated);
-    setRefreshKey((k) => k + 1);
-    setNotification(`Đã cập nhật vé [${id}] sang trạng thái: ${newStatus}`);
-    setTimeout(() => setNotification(null), 3000);
+  const handleUpdateStatus = async (id: string, newStatus: TicketStatus, note?: string) => {
+    try {
+      const updated = await supportTicketService.updateTicketStatusAsync(id, newStatus, 'Support Staff', note);
+      setSelectedTicket(updated);
+      setRefreshKey((k) => k + 1);
+      setNotification(`Đã cập nhật vé [${updated.ticketCode || id}] sang trạng thái: ${newStatus}`);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Không thể cập nhật trạng thái.');
+    }
   };
 
-  const handleAssign = (id: string, assigneeName: string) => {
-    const updated = supportTicketService.assignTicket(id, assigneeName);
-    setSelectedTicket(updated);
-    setRefreshKey((k) => k + 1);
-    setNotification(`Đã phân công vé [${id}] cho: ${assigneeName}`);
-    setTimeout(() => setNotification(null), 3000);
+  const handleClaim = async (id: string) => {
+    try {
+      const updated = await supportTicketService.claimTicketAsync(id);
+      setSelectedTicket(updated);
+      setRefreshKey((k) => k + 1);
+      setNotification(`Đã tiếp nhận vé [${updated.ticketCode || id}].`);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Không thể tiếp nhận yêu cầu.');
+    }
   };
 
-  const handleAddNote = (id: string, content: string, isInternal: boolean) => {
-    const updated = supportTicketService.addNote(id, content, 'Trần Thuỳ Trang (Support)', isInternal);
-    setSelectedTicket(updated);
-    setRefreshKey((k) => k + 1);
-    setNotification(`Đã lưu ghi chú vào vé [${id}].`);
-    setTimeout(() => setNotification(null), 3000);
+  const handleAddNote = async (id: string, content: string, isInternal: boolean) => {
+    try {
+      const updated = await supportTicketService.addNoteAsync(id, content, 'Support Staff', isInternal);
+      setSelectedTicket(updated);
+      setRefreshKey((k) => k + 1);
+      setNotification(`Đã lưu ${isInternal ? 'ghi chú nội bộ' : 'phản hồi tới người gửi'}.`);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Không thể lưu ghi chú.');
+      throw err;
+    }
   };
 
-  const handleEscalate = (ticketId: string, payload: any) => {
-    const res = supportTicketService.escalateToContentManager(ticketId, payload);
-    setSelectedTicket(res.ticket);
-    setRefreshKey((k) => k + 1);
-    setNotification(`Đã chuyển tiếp lỗi học liệu thành công! Mã hồ sơ Content Manager: [${res.contentIssueId}].`);
-    setTimeout(() => setNotification(null), 4500);
+  const handleEscalate = async (ticketId: string, payload: { targetRole: string; reason: string; contentIssueId?: string }) => {
+    try {
+      const updated = await supportTicketService.escalateTicketAsync(ticketId, payload);
+      setSelectedTicket(updated);
+      setRefreshKey((k) => k + 1);
+      setNotification(`Đã chuyển cấp yêu cầu [${updated.ticketCode}] lên ${payload.targetRole}.`);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Không thể chuyển cấp yêu cầu.');
+    }
   };
 
-  const handleExportCsv = () => {
-    const headers = ['Mã vé', 'Học viên', 'Email', 'Tiêu đề', 'Danh mục', 'Ưu tiên', 'Trạng thái', 'Phân công'];
-    const rows = tickets.map((t) => [
-      t.id,
-      t.studentName,
-      t.studentEmail,
-      `"${t.subject.replace(/"/g, '""')}"`,
-      t.category,
-      t.priority,
-      t.status,
-      `"${t.assigneeName}"`,
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `support-tickets-demo-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  const pageTitle =
+    mode === 'mine'
+      ? 'Yêu cầu của tôi'
+      : mode === 'escalations'
+        ? 'Yêu cầu chuyển cấp'
+        : mode === 'all'
+          ? 'Tất cả yêu cầu hỗ trợ'
+          : 'Dashboard Hỗ trợ';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)', minWidth: 0 }}>
-      {/* 1. Header */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <PageHeader
-        title="Trung tâm Hỗ trợ Học viên (Support CSKH)"
-        subtitle="Tiếp nhận, xử lý khiếu nại kỹ thuật, giải đáp học liệu và phối hợp liên phòng ban."
-        actions={
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="ds-btn ds-btn-secondary"
-            style={{ gap: '6px' }}
-          >
-            <Download size={15} /> Xuất CSV ({tickets.length})
-          </button>
-        }
+        title={pageTitle}
+        subtitle="Tiếp nhận, xử lý SLA, trao đổi khách hàng và chuyển cấp liên bộ phận"
       />
 
-      {/* Notification Banner */}
       {notification && (
-        <div
-          role="status"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 16px',
-            borderRadius: 'var(--radius-lg)',
-            backgroundColor: '#f0fdf4',
-            border: '1px solid #bbf7d0',
-            color: '#166534',
-            fontSize: '13px',
-            fontWeight: 500,
-          }}
-        >
-          <CheckCircle size={16} />
-          <span>{notification}</span>
+        <div style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: '#ecfdf5', color: '#065f46', fontSize: '13px', fontWeight: 600 }}>
+          {notification}
         </div>
       )}
 
-      {/* Simulated Notice */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '10px 16px',
-          borderRadius: 'var(--radius-lg)',
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          fontSize: '12px',
-          color: 'var(--muted)',
-          flexWrap: 'wrap',
-          gap: '8px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span
-            style={{
-              padding: '2px 8px',
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: 'var(--primary-light)',
-              color: 'var(--primary)',
-              fontWeight: 700,
-              fontSize: '11px',
-              textTransform: 'uppercase',
-            }}
-          >
-            Hỗ trợ CSKH Demo
-          </span>
-          <span>
-            Vé phản ánh từ học viên được xử lý trực tiếp trên frontend. Hỗ trợ chuyển tiếp báo lỗi học liệu sang Content Manager theo thời gian thực.
-          </span>
+      {loadError && (
+        <div style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '13px' }}>
+          {loadError}
         </div>
-        <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
-          Tỉ lệ hài lòng trung bình: <strong>{metrics.satisfactionRate}%</strong>
-        </span>
-      </div>
+      )}
 
-      {/* 2. KPI Metrics Strip */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
-          gap: 'var(--space-3)',
-        }}
-      >
-        <div
-          style={{
-            padding: '14px 16px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'var(--primary-light)',
-              color: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <LifeBuoy size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Tổng số vé</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)' }}>
-              {metrics.total}
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: '14px 16px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'rgba(230, 0, 18, 0.1)',
-              color: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Inbox size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Vé mới nhận</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--primary)' }}>
-              {metrics.newCount}
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: '14px 16px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: '#fffbeb',
-              color: '#d97706',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Clock size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Đang xử lý</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: '#d97706' }}>
-              {metrics.inProgress}
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: '14px 16px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: '#fff1f2',
-              color: '#be123c',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <AlertTriangle size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Quá hạn SLA</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: '#be123c' }}>
-              {metrics.slaOverdue}
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: '14px 16px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: '#f0fdf4',
-              color: '#16a34a',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <UserCheck size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Đã giải quyết</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: '#16a34a' }}>
-              {metrics.resolved}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Status Tabs Bar */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '4px',
-          borderBottom: '1px solid var(--border)',
-          overflowX: 'auto',
-          paddingBottom: '2px',
-        }}
-      >
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px' }}>
         {[
-          { key: 'ALL', label: 'Tất cả vé' },
-          { key: 'NEW', label: 'Mới nhận' },
-          { key: 'IN_PROGRESS', label: 'Đang xử lý' },
-          { key: 'WAITING_STUDENT', label: 'Chờ học viên' },
-          { key: 'RESOLVED', label: 'Đã giải quyết' },
-          { key: 'CLOSED', label: 'Đã đóng' },
-        ].map((tab) => {
-          const isActive = activeTab === tab.key;
+          { label: 'Yêu cầu mới', value: metrics.newCount, icon: Inbox, color: '#2563eb', tab: 'NEW' as const },
+          { label: 'Chưa phân công', value: metrics.unassignedCount, icon: UserCheck, color: '#0284c7', tab: 'UNASSIGNED' as const },
+          { label: 'Đang xử lý', value: metrics.inProgress, icon: LifeBuoy, color: '#d97706', tab: 'IN_PROGRESS' as const },
+          { label: 'Quá hạn SLA', value: metrics.slaOverdue, icon: AlertTriangle, color: '#dc2626', tab: 'OVERDUE' as const },
+          { label: 'Đã chuyển cấp', value: metrics.escalatedCount, icon: ShieldAlert, color: '#7c3aed', tab: 'ESCALATED' as const },
+          { label: 'Đã giải quyết', value: metrics.resolved, icon: CheckCircle, color: '#059669', tab: 'RESOLVED' as const },
+        ].map((card) => {
+          const Icon = card.icon;
           return (
             <button
-              key={tab.key}
+              key={card.label}
               type="button"
               onClick={() => {
-                setActiveTab(tab.key as any);
+                setActiveTab(card.tab);
                 setPage(1);
+                if (mode === 'dashboard') {
+                  navigate(`/management/support/tickets?tab=${card.tab}`);
+                }
               }}
               style={{
-                padding: '8px 14px',
-                fontSize: '13px',
-                fontWeight: isActive ? 700 : 500,
-                color: isActive ? 'var(--primary)' : 'var(--muted)',
-                backgroundColor: isActive ? 'var(--primary-light)' : 'transparent',
-                border: 'none',
-                borderRadius: 'var(--radius-md)',
+                textAlign: 'left',
+                padding: '14px',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0',
+                backgroundColor: '#ffffff',
                 cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.12s ease',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
               }}
             >
-              {tab.label}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+                <span>{card.label}</span>
+                <Icon size={16} color={card.color} />
+              </div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a' }}>{card.value}</div>
             </button>
           );
         })}
       </div>
 
-      {/* 4. Toolbar Filters */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-          padding: '12px 16px',
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-xl)',
-        }}
-      >
-        <div style={{ position: 'relative', flex: '1 1 260px', minWidth: '220px' }}>
-          <Search
-            size={16}
-            style={{
-              position: 'absolute',
-              left: '12px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--muted)',
-              pointerEvents: 'none',
-            }}
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo mã vé, tên học viên, email hoặc nội dung..."
-            style={{
-              width: '100%',
-              height: '36px',
-              paddingLeft: '36px',
-              paddingRight: '12px',
-              fontSize: '13px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-strong)',
-              backgroundColor: 'var(--background)',
-              color: 'var(--foreground)',
-            }}
-          />
+      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          {(
+            [
+              { id: 'ALL', label: 'Tất cả' },
+              { id: 'UNASSIGNED', label: 'Chưa phân công' },
+              { id: 'NEW', label: 'Mới' },
+              { id: 'IN_PROGRESS', label: 'Đang xử lý' },
+              { id: 'WAITING_STUDENT', label: 'Chờ phản hồi' },
+              { id: 'ESCALATED', label: 'Chuyển cấp' },
+              { id: 'RESOLVED', label: 'Đã giải quyết' },
+              { id: 'CLOSED', label: 'Đã đóng' },
+              { id: 'REOPENED', label: 'Mở lại' },
+              { id: 'OVERDUE', label: 'Quá hạn SLA' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(t.id);
+                setPage(1);
+              }}
+              style={{
+                padding: '6px 12px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: 600,
+                border: '1px solid',
+                borderColor: activeTab === t.id ? '#0284c7' : '#e2e8f0',
+                backgroundColor: activeTab === t.id ? '#f0f9ff' : '#ffffff',
+                color: activeTab === t.id ? '#0369a1' : '#475569',
+                cursor: 'pointer',
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+          <div style={{ position: 'relative', flex: '1 1 240px' }}>
+            <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm mã ticket, tiêu đề, người gửi..."
+              style={{ width: '100%', padding: '8px 12px 8px 32px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+            />
+          </div>
+
           <select
             value={selectedPriority}
             onChange={(e) => {
-              setSelectedPriority(e.target.value as any);
+              setSelectedPriority(e.target.value as TicketPriority | 'ALL');
               setPage(1);
             }}
-            aria-label="Lọc mức ưu tiên"
-            style={{
-              height: '36px',
-              padding: '0 10px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-strong)',
-              backgroundColor: 'var(--background)',
-              color: 'var(--foreground)',
-              fontSize: '12.5px',
-            }}
+            style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
           >
             <option value="ALL">Mọi mức ưu tiên</option>
             <option value="URGENT">Khẩn cấp (URGENT)</option>
             <option value="HIGH">Cao (HIGH)</option>
-            <option value="MEDIUM">Trung bình (MEDIUM)</option>
+            <option value="MEDIUM">Bình thường (MEDIUM/NORMAL)</option>
             <option value="LOW">Thấp (LOW)</option>
           </select>
 
           <select
             value={selectedCategory}
             onChange={(e) => {
-              setSelectedCategory(e.target.value as any);
+              setSelectedCategory(e.target.value as TicketCategory | 'ALL');
               setPage(1);
             }}
-            aria-label="Lọc danh mục sự cố"
-            style={{
-              height: '36px',
-              padding: '0 10px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-strong)',
-              backgroundColor: 'var(--background)',
-              color: 'var(--foreground)',
-              fontSize: '12.5px',
-            }}
+            style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
           >
             <option value="ALL">Mọi danh mục</option>
-            <option value="CONTENT">Lỗi học liệu & Ngữ pháp</option>
-            <option value="TECHNICAL">Lỗi kỹ thuật & Đăng nhập</option>
-            <option value="ACCOUNT">Tài khoản & Đổi lớp</option>
-            <option value="BILLING">Thanh toán & Hóa đơn</option>
+            <option value="ACCOUNT">Tài khoản</option>
+            <option value="HSK_CURRICULUM">Giáo trình HSK</option>
+            <option value="HOMEWORK">Bài tập</option>
+            <option value="CLASSES">Lớp học</option>
+            <option value="AI">AI</option>
+            <option value="BILLING">Gói dịch vụ</option>
+            <option value="TECHNICAL">Lỗi kỹ thuật</option>
+            <option value="CONTENT">Học liệu</option>
+            <option value="OTHER">Khác</option>
+          </select>
+
+          <select
+            value={selectedRole}
+            onChange={(e) => {
+              setSelectedRole(e.target.value);
+              setPage(1);
+            }}
+            style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          >
+            <option value="ALL">Mọi vai trò gửi</option>
+            <option value="STUDENT">Học viên</option>
+            <option value="TEACHER">Giáo viên</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          >
+            <option value="createdAt">Mới nhất</option>
+            <option value="slaDeadline">Sắp hết hạn SLA</option>
+            <option value="updatedAt">Cập nhật gần nhất</option>
           </select>
         </div>
-      </div>
 
-      {/* 5. Desktop Table View */}
-      <div
-        style={{
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-xl)',
-          overflow: 'hidden',
-        }}
-      >
         <div style={{ overflowX: 'auto' }}>
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: '13px',
-              textAlign: 'left',
-              minWidth: '820px',
-            }}
-          >
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
-              <tr style={{ backgroundColor: 'var(--background)', borderBottom: '1px solid var(--border)' }}>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '110px' }}>Mã vé</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)' }}>Học viên & Tiêu đề</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '130px' }}>Danh mục</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '110px' }}>Ưu tiên</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '150px' }}>Hạn SLA</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '130px' }}>Trạng thái</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', textAlign: 'right', width: '110px' }}>
-                  Thao tác
-                </th>
+              <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b' }}>
+                <th style={{ padding: '10px 8px' }}>Mã & Tiêu đề</th>
+                <th style={{ padding: '10px 8px' }}>Người gửi</th>
+                <th style={{ padding: '10px 8px' }}>Danh mục</th>
+                <th style={{ padding: '10px 8px' }}>Ưu tiên</th>
+                <th style={{ padding: '10px 8px' }}>Trạng thái</th>
+                <th style={{ padding: '10px 8px' }}>Phụ trách</th>
+                <th style={{ padding: '10px 8px' }}>SLA</th>
+                <th style={{ padding: '10px 8px' }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {paginatedTickets.length === 0 ? (
+              {tickets.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>
-                    Không có vé hỗ trợ nào phù hợp với bộ lọc hiện tại.
+                  <td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                    Không có yêu cầu hỗ trợ nào phù hợp bộ lọc.
                   </td>
                 </tr>
               ) : (
-                paginatedTickets.map((ticket) => (
-                  <tr key={ticket.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontWeight: 700, color: 'var(--foreground)', fontFamily: 'monospace' }}>
-                        {ticket.id}
-                      </div>
-                      {ticket.contentIssueId && (
-                        <span
-                          style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            padding: '1px 5px',
-                            borderRadius: 'var(--radius-full)',
-                            backgroundColor: '#f0fdf4',
-                            color: '#16a34a',
-                            display: 'inline-block',
-                            marginTop: '4px',
-                          }}
-                        >
-                          {ticket.contentIssueId}
-                        </span>
-                      )}
+                tickets.map((t) => (
+                  <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '10px 8px' }}>
+                      <div style={{ fontWeight: 700, color: '#0284c7', fontSize: '12px' }}>{t.ticketCode || t.id}</div>
+                      <div style={{ fontWeight: 600 }}>{t.subject}</div>
                     </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontWeight: 600, color: 'var(--foreground)' }}>{ticket.subject}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--muted)', marginTop: '2px' }}>
-                        {ticket.studentName} • {ticket.studentEmail}
-                      </div>
+                    <td style={{ padding: '10px 8px' }}>
+                      <div>{t.studentName}</div>
+                      <div style={{ fontSize: '11px', color: '#64748b' }}>{t.requesterRole || 'STUDENT'}</div>
                     </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <span
-                        style={{
-                          fontSize: '12px',
-                          color: 'var(--foreground)',
-                          fontWeight: 500,
-                        }}
-                      >
-                        {ticket.category === 'CONTENT'
-                          ? 'Học liệu'
-                          : ticket.category === 'TECHNICAL'
-                          ? 'Kỹ thuật'
-                          : ticket.category === 'ACCOUNT'
-                          ? 'Tài khoản'
-                          : 'Thanh toán'}
+                    <td style={{ padding: '10px 8px' }}>{t.category}</td>
+                    <td style={{ padding: '10px 8px' }}>{t.priority}</td>
+                    <td style={{ padding: '10px 8px' }}>
+                      <span style={{ padding: '3px 8px', borderRadius: '999px', backgroundColor: '#f1f5f9', fontSize: '11px', fontWeight: 700 }}>
+                        {t.status}
                       </span>
                     </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: 'var(--radius-full)',
-                          backgroundColor:
-                            ticket.priority === 'URGENT'
-                              ? '#fff1f2'
-                              : ticket.priority === 'HIGH'
-                              ? '#fffbeb'
-                              : 'var(--secondary)',
-                          color:
-                            ticket.priority === 'URGENT'
-                              ? '#be123c'
-                              : ticket.priority === 'HIGH'
-                              ? '#b45309'
-                              : 'var(--muted)',
-                        }}
-                      >
-                        {ticket.priority}
+                    <td style={{ padding: '10px 8px' }}>{t.assigneeName}</td>
+                    <td style={{ padding: '10px 8px', color: t.isOverdue ? '#dc2626' : t.isDueSoon ? '#d97706' : '#475569' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}>
+                        <Clock size={12} />
+                        {t.isOverdue ? 'Quá hạn' : t.isDueSoon ? 'Sắp quá hạn' : new Date(t.slaDeadline).toLocaleDateString('vi-VN')}
                       </span>
                     </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontSize: '12.5px', color: ticket.isOverdue ? 'var(--danger)' : 'var(--foreground)' }}>
-                        {new Date(ticket.slaDeadline).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                      {ticket.isOverdue && (
-                        <span style={{ fontSize: '10.5px', color: '#be123c', fontWeight: 700 }}>
-                          Quá hạn
-                        </span>
-                      )}
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <span
-                        style={{
-                          fontSize: '11.5px',
-                          fontWeight: 600,
-                          padding: '2px 8px',
-                          borderRadius: 'var(--radius-full)',
-                          backgroundColor:
-                            ticket.status === 'RESOLVED' || ticket.status === 'CLOSED'
-                              ? '#f0fdf4'
-                              : ticket.status === 'IN_PROGRESS'
-                              ? '#fffbeb'
-                              : 'var(--secondary)',
-                          color:
-                            ticket.status === 'RESOLVED' || ticket.status === 'CLOSED'
-                              ? '#16a34a'
-                              : ticket.status === 'IN_PROGRESS'
-                              ? '#d97706'
-                              : 'var(--foreground)',
-                        }}
-                      >
-                        {ticket.status === 'NEW'
-                          ? 'Mới'
-                          : ticket.status === 'IN_PROGRESS'
-                          ? 'Đang xử lý'
-                          : ticket.status === 'WAITING_STUDENT'
-                          ? 'Chờ học viên'
-                          : ticket.status === 'RESOLVED'
-                          ? 'Đã giải quyết'
-                          : 'Đã đóng'}
-                      </span>
-                    </td>
-
-                    <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                    <td style={{ padding: '10px 8px' }}>
                       <button
                         type="button"
-                        onClick={() => setSelectedTicket(ticket)}
-                        className="ds-btn ds-btn-secondary"
-                        style={{ height: '30px', padding: '0 10px', fontSize: '12px', gap: '4px' }}
+                        onClick={() => setSelectedTicket(t)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '6px',
+                          border: '1px solid #cbd5e1',
+                          backgroundColor: '#ffffff',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          cursor: 'pointer',
+                        }}
                       >
-                        <Eye size={13} /> Xử lý
+                        <Eye size={13} /> Chi tiết
                       </button>
                     </td>
                   </tr>
@@ -679,35 +413,32 @@ export const SupportDashboardPage: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </div>
 
-      {/* Pagination */}
-      {tickets.length > pageSize && (
         <Pagination
           currentPage={page}
           totalPages={totalPages}
-          totalItems={tickets.length}
+          totalItems={totalCount}
           pageSize={pageSize}
-          pageSizeOptions={[10, 20, 50]}
           onPageChange={setPage}
           onPageSizeChange={(s) => {
             setPageSize(s);
             setPage(1);
           }}
-          itemLabel="vé hỗ trợ"
         />
-      )}
+      </div>
 
-      {/* Ticket Detail Drawer */}
       <TicketDetailDrawer
         ticket={selectedTicket}
         onClose={() => setSelectedTicket(null)}
         onUpdateStatus={handleUpdateStatus}
-        onAssign={handleAssign}
+        onClaim={handleClaim}
         onAddNote={handleAddNote}
         onEscalate={handleEscalate}
+        onTicketUpdated={(updated) => {
+          setSelectedTicket(updated);
+          setRefreshKey((k) => k + 1);
+        }}
       />
     </div>
   );
 };
-export default SupportDashboardPage;

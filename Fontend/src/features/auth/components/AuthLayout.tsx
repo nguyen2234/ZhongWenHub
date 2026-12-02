@@ -1,5 +1,6 @@
 import React from 'react';
 import { AuthVisualPanel } from './AuthVisualPanel';
+import '../auth-experience.css';
 
 export interface AuthLayoutProps {
   children: React.ReactNode;

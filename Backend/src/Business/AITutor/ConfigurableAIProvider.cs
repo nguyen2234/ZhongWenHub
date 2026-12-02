@@ -1,36 +1,151 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ZhongWenHub.Data.Persistence;
 
 namespace ZhongWenHub.Business.AITutor;
 
 /// <summary>
-/// Explicit AI provider router based on configuration ("Gemini" or "Mock").
+/// Explicit AI provider router based on SystemSettings or GeminiOptions ("Gemini", "OpenAI", or "Mock").
 /// Never falls back silently to another provider.
 /// </summary>
 public sealed class ConfigurableAIProvider : IAIProvider
 {
+    public const string AiConfigSettingKey = "ai_provider_config_json";
+
     private readonly GeminiProvider _geminiProvider;
+    private readonly OpenAICompatibleProvider _openAiProvider;
     private readonly MockAIProvider _mockProvider;
     private readonly GeminiOptions _options;
+    private readonly ApplicationDbContext? _dbContext;
 
     public ConfigurableAIProvider(
         GeminiProvider geminiProvider,
         MockAIProvider mockProvider,
-        IOptions<GeminiOptions> options)
+        IOptions<GeminiOptions> options,
+        OpenAICompatibleProvider? openAiProvider = null,
+        ApplicationDbContext? dbContext = null)
     {
         _geminiProvider = geminiProvider;
         _mockProvider = mockProvider;
         _options = options.Value;
+        _openAiProvider = openAiProvider ?? new OpenAICompatibleProvider(
+            new HttpClient(AiEndpointSafetyGuard.CreatePinnedPublicHttpHandler()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenAICompatibleProvider>.Instance);
+        _dbContext = dbContext;
     }
 
-    public Task<AIProviderResponse> GenerateContentAsync(
+    public async Task<AIProviderResponse> GenerateContentAsync(
         AIProviderRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (string.Equals(_options.Provider?.Trim(), "Mock", StringComparison.OrdinalIgnoreCase))
+        var providerName = _options.Provider?.Trim() ?? "Gemini";
+        var baseUrl = _options.BaseUrl ?? string.Empty;
+        var model = _options.Model ?? string.Empty;
+        var apiKey = _options.ApiKey ?? string.Empty;
+        var timeoutSeconds = _options.TimeoutSeconds;
+
+        if (_dbContext != null)
         {
-            return _mockProvider.GenerateContentAsync(request, cancellationToken);
+            var setting = await _dbContext.SystemSettings
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Key == AiConfigSettingKey, cancellationToken);
+
+            if (setting != null && !string.IsNullOrWhiteSpace(setting.Value))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(setting.Value);
+                    var root = doc.RootElement;
+                    if (root.TryGetProperty("provider", out var p) && !string.IsNullOrWhiteSpace(p.GetString()))
+                        providerName = p.GetString()!.Trim();
+                    if (root.TryGetProperty("baseUrl", out var b) && !string.IsNullOrWhiteSpace(b.GetString()))
+                        baseUrl = b.GetString()!.Trim();
+                    if (root.TryGetProperty("model", out var m) && !string.IsNullOrWhiteSpace(m.GetString()))
+                        model = m.GetString()!.Trim();
+                    if (root.TryGetProperty("apiKey", out var k) && !string.IsNullOrWhiteSpace(k.GetString()))
+                        apiKey = k.GetString()!.Trim();
+
+                    // Check per-feature routing (case-insensitive with canonical aliases)
+                    string? routedProfileId = null;
+                    if (!string.IsNullOrWhiteSpace(request.Feature) &&
+                        root.TryGetProperty("featureRouting", out var routingEl) &&
+                        routingEl.ValueKind == JsonValueKind.Object)
+                    {
+                        var featureKey = request.Feature.Trim();
+                        foreach (var prop in routingEl.EnumerateObject())
+                        {
+                            if (string.Equals(prop.Name, featureKey, StringComparison.OrdinalIgnoreCase))
+                            {
+                                routedProfileId = prop.Value.GetString();
+                                break;
+                            }
+                        }
+
+                        if (string.IsNullOrWhiteSpace(routedProfileId))
+                        {
+                            var fallbackAlias = featureKey.ToUpperInvariant() switch
+                            {
+                                "TEACHER_GRADING_ASSIST" or "TEACHER_ANALYTICS" or "TEACHER_LESSON_GEN" or "TEACHER_ASSIGNMENT_GEN" => "AI_EXERCISE_GEN",
+                                "SUPPORT_ASSISTANT" or "AI_ERROR_ANALYSIS" => "AI_LEARNING_EXPLAIN",
+                                _ => null
+                            };
+                            if (fallbackAlias != null)
+                            {
+                                foreach (var prop in routingEl.EnumerateObject())
+                                {
+                                    if (string.Equals(prop.Name, fallbackAlias, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        routedProfileId = prop.Value.GetString();
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(routedProfileId) &&
+                        root.TryGetProperty("providers", out var providersEl) &&
+                        providersEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var prof in providersEl.EnumerateArray())
+                        {
+                            var pid = prof.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
+                            var enabled = !prof.TryGetProperty("isEnabled", out var enEl) || enEl.GetBoolean();
+                            if (enabled && string.Equals(pid, routedProfileId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (prof.TryGetProperty("provider", out var pp) && !string.IsNullOrWhiteSpace(pp.GetString()))
+                                    providerName = pp.GetString()!.Trim();
+                                if (prof.TryGetProperty("baseUrl", out var pb))
+                                    baseUrl = pb.GetString()?.Trim() ?? string.Empty;
+                                if (prof.TryGetProperty("model", out var pm) && !string.IsNullOrWhiteSpace(pm.GetString()))
+                                    model = pm.GetString()!.Trim();
+                                if (prof.TryGetProperty("apiKey", out var pk) && !string.IsNullOrWhiteSpace(pk.GetString()))
+                                    apiKey = pk.GetString()!.Trim();
+                                if (prof.TryGetProperty("timeoutSeconds", out var pt) && pt.TryGetInt32(out var ts))
+                                    timeoutSeconds = Math.Clamp(ts, 5, 120);
+                                break;
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore malformed settings JSON and use appsettings options
+                }
+            }
         }
 
-        return _geminiProvider.GenerateContentAsync(request, cancellationToken);
+        if (string.Equals(providerName, "Mock", StringComparison.OrdinalIgnoreCase))
+        {
+            return await _mockProvider.GenerateContentAsync(request, cancellationToken);
+        }
+
+        if (string.Equals(providerName, "OpenAI", StringComparison.OrdinalIgnoreCase))
+        {
+            return await _openAiProvider.GenerateContentAsync(request, baseUrl, model, apiKey, timeoutSeconds, cancellationToken);
+        }
+
+        return await _geminiProvider.GenerateContentAsync(request, baseUrl, model, apiKey, timeoutSeconds, cancellationToken);
     }
 }

@@ -20,13 +20,13 @@ import { StudentLayout } from '../layouts/StudentLayout';
 
 describe('Phase FE-5.6: Centered Layout, Better Spacing & Invisible Sidebar Scrollbar', () => {
   describe('1. Sidebar Navigation Structure & Badges Integrity', () => {
-    it('contains all 4 reorganized navigation groups in required order', () => {
+    it('contains all 4 active navigation groups in required order without retired skills', () => {
       expect(HANBEEGO_STUDENT_NAV_GROUPS.length).toBe(4);
       const groupIds = HANBEEGO_STUDENT_NAV_GROUPS.map((g) => g.id);
-      expect(groupIds).toEqual(['overview', 'courses', 'skills', 'practice-zone']);
+      expect(groupIds).toEqual(['overview', 'courses', 'practice-zone', 'learn-with-teacher']);
     });
 
-    it('validates badges for AI Tutor, Lộ trình mới and SRS features in sidebar and keeps legacy modules in STUDENT_MAIN_NAV_ITEMS', () => {
+    it('validates badges for AI Tutor and Lộ trình mới without SRS badge and keeps legacy modules in STUDENT_MAIN_NAV_ITEMS', () => {
       const allItems = HANBEEGO_STUDENT_NAV_GROUPS.flatMap((g) => g.items);
       const coursesItems = HANBEEGO_STUDENT_NAV_GROUPS.find((g) => g.id === 'courses')?.items ?? [];
       const practiceZoneItems = HANBEEGO_STUDENT_NAV_GROUPS.find((g) => g.id === 'practice-zone')?.items ?? [];
@@ -41,11 +41,11 @@ describe('Phase FE-5.6: Centered Layout, Better Spacing & Invisible Sidebar Scro
       expect(coursesItems.some((i) => i.path === '/practice' && i.label === 'Bài tập')).toBe(true);
       expect(practiceZoneItems.some((i) => i.path === '/practice' || i.label === 'Bài tập')).toBe(false);
       expect(aiItem).toBeDefined();
-      expect(aiItem?.badge).toBe('AI');
+      expect(aiItem?.badge).toBe('Live');
       expect(beginnerItem).toBeDefined();
       expect(beginnerItem?.badge).toBe('Mới');
       expect(vocabItem).toBeDefined();
-      expect(vocabItem?.badge).toBe('SRS');
+      expect(vocabItem?.badge).toBeUndefined();
       expect(legacyMockItem).toBeDefined();
       expect(videoItem).toBeDefined();
       expect(videoItem?.badge).toBe('Mới');
@@ -53,7 +53,7 @@ describe('Phase FE-5.6: Centered Layout, Better Spacing & Invisible Sidebar Scro
 
     it('ensures all sidebar items have valid paths and icon components', () => {
       const allItems = HANBEEGO_STUDENT_NAV_GROUPS.flatMap((g) => g.items);
-      expect(allItems.length).toBeGreaterThanOrEqual(12);
+      expect(allItems.length).toBeGreaterThanOrEqual(8);
 
       allItems.forEach((item) => {
         expect(item.id.length).toBeGreaterThan(0);

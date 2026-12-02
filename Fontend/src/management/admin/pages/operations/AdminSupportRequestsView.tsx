@@ -1,433 +1,94 @@
-import React, { useState, useMemo } from 'react';
-import {
-  Search,
-  Download,
-  Eye,
-  ShieldCheck,
-  ExternalLink,
-} from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { supportTicketService } from '../../../support/services/support-ticket.service';
-import type { SupportTicket, TicketStatus, TicketPriority } from '../../../support/types/support-ticket.types';
-import { TicketDetailDrawer } from '../../../support/components/TicketDetailDrawer';
-import { Pagination } from '../../../shared/components';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Archive, Check, CheckCheck, ChevronLeft, Clock3, Inbox, Mail, RefreshCw, Search, Send, UserRound } from 'lucide-react';
+import { adminOperationsService, type AdminSupportRequest } from '../../services/admin-operations.service';
+import './admin-support-inbox.css';
+
+type StatusFilter = 'ALL' | 'NEW' | 'RESOLVED' | 'CLOSED';
+const statusLabel: Record<string, string> = { NEW: 'Chưa phản hồi', IN_PROGRESS: 'Chưa phản hồi', WAITING_STUDENT: 'Chưa phản hồi', RESOLVED: 'Đã phản hồi', CLOSED: 'Đã đóng' };
+const date = (value: string, options?: Intl.DateTimeFormatOptions) => new Date(value).toLocaleString('vi-VN', options ?? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export const AdminSupportRequestsView: React.FC = () => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState<TicketStatus | 'ALL'>('ALL');
-  const [selectedPriority, setSelectedPriority] = useState<TicketPriority | 'ALL'>('ALL');
-  const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [items, setItems] = useState<AdminSupportRequest[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('ALL');
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [mobileDetail, setMobileDetail] = useState(false);
 
-  // Pagination
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await adminOperationsService.getAdminSupportRequests(status, query);
+      setItems(rows);
+      setSelectedId((current) => current && rows.some((row) => row.id === current) ? current : rows[0]?.id ?? null);
+      setError('');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Không tải được yêu cầu hỗ trợ.'); }
+    finally { setLoading(false); }
+  }, [status, query]);
 
-  const metrics = useMemo(() => {
-    void refreshKey;
-    return supportTicketService.getMetrics();
-  }, [refreshKey]);
+  useEffect(() => { void load(); }, [load]);
+  const selected = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId]);
+  const counts = useMemo(() => ({ open: items.filter((item) => !['RESOLVED', 'CLOSED'].includes(item.status)).length, replied: items.filter((item) => item.status === 'RESOLVED').length, closed: items.filter((item) => item.status === 'CLOSED').length }), [items]);
 
-  const tickets = useMemo(() => {
-    void refreshKey;
-    return supportTicketService.getTickets({
-      status: selectedStatus,
-      priority: selectedPriority,
-      search: searchQuery,
-    });
-  }, [selectedStatus, selectedPriority, searchQuery, refreshKey]);
-
-  const totalPages = Math.ceil(tickets.length / pageSize) || 1;
-  const paginatedTickets = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return tickets.slice(start, start + pageSize);
-  }, [tickets, page, pageSize]);
-
-  const handleUpdateStatus = (id: string, newStatus: TicketStatus, note?: string) => {
-    const updated = supportTicketService.updateTicketStatus(id, newStatus, 'Quản trị viên (Admin)', note);
-    setSelectedTicket(updated);
-    setRefreshKey((k) => k + 1);
+  const selectItem = (id: string) => { setSelectedId(id); setMessage(''); setNotice(''); setError(''); setMobileDetail(true); };
+  const sendResponse = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selected || !message.trim() || sending || selected.status === 'CLOSED' || selected.responseDeliveryStatus === 'SENT' || !!selected.adminResponseSentAt) return;
+    const requestId = selected.id;
+    setSending(true); setError(''); setNotice('');
+    try {
+      const updated = await adminOperationsService.sendAdminSupportResponse(requestId, message.trim());
+      setItems((current) => current.map((item) => item.id === updated.id ? updated : item));
+      if (selectedId === requestId) setMessage('');
+      setNotice('Email phản hồi đã được gửi.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Gửi email phản hồi thất bại. Bạn có thể thử lại.'); }
+    finally { setSending(false); }
   };
 
-  const handleAssign = (id: string, assigneeName: string) => {
-    const updated = supportTicketService.assignTicket(id, assigneeName, 'Quản trị viên (Admin)');
-    setSelectedTicket(updated);
-    setRefreshKey((k) => k + 1);
+  const closeRequest = async () => {
+    if (!selected || closing || selected.status === 'CLOSED') return;
+    const requestId = selected.id;
+    setClosing(true); setError(''); setNotice('');
+    try { const updated = await adminOperationsService.closeAdminSupportRequest(requestId); setItems((current) => current.map((item) => item.id === updated.id ? updated : item)); setNotice('Yêu cầu đã được đóng.'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Không thể đóng yêu cầu.'); }
+    finally { setClosing(false); }
   };
 
-  const handleAddNote = (id: string, content: string, isInternal: boolean) => {
-    const updated = supportTicketService.addNote(id, content, 'Quản trị viên (Admin)', isInternal);
-    setSelectedTicket(updated);
-    setRefreshKey((k) => k + 1);
-  };
+  const deliveryFailed = selected?.responseDeliveryStatus === 'FAILED';
+  const hasSuccessfulResponse = !!selected && (selected.responseDeliveryStatus === 'SENT' || !!selected.adminResponseSentAt);
+  const canReply = !!selected && selected.status !== 'CLOSED' && !hasSuccessfulResponse;
+  return <section className="support-inbox" aria-label="Hộp thư hỗ trợ">
+    <header className="si-heading"><div><p className="si-kicker">TRUNG TÂM HỖ TRỢ</p><h2>Hộp thư hỗ trợ</h2><p>Theo dõi yêu cầu và trả lời người học qua email.</p></div><button className="si-icon-button" type="button" onClick={() => void load()} disabled={loading} aria-label="Làm mới danh sách"><RefreshCw size={17} className={loading ? 'si-spin' : ''}/></button></header>
 
-  const handleEscalate = (ticketId: string, payload: any) => {
-    const res = supportTicketService.escalateToContentManager(ticketId, payload);
-    setSelectedTicket(res.ticket);
-    setRefreshKey((k) => k + 1);
-  };
+    <div className="si-overview" aria-label="Tổng quan yêu cầu"><div className="si-overview-title"><Inbox size={17}/><span>Yêu cầu hỗ trợ</span></div><div className="si-metric"><strong>{counts.open}</strong><span>Chưa phản hồi</span></div><div className="si-metric"><strong>{counts.replied}</strong><span>Đã phản hồi</span></div><div className="si-metric"><strong>{counts.closed}</strong><span>Đã đóng</span></div><span className="si-total">{items.length} kết quả</span></div>
 
-  const handleExportCsv = () => {
-    const headers = ['Mã vé', 'Học viên', 'Email', 'Tiêu đề', 'Danh mục', 'Ưu tiên', 'Trạng thái', 'Phân công', 'Hạn SLA'];
-    const rows = tickets.map((t) => [
-      t.id,
-      t.studentName,
-      t.studentEmail,
-      `"${t.subject.replace(/"/g, '""')}"`,
-      t.category,
-      t.priority,
-      t.status,
-      `"${t.assigneeName}"`,
-      t.slaDeadline,
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `admin-support-oversight-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+    {(error || notice) && <div className={`si-feedback ${error ? 'is-error' : 'is-success'}`} role={error ? 'alert' : 'status'}>{error ? <AlertCircle size={17}/> : <Check size={17}/>}<span>{error || notice}</span></div>}
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-      {/* Role Oversight Clarification Banner */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '12px 16px',
-          borderRadius: 'var(--radius-lg)',
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          fontSize: '12.5px',
-          color: 'var(--muted)',
-          flexWrap: 'wrap',
-          gap: '8px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-          <span>
-            <strong>Phân quyền Giám sát Admin:</strong> Quản trị viên theo dõi tiến độ giải quyết ticket toàn sàn, phân bổ nhân sự và xử lý khiếu nại vượt cấp (SLA Escalations).
-          </span>
-        </div>
-        <Link
-          to="/management/support/dashboard"
-          className="ds-btn ds-btn-ghost"
-          style={{ height: '28px', fontSize: '11.5px', gap: '4px' }}
-        >
-          <span>Mở Cổng Support CSKH</span>
-          <ExternalLink size={12} />
-        </Link>
-      </div>
+    <div className={`si-workspace ${mobileDetail ? 'si-mobile-detail' : ''}`}>
+      <aside className="si-list-pane" aria-label="Danh sách yêu cầu">
+        <div className="si-list-tools"><label className="si-search"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm tên, email hoặc nội dung" aria-label="Tìm yêu cầu"/></label><div className="si-filters" role="group" aria-label="Lọc trạng thái">{([['ALL', 'Tất cả'], ['NEW', 'Chưa phản hồi'], ['RESOLVED', 'Đã phản hồi'], ['CLOSED', 'Đã đóng']] as [StatusFilter, string][]).map(([value, label]) => <button key={value} type="button" onClick={() => setStatus(value)} className={status === value ? 'active' : ''}>{label}</button>)}</div></div>
+        <div className="si-list-caption"><span>HỘP THƯ ĐẾN</span><span>{items.length}</span></div>
+        <div className="si-request-list" aria-live="polite">{loading && !items.length ? <div className="si-list-empty"><RefreshCw size={20} className="si-spin"/><span>Đang tải yêu cầu…</span></div> : !items.length ? <div className="si-list-empty"><Inbox size={23}/><strong>Chưa có yêu cầu phù hợp</strong><span>Thay đổi từ khóa hoặc bộ lọc.</span></div> : items.map((item) => <button key={item.id} type="button" onClick={() => selectItem(item.id)} disabled={sending} className={`si-request ${selectedId === item.id ? 'selected' : ''}`} aria-current={selectedId === item.id ? 'true' : undefined}><span className="si-request-top"><span className={`si-status-dot ${item.status === 'CLOSED' ? 'closed' : item.status === 'RESOLVED' ? 'replied' : ''}`}/><strong>{item.requesterName}</strong><time>{date(item.createdAt, { day: '2-digit', month: 'short' })}</time></span><span className="si-request-subject">{item.subject}</span><span className="si-request-preview">{item.description.replace(/\s+/g, ' ')}</span><span className="si-request-bottom"><span>{item.ticketCode}</span><span>{statusLabel[item.status] || item.status}</span></span></button>)}</div>
+      </aside>
 
-      {/* Summary KPI Strip */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
-          gap: 'var(--space-3)',
-        }}
-      >
-        <div style={{ padding: '14px 16px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)' }}>
-          <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Tổng yêu cầu tiếp nhận</div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>
-            {metrics.total}
-          </div>
+      <article className="si-detail-pane" aria-label="Chi tiết yêu cầu">{!selected ? <div className="si-detail-empty"><Mail size={27}/><strong>Chọn một yêu cầu</strong><span>Nội dung và lịch sử trao đổi sẽ xuất hiện tại đây.</span></div> : <>
+        <div className="si-detail-header"><button className="si-back" type="button" onClick={() => setMobileDetail(false)}><ChevronLeft size={17}/> Danh sách</button><div className="si-ticket-meta"><span>{selected.ticketCode}</span><span className="si-meta-separator">·</span><span>{selected.category}</span><span className={`si-status-pill ${selected.status === 'CLOSED' ? 'closed' : selected.status === 'RESOLVED' ? 'replied' : ''}`}><span className="si-status-dot"/>{statusLabel[selected.status] || selected.status}</span></div><h3>{selected.subject}</h3><span className="si-priority">{selected.priority}</span></div>
+        <div className="si-person"><div className="si-avatar"><UserRound size={18}/></div><div className="si-person-main"><strong>{selected.requesterName}</strong><span>Người gửi yêu cầu · {date(selected.createdAt)}</span></div><div className="si-recipient"><span>ĐỊA CHỈ NHẬN EMAIL</span><a href={`mailto:${selected.requesterEmail}`}><Mail size={14}/>{selected.requesterEmail}</a></div></div>
+
+        <div className="si-conversation"><div className="si-timeline-label"><span>NỘI DUNG YÊU CẦU</span><time><Clock3 size={13}/>{date(selected.createdAt, { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div><div className="si-message si-original"><div className="si-message-author"><span className="si-avatar small"><UserRound size={14}/></span><strong>{selected.requesterName}</strong><span>Người gửi</span></div><p>{selected.description}</p></div>
+          {selected.adminResponse && <><div className="si-timeline-label si-response-label"><span>LỊCH SỬ PHẢN HỒI</span><span className={`si-delivery ${selected.responseDeliveryStatus === 'FAILED' ? 'failed' : 'sent'}`}>{selected.responseDeliveryStatus === 'FAILED' ? <><AlertCircle size={13}/>Gửi thất bại</> : <><CheckCheck size={13}/>Đã gửi</>}</span></div><div className="si-message si-admin-message"><div className="si-message-author"><span className="si-avatar small admin"><Mail size={13}/></span><strong>{selected.adminResponderName || 'Admin'}</strong><time>{selected.adminResponseSentAt ? date(selected.adminResponseSentAt, { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</time></div><p>{selected.adminResponse}</p></div></>}
         </div>
 
-        <div style={{ padding: '14px 16px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)' }}>
-          <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Vé mới & Chờ xử lý</div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--primary)', marginTop: '2px' }}>
-            {metrics.newCount}
-          </div>
-        </div>
-
-        <div style={{ padding: '14px 16px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)' }}>
-          <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Khẩn cấp (URGENT)</div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#be123c', marginTop: '2px' }}>
-            {metrics.urgent}
-          </div>
-        </div>
-
-        <div style={{ padding: '14px 16px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)' }}>
-          <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Vi phạm hạn SLA</div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#b45309', marginTop: '2px' }}>
-            {metrics.slaOverdue}
-          </div>
-        </div>
-
-        <div style={{ padding: '14px 16px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)' }}>
-          <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Đã giải quyết</div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#16a34a', marginTop: '2px' }}>
-            {metrics.resolved}
-          </div>
-        </div>
-      </div>
-
-      {/* Filter Toolbar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-          padding: '12px 16px',
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-xl)',
-        }}
-      >
-        <div style={{ position: 'relative', flex: '1 1 240px', minWidth: '200px' }}>
-          <Search
-            size={16}
-            style={{
-              position: 'absolute',
-              left: '12px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--muted)',
-              pointerEvents: 'none',
-            }}
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo mã, học viên, tiêu đề..."
-            style={{
-              width: '100%',
-              height: '36px',
-              paddingLeft: '36px',
-              paddingRight: '12px',
-              fontSize: '13px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-strong)',
-              backgroundColor: 'var(--background)',
-              color: 'var(--foreground)',
-            }}
-          />
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <select
-            value={selectedStatus}
-            onChange={(e) => {
-              setSelectedStatus(e.target.value as any);
-              setPage(1);
-            }}
-            aria-label="Lọc trạng thái"
-            style={{
-              height: '36px',
-              padding: '0 10px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-strong)',
-              backgroundColor: 'var(--background)',
-              color: 'var(--foreground)',
-              fontSize: '12.5px',
-            }}
-          >
-            <option value="ALL">Mọi trạng thái</option>
-            <option value="NEW">Mới</option>
-            <option value="IN_PROGRESS">Đang xử lý</option>
-            <option value="WAITING_STUDENT">Chờ phản hồi học viên</option>
-            <option value="RESOLVED">Đã giải quyết</option>
-            <option value="CLOSED">Đã đóng</option>
-          </select>
-
-          <select
-            value={selectedPriority}
-            onChange={(e) => {
-              setSelectedPriority(e.target.value as any);
-              setPage(1);
-            }}
-            aria-label="Lọc mức ưu tiên"
-            style={{
-              height: '36px',
-              padding: '0 10px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-strong)',
-              backgroundColor: 'var(--background)',
-              color: 'var(--foreground)',
-              fontSize: '12.5px',
-            }}
-          >
-            <option value="ALL">Mọi mức ưu tiên</option>
-            <option value="URGENT">Khẩn cấp (URGENT)</option>
-            <option value="HIGH">Cao (HIGH)</option>
-            <option value="MEDIUM">Trung bình (MEDIUM)</option>
-            <option value="LOW">Thấp (LOW)</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="ds-btn ds-btn-secondary"
-            style={{ height: '36px', fontSize: '12.5px', gap: '6px' }}
-          >
-            <Download size={14} /> Xuất CSV
-          </button>
-        </div>
-      </div>
-
-      {/* Table */}
-      <div
-        style={{
-          backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-xl)',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ overflowX: 'auto' }}>
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: '13px',
-              textAlign: 'left',
-              minWidth: '780px',
-            }}
-          >
-            <thead>
-              <tr style={{ backgroundColor: 'var(--background)', borderBottom: '1px solid var(--border)' }}>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '100px' }}>Mã vé</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)' }}>Tiêu đề & Học viên</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '120px' }}>Ưu tiên</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '130px' }}>Trạng thái</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', width: '180px' }}>Phân công</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--muted)', textAlign: 'right', width: '100px' }}>Chi tiết</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedTickets.length === 0 ? (
-                <tr>
-                  <td colSpan={6} style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>
-                    Không có phiếu hỗ trợ nào phù hợp với bộ lọc.
-                  </td>
-                </tr>
-              ) : (
-                paginatedTickets.map((ticket) => (
-                  <tr key={ticket.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '14px 16px' }}>
-                      <span style={{ fontWeight: 700, fontFamily: 'monospace' }}>{ticket.id}</span>
-                      {ticket.contentIssueId && (
-                        <div style={{ fontSize: '10px', color: '#16a34a', fontWeight: 700, marginTop: '2px' }}>
-                          Linked: {ticket.contentIssueId}
-                        </div>
-                      )}
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontWeight: 600, color: 'var(--foreground)' }}>{ticket.subject}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--muted)', marginTop: '2px' }}>
-                        {ticket.studentName} ({ticket.category})
-                      </div>
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: 'var(--radius-full)',
-                          backgroundColor:
-                            ticket.priority === 'URGENT'
-                              ? '#fff1f2'
-                              : ticket.priority === 'HIGH'
-                              ? '#fffbeb'
-                              : 'var(--secondary)',
-                          color:
-                            ticket.priority === 'URGENT'
-                              ? '#be123c'
-                              : ticket.priority === 'HIGH'
-                              ? '#b45309'
-                              : 'var(--muted)',
-                        }}
-                      >
-                        {ticket.priority}
-                      </span>
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <span
-                        style={{
-                          fontSize: '11.5px',
-                          fontWeight: 600,
-                          padding: '2px 8px',
-                          borderRadius: 'var(--radius-full)',
-                          backgroundColor:
-                            ticket.status === 'RESOLVED' || ticket.status === 'CLOSED'
-                              ? '#f0fdf4'
-                              : ticket.status === 'IN_PROGRESS'
-                              ? '#fffbeb'
-                              : 'var(--secondary)',
-                          color:
-                            ticket.status === 'RESOLVED' || ticket.status === 'CLOSED'
-                              ? '#16a34a'
-                              : ticket.status === 'IN_PROGRESS'
-                              ? '#d97706'
-                              : 'var(--foreground)',
-                        }}
-                      >
-                        {ticket.status}
-                      </span>
-                    </td>
-
-                    <td style={{ padding: '14px 16px', fontSize: '12.5px', color: 'var(--foreground)' }}>
-                      {ticket.assigneeName}
-                    </td>
-
-                    <td style={{ padding: '14px 16px', textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTicket(ticket)}
-                        className="ds-btn ds-btn-secondary"
-                        style={{ height: '28px', padding: '0 8px', fontSize: '11.5px' }}
-                      >
-                        <Eye size={12} /> Giám sát
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Pagination */}
-      {tickets.length > pageSize && (
-        <Pagination
-          currentPage={page}
-          totalPages={totalPages}
-          totalItems={tickets.length}
-          pageSize={pageSize}
-          pageSizeOptions={[10, 20, 50]}
-          onPageChange={setPage}
-          onPageSizeChange={(s: number) => {
-            setPageSize(s);
-            setPage(1);
-          }}
-          itemLabel="phiếu giám sát"
-        />
-      )}
-
-      {/* Ticket Drawer */}
-      <TicketDetailDrawer
-        ticket={selectedTicket}
-        onClose={() => setSelectedTicket(null)}
-        onUpdateStatus={handleUpdateStatus}
-        onAssign={handleAssign}
-        onAddNote={handleAddNote}
-        onEscalate={handleEscalate}
-      />
+        {canReply ? <form className="si-composer" onSubmit={(e) => void sendResponse(e)}><div className="si-composer-title"><div><strong>{deliveryFailed ? 'Gửi lại email phản hồi' : 'Soạn phản hồi'}</strong><span>{deliveryFailed ? 'Email trước chưa gửi được. Nội dung được giữ lại để thử lại.' : 'Phản hồi sẽ được gửi trực tiếp đến địa chỉ bên trên.'}</span></div><span className="si-composer-mark"><Mail size={15}/> EMAIL</span></div><textarea key={selected.id} value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={4000} placeholder="Viết nội dung phản hồi…" aria-label="Nội dung email phản hồi"/><div className="si-composer-footer"><span>{message.length}/4000 ký tự</span><button type="submit" disabled={sending || !message.trim()} className="si-send-button"><Send size={15}/>{sending ? 'Đang gửi…' : deliveryFailed ? 'Gửi lại email' : 'Gửi phản hồi'}</button></div></form> : selected.status === 'CLOSED' ? <div className="si-closed-notice"><Archive size={16}/><span>Yêu cầu đã đóng. Không thể gửi phản hồi mới.</span></div> : <div className="si-sent-notice"><CheckCheck size={17}/><span>Đã gửi phản hồi. Yêu cầu không thể nhận phản hồi trùng.</span></div>}
+        <div className="si-detail-actions">{selected.status !== 'CLOSED' && <button type="button" className="si-close-button" onClick={() => void closeRequest()} disabled={closing}><Archive size={15}/>{closing ? 'Đang đóng…' : 'Đóng yêu cầu'}</button>}</div>
+      </>}</article>
     </div>
-  );
+  </section>;
 };
+
 export default AdminSupportRequestsView;

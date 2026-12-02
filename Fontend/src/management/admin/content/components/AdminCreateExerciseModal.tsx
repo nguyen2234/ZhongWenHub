@@ -1,3 +1,4 @@
+import './content-studio-editor.css';
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import type { CreateAdminExerciseDTO } from '../types/admin-content.types';
@@ -152,45 +153,13 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-        backdropFilter: 'blur(3px)',
-        zIndex: 1100,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 'var(--space-4)',
-      }}
+    <div className="cs-modal-backdrop"
       onClick={onClose}
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '640px',
-          maxHeight: '90vh',
-          backgroundColor: 'var(--surface)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-xl)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          animation: 'scaleIn 0.2s ease-out',
-        }}
+      <div className="cs-modal-panel" role="dialog" aria-modal="true" aria-label="Tạo câu hỏi"
         onClick={(e) => e.stopPropagation()}
       >
-        <div
-          style={{
-            padding: 'var(--space-4) var(--space-5)',
-            borderBottom: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: 'var(--background)',
-          }}
-        >
+        <div className="cs-editor-head">
           <div>
             <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: 0 }}>
               Tạo mới Câu hỏi Bài tập
@@ -204,9 +173,10 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: 'var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+        <form onSubmit={handleSubmit} className="cs-editor-form">
+          <div className="cs-form-intro"><strong>Biên soạn câu hỏi</strong><span>Chọn dạng câu hỏi, nhập đề và đáp án để lưu bản nháp.</span></div>
           {errorMsg && (
-            <div
+            <div role="alert" className="cs-validation-error"
               style={{
                 padding: '8px 12px',
                 backgroundColor: '#FEE2E2',
@@ -220,7 +190,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+          <section className="cs-form-group"><h4>Phân loại câu hỏi</h4>
+          <div className="cs-form-grid">
             <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                 Dạng bài tập (Exercise Engine Type) *
@@ -258,7 +229,7 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 'var(--space-3)' }}>
+          <div className="cs-form-grid cs-form-grid--3">
             <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                 Cấp độ HSK *
@@ -307,6 +278,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           </div>
 
+          </section>
+          <section className="cs-form-group"><h4>Nội dung đề bài</h4>
           <div>
             <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
               Tiêu đề câu hỏi *
@@ -336,7 +309,7 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+          <div className="cs-form-grid">
             <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                 Đề bài Chữ Hán (tùy chọn)
@@ -380,6 +353,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             />
           </div>
 
+          </section>
+          <section className="cs-form-group"><h4>Đáp án theo dạng câu hỏi</h4>
           {/* Type specific: Options for Multiple choice / Fill blank */}
           {(exerciseType === 'multiple-choice' ||
             exerciseType === 'fill-blank' ||
@@ -486,6 +461,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           )}
 
+          </section>
+          <section className="cs-form-group"><h4>Giải thích và liên kết</h4>
           <div>
             <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
               Lời giải thích đáp án *
@@ -501,7 +478,7 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+          <div className="cs-form-grid">
             <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                 Mã điểm ngữ pháp liên kết (tùy chọn)
@@ -531,7 +508,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           </div>
 
-          <div
+          </section>
+          <div className="cs-form-footer"
             style={{
               paddingTop: 'var(--space-3)',
               borderTop: '1px solid var(--border)',

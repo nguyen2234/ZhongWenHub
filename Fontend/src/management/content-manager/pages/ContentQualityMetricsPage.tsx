@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   TrendingUp,
   CheckCircle2,
@@ -9,21 +10,25 @@ import { contentAuditService } from '../services/content-audit.service';
 import '../components/content-manager.css';
 
 export const ContentQualityMetricsPage: React.FC = () => {
-  const metrics = useMemo(() => {
-    return contentAuditService.getQualityMetrics();
+  const [dataTick, setDataTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void contentAuditService.fetchAuditData().then(() => {
+      if (active) setDataTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const metrics = useMemo(() => {
+    return contentAuditService.getQualityMetrics();
+  }, [dataTick]);
+
   return (
-    <div className="cm-container">
-      {/* 1. Header */}
-      <div className="cm-header-row">
-        <div className="cm-title-group">
-          <h1 className="cm-page-title">Thống kê & Kiểm soát chất lượng học liệu</h1>
-          <p className="cm-page-subtitle">
-            Chỉ số đo lường độ chính xác kiến thức, độ phủ chuẩn hóa HSK 1 - HSK 6 và hiệu suất phản hồi lỗi học liệu.
-          </p>
-        </div>
-      </div>
+    <div className="cm-container lcm-quality-page">
+      <ContentOperationsHeader section="CHẤT LƯỢNG" title="Chất lượng học liệu" description="Độ phủ chuẩn HSK, chất lượng nội dung và hiệu suất xử lý lỗi."/>
 
       {/* 2. Top Highlights */}
       <div className="cm-metrics-grid">

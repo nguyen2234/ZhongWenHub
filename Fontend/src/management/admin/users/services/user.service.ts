@@ -164,6 +164,72 @@ class AdminUserService {
     }
   }
 
+  public async fetchUsersPaged(
+    filters: UserFilters,
+    pagination: { page: number; pageSize: number },
+    sort: UserSort
+  ): Promise<PaginatedResponse<UserListItem>> {
+    const token = authTokenService.getAccessToken();
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const params = new URLSearchParams();
+    params.set('page', String(pagination.page));
+    params.set('pageSize', String(pagination.pageSize));
+    if (filters.search?.trim()) params.set('search', filters.search.trim());
+    if (filters.status && filters.status !== 'ALL') params.set('status', filters.status);
+    if (filters.hskLevel && filters.hskLevel !== 'ALL') params.set('hskLevel', filters.hskLevel);
+    if (filters.role && filters.role !== 'ALL') params.set('role', filters.role);
+    if (filters.vipPlan && filters.vipPlan !== 'ALL') params.set('vipPlan', filters.vipPlan);
+    if (filters.joinedFrom) params.set('joinedFrom', filters.joinedFrom);
+    if (filters.joinedTo) params.set('joinedTo', filters.joinedTo);
+    if (sort.field) params.set('sortBy', sort.field);
+    if (sort.direction) params.set('sortDirection', sort.direction);
+
+    const res = await fetch(getApiUrl(`admin/users?${params.toString()}`), {
+      headers,
+      credentials: 'include',
+    });
+
+    if (!res.ok) {
+      throw new Error(`Không thể tải danh sách người dùng (HTTP ${res.status}).`);
+    }
+
+    const data = await res.json();
+    const items: UserListItem[] = Array.isArray(data?.items)
+      ? data.items.map((b: any) => ({
+          id: b.id,
+          name: b.name || b.displayName || 'Người dùng',
+          email: b.email,
+          avatarUrl: b.avatarUrl,
+          roles: b.roles || ['STUDENT'],
+          role: (b.roles && b.roles[0]) || 'STUDENT',
+          hskLevel: b.hskLevel || 'HSK 1',
+          status: b.status === 'SUSPENDED' ? 'LOCKED' : (b.status || 'ACTIVE'),
+          progressPercentage: b.progressPercentage || 0,
+          joinedAt: b.joinedAt || (b.createdAt ? new Date(b.createdAt).toLocaleDateString('vi-VN') : 'Mới tham gia'),
+          joinedDateRaw: b.joinedDateRaw || (b.createdAt ? new Date(b.createdAt).toISOString() : ''),
+          lastActiveAt: b.lastActiveAt || (b.lastLoginAt ? new Date(b.lastLoginAt).toLocaleDateString('vi-VN') : 'Chưa hoạt động'),
+          lastActiveDateRaw: b.lastActiveDateRaw || (b.lastLoginAt ? new Date(b.lastLoginAt).toISOString() : ''),
+          walletBalance: b.walletBalance !== undefined ? b.walletBalance : null,
+          plan: b.plan !== undefined ? b.plan : null,
+          planStartDate: b.planStartDate,
+          planEndDate: b.planEndDate,
+        }))
+      : [];
+
+    const totalItems = Number(data?.totalItems ?? items.length);
+    const totalPages = Math.max(1, Math.ceil(totalItems / pagination.pageSize));
+    return {
+      items,
+      totalItems,
+      totalPages,
+      page: Number(data?.page ?? pagination.page),
+      currentPage: Number(data?.page ?? pagination.page),
+      pageSize: Number(data?.pageSize ?? pagination.pageSize),
+    };
+  }
+
   public getLastError(): string | null {
     return this.lastError;
   }
@@ -661,6 +727,10 @@ class AdminUserService {
       planStartDate: data.planStartDate,
       planEndDate: data.planEndDate,
       walletTransactions: data.walletTransactions || [],
+      subscriptionHistory: data.subscriptionHistory || [],
+      relatedClasses: data.relatedClasses || [],
+      teachingPackages: data.teachingPackages || [],
+      supportTickets: data.supportTickets || [],
       learningSummary: data.learningSummary || {
         currentHsk: data.hskLevel || 'HSK 1',
         totalXp: 0,

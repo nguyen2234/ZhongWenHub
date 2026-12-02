@@ -16,6 +16,11 @@ using ZhongWenHub.Data.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Enforce runtime fail-closed Database Guard before registering DbContext
+DatabaseSafetyGuard.ValidateRuntimeConnection(
+    builder.Configuration.GetConnectionString("DefaultConnection"),
+    builder.Environment.EnvironmentName);
+
 // Add Data (SQL Server DbContext, Identity) and Business Services (JWT, Policies, Services)
 builder.Services.AddData(builder.Configuration);
 builder.Services.AddBusiness(builder.Configuration);
@@ -231,6 +236,10 @@ var enableSeed = app.Configuration.GetValue<bool>("Database:EnableSeed", false);
 
 if (!app.Environment.IsEnvironment("Testing") && (autoMigrate || enableSeed))
 {
+    DatabaseSafetyGuard.AssertSafeForAutoMigrationOrSeed(
+        app.Configuration.GetConnectionString("DefaultConnection"),
+        app.Environment.EnvironmentName);
+
     using var scope = app.Services.CreateScope();
     var services = scope.ServiceProvider;
     var logger = services.GetRequiredService<ILogger<Program>>();
@@ -262,6 +271,35 @@ if (!app.Environment.IsEnvironment("Testing") && (autoMigrate || enableSeed))
 }
 
 // Global Exception & Security Middlewares
+var knownProxies = app.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+var knownNetworks = app.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [];
+if (knownProxies.Length > 0 || knownNetworks.Length > 0)
+{
+    var fwdOptions = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+            | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1
+    };
+    fwdOptions.KnownProxies.Clear();
+    fwdOptions.KnownIPNetworks.Clear();
+    foreach (var proxy in knownProxies)
+    {
+        if (System.Net.IPAddress.TryParse(proxy, out var ip))
+            fwdOptions.KnownProxies.Add(ip);
+    }
+    foreach (var cidr in knownNetworks)
+    {
+        var parts = cidr.Split('/');
+        if (parts.Length == 2
+            && System.Net.IPAddress.TryParse(parts[0], out var prefix)
+            && int.TryParse(parts[1], out var prefixLen))
+        {
+            fwdOptions.KnownIPNetworks.Add(new System.Net.IPNetwork(prefix, prefixLen));
+        }
+    }
+    app.UseForwardedHeaders(fwdOptions);
+}
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ProblemDetailsMiddleware>();
 
@@ -300,7 +338,7 @@ app.Use(async (context, next) =>
     }
 });
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || (app.Environment.IsEnvironment("Testing") && app.Configuration.GetValue<bool>("Swagger:Enabled")))
 {
     app.UseSwagger();
     app.UseSwaggerUI(c =>

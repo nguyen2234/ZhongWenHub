@@ -1,3 +1,4 @@
+import './content-studio-editor.css';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -136,43 +137,14 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-        backdropFilter: 'blur(3px)',
-        zIndex: 1000,
-        display: 'flex',
-        justifyContent: 'flex-end',
-      }}
+    <div className="cs-drawer-backdrop"
       onClick={onClose}
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '700px',
-          height: '100%',
-          backgroundColor: 'var(--surface)',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: 'var(--shadow-xl)',
-          animation: 'slideInRight 0.25s ease-out',
-        }}
+      <div className="cs-drawer-panel" role="dialog" aria-modal="true" aria-label="Chi tiết câu hỏi"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
-        <div
-          style={{
-            padding: 'var(--space-4) var(--space-5)',
-            borderBottom: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: 'var(--space-2)',
-            backgroundColor: 'var(--background)',
-          }}
-        >
+        <div className="cs-editor-head">
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
               <span
@@ -265,32 +237,11 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
         </div>
 
         {/* Tab Switcher */}
-        <div
-          style={{
-            display: 'flex',
-            borderBottom: '1px solid var(--border)',
-            backgroundColor: 'var(--surface)',
-            padding: '0 var(--space-5)',
-          }}
-        >
+        <nav className="cs-drawer-tabs" aria-label="Nội dung hồ sơ">
           <button
             type="button"
             onClick={() => setActiveTab('PREVIEW')}
-            style={{
-              padding: '12px 16px',
-              fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-              borderBottom: activeTab === 'PREVIEW' ? '2px solid var(--primary)' : '2px solid transparent',
-              color: activeTab === 'PREVIEW' ? 'var(--primary)' : 'var(--muted)',
-              background: 'none',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            className={`cs-drawer-tab ${activeTab === 'PREVIEW' ? 'is-active' : ''}`}
           >
             <Eye size={14} />
             <span>Xem trước học viên (Exercise Engine)</span>
@@ -299,21 +250,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
           <button
             type="button"
             onClick={() => setActiveTab('EDITOR')}
-            style={{
-              padding: '12px 16px',
-              fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-              borderBottom: activeTab === 'EDITOR' ? '2px solid var(--primary)' : '2px solid transparent',
-              color: activeTab === 'EDITOR' ? 'var(--primary)' : 'var(--muted)',
-              background: 'none',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            className={`cs-drawer-tab ${activeTab === 'EDITOR' ? 'is-active' : ''}`}
           >
             <Edit3 size={14} />
             <span>Biên tập nội dung</span>
@@ -322,29 +259,15 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
           <button
             type="button"
             onClick={() => setActiveTab('METADATA')}
-            style={{
-              padding: '12px 16px',
-              fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-              borderBottom: activeTab === 'METADATA' ? '2px solid var(--primary)' : '2px solid transparent',
-              color: activeTab === 'METADATA' ? 'var(--primary)' : 'var(--muted)',
-              background: 'none',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            className={`cs-drawer-tab ${activeTab === 'METADATA' ? 'is-active' : ''}`}
           >
             <Layers size={14} />
             <span>Liên kết & Siêu dữ liệu</span>
           </button>
-        </div>
+        </nav>
 
         {/* Drawer Body */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--space-5)' }}>
+        <div className="cs-drawer-body">
           {activeTab === 'PREVIEW' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
               <div
@@ -370,13 +293,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
               <AdminExerciseEnginePreviewHost exercise={exercise} />
 
               {/* Explanation card + Quality badge */}
-              <div
-                style={{
-                  padding: 'var(--space-3)',
-                  backgroundColor: 'var(--background)',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border)',
-                }}
+              <div className="cs-answer-panel"
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-main)' }}>
@@ -543,7 +460,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
 
           {activeTab === 'EDITOR' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+              <div className="cs-form-grid">
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                     Tiêu đề câu hỏi
@@ -571,7 +488,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 'var(--space-3)' }}>
+              <div className="cs-form-grid cs-form-grid--3">
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                     Cấp độ HSK (1 - 6)
@@ -625,7 +542,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+              <div className="cs-form-grid">
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                     Trạng thái xuất bản
@@ -657,8 +574,9 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 </div>
               </div>
 
+              <div className="cs-drawer-section-title">Nội dung đề bài</div>
               {/* Prompt Fields */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+              <div className="cs-form-grid">
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                     Đề bài chữ Hán (Prompt Hanzi)
@@ -702,6 +620,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 />
               </div>
 
+              <div className="cs-drawer-section-title">Đáp án và phương án</div>
               {/* Multiple Choice Options */}
               {(exercise.type === 'multiple-choice' ||
                 exercise.type === 'fill-blank' ||
@@ -874,6 +793,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 </div>
               </div>
 
+              <div className="cs-drawer-section-title">Thuộc tính kỹ thuật</div>
               {/* Technical properties */}
               <div
                 style={{

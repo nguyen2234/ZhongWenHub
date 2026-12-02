@@ -19,7 +19,7 @@ export interface SelfPublishModalProps {
       explanation?: string;
     };
     changesSummary: string;
-  }) => void;
+  }) => Promise<void> | void;
 }
 
 export const SelfPublishModal: React.FC<SelfPublishModalProps> = ({
@@ -37,6 +37,7 @@ export const SelfPublishModal: React.FC<SelfPublishModalProps> = ({
   const [structure, setStructure] = useState('');
   const [summary, setSummary] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   // Reset on open
   useEffect(() => {
@@ -64,8 +65,9 @@ export const SelfPublishModal: React.FC<SelfPublishModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!title.trim()) {
       setErrorMsg('Vui lòng nhập tiêu đề học liệu.');
       return;
@@ -79,22 +81,29 @@ export const SelfPublishModal: React.FC<SelfPublishModalProps> = ({
       return;
     }
 
-    onPublish({
-      contentId: contentId.trim(),
-      contentType,
-      title: title.trim(),
-      hskLevel,
-      changesSummary: summary.trim(),
-      previewData: {
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      await onPublish({
+        contentId: contentId.trim(),
+        contentType,
         title: title.trim(),
-        hanzi: hanzi.trim() || undefined,
-        pinyin: pinyin.trim() || undefined,
-        meaning: meaning.trim() || undefined,
-        structure: structure.trim() || undefined,
-      },
-    });
-
-    onClose();
+        hskLevel,
+        changesSummary: summary.trim(),
+        previewData: {
+          title: title.trim(),
+          hanzi: hanzi.trim() || undefined,
+          pinyin: pinyin.trim() || undefined,
+          meaning: meaning.trim() || undefined,
+          structure: structure.trim() || undefined,
+        },
+      });
+      onClose();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể xuất bản học liệu. Vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

@@ -154,7 +154,7 @@ export const TeacherClassesPage: React.FC = () => {
       />
 
       {/* Summary KPI Strip */}
-      <div
+    <div className="teacher-classes-page"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',

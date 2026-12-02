@@ -251,6 +251,51 @@ export class LearningApiService {
       return null;
     }
   }
+
+  public async checkInToday(): Promise<{
+    alreadyCheckedIn: boolean;
+    checkedInDate: string;
+    streakDays: number;
+    xpAwarded: number;
+    state: StudentLearningState;
+  } | null> {
+    try {
+      const response = await fetch(getApiUrl('/learning/me/check-in'), {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      if (!response.ok) return null;
+      return await response.json();
+    } catch (err) {
+      console.warn('[LearningApiService] Error checking in today:', err);
+      return null;
+    }
+  }
+
+  public async getRandomDailyVocabularies(count = 5): Promise<
+    Array<{
+      id: string;
+      hanzi: string;
+      pinyin: string;
+      meaning: string;
+      hskLevel: number;
+      example?: string | null;
+      exampleMeaning?: string | null;
+    }>
+  > {
+    try {
+      const response = await fetch(getApiUrl(`/learning/vocabulary/random?count=${count}`), {
+        method: 'GET',
+        headers: getAuthHeaders(),
+      });
+      if (!response.ok) return [];
+      const data = await response.json();
+      return Array.isArray(data) ? data : [];
+    } catch (err) {
+      console.warn('[LearningApiService] Error fetching random daily vocabularies:', err);
+      return [];
+    }
+  }
 }
 
 export const learningApiService = new LearningApiService();

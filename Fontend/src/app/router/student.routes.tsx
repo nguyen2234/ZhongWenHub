@@ -4,7 +4,7 @@ import { StudentLayout } from '../../layouts/StudentLayout';
 import { DashboardPage } from '../../features/dashboard';
 import { LearningPathPage } from '../../features/learning-path';
 import { PracticePage } from '../../features/practice';
-import { VocabularyPage, ReviewSessionPage } from '../../features/vocabulary';
+import { VocabularyPage } from '../../features/vocabulary';
 import { LessonPage, HskTextbookLessonPage } from '../../features/lesson';
 import { DesignSystemShowcasePage } from '../../design-system';
 import {
@@ -16,15 +16,10 @@ import {
 import { StudentAIWorkspacePage, AIExerciseGeneratorPage, DiagnosticAssessmentPage } from '../../features/ai';
 import { AITutorWorkspacePage } from '../../features/ai-tutor';
 import { GrammarPage } from '../../features/grammar';
-import {
-  SkillListeningPage,
-  SkillSpeakingPage,
-  SkillReadingPage,
-  SkillWritingPage,
-} from '../../features/skills';
 import { MockExamsPage } from '../../features/mock-exams';
 import { LearningGamesPage } from '../../features/games';
 import { StudentClassesPage } from '../../features/classes/pages/StudentClassesPage';
+import { StudentPackagesPage } from '../../features/classes/pages/StudentPackagesPage';
 import { LearningResultsPage } from '../../features/results/pages/LearningResultsPage';
 import { AILivePage } from '../../features/ai-live/pages/AILivePage';
 import { AIGradingPage } from '../../features/ai-grading/pages/AIGradingPage';
@@ -34,6 +29,8 @@ import { LeaderboardPage } from '../../features/leaderboard/pages/LeaderboardPag
 import { AchievementsPage } from '../../features/achievements/pages/AchievementsPage';
 import { ProfilePage } from '../../features/profile/pages/ProfilePage';
 import { SettingsPage } from '../../features/settings/pages/SettingsPage';
+import { SubscriptionPage } from '../../features/subscription/pages/SubscriptionPage';
+import { StudentSupportPage } from '../../features/support/pages/StudentSupportPage';
 import { VideoLibraryPage, VideoDetailPage } from '../../features/videos';
 
 export const studentRoutes: RouteObject[] = [
@@ -46,12 +43,7 @@ export const studentRoutes: RouteObject[] = [
     path: '/lesson/:lessonId/focus',
     element: <LessonPage />,
   },
-  // Focus Mode 2: SRS Flashcard Review Session (zero distraction, no navbar, no footer)
-  {
-    path: '/srs-review',
-    element: <ReviewSessionPage />,
-  },
-  // Focus Mode 3: Student Homework / Assignment Runner (zero distraction, no navbar, no footer)
+  // Focus Mode 2: Student Homework / Assignment Runner (zero distraction, no navbar, no footer)
   {
     path: '/homework/:assignmentId/run',
     element: <StudentAssignmentRunnerPage />,
@@ -93,26 +85,6 @@ export const studentRoutes: RouteObject[] = [
         path: 'grammar',
         element: <GrammarPage />,
       },
-      {
-        path: 'skills/listening',
-        element: <SkillListeningPage />,
-      },
-      {
-        path: 'skills/speaking',
-        element: <SkillSpeakingPage />,
-      },
-      {
-        path: 'speaking',
-        element: <SkillSpeakingPage />,
-      },
-      {
-        path: 'skills/reading',
-        element: <SkillReadingPage />,
-      },
-      {
-        path: 'skills/writing',
-        element: <SkillWritingPage />,
-      },
 
       // C. LUYỆN TẬP & KIỂM TRA
       {
@@ -142,6 +114,10 @@ export const studentRoutes: RouteObject[] = [
         element: <StudentClassesPage />,
       },
       {
+        path: 'packages',
+        element: <StudentPackagesPage />,
+      },
+      {
         path: 'homework',
         element: <StudentHomeworkListPage />,
       },
@@ -156,6 +132,14 @@ export const studentRoutes: RouteObject[] = [
       {
         path: 'learning-results',
         element: <LearningResultsPage />,
+      },
+      {
+        path: 'subscription',
+        element: <SubscriptionPage />,
+      },
+      {
+        path: 'support',
+        element: <StudentSupportPage />,
       },
 
       // E. LUYỆN TẬP & TRỢ LÝ AI
@@ -173,10 +157,6 @@ export const studentRoutes: RouteObject[] = [
       },
       {
         path: 'ai-grading',
-        element: <AIGradingPage />,
-      },
-      {
-        path: 'letter-writing',
         element: <AIGradingPage />,
       },
       {

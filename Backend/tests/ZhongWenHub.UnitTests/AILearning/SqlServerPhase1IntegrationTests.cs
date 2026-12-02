@@ -129,7 +129,7 @@ public class SqlServerPhase1IntegrationTests
 
             var topRec1 = plan1.Recommendations.First();
             Assert.Equal("srs-due", topRec1.Category);
-            Assert.Equal("/srs-review", topRec1.DestinationRoute);
+            Assert.Equal("/vocabulary", topRec1.DestinationRoute);
 
             // Student 2: Must NOT have Student 1's SRS items; receives optional diagnostic assessment
             Assert.NotNull(plan2);

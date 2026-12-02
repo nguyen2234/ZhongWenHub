@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Eye } from 'lucide-react';
 import { contentIssuesService } from '../services/content-issues.service';
 import { IssueStatusBadge } from '../components/IssueStatusBadge';
@@ -20,6 +21,17 @@ export const ContentIssuesPage: React.FC = () => {
   const [selectedPriority, setSelectedPriority] = useState<string>('ALL');
   const [selectedIssue, setSelectedIssue] = useState<ContentIssue | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [dataTick, setDataTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void contentIssuesService.fetchIssues().then(() => {
+      if (active) setDataTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
 
   // Pagination state
   const [page, setPage] = useState(1);
@@ -33,7 +45,7 @@ export const ContentIssuesPage: React.FC = () => {
       priority: selectedPriority === 'ALL' ? undefined : (selectedPriority as ContentPriority),
       search: searchQuery,
     });
-  }, [activeTab, selectedType, selectedPriority, searchQuery, refreshKey]);
+  }, [activeTab, selectedType, selectedPriority, searchQuery, refreshKey, dataTick]);
 
   const totalPages = Math.ceil(issues.length / pageSize) || 1;
   const paginatedIssues = useMemo(() => {
@@ -51,50 +63,37 @@ export const ContentIssuesPage: React.FC = () => {
       RESOLVED: all.filter((i) => i.status === 'RESOLVED').length,
       CLOSED: all.filter((i) => i.status === 'CLOSED').length,
     };
-  }, [refreshKey]);
+  }, [refreshKey, dataTick]);
 
-  const handleAssignToMe = (issueId: string) => {
-    contentIssuesService.assignToContentManager(issueId);
+  const handleAssignToMe = async (issueId: string) => {
+    const updated = await contentIssuesService.assignToContentManager(issueId);
     setRefreshKey((k) => k + 1);
     if (selectedIssue) {
-      setSelectedIssue(contentIssuesService.getIssueById(issueId) || null);
+      setSelectedIssue(updated);
     }
   };
 
-  const handleResolveIssue = (issueId: string, notes: string, feedback: string) => {
-    contentIssuesService.resolveIssue(issueId, notes, feedback);
+  const handleResolveIssue = async (issueId: string, notes: string, feedback: string) => {
+    await contentIssuesService.resolveIssue(issueId, notes, feedback);
     setSelectedIssue(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleReopenIssue = (issueId: string, reason: string) => {
-    contentIssuesService.reopenIssue(issueId, reason);
+  const handleReopenIssue = async (issueId: string, reason: string) => {
+    await contentIssuesService.reopenIssue(issueId, reason);
     setSelectedIssue(null);
     setRefreshKey((k) => k + 1);
   };
 
-  const handleCloseIssue = (issueId: string) => {
-    contentIssuesService.closeIssue(issueId);
+  const handleCloseIssue = async (issueId: string) => {
+    await contentIssuesService.closeIssue(issueId);
     setSelectedIssue(null);
     setRefreshKey((k) => k + 1);
   };
 
   return (
-    <div className="cm-container">
-      {/* 1. Header */}
-      <div className="cm-header-row">
-        <div className="cm-title-group">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 className="cm-page-title">Tiếp nhận & Xử lý báo cáo lỗi học liệu</h1>
-            <span className="cm-badge cm-badge-new">
-              {tabCounts.NEW} mới tiếp nhận
-            </span>
-          </div>
-          <p className="cm-page-subtitle">
-            Quy trình phối hợp Support: NEW → TRIAGED → IN_PROGRESS → RESOLVED → CLOSED. Khắc phục lỗi và phản hồi kết quả.
-          </p>
-        </div>
-      </div>
+    <div className="cm-container lcm-issues-page">
+      <ContentOperationsHeader section="BÁO CÁO LỖI" title="Vấn đề học liệu" description="Tiếp nhận, phân loại và theo dõi kết quả xử lý phản ánh." status={<span className="cm-badge">{tabCounts.NEW} mới tiếp nhận</span>}/>
 
       {/* 2. Tabs */}
       <div className="cm-tab-bar">

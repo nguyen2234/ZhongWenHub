@@ -1,3 +1,4 @@
+import './content-studio-editor.css';
 import React, { useState } from 'react';
 import { X, Plus, Trash2 } from 'lucide-react';
 import type {
@@ -99,45 +100,13 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-        backdropFilter: 'blur(3px)',
-        zIndex: 1100,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 'var(--space-4)',
-      }}
+    <div className="cs-modal-backdrop"
       onClick={onClose}
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '620px',
-          maxHeight: '90vh',
-          backgroundColor: 'var(--surface)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-xl)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          animation: 'scaleIn 0.2s ease-out',
-        }}
+      <div className="cs-modal-panel" role="dialog" aria-modal="true" aria-label="Tạo điểm ngữ pháp"
         onClick={(e) => e.stopPropagation()}
       >
-        <div
-          style={{
-            padding: 'var(--space-4) var(--space-5)',
-            borderBottom: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: 'var(--background)',
-          }}
-        >
+        <div className="cs-editor-head">
           <div>
             <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: 0 }}>
               Tạo mới Điểm ngữ pháp
@@ -151,9 +120,10 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: 'var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+        <form onSubmit={handleSubmit} className="cs-editor-form">
+          <div className="cs-form-intro"><strong>Hồ sơ điểm ngữ pháp</strong><span>Điền thông tin học thuật và ví dụ trước khi gửi vào bản nháp.</span></div>
           {errorMsg && (
-            <div
+            <div role="alert" className="cs-validation-error"
               style={{
                 padding: '8px 12px',
                 backgroundColor: '#FEE2E2',
@@ -167,7 +137,8 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+          <section className="cs-form-group"><h4>Phân loại và định danh</h4>
+          <div className="cs-form-grid">
             <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                 Cấp độ HSK *
@@ -201,7 +172,7 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+          <div className="cs-form-grid">
             <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                 Tên điểm ngữ pháp *
@@ -232,7 +203,7 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+          <div className="cs-form-grid">
             <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                 Danh mục *
@@ -268,6 +239,8 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
             </div>
           </div>
 
+          </section>
+          <section className="cs-form-group"><h4>Cấu trúc và cách dùng</h4>
           <div>
             <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
               Công thức cấu trúc *
@@ -298,6 +271,8 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
             />
           </div>
 
+          </section>
+          <section className="cs-form-group"><h4>Ví dụ minh họa</h4>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
               <label style={{ fontSize: '11px', fontWeight: 600 }}>Ví dụ câu minh họa *</label>
@@ -315,7 +290,8 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
             {examples.map((ex, idx) => (
               <div
                 key={idx}
-                style={{
+                className="cs-example-row"
+              style={{
                   padding: '8px',
                   backgroundColor: 'var(--background)',
                   borderRadius: 'var(--radius-sm)',
@@ -366,7 +342,8 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
             ))}
           </div>
 
-          <div
+          </section>
+          <div className="cs-form-footer"
             style={{
               paddingTop: 'var(--space-3)',
               borderTop: '1px solid var(--border)',

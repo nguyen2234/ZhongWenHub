@@ -203,6 +203,7 @@ export const TeacherDetailDrawer: React.FC<TeacherDetailDrawerProps> = ({
         {/* Drawer Header */}
         <div className="teacher-drawer-header">
           <div className="teacher-drawer-header-left">
+            <span className="a04-drawer-kicker">HỒ SƠ GIÁO VIÊN</span>
             <div className="teacher-drawer-avatar" aria-hidden="true">
               {initials}
             </div>
@@ -233,7 +234,7 @@ export const TeacherDetailDrawer: React.FC<TeacherDetailDrawerProps> = ({
           {isEditing ? (
             /* ================= EDIT MODE ================= */
             <form id="teacher-edit-form" onSubmit={handleSaveSubmit} className="teacher-drawer-edit-form" noValidate>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6, borderBottom: '1px solid var(--border)' }}>
+              <div className="a04-drawer-edit-heading">
                 <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--foreground)' }}>
                   Chỉnh sửa hồ sơ giáo viên
                 </span>
@@ -406,7 +407,7 @@ export const TeacherDetailDrawer: React.FC<TeacherDetailDrawerProps> = ({
               {/* SECTION 1: ACCOUNT */}
               <div>
                 <div className="drawer-section-heading">
-                  <span>1. Thông tin tài khoản</span>
+                  <span>Tài khoản</span>
                 </div>
                 <div className="drawer-account-grid">
                   <div className="drawer-account-cell">
@@ -446,7 +447,7 @@ export const TeacherDetailDrawer: React.FC<TeacherDetailDrawerProps> = ({
               {/* SECTION 2: PROFESSIONAL PROFILE */}
               <div>
                 <div className="drawer-section-heading">
-                  <span>2. Hồ sơ chuyên môn</span>
+                  <span>Hồ sơ chuyên môn</span>
                 </div>
                 <div className="drawer-profile-box">
                   {/* Teaching Levels */}
@@ -474,7 +475,7 @@ export const TeacherDetailDrawer: React.FC<TeacherDetailDrawerProps> = ({
                   </div>
 
                   {/* Qualifications & Experience */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+                  <div className="a04-detail-grid">
                     <div className="drawer-account-cell">
                       <span className="drawer-cell-label">Kinh nghiệm giảng dạy</span>
                       <span className="drawer-cell-value">
@@ -505,7 +506,7 @@ export const TeacherDetailDrawer: React.FC<TeacherDetailDrawerProps> = ({
               {/* SECTION 3: TEACHING OVERVIEW (READ-ONLY) */}
               <div>
                 <div className="drawer-section-heading">
-                  <span>3. Tổng quan giảng dạy</span>
+                  <span>Hoạt động giảng dạy</span>
                   <span className="drawer-readonly-badge">Chỉ đọc</span>
                 </div>
 
@@ -570,7 +571,7 @@ export const TeacherDetailDrawer: React.FC<TeacherDetailDrawerProps> = ({
               {/* SECTION 4: RECENT ACTIVITY */}
               <div>
                 <div className="drawer-section-heading">
-                  <span>4. Hoạt động gần nhất</span>
+                  <span>Hoạt động gần đây</span>
                   <span className="drawer-readonly-badge">Lịch sử</span>
                 </div>
 

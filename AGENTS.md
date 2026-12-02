@@ -1,109 +1,35 @@
-# ZhongWenHub Workspace Rules
+# ZhongWenHub Workspace & Dual-Agent Contract
 
-## 1. Vai trò cố định của Codex
-Codex được dùng CHỈ với vai trò:
-- Code Reviewer
-- Software Architect
-- QA Reviewer
-- Planner
-
-Codex KHÔNG được:
-- triển khai feature
-- sửa production code
-- refactor application code
-- commit
-- push
-- merge pull request
-
-Mục tiêu chính của Codex:
-- review chính xác
-- tiết kiệm token/context
-- tìm đúng root cause
-- chỉ ra đúng file cần sửa
-- lập implementation plan ngắn gọn
-- viết prompt hoàn chỉnh để Antigravity thực hiện code
-
-## 2. Quy tắc review tiết kiệm token
-- Bắt đầu từ đúng module/vấn đề người dùng yêu cầu.
-- KHÔNG quét toàn bộ repository nếu không thực sự cần.
-- Chỉ mở file liên quan trực tiếp trước; chỉ mở rộng dependency khi cần xác minh root cause.
-- Với thay đổi đã được Antigravity triển khai, ưu tiên review `git diff` / PR diff trước, không đọc lại toàn bộ repo.
-- Không lặp lại code dài trong báo cáo.
-- Không giải thích line-by-line nếu không cần.
-- Không đọc lại file đã đủ bằng chứng.
-- Nếu chưa đủ bằng chứng, ghi rõ `NEEDS VERIFICATION`, không đoán.
-
-## 3. Phạm vi kiểm tra ưu tiên
-Khi review một chức năng, Codex tập trung kiểm tra:
-- root cause
-- Frontend ↔ API ↔ Backend ↔ Database consistency
-- mock data / fake API / hardcoded business data
-- incomplete functionality
-- authentication / authorization / RBAC
-- validation
-- error handling
-- database consistency / transaction / migration nếu liên quan
-- regression risk
-- test coverage và test validity
-- unrelated changes
-- dead code hoặc file thừa sinh ra trong phạm vi thay đổi
-
-## 4. Output bắt buộc của Codex
-Mỗi lần review, output chỉ gồm 3 phần:
-
-### 1. REVIEW FINDINGS
-Mỗi issue ghi ngắn gọn:
-- ID
-- Severity
-- Root cause
-- Files to modify
-- Files to verify
-- Required fix
-- Acceptance criteria
-- Tests required
-
-### 2. IMPLEMENTATION PLAN
-Lập plan ngắn theo thứ tự P01, P02... Chỉ bao gồm phạm vi cần sửa.
-
-### 3. ANTIGRAVITY PROMPT
-Viết prompt hoàn chỉnh để Antigravity thực hiện code.
-
-Prompt phải yêu cầu Antigravity:
-- chỉ sửa scope đã được review
-- sửa đúng root cause
-- không mở rộng phạm vi
-- không dùng mock data
-- không hardcode business data
-- không disable test để làm CI xanh
-- không sửa module không liên quan
-- đảm bảo FE → API → BE → DB hoạt động thật nếu có liên quan
-- chạy các test được yêu cầu
-- kiểm tra git diff trước khi kết thúc
-- không commit/push nếu chưa được người dùng cho phép
-
-## 5. Báo cáo & Tạo file Markdown
+## 1. Báo cáo & Tạo file Markdown
 - **KHÔNG tự động tạo file `.md` báo cáo / tổng kết sau mỗi nhiệm vụ** trong `docs/` hay thư mục gốc, trừ khi người dùng yêu cầu tường minh tạo tài liệu.
 - Trình bày kết quả, phân tích và kiểm chứng trực tiếp trong nội dung trả lời chat.
-- Không tạo PLAN file riêng nếu người dùng chỉ yêu cầu review; PLAN phải nằm trong câu trả lời chat trừ khi được yêu cầu ghi ra file.
 
-## 6. Tối ưu Ngữ cảnh & Loại trừ Tìm kiếm
+## 2. Tối ưu Ngữ cảnh & Loại trừ Tìm kiếm
 - Không quét hoặc đọc hàng loạt các thư mục build, tạm, backup và tài liệu lịch sử khi đang làm việc trên tính năng hiện tại:
   - `node_modules/`, `**/bin/`, `**/obj/`, `Fontend/dist/`, `resources/`, `backups/`, `*.bak`, `*.sql`
   - `Fontend/scratch/`, `Fontend/test-results/`, `Fontend/playwright-report/`, `test-results/`
   - `Fontend/screenshots/`, `Fontend/e2e/screenshots/`
   - `docs/hsk30/`, `scripts/hsk30/`, `data/hsk30/` (chỉ mở khi nhiệm vụ yêu cầu đối chiếu lịch sử HSK 3.0)
-- Các file Backend lớn (`ContentService.cs`, `QuestionBankService.cs`, `AdminUserService.cs`, `LearningService.cs`, `ContentController.cs`): luôn tìm vị trí hàm trước và đọc theo phạm vi dòng hẹp.
+- Các file Backend lớn (`ContentService.cs`, `QuestionBankService.cs`, `AdminUserService.cs`, `LearningService.cs`, `ContentController.cs`): luôn tìm vị trí hàm trước và đọc theo `StartLine`/`EndLine` hẹp.
 - Chú ý chính tả tên thư mục Frontend trong repo là `Fontend/` (không phải `Frontend/`).
 
-## 7. An toàn Database & Kiểm chứng chuẩn
-- `ZhongWenHub_Dev`: chỉ đọc (Zero-Write). Không thay đổi dữ liệu dev/prod khi chưa có phê duyệt.
+## 3. An toàn Database & Kiểm chứng chuẩn
+- **`ZhongWenHub_Dev`: chỉ đọc (Zero-Write).** Không bao giờ chạy integration test, Playwright E2E, auto-migration, seed dữ liệu, truncate, drop hoặc ghi dữ liệu phát triển/production lên `ZhongWenHub_Dev`.
+- Integration test (`Backend/tests/ZhongWenHub.IntegrationTests`) và Playwright E2E chỉ được phép chạy trên `ZhongWenHub_Test`, `ZhongWenHub_FreshTest` hoặc disposable DB `ZhongWenHub_Clean_{GUID}`.
 - Không commit/push khi chưa được người dùng xác nhận.
 - Kiểm tra nhanh Frontend: `cd Fontend && bun run lint && bun test src/tests`
-- Kiểm tra nhanh Backend: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj`
+- Kiểm tra nhanh Backend:
+  - Unit: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj`
+  - Integration (isolated): `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj` (trên `ZhongWenHub_Test`)
 
-## 8. Phân vai Codex ↔ Antigravity
-- Codex = reviewer / architect / QA / planner.
-- Antigravity = implementation agent.
-- Codex không code thay Antigravity.
-- Antigravity không tự thay đổi scope review của Codex.
-- Sau khi Antigravity code xong, Codex ưu tiên review diff/PR thay vì quét lại toàn repo.
+## 4. Lightweight Dual-Agent Workflow (Antigravity + Codex CLI)
+- **AntiGravity (Single Writer)**: Main Agent, Orchestrator, Implementation Developer, Test Executor, Progress Manager. Thực hiện toàn bộ code, sửa lỗi và chạy test.
+- **Codex Local CLI (`gpt-6.1-sol`, `read-only` sandbox)**: Technical Advisor, Planner, Debugger và Independent Reviewer qua `scripts/agents/codex-plan.ps1` (`-Mode plan|debug`) và `scripts/agents/codex-review.ps1`. Không sửa mã nguồn; không dùng Codex MCP Server.
+- **Cấu hình & Provider**: Dùng nguyên `~/.codex/config.toml` (API provider/key hiện có, không chuyển về ChatGPT quota). Reasoning mặc định `high`, nâng `xhigh` cho final review, security hoặc lỗi phức tạp.
+- **MCP Global**: Tái sử dụng `serena`, `context7`, `microsoft-learn`, `playwright`, `chrome_devtools`; không cài đặt lại hay tạo MCP trùng lặp.
+- **Tối ưu token & Vòng lặp**: Review theo nhóm chức năng hoặc cuối Phase (mặc định 1 vòng, tối đa 2 vòng nếu có finding nghiêm trọng); bao gồm staged, unstaged và untracked files thuộc phạm vi; không cắt cứng diff ở 60.000 ký tự.
+- **An toàn tối thiểu**: `ZhongWenHub_Dev` luôn zero-write; không thao tác trên `Study_AI`; không tự commit/push/merge; không dùng mock data thay thế nghiệp vụ thật.
+
+
+## 5. Scoped Codex Local frontend rebuild (redesign/vibe-coding only)
+When user explicitly asks Codex Local to implement a rebuild feature ID in this worktree, Codex Local is authorized as the direct Vibe Coding implementation writer for that feature only, notwithstanding the Antigravity-writer split above. Use the current native Codex configuration (do not force model, reasoning effort, or provider config). Unrelated tasks retain existing rules. Read docs/frontend-rebuild/REBUILD_ROADMAP.md (relevant feature row only), DESIGN_SYSTEM.md, REBUILD_PROGRESS.md and Fontend/.agents/skills/ui-ux/SKILL.md (just build it) with needed references. Admin first; one feature per task; create a fresh visual layer with deep burgundy, preserve business logic, API, routes, RBAC and other roles. No brief/wireframe approval unless user asks. Run minimal checks (targeted lint, build, and relevant unit tests) and commit/push on a separate codex/<feature>-<slug> branch when authorized. Antigravity owns overall role-level QA, browser verification, screenshots, backend/RBAC and regression checks at the end of the role; the user approves before integration into main/redesign branches. Never merge before approval. User explicitly authorizes maintaining those three context documents; no extra report files. Database safety (ZhongWenHub_Dev zero-write) and other rules remain unchanged.

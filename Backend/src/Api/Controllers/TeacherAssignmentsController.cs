@@ -14,6 +14,7 @@ using ZhongWenHub.Business.Teacher.Services;
 namespace ZhongWenHub.Api.Controllers;
 
 [ApiController]
+[Route("")]
 [Authorize(Policy = PolicyConstants.TeacherAccess)]
 public class TeacherAssignmentsController : BaseApiController
 {
@@ -44,6 +45,10 @@ public class TeacherAssignmentsController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
         }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Lỗi khi lấy danh sách bài tập.");
@@ -72,6 +77,10 @@ public class TeacherAssignmentsController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
         }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Lỗi khi lấy chi tiết bài tập {AssignmentId}", id);
@@ -99,6 +108,10 @@ public class TeacherAssignmentsController : BaseApiController
         catch (UnauthorizedAccessException ex)
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
         }
         catch (Exception ex)
         {
@@ -165,6 +178,10 @@ public class TeacherAssignmentsController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
         }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Lỗi khi xóa bài tập {AssignmentId}", id);
@@ -226,10 +243,62 @@ public class TeacherAssignmentsController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
         }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Lỗi khi đóng bài tập {AssignmentId}", id);
             return ProblemDetailsResult(StatusCodes.Status500InternalServerError, "Internal Server Error", "Đã xảy ra lỗi khi đóng bài tập.");
+        }
+    }
+
+    [HttpPost("api/v1/teacher/assignments/{id:guid}/duplicate")]
+    [ProducesResponseType(typeof(AssignmentDetailDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> DuplicateAssignment(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _assignmentService.DuplicateAssignmentAsync(id, cancellationToken));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
+    }
+
+    [HttpPost("api/v1/teacher/assignments/ai-generate-from-lesson")]
+    [ProducesResponseType(typeof(GenerateAssignmentQuestionsResponseDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GenerateFromLesson([FromBody] GenerateAssignmentFromLessonDto dto, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _assignmentService.GenerateQuestionsFromLessonAsync(dto, cancellationToken));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status422UnprocessableEntity, "Invalid AI Output", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status502BadGateway, "AI Provider Error", ex.Message);
         }
     }
 
@@ -253,6 +322,10 @@ public class TeacherAssignmentsController : BaseApiController
         catch (UnauthorizedAccessException ex)
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
         }
         catch (Exception ex)
         {
@@ -281,6 +354,10 @@ public class TeacherAssignmentsController : BaseApiController
         catch (UnauthorizedAccessException ex)
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
         }
         catch (Exception ex)
         {
@@ -315,10 +392,66 @@ public class TeacherAssignmentsController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
         }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Lỗi khi chấm điểm bài nộp {SubmissionId}", id);
             return ProblemDetailsResult(StatusCodes.Status500InternalServerError, "Internal Server Error", "Đã xảy ra lỗi khi lưu kết quả chấm bài.");
+        }
+    }
+
+    [HttpGet("api/v1/teacher/grading/submissions")]
+    public async Task<IActionResult> GetGradingQueue([FromQuery] TeacherGradingFilterDto filter, CancellationToken cancellationToken)
+    {
+        return Ok(await _assignmentService.GetGradingQueueAsync(filter, cancellationToken));
+    }
+
+    [HttpPost("api/v1/teacher/submissions/{id:guid}/publish")]
+    public async Task<IActionResult> PublishSubmissionGrade(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _assignmentService.PublishSubmissionGradeAsync(id, cancellationToken));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
+    }
+
+    [HttpPost("api/v1/teacher/submissions/{id:guid}/ai-assist")]
+    public async Task<IActionResult> GetAIGradingAssist(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _assignmentService.GetAIGradingAssistAsync(id, cancellationToken));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status422UnprocessableEntity, "Invalid AI Output", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status502BadGateway, "AI Provider Error", ex.Message);
         }
     }
 }

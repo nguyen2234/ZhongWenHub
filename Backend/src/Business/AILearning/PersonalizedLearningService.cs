@@ -132,10 +132,10 @@ public sealed class PersonalizedLearningService : IPersonalizedLearningService
                 Id = "plan-srs-due",
                 Priority = 1,
                 Category = "srs-due",
-                Title = $"Ôn tập {dueSrsCount} từ vựng SRS đến hạn",
-                Reason = "Từ vựng sắp chạm ngưỡng quên theo thuật toán lặp lại ngắt quãng (SRS).",
-                ActionLabel = "Ôn tập SRS ngay",
-                DestinationRoute = "/srs-review",
+                Title = $"Ôn tập {dueSrsCount} từ vựng cần ôn",
+                Reason = "Các từ vựng đã lưu đang đến lượt ôn tập bằng Flashcard.",
+                ActionLabel = "Ôn tập Flashcard ngay",
+                DestinationRoute = "/vocabulary",
                 Badge = $"{dueSrsCount} từ"
             });
         }

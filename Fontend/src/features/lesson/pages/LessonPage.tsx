@@ -9,6 +9,7 @@ import type { LessonProgressDTO } from '../types/lesson-progress.types';
 import { Button } from '../../../design-system';
 import { useLearningState } from '../../learning';
 import { findNextLessonId } from '../../learning/data/curriculumData';
+import './student-lesson-page.css';
 
 export interface LessonPageProps {
   onBackToLearningPath?: () => void;
@@ -224,6 +225,7 @@ export const LessonPage: React.FC<LessonPageProps> = ({
 
   // 3. Render LessonExperience with prepared data & services
   return (
+    <div className="student-lesson-page">
     <LessonExperience
       lessonData={playerLessonData}
       initialProgress={progress || undefined}
@@ -234,6 +236,7 @@ export const LessonPage: React.FC<LessonPageProps> = ({
       onLessonComplete={handleLessonComplete}
       onRestartLesson={handleRestartLesson}
     />
+    </div>
   );
 };
 

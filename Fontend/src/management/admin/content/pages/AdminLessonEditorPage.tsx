@@ -256,7 +256,7 @@ export const AdminLessonEditorPage: React.FC = () => {
   }
 
   return (
-    <div
+    <div className="lcm-lesson-editor"
       style={{
         display: 'flex',
         flexDirection: 'column',

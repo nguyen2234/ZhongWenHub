@@ -14,6 +14,7 @@ export const AITutorFloatingButton: React.FC<AITutorFloatingButtonProps> = ({
     <button
       type="button"
       onClick={onClick}
+      className="ai-tutor-floating-btn"
       style={{
         position: 'fixed',
         bottom: '24px',

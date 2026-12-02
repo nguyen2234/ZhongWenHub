@@ -1,3 +1,4 @@
+import './content-studio-editor.css';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -189,42 +190,14 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-        backdropFilter: 'blur(3px)',
-        zIndex: 1000,
-        display: 'flex',
-        justifyContent: 'flex-end',
-      }}
+    <div className="cs-drawer-backdrop"
       onClick={onClose}
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '680px',
-          height: '100%',
-          backgroundColor: 'var(--surface)',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: 'var(--shadow-xl)',
-          animation: 'slideInRight 0.25s ease-out',
-        }}
+      <div className="cs-drawer-panel" role="dialog" aria-modal="true" aria-label="Chi tiết điểm ngữ pháp"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
-        <div
-          style={{
-            padding: 'var(--space-4) var(--space-5)',
-            borderBottom: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: 'var(--background)',
-          }}
-        >
+        <div className="cs-editor-head">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
               <span
@@ -301,81 +274,39 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
         </div>
 
         {/* Navigation Tabs */}
-        <div
-          style={{
-            display: 'flex',
-            borderBottom: '1px solid var(--border)',
-            backgroundColor: 'var(--surface)',
-            padding: '0 var(--space-5)',
-          }}
-        >
+        <nav className="cs-drawer-tabs" aria-label="Nội dung hồ sơ">
           <button
             type="button"
             onClick={() => setActiveTab('INFO')}
-            style={{
-              padding: '12px 16px',
-              fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-              borderBottom: activeTab === 'INFO' ? '2px solid var(--primary)' : '2px solid transparent',
-              color: activeTab === 'INFO' ? 'var(--primary)' : 'var(--muted)',
-              background: 'none',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-            }}
+            className={`cs-drawer-tab ${activeTab === 'INFO' ? 'is-active' : ''}`}
           >
             Thông tin & Công thức
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('EXAMPLES')}
-            style={{
-              padding: '12px 16px',
-              fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-              borderBottom: activeTab === 'EXAMPLES' ? '2px solid var(--primary)' : '2px solid transparent',
-              color: activeTab === 'EXAMPLES' ? 'var(--primary)' : 'var(--muted)',
-              background: 'none',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-            }}
+            className={`cs-drawer-tab ${activeTab === 'EXAMPLES' ? 'is-active' : ''}`}
           >
             Ví dụ câu ({examples.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('PREVIEW')}
-            style={{
-              padding: '12px 16px',
-              fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-              borderBottom: activeTab === 'PREVIEW' ? '2px solid var(--primary)' : '2px solid transparent',
-              color: activeTab === 'PREVIEW' ? 'var(--primary)' : 'var(--muted)',
-              background: 'none',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            className={`cs-drawer-tab ${activeTab === 'PREVIEW' ? 'is-active' : ''}`}
           >
             <Eye size={14} />
             <span>Xem trước học viên (Preview)</span>
           </button>
-        </div>
+        </nav>
 
         {/* Drawer Body */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--space-5)' }}>
+        <div className="cs-drawer-body">
           {activeTab === 'INFO' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
               {isEditing ? (
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+                  <div className="cs-drawer-section-title">Phân loại và cấu trúc</div>
+                  <div className="cs-form-grid">
                     <div>
                       <label style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-main)', display: 'block', marginBottom: '4px' }}>
                         Mã định danh (Code)
@@ -407,7 +338,7 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+                  <div className="cs-form-grid">
                     <div>
                       <label style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-main)', display: 'block', marginBottom: '4px' }}>
                         Tên điểm ngữ pháp
@@ -434,7 +365,7 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 'var(--space-3)' }}>
+                  <div className="cs-form-grid cs-form-grid--3">
                     <div>
                       <label style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-main)', display: 'block', marginBottom: '4px' }}>
                         Phân loại danh mục
@@ -530,13 +461,7 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
                 </>
               ) : (
                 <>
-                  <div
-                    style={{
-                      padding: 'var(--space-4)',
-                      backgroundColor: 'var(--background)',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border)',
-                    }}
+                  <div className="cs-formula-panel"
                   >
                     <div style={{ fontSize: 'var(--text-xs)', color: 'var(--muted)', marginBottom: '4px' }}>
                       Công thức cấu trúc:
@@ -597,16 +522,7 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
                   )}
 
                   {/* Deep Linking Hub */}
-                  <div
-                    style={{
-                      padding: 'var(--space-4)',
-                      backgroundColor: '#F8FAFC',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px dashed var(--border)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 'var(--space-3)',
-                    }}
+                  <div className="cs-links-panel"
                   >
                     <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-main)' }}>
                       Liên kết điều hướng học liệu:
@@ -675,7 +591,7 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
               </div>
 
               {examples.map((ex, idx) => (
-                <div
+                <div className="cs-example-panel"
                   key={idx}
                   style={{
                     padding: 'var(--space-3)',

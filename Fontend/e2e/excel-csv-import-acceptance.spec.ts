@@ -27,7 +27,7 @@ async function loginViaUi(
 
 function cleanDatabaseTestRecords() {
   try {
-    execSync(`sqlcmd -S "localhost\\SQLEXPRESS" -d ZhongWenHub_Dev -C -Q "DELETE FROM Vocabularies WHERE SourceEntryId LIKE 'TEST-%';"`, { stdio: 'ignore' });
+    execSync(`sqlcmd -S "localhost\\SQLEXPRESS" -d ZhongWenHub_Test -C -Q "DELETE FROM Vocabularies WHERE SourceEntryId LIKE 'TEST-%';"`, { stdio: 'ignore' });
   } catch (err) {
     console.error('Database cleanup warning:', err);
   }

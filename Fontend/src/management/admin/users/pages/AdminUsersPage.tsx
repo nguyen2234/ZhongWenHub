@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, AlertCircle, RefreshCw } from 'lucide-react';
-import { PageHeader, Pagination, ConfirmDialog, ToastNotification, type ToastMessage } from '../../../shared/components';
+import { Pagination, ConfirmDialog, ToastNotification, type ToastMessage } from '../../../shared/components';
 import type {
   CreateUserDTO,
   UserFilters,
@@ -13,11 +13,11 @@ import { adminUserService } from '../services/user.service';
 import {
   UserSummaryStrip,
   UserToolbar,
-  UserTable,
-  UserCardList,
   CreateUserModal,
 } from '../components';
 import '../components/user-management.css';
+import '../components/a02-users.css';
+import { A02UserList } from '../components/A02UserList';
 
 const isSoleAdmin = (user: UserListItem) => {
   return (
@@ -36,6 +36,9 @@ export const AdminUsersPage: React.FC = () => {
     status: 'ALL',
     hskLevel: 'ALL',
     role: 'ALL',
+    vipPlan: 'ALL',
+    joinedFrom: '',
+    joinedTo: '',
   });
 
   // 2. Pagination state (default: 20 per specification)
@@ -50,16 +53,26 @@ export const AdminUsersPage: React.FC = () => {
     direction: 'desc',
   });
 
-  // 4. Data states with reactive version trigger
+  // 4. Server-side paginated data + KPIs
   const [usersVersion, setUsersVersion] = useState(0);
-
-  const paginatedData = useMemo(() => {
-    if (usersVersion < 0) return adminUserService.getUsers(filters, pagination, sort);
-    return adminUserService.getUsers(filters, pagination, sort);
-  }, [filters, pagination, sort, usersVersion]);
+  const [paginatedData, setPaginatedData] = useState<{
+    items: UserListItem[];
+    totalItems: number;
+    totalPages: number;
+    page: number;
+    currentPage: number;
+    pageSize: number;
+  }>({
+    items: [],
+    totalItems: 0,
+    totalPages: 1,
+    page: 1,
+    currentPage: 1,
+    pageSize: 20,
+  });
 
   const kpis = useMemo(() => {
-    if (usersVersion < 0) return adminUserService.getKPIs();
+    void usersVersion;
     return adminUserService.getKPIs();
   }, [usersVersion]);
 
@@ -78,14 +91,13 @@ export const AdminUsersPage: React.FC = () => {
   const triggerRefresh = useCallback(() => {
     setIsSyncing(true);
     setSyncError(null);
-    adminUserService
-      .syncFromBackend()
-      .then((res) => {
-        if (!res.success) {
-          setSyncError(res.error || 'Lỗi tải dữ liệu người dùng.');
-        } else {
-          setSyncError(null);
-        }
+    Promise.all([
+      adminUserService.fetchUsersPaged(filters, pagination, sort),
+      adminUserService.syncFromBackend().catch(() => ({ success: true })),
+    ])
+      .then(([paged]) => {
+        setPaginatedData(paged);
+        setSyncError(null);
       })
       .catch((err) => {
         setSyncError(err?.message || 'Lỗi kết nối máy chủ.');
@@ -94,7 +106,7 @@ export const AdminUsersPage: React.FC = () => {
         setIsSyncing(false);
         setUsersVersion((v) => v + 1);
       });
-  }, []);
+  }, [filters, pagination, sort]);
 
   useEffect(() => {
     triggerRefresh();
@@ -112,6 +124,9 @@ export const AdminUsersPage: React.FC = () => {
       status: 'ALL',
       hskLevel: 'ALL',
       role: 'ALL',
+      vipPlan: 'ALL',
+      joinedFrom: '',
+      joinedTo: '',
     });
     setPagination((prev) => ({ ...prev, page: 1 }));
   };
@@ -256,32 +271,9 @@ export const AdminUsersPage: React.FC = () => {
 
   return (
     <div className="user-management-container">
-      {/* 1. Page Header */}
-      <PageHeader
-        title="Quản lý người dùng"
-        subtitle="Quản lý tài khoản học viên, giáo viên và nhân sự vận hành hệ thống đào tạo ZhongWenHub."
-        actions={
-          <button
-            type="button"
-            className="ds-btn ds-btn-primary ds-btn-sm"
-            onClick={() => setIsCreateModalOpen(true)}
-            aria-label="Thêm người dùng mới"
-          >
-            <Plus size={16} style={{ marginRight: '6px' }} />
-            Thêm người dùng
-          </button>
-        }
-      />
-
-      {/* 2. Compact Contextual Summary Strip */}
+      <header className="a02-page-head"><div><p className="a02-eyebrow">TÀI KHOẢN HỆ THỐNG</p><h1>Người dùng</h1></div><button type="button" className="a02-create" onClick={() => setIsCreateModalOpen(true)} aria-label="Thêm người dùng mới"><Plus size={17} /> Thêm người dùng</button></header>
       <UserSummaryStrip kpis={kpis} />
-
-      {/* 3. Search & Filter Toolbar */}
-      <UserToolbar
-        filters={filters}
-        onFilterChange={handleFilterChange}
-        onResetFilters={handleResetFilters}
-      />
+      <UserToolbar filters={filters} onFilterChange={handleFilterChange} onResetFilters={handleResetFilters} />
 
       {/* Error Alert with Retry Action */}
       {syncError && (
@@ -329,28 +321,7 @@ export const AdminUsersPage: React.FC = () => {
         </div>
       )}
 
-      {/* 4. Data Table (Desktop >=768px) - Strictly 3 Actions: Xem, Sửa, Vô hiệu hóa / Kích hoạt lại */}
-      <UserTable
-        users={paginatedData.items}
-        selectedIds={selectedIds}
-        onToggleSelectAll={handleToggleSelectAll}
-        onToggleSelectUser={handleToggleSelectUser}
-        onSelectUser={handleSelectUser}
-        onEditUser={handleEditFromTable}
-        onLockUnlockUser={handleOpenLockConfirmation}
-        sort={sort}
-        onSortChange={handleSortChange}
-        onResetFilters={handleResetFilters}
-      />
-
-      {/* 5. Mobile Cards View (<768px) */}
-      <UserCardList
-        users={paginatedData.items}
-        onSelectUser={handleSelectUser}
-        onEditUser={handleEditFromTable}
-        onLockUnlockUser={handleOpenLockConfirmation}
-        onResetFilters={handleResetFilters}
-      />
+      <A02UserList users={paginatedData.items} selectedIds={selectedIds} sort={sort} onSortChange={handleSortChange} onToggleSelectAll={handleToggleSelectAll} onToggleSelectUser={handleToggleSelectUser} onSelectUser={handleSelectUser} onEditUser={handleEditFromTable} onLockUnlockUser={handleOpenLockConfirmation} onResetFilters={handleResetFilters} />
 
       {/* 6. Pagination */}
       <Pagination

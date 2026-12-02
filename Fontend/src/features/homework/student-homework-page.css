@@ -1,0 +1,2 @@
+.student-homework-page button:focus-visible, .student-homework-page a:focus-visible, .student-homework-page input:focus-visible { outline: 3px solid rgba(230,0,18,.3); outline-offset: 3px; }
+@media (max-width: 640px) { .student-homework-page { padding-bottom: 88px; } .student-homework-page h1 { font-size: 24px !important; } }

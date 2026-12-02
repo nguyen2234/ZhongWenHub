@@ -226,4 +226,77 @@ public class LearningController : BaseApiController
         var state = await _learningService.AddVocabularyAsync(userId.Value, dto, cancellationToken);
         return Ok(state);
     }
+
+    [HttpDelete("me/vocabulary/{vocabularyId}")]
+    public async Task<ActionResult<StudentLearningStateDto>> RemoveVocabulary(
+        [FromRoute] string vocabularyId,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue)
+        {
+            return Unauthorized(new { message = "Người dùng chưa xác thực." });
+        }
+
+        var state = await _learningService.RemoveVocabularyAsync(userId.Value, vocabularyId, cancellationToken);
+        return Ok(state);
+    }
+
+    public sealed record UpdateVocabularyStatusRequest(string Status, string? Hanzi = null, string? Pinyin = null);
+
+    [HttpPatch("me/vocabulary/{vocabularyId}/status")]
+    public async Task<ActionResult<StudentLearningStateDto>> UpdateVocabularyStatus(
+        [FromRoute] string vocabularyId,
+        [FromBody] UpdateVocabularyStatusRequest dto,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue)
+        {
+            return Unauthorized(new { message = "Người dùng chưa xác thực." });
+        }
+
+        if (string.IsNullOrWhiteSpace(vocabularyId) || vocabularyId.Length > 100)
+        {
+            return BadRequest(new { message = "Mã từ vựng không hợp lệ." });
+        }
+
+        var normalizedStatus = dto.Status?.Trim().ToLowerInvariant();
+        if (normalizedStatus is not ("learning" or "reviewing" or "mastered"))
+        {
+            return BadRequest(new { message = "Trạng thái từ vựng phải là 'learning', 'reviewing' hoặc 'mastered'." });
+        }
+
+        var state = await _learningService.UpdateVocabularyStatusAsync(
+            userId.Value,
+            vocabularyId,
+            normalizedStatus!,
+            dto.Hanzi,
+            dto.Pinyin,
+            cancellationToken);
+        return Ok(state);
+    }
+
+    [HttpPost("me/check-in")]
+    public async Task<ActionResult<DailyCheckInResultDto>> CheckInToday(CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (!userId.HasValue)
+        {
+            return Unauthorized(new { message = "Người dùng chưa xác thực." });
+        }
+
+        var result = await _learningService.CheckInTodayAsync(userId.Value, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("vocabulary/random")]
+    [AllowAnonymous]
+    public async Task<ActionResult<List<DailyVocabularySlideDto>>> GetRandomDailyVocabularies(
+        [FromQuery] int count = 5,
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _learningService.GetRandomDailyVocabulariesAsync(count, cancellationToken);
+        return Ok(items);
+    }
 }

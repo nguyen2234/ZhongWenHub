@@ -23,15 +23,29 @@ public class ProblemDetailsMiddleware
         {
             await _next(context);
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogDebug("Yêu cầu đã bị hủy bởi client: {Path}", context.Request.Path);
+            if (!context.Response.HasStarted)
+            {
+                context.Response.StatusCode = 499;
+            }
+        }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Đã xảy ra ngoại lệ không được xử lý: {Message}", ex.Message);
+            _logger.LogError(ex, "Đã xảy ra ngoại lệ không được xử lý (TraceId: {TraceId}): {Message}", context.TraceIdentifier, ex.Message);
             await HandleExceptionAsync(context, ex);
         }
     }
 
     private Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning("Không thể ghi ProblemDetails vì response đã bắt đầu gửi (TraceId: {TraceId}).", context.TraceIdentifier);
+            return Task.CompletedTask;
+        }
+
         context.Response.ContentType = "application/problem+json";
 
         var options = new JsonSerializerOptions
@@ -39,6 +53,21 @@ public class ProblemDetailsMiddleware
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = false
         };
+
+        if (exception is ArgumentException)
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+            var badRequestDetails = new ApiProblemDetailsDto
+            {
+                Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1",
+                Title = "Yêu cầu không hợp lệ",
+                Status = StatusCodes.Status400BadRequest,
+                Detail = exception.Message,
+                Instance = context.Request.Path,
+                TraceId = context.TraceIdentifier
+            };
+            return context.Response.WriteAsync(JsonSerializer.Serialize(badRequestDetails, options));
+        }
 
         if (exception is KeyNotFoundException)
         {

@@ -1,5 +1,5 @@
-﻿import React, { useState, useEffect } from 'react';
-import { Navigate, useParams, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Navigate, useParams, useLocation, Link } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import type { UserRole } from '../../../types/roles';
 // ROLE_DEFAULT_PATHS
@@ -42,8 +42,6 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
       targetPortalRole = 'TEACHER';
     } else if (path.startsWith('/management/content-manager') && (userRoles.has('CONTENT_MANAGER') || isSuperOrAdmin)) {
       targetPortalRole = 'CONTENT_MANAGER';
-    } else if (path.startsWith('/management/support') && (userRoles.has('SUPPORT') || isSuperOrAdmin)) {
-      targetPortalRole = 'SUPPORT';
     } else if (path.startsWith('/management/admin') && isSuperOrAdmin) {
       targetPortalRole = 'ADMIN';
     }
@@ -111,8 +109,8 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
           <p style={{ color: '#64748b', maxWidth: '420px', marginBottom: '1.5rem', fontSize: '0.925rem' }}>
             Tài khoản ({user.email}) với vai trò "{user.role || 'STUDENT'}" không có quyền truy cập vào phân hệ này.
           </p>
-          <a
-            href="/dashboard"
+          <Link
+            to="/dashboard"
             className="ds-btn ds-btn-primary"
             style={{
               padding: '0.5rem 1.25rem',
@@ -122,7 +120,7 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
             }}
           >
             Quay lại Bảng điều khiển học tập
-          </a>
+          </Link>
         </div>
       );
     }
@@ -153,8 +151,8 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
           <p style={{ color: '#64748b', maxWidth: '420px', marginBottom: '1.5rem', fontSize: '0.925rem' }}>
             Tài khoản không sở hữu quyền cần thiết ({requiredPermission}) để thao tác trên tính năng này.
           </p>
-          <a
-            href="/dashboard"
+          <Link
+            to="/dashboard"
             className="ds-btn ds-btn-primary"
             style={{
               padding: '0.5rem 1.25rem',
@@ -164,7 +162,7 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
             }}
           >
             Quay lại Bảng điều khiển học tập
-          </a>
+          </Link>
         </div>
       );
     }

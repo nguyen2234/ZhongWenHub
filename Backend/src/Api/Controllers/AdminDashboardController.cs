@@ -22,9 +22,9 @@ public class AdminDashboardController : BaseApiController
     [ProducesResponseType(typeof(AdminDashboardStatsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetDashboardStats(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetDashboardStats([FromQuery] AdminDashboardFilterDto filter, CancellationToken cancellationToken)
     {
-        var stats = await _adminUserService.GetDashboardStatsAsync(cancellationToken);
+        var stats = await _adminUserService.GetDashboardStatsAsync(filter, cancellationToken);
         return Ok(stats);
     }
 }

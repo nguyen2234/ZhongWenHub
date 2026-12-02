@@ -15,6 +15,7 @@ import {
   Minus,
   Check,
 } from 'lucide-react';
+import '../../results/student-results-page.css';
 import { useNavigate } from 'react-router-dom';
 import { useLearningState } from '../../learning';
 import { HSK_CURRICULUM, type CurriculumHskLevel } from '../../learning/data/curriculumData';

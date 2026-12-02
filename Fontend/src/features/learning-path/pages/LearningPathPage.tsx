@@ -11,6 +11,7 @@ import { BeginnerRoadmap } from '../components/BeginnerRoadmap';
 import { BeginnerGuidanceSection } from '../components/BeginnerGuidanceSection';
 import { HskCurriculumView } from '../components/HskCurriculumView';
 import { PersonalizedLearningDashboard } from '../components/PersonalizedLearningDashboard';
+import './learning-path-page.css';
 
 export interface LearningPathProps {
   onOpenLesson?: (lessonId?: string | number) => void;
@@ -53,7 +54,7 @@ export const LearningPathPage: React.FC<LearningPathProps> = ({ onOpenLesson: cu
   };
 
   return (
-    <div className="student-content-container" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="student-content-container student-learning-path-page" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Mode Navigation Bar */}
       <div
         style={{

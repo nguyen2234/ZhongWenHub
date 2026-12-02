@@ -8,7 +8,6 @@ import {
   ADMIN_NAV_GROUPS,
   CONTENT_MANAGER_NAV_GROUPS,
   TEACHER_NAV_GROUPS,
-  SUPPORT_NAV_GROUPS,
 } from '../management/shared/config/navigation.config';
 import { HANBEEGO_STUDENT_NAV_GROUPS } from '../config/student-navigation.config';
 
@@ -23,14 +22,12 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       expect(ADMIN_NAV_GROUPS.length).toBeGreaterThan(0);
       expect(CONTENT_MANAGER_NAV_GROUPS.length).toBeGreaterThan(0);
       expect(TEACHER_NAV_GROUPS.length).toBeGreaterThan(0);
-      expect(SUPPORT_NAV_GROUPS.length).toBeGreaterThan(0);
 
       // Verify all items start with /management/
       const allMgmtItems = [
         ...ADMIN_NAV_GROUPS.flatMap((g) => g.items),
         ...CONTENT_MANAGER_NAV_GROUPS.flatMap((g) => g.items),
         ...TEACHER_NAV_GROUPS.flatMap((g) => g.items),
-        ...SUPPORT_NAV_GROUPS.flatMap((g) => g.items),
       ];
 
       allMgmtItems.forEach((item) => {
@@ -42,7 +39,7 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
     });
 
     it('ensures each management group has unique IDs and non-empty titles', () => {
-      const groups = [...ADMIN_NAV_GROUPS, ...CONTENT_MANAGER_NAV_GROUPS, ...TEACHER_NAV_GROUPS, ...SUPPORT_NAV_GROUPS];
+      const groups = [...ADMIN_NAV_GROUPS, ...TEACHER_NAV_GROUPS, ...CONTENT_MANAGER_NAV_GROUPS];
       groups.forEach((g) => {
         expect(g.id.length).toBeGreaterThan(0);
         expect(g.title.length).toBeGreaterThan(0);
@@ -57,14 +54,14 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       expect(typeof StudentSidebar).toBe('function');
     });
 
-    it('provides all 4 reorganized student navigation groups with correct IDs', () => {
+    it('provides all 4 active student navigation groups without retired skills group', () => {
       const groupIds = HANBEEGO_STUDENT_NAV_GROUPS.map((g) => g.id);
-      expect(groupIds).toEqual(['overview', 'courses', 'skills', 'practice-zone']);
+      expect(groupIds).toEqual(['overview', 'courses', 'practice-zone', 'learn-with-teacher']);
     });
 
     it('validates student nav items have valid paths, icons, and non-empty labels', () => {
       const items = HANBEEGO_STUDENT_NAV_GROUPS.flatMap((g) => g.items);
-      expect(items.length).toBeGreaterThanOrEqual(12);
+      expect(items.length).toBeGreaterThanOrEqual(8);
 
       items.forEach((item) => {
         expect(item.id.length).toBeGreaterThan(0);
@@ -73,7 +70,7 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       });
     });
 
-    it('confirms critical student routes exist in navigation hierarchy', () => {
+    it('confirms active student routes exist and retired standalone routes are removed', () => {
       const paths = HANBEEGO_STUDENT_NAV_GROUPS.flatMap((g) => g.items).map((i) => i.path);
       expect(paths).toContain('/dashboard');
       expect(paths.some((p) => p.startsWith('/learning-path'))).toBe(true);
@@ -81,9 +78,13 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       expect(paths).toContain('/grammar');
       expect(paths).toContain('/videos');
       expect(paths).toContain('/practice');
-      expect(paths).toContain('/skills/listening');
+      expect(paths).not.toContain('/skills/listening');
+      expect(paths).not.toContain('/skills/speaking');
+      expect(paths).not.toContain('/skills/reading');
+      expect(paths).not.toContain('/skills/writing');
+      expect(paths).not.toContain('/letter-writing');
+      expect(paths).not.toContain('/srs-review');
       expect(paths).toContain('/ai-live');
-      expect(paths).toContain('/ai-grading');
       expect(paths).toContain('/ai-tutor');
     });
   });

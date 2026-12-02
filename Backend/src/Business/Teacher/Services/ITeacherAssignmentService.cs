@@ -16,7 +16,12 @@ public interface ITeacherAssignmentService
     Task<bool> DeleteAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken = default);
     Task<AssignmentDetailDto> PublishAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken = default);
     Task<AssignmentDetailDto> CloseAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken = default);
+    Task<AssignmentDetailDto> DuplicateAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken = default);
+    Task<GenerateAssignmentQuestionsResponseDto> GenerateQuestionsFromLessonAsync(GenerateAssignmentFromLessonDto dto, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TeacherSubmissionItemDto>> GetSubmissionsAsync(Guid assignmentId, string? status = null, CancellationToken cancellationToken = default);
     Task<TeacherSubmissionDetailDto> GetSubmissionDetailAsync(Guid submissionId, CancellationToken cancellationToken = default);
     Task<TeacherSubmissionDetailDto> GradeSubmissionAsync(Guid submissionId, GradeSubmissionDto dto, CancellationToken cancellationToken = default);
+    Task<PagedResponse<TeacherGradingQueueItemDto>> GetGradingQueueAsync(TeacherGradingFilterDto filter, CancellationToken cancellationToken = default);
+    Task<TeacherSubmissionDetailDto> PublishSubmissionGradeAsync(Guid submissionId, CancellationToken cancellationToken = default);
+    Task<AIGradingAssistResponseDto> GetAIGradingAssistAsync(Guid submissionId, CancellationToken cancellationToken = default);
 }

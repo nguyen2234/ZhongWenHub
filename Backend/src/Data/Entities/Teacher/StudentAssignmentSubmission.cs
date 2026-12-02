@@ -55,4 +55,12 @@ public class StudentAssignmentSubmission : BaseEntity
     public ApplicationUser? GradedByTeacher { get; set; }
 
     public DateTime? GradedAt { get; set; }
+
+    public bool IsResultPublished { get; set; } = false;
+
+    public DateTime? PublishedAt { get; set; }
+
+    public bool RetakeRequested { get; set; } = false;
+
+    public string? QuestionGradesJson { get; set; }
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Dumbbell,
   History,
@@ -12,6 +12,9 @@ import {
   Award,
   ArrowRight,
   Clock,
+  Shuffle,
+  Compass,
+  Sparkles,
 } from 'lucide-react';
 import { useLearningState } from '../learning';
 import { authTokenService } from '../../core/api/client/auth-token.service';
@@ -65,8 +68,10 @@ interface ActiveSessionConfig {
 }
 
 export const PracticeCenter: React.FC = () => {
+  const navigate = useNavigate();
   const { state: learningState } = useLearningState();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedTopicSkill, setSelectedTopicSkill] = useState<SkillCategory>('vocabulary');
 
   const [recommendationsMeta, setRecommendationsMeta] = useState<AdaptiveRecommendationsResponse | null>(null);
   const [historyItems, setHistoryItems] = useState<PracticeSessionHistoryItem[]>([]);
@@ -492,6 +497,201 @@ export const PracticeCenter: React.FC = () => {
         </div>
       </header>
 
+      {/* 3 Practice Modes Selector: Random QB / By Topic / AI Personalized */}
+      <section
+        aria-label="Chế độ luyện tập chính"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gap: '14px',
+        }}
+      >
+        <article
+          style={{
+            padding: '16px',
+            borderRadius: '16px',
+            backgroundColor: 'var(--surface, #ffffff)',
+            border: '1px solid var(--border, #e2e8f0)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#2563EB', fontWeight: 700, fontSize: '13px' }}>
+              <Shuffle size={16} />
+              <span>NGẪU NHIÊN · NGÂN HÀNG CÂU HỎI</span>
+            </div>
+            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--foreground)' }}>
+              Bài tập ngẫu nhiên
+            </h2>
+            <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--muted, #64748b)', lineHeight: 1.5 }}>
+              Rút ngẫu nhiên 10 câu từ Ngân hàng câu hỏi đã xuất bản theo cấp độ HSK bạn chọn.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isStartingSession}
+            onClick={() =>
+              void startBackendSession({
+                mode: 'quick',
+                apiMode: 'random',
+                title: 'Luyện tập ngẫu nhiên',
+                subtitle: 'Nguồn: Ngân hàng câu hỏi',
+                hskLevel: selectedHskFilter ?? (learningState.selectedHskLevel || 1),
+                questionCount: 10,
+              })
+            }
+            style={{
+              padding: '9px 14px',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: '#2563EB',
+              color: '#ffffff',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: isStartingSession ? 'wait' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+            }}
+          >
+            <Play size={14} fill="currentColor" />
+            <span>Bắt đầu ngẫu nhiên</span>
+          </button>
+        </article>
+
+        <article
+          style={{
+            padding: '16px',
+            borderRadius: '16px',
+            backgroundColor: 'var(--surface, #ffffff)',
+            border: '1px solid var(--border, #e2e8f0)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#059669', fontWeight: 700, fontSize: '13px' }}>
+              <Compass size={16} />
+              <span>THEO CHỦ ĐỀ · KỸ NĂNG</span>
+            </div>
+            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--foreground)' }}>
+              Bài tập theo chủ đề
+            </h2>
+            <select
+              aria-label="Chọn chủ đề kỹ năng"
+              value={selectedTopicSkill}
+              onChange={(e) => setSelectedTopicSkill(e.target.value as SkillCategory)}
+              style={{
+                padding: '7px 10px',
+                borderRadius: '8px',
+                border: '1px solid var(--border, #cbd5e1)',
+                backgroundColor: 'var(--background, #f8fafc)',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: 'var(--foreground)',
+              }}
+            >
+              {SKILL_ITEMS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.vietnamese} ({s.chinese})
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            disabled={isStartingSession}
+            onClick={() =>
+              void startBackendSession({
+                mode: 'skill',
+                apiMode: 'skill',
+                title: `Chủ đề: ${SKILL_ITEMS.find((s) => s.id === selectedTopicSkill)?.vietnamese || selectedTopicSkill}`,
+                subtitle: 'Nguồn: Ngân hàng câu hỏi',
+                hskLevel: selectedHskFilter ?? undefined,
+                skill: selectedTopicSkill,
+                questionCount: 10,
+              })
+            }
+            style={{
+              padding: '9px 14px',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: '#059669',
+              color: '#ffffff',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: isStartingSession ? 'wait' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+            }}
+          >
+            <Play size={14} fill="currentColor" />
+            <span>Luyện theo chủ đề</span>
+          </button>
+        </article>
+
+        <article
+          style={{
+            padding: '16px',
+            borderRadius: '16px',
+            backgroundColor: '#FFF7ED',
+            border: '1px solid #FED7AA',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#C2410C', fontWeight: 700, fontSize: '13px' }}>
+              <Sparkles size={16} />
+              <span>CÁ NHÂN HÓA BẰNG AI</span>
+            </div>
+            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#7C2D12' }}>
+              Bài tập AI theo điểm yếu
+            </h2>
+            <p style={{ margin: 0, fontSize: '12.5px', color: '#9A3412', lineHeight: 1.5 }}>
+              {primaryWeakArea
+                ? `AI sinh câu hỏi kiểm định schema tập trung vào "${primaryWeakArea.title}".`
+                : 'AI tạo bài tập cá nhân hóa từ dữ liệu học tập thực tế & lưu lịch sử vào SQL.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              navigate(
+                `/ai-exercises?source=WEAKNESS&hsk=${selectedHskFilter ?? primaryWeakArea?.hskLevel ?? (learningState.selectedHskLevel || 1)}`
+              )
+            }
+            style={{
+              padding: '9px 14px',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: '#EA580C',
+              color: '#ffffff',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+            }}
+          >
+            <Sparkles size={14} />
+            <span>Tạo bài tập AI</span>
+          </button>
+        </article>
+      </section>
+
       {/* Dynamic HSK Level Filter Strip (populated strictly from backend) */}
       {dynamicHskLevels.length > 0 && (
         <section className="practice-level-strip" aria-label="Lọc nhanh theo cấp độ HSK khả dụng">
@@ -901,7 +1101,7 @@ export const PracticeCenter: React.FC = () => {
                 </div>
                 <div style={{ color: 'var(--muted, #64748b)' }}>
                   Đúng: <strong>{h.correctCount}/{h.totalQuestions}</strong> ({Math.round(h.accuracy)}%) · XP:{' '}
-                  <strong>+{h.xpAwarded}</strong>
+                  <strong>+{h.xpAwarded}</strong> · Nguồn: <strong>Ngân hàng câu hỏi</strong>
                 </div>
               </div>
             ))}

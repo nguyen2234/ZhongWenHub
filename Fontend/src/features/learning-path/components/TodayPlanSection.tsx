@@ -46,8 +46,46 @@ export const TodayPlanSection: React.FC<TodayPlanSectionProps> = ({
         <Sparkles size={36} color="var(--primary, #E60012)" style={{ margin: '0 auto 12px' }} />
         <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>Hôm nay bạn chưa có kế hoạch học tập</h3>
         <p style={{ fontSize: '14px', color: '#64748b', maxWidth: '480px', margin: '8px auto 20px' }}>
-          Hãy thiết lập mục tiêu hoặc tạo lộ trình cá nhân hóa để hệ thống AI sắp xếp danh sách bài học và bài tập hôm nay.
+          Hãy làm bài kiểm tra đầu vào hoặc thiết lập mục tiêu để hệ thống AI sắp xếp danh sách bài học và bài tập thực tế cho bạn.
         </p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => navigate('/diagnostic-assessment')}
+            style={{
+              padding: '10px 18px',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: '#2563EB',
+              color: '#ffffff',
+              fontWeight: 700,
+              fontSize: '13px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <span>Kiểm tra đầu vào</span>
+            <ArrowRight size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/learning-path?mode=hsk')}
+            style={{
+              padding: '10px 18px',
+              borderRadius: '10px',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#334155',
+              fontWeight: 700,
+              fontSize: '13px',
+              cursor: 'pointer',
+            }}
+          >
+            Mở giáo trình HSK
+          </button>
+        </div>
       </div>
     );
   }
@@ -75,7 +113,7 @@ export const TodayPlanSection: React.FC<TodayPlanSectionProps> = ({
       case 'vocab':
         return { label: 'Từ vựng', bg: '#FEF3C7', color: '#B45309' };
       case 'srs':
-        return { label: 'Ôn tập SRS', bg: '#FEE2E2', color: '#B91C1C' };
+        return { label: 'Ôn tập từ vựng', bg: '#FEE2E2', color: '#B91C1C' };
       case 'grammar':
         return { label: 'Ngữ pháp', bg: '#DBEAFE', color: '#1D4ED8' };
       case 'reading':

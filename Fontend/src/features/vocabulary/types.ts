@@ -74,5 +74,5 @@ export interface ReviewQueueItem {
 export interface VocabularyFilterOptions {
   searchQuery: string;
   hskLevel: HSKLevelNumber | 'all';
-  status: 'all' | 'due' | 'learning' | 'mastered';
+  status: 'all' | 'saved' | 'learning' | 'mastered';
 }

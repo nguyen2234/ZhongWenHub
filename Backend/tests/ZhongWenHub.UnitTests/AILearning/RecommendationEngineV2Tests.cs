@@ -50,7 +50,7 @@ public class RecommendationEngineV2Tests
         Assert.NotNull(srsItem);
         Assert.Equal("rec-srs-due", srsItem.Id);
         Assert.True(srsItem.UtilityScore >= 0.80);
-        Assert.Equal("/srs-review", srsItem.DestinationRoute);
+        Assert.Equal("/vocabulary", srsItem.DestinationRoute);
         Assert.NotEmpty(srsItem.Reason);
         Assert.NotEmpty(srsItem.PedagogicalGoalVi);
         Assert.Equal(12, Convert.ToInt32(srsItem.EvidenceData["dueCount"]));
@@ -179,7 +179,7 @@ public class RecommendationEngineV2Tests
         var top = plan.Recommendations.First();
         Assert.Equal(1, top.Priority);
         Assert.Equal("srs-due", top.Category);
-        Assert.Equal("/srs-review", top.DestinationRoute);
+        Assert.Equal("/vocabulary", top.DestinationRoute);
         Assert.True(top.UtilityScore >= plan.Recommendations.Last().UtilityScore);
     }
 }

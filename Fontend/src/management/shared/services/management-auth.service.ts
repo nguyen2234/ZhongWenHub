@@ -35,13 +35,6 @@ const DEFAULT_SESSIONS: Record<UserRole, ManagementSession> = {
     role: 'TEACHER',
     permissions: adminRolePermissionService.getRoleByCode('TEACHER')?.permissions || [],
   },
-  SUPPORT: {
-    id: 'usr-support-01',
-    name: 'Hoàng Long (Support)',
-    email: 'support.long@zhongwenhub.edu.vn',
-    role: 'SUPPORT',
-    permissions: adminRolePermissionService.getRoleByCode('SUPPORT')?.permissions || [],
-  },
   STUDENT: {
     id: 'usr-student-01',
     name: 'Học Viên (Student)',

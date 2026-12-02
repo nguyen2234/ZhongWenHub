@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Eye, CheckCircle2 } from 'lucide-react';
 import { contentAuditService } from '../services/content-audit.service';
 import { VersionDiffDrawer } from '../components/VersionDiffDrawer';
@@ -13,6 +14,17 @@ export const ContentAuditHistoryPage: React.FC = () => {
   const [selectedSnapshot, setSelectedSnapshot] = useState<VersionSnapshot | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [dataTick, setDataTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void contentAuditService.fetchAuditData().then(() => {
+      if (active) setDataTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
 
   // Pagination state
   const [page, setPage] = useState(1);
@@ -34,7 +46,7 @@ export const ContentAuditHistoryPage: React.FC = () => {
       );
     }
     return list;
-  }, [searchQuery, selectedChangeType, refreshKey]);
+  }, [searchQuery, selectedChangeType, refreshKey, dataTick]);
 
   const totalPages = Math.ceil(snapshots.length / pageSize) || 1;
   const paginatedSnapshots = useMemo(() => {
@@ -42,8 +54,8 @@ export const ContentAuditHistoryPage: React.FC = () => {
     return snapshots.slice(start, start + pageSize);
   }, [snapshots, page, pageSize]);
 
-  const handleRollback = (snapshot: VersionSnapshot) => {
-    contentAuditService.restoreVersion(snapshot.contentId, snapshot.version);
+  const handleRollback = async (snapshot: VersionSnapshot) => {
+    await contentAuditService.restoreVersion(snapshot.contentId, snapshot.version);
     setSelectedSnapshot(null);
     setSuccessToast(`Đã khôi phục thành công học liệu "${snapshot.contentTitle}" về bản sao v${snapshot.version}!`);
     setRefreshKey((k) => k + 1);
@@ -51,16 +63,8 @@ export const ContentAuditHistoryPage: React.FC = () => {
   };
 
   return (
-    <div className="cm-container">
-      {/* 1. Header */}
-      <div className="cm-header-row">
-        <div className="cm-title-group">
-          <h1 className="cm-page-title">Lịch sử phiên bản & Nhật ký kiểm toán (Audit Log)</h1>
-          <p className="cm-page-subtitle">
-            Lưu vết toàn bộ thao tác xuất bản, sửa đổi, thu hồi và khôi phục học liệu theo tiêu chuẩn kiểm định giáo dục.
-          </p>
-        </div>
-      </div>
+    <div className="cm-container lcm-audit-page">
+      <ContentOperationsHeader section="KIỂM TOÁN" title="Lịch sử học liệu" description="Theo dõi phiên bản và mọi thay đổi trong vòng đời học liệu."/>
 
       {/* Success Toast Banner */}
       {successToast && (

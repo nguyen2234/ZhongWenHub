@@ -1,239 +1,278 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { PageHeader } from '../../shared/components';
-import type { DateRangeOption, RecentActivity, RecentUser, StatMetricItem } from '../types/dashboard.types';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  ActionPriorityBanner,
-  DashboardDateRangeSelect,
-  DashboardMetricsGrid,
-  LearningActivityChart,
-  HskDistributionCard,
-  RecentUsersCard,
-  SupportOverviewCard,
-  ContentScaleCard,
-  RecentActivityFeed,
-} from '../components';
-import '../components/dashboard.css';
+  AlertTriangle,
+  RefreshCw,
+  RotateCcw,
+  ArrowRight,
+} from 'lucide-react';
+import {
+  adminDashboardService,
+  type AdminDashboardFilter,
+  type AdminDashboardStats,
+  type DashboardMetricGroup,
+  type DashboardRange,
+} from '../services/admin-dashboard.service';
+import type { RecentUser } from '../types/dashboard.types';
+import { RecentUsersCard } from '../components/RecentUsersCard';
+import { RecentActivityFeed } from '../components/RecentActivityFeed';
+import '../components/admin-dashboard.css';
 
-import { contentModerationService } from '../../content-manager/services/content-moderation.service';
-import { adminDashboardService, type AdminDashboardStats } from '../services/admin-dashboard.service';
+type ChartMetricKey =
+  | 'userRegistrations'
+  | 'learningSessions'
+  | 'vipSubscriptions'
+  | 'packageEnrollments'
+  | 'assignmentSubmissions'
+  | 'aiRequests'
+  | 'confirmedRevenueVnd';
+
+const CHART_METRICS: { key: ChartMetricKey; label: string; color: string; isCurrency?: boolean }[] = [
+  { key: 'userRegistrations', label: 'Đăng ký tài khoản', color: '#2563eb' },
+  { key: 'learningSessions', label: 'Hoạt động học tập', color: '#059669' },
+  { key: 'vipSubscriptions', label: 'Đăng ký VIP', color: '#d97706' },
+  { key: 'packageEnrollments', label: 'Đăng ký gói dạy', color: '#7c3aed' },
+  { key: 'assignmentSubmissions', label: 'Nộp bài tập', color: '#0891b2' },
+  { key: 'aiRequests', label: 'AI Usage', color: '#dc2626' },
+  { key: 'confirmedRevenueVnd', label: 'Doanh thu xác nhận', color: '#16a34a', isCurrency: true },
+];
+
+const RANGE_OPTIONS: { value: DashboardRange; label: string }[] = [
+  { value: 'today', label: 'Hôm nay' },
+  { value: '7d', label: '7 ngày' },
+  { value: '30d', label: '30 ngày' },
+  { value: '90d', label: '90 ngày' },
+  { value: 'custom', label: 'Tùy chỉnh' },
+];
+
+const METRIC_GROUP_OPTIONS: { value: DashboardMetricGroup; label: string }[] = [
+  { value: 'all', label: 'Tất cả nhóm chỉ số' },
+  { value: 'users', label: 'Người dùng' },
+  { value: 'learning', label: 'Hoạt động học tập' },
+  { value: 'vip', label: 'Gói VIP' },
+  { value: 'teaching', label: 'Gói dạy học' },
+  { value: 'classes', label: 'Lớp học & Bài tập' },
+  { value: 'ai', label: 'AI Usage' },
+  { value: 'support', label: 'Hỗ trợ vận hành' },
+  { value: 'revenue', label: 'Giao dịch & Doanh thu' },
+];
+
+function formatVnd(amount: number): string {
+  return new Intl.NumberFormat('vi-VN').format(Math.round(amount)) + ' ₫';
+}
 
 export const AdminDashboardPage: React.FC = () => {
-  const [range, setRange] = useState<DateRangeOption>('30d');
-  const [realStats, setRealStats] = useState<AdminDashboardStats | null>(null);
-  const [realRecentUsers, setRealRecentUsers] = useState<RecentUser[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [filter, setFilter] = useState<AdminDashboardFilter>({
+    range: '30d',
+    role: 'ALL',
+    vipPlan: 'ALL',
+    status: 'ALL',
+    teacherId: '',
+    classId: '',
+    category: 'all',
+  });
+
+  const [stats, setStats] = useState<AdminDashboardStats | null>(null);
+  const [recentUsers, setRecentUsers] = useState<RecentUser[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [chartMetric, setChartMetric] = useState<ChartMetricKey>('userRegistrations');
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const [statsRes, usersRes] = await Promise.all([
+        adminDashboardService.fetchDashboardStats(filter),
+        adminDashboardService.fetchRecentUsers(5).catch(() => [] as RecentUser[]),
+      ]);
+      setStats(statsRes);
+      setRecentUsers(usersRes);
+    } catch (err) {
+      setStats(null);
+      setErrorMessage(err instanceof Error ? err.message : 'Không thể kết nối máy chủ thống kê.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [filter]);
 
   useEffect(() => {
-    setIsLoading(true);
-    Promise.all([
-      adminDashboardService.fetchDashboardStats(),
-      adminDashboardService.fetchRecentUsers(5),
-    ]).then(([stats, users]) => {
-      if (stats) setRealStats(stats);
-      if (users) setRealRecentUsers(users);
-    }).finally(() => {
-      setIsLoading(false);
-    });
-  }, []);
+    void loadData();
+  }, [loadData]);
 
-  // Compute 6 Real SQL Server KPIs
-  const displayMetrics: StatMetricItem[] = useMemo(() => {
-    return [
+  const handleResetFilters = () => {
+    setFilter({
+      range: '30d',
+      startDate: undefined,
+      endDate: undefined,
+      role: 'ALL',
+      vipPlan: 'ALL',
+      status: 'ALL',
+      teacherId: '',
+      classId: '',
+      category: 'all',
+    });
+  };
+
+  const filteredClassOptions = useMemo(() => {
+    if (!stats?.classOptions) return [];
+    if (!filter.teacherId) return stats.classOptions;
+    return stats.classOptions.filter((c) => c.teacherId === filter.teacherId);
+  }, [stats?.classOptions, filter.teacherId]);
+
+  const activeMetricConfig = CHART_METRICS.find((m) => m.key === chartMetric) || CHART_METRICS[0];
+  const series = stats?.dailySeries ?? [];
+  const hasAnyChartValue = series.some((pt) => Number(pt[chartMetric] || 0) > 0);
+  const maxChartVal = Math.max(
+    ...series.map((pt) => Number(pt[chartMetric] || 0)),
+    activeMetricConfig.isCurrency ? 100000 : 5
+  );
+
+  const svgWidth = 720;
+  const svgHeight = 230;
+  const padLeft = 56;
+  const padRight = 18;
+  const padTop = 20;
+  const padBottom = 34;
+  const plotW = svgWidth - padLeft - padRight;
+  const plotH = svgHeight - padTop - padBottom;
+
+  const showGroup = (group: DashboardMetricGroup) =>
+    !filter.category || filter.category === 'all' || filter.category === group;
+
+  const kpiCards = useMemo(() => {
+    if (!stats) return [];
+    const items = [
       {
-        id: 'total-students',
-        title: 'Tổng số học viên',
-        currentTotal: realStats ? realStats.totalStudents : (isLoading ? '...' : 0),
-        totalLabel: 'Học viên trong hệ thống',
-        deltaInRange: {
-          value: realStats?.newUsers30d ?? 0,
-          percentageText: realStats ? `+${realStats.newUsers30d}` : '+0',
-          trend: 'positive',
-          timeContext: 'mới đăng ký trong 30 ngày',
-        },
-        deltaLabel: 'Học viên mới',
-        iconType: 'learners',
+        id: 'students',
+        group: 'users' as DashboardMetricGroup,
+        title: 'Tổng học viên',
+        total: stats.totalStudents.toLocaleString('vi-VN'),
+        sub: `${stats.activeStudentsInRange.toLocaleString('vi-VN')} hoạt động trong kỳ · +${stats.newUsersInRange} mới`,
       },
       {
-        id: 'total-teachers',
-        title: 'Tổng số giáo viên',
-        currentTotal: realStats ? realStats.totalTeachers : (isLoading ? '...' : 0),
-        totalLabel: 'Giảng viên chuyên môn',
-        deltaInRange: {
-          value: 0,
-          percentageText: realStats ? `${realStats.totalTeachers} active` : '0 active',
-          trend: 'neutral',
-          timeContext: 'đội ngũ giảng viên hiện hành',
-        },
-        deltaLabel: 'Giáo viên',
-        iconType: 'teachers',
+        id: 'teachers',
+        group: 'users' as DashboardMetricGroup,
+        title: 'Tổng giáo viên',
+        total: stats.totalTeachers.toLocaleString('vi-VN'),
+        sub: `${stats.activeTeachersInRange.toLocaleString('vi-VN')} đang hoạt động · ${stats.totalStaff} nhân sự`,
       },
       {
-        id: 'total-staff',
-        title: 'Tổng số nhân viên',
-        currentTotal: realStats ? realStats.totalStaff : (isLoading ? '...' : 0),
-        totalLabel: 'Admin, Content & Support',
-        deltaInRange: {
-          value: realStats?.totalStaff ?? 0,
-          percentageText: realStats ? `${realStats.totalStaff} tài khoản` : '0 tài khoản',
-          trend: 'neutral',
-          timeContext: 'nhân sự vận hành hệ thống',
-        },
-        deltaLabel: 'Nhân viên vận hành',
-        iconType: 'staff',
+        id: 'classes',
+        group: 'classes' as DashboardMetricGroup,
+        title: 'Lớp học đang hoạt động',
+        total: stats.activeClassesCount.toLocaleString('vi-VN'),
+        sub: `Tổng ${stats.totalClasses ?? 0} lớp · ${stats.totalAssignmentSubmissionsInRange} lượt nộp bài trong kỳ`,
       },
       {
-        id: 'total-courses',
-        title: 'Tổng số khóa học',
-        currentTotal: realStats?.totalCourses ?? 'Chưa triển khai',
-        totalLabel: 'Lộ trình chuẩn HSK 1 - 6',
-        deltaInRange: {
-          value: 0,
-          percentageText: realStats?.totalCourses != null ? `${realStats.totalCourses} khóa` : 'Chưa triển khai',
-          trend: realStats?.totalCourses != null ? 'positive' : 'neutral',
-          timeContext: realStats?.totalCourses != null ? 'chương trình chính quy' : 'Chưa có bảng dữ liệu',
-        },
-        deltaLabel: 'Khóa học',
-        iconType: 'lessons',
+        id: 'vip',
+        group: 'vip' as DashboardMetricGroup,
+        title: 'Gói VIP đang sử dụng',
+        total: stats.activeVipSubscriptions.toLocaleString('vi-VN'),
+        sub: `+${stats.newVipSubscriptionsInRange} đăng ký mới trong kỳ`,
       },
       {
-        id: 'total-classes',
-        title: 'Tổng số lớp học',
-        currentTotal: realStats?.totalClasses ?? (isLoading ? '...' : 0),
-        totalLabel: 'Lớp học đang mở',
-        deltaInRange: {
-          value: realStats?.totalClasses ?? 0,
-          percentageText: realStats?.totalClasses != null ? `${realStats.totalClasses} lớp` : '0 lớp',
-          trend: 'neutral',
-          timeContext: 'lớp học phân công giảng dạy',
-        },
-        deltaLabel: 'Lớp học',
-        iconType: 'classes',
+        id: 'teaching-packages',
+        group: 'teaching' as DashboardMetricGroup,
+        title: 'Đăng ký gói dạy học',
+        total: stats.totalPackageEnrollments.toLocaleString('vi-VN'),
+        sub: `+${stats.newPackageEnrollmentsInRange} lượt đăng ký trong kỳ`,
       },
       {
-        id: 'pending-tickets',
+        id: 'support',
+        group: 'support' as DashboardMetricGroup,
         title: 'Hỗ trợ chưa xử lý',
-        currentTotal: realStats?.pendingSupportTickets ?? 0,
-        totalLabel: 'Ticket cần phản hồi',
-        deltaInRange: {
-          value: 0,
-          percentageText: realStats?.pendingSupportTickets != null ? `${realStats.pendingSupportTickets} yêu cầu` : '0 yêu cầu',
-          trend: 'neutral',
-          timeContext: 'yêu cầu hỗ trợ học viên',
-        },
-        deltaLabel: 'Hỗ trợ',
-        iconType: 'support',
+        total: (stats.pendingSupportTickets ?? 0).toLocaleString('vi-VN'),
+        sub: `${stats.openSupportTickets} mới · ${stats.inProgressSupportTickets} đang xử lý`,
+      },
+      {
+        id: 'ai',
+        group: 'ai' as DashboardMetricGroup,
+        title: 'Lượt sử dụng AI (trong kỳ)',
+        total: stats.totalAiRequestsInRange.toLocaleString('vi-VN'),
+        sub: `${stats.aiSuccessRequestsInRange} thành công · ${stats.aiFailedRequestsInRange} thất bại`,
+      },
+      {
+        id: 'revenue',
+        group: 'revenue' as DashboardMetricGroup,
+        title: 'Doanh thu đã xác nhận',
+        total: formatVnd(stats.confirmedRevenueVndInRange),
+        sub: `${stats.confirmedTransactionsInRange} giao dịch xác nhận trong kỳ`,
       },
     ];
-  }, [realStats, isLoading]);
+    if (!filter.category || filter.category === 'all') return items;
+    return items.filter((item) => item.group === filter.category);
+  }, [stats, filter.category]);
 
-  const pendingModerationCount = useMemo(() => {
-    return realStats?.pendingModerationCount ?? contentModerationService.getModerationItems({ status: 'PENDING_REVIEW' }).length;
-  }, [realStats]);
-
-  const urgentTicketsCount = realStats?.pendingSupportTickets ?? 0;
-
-  const activities: RecentActivity[] = useMemo(() => {
-    if (!realStats?.recentActivities || realStats.recentActivities.length === 0) {
-      return [];
-    }
-    return realStats.recentActivities.map((act) => ({
-      id: act.id,
-      actorName: act.actorName,
+  const activities = useMemo(() => {
+    if (!stats?.recentActivities) return [];
+    return stats.recentActivities.map((a) => ({
+      id: a.id,
+      actorName: a.actorName,
       actorRole: 'Hệ thống',
-      actionText: act.actionText,
-      targetName: act.targetName,
-      timestamp: act.timeAgo || act.timestamp,
-      category: 'system' as const,
+      actionText: a.actionText,
+      targetName: a.targetName,
+      timestamp: a.timestamp ? new Date(a.timestamp).toLocaleString('vi-VN') : a.timeAgo,
+      category: (a.category === 'support' ? 'support' : 'system') as 'support' | 'system',
     }));
-  }, [realStats]);
+  }, [stats?.recentActivities]);
 
   return (
     <div className="admin-dashboard">
-      <PageHeader
-        title="Dashboard Quản trị"
-        subtitle="Trung tâm chỉ huy vận hành đào tạo, kiểm duyệt học liệu và giám sát hệ thống ZhongWenHub."
-        actions={
-          <DashboardDateRangeSelect
-            selectedRange={range}
-            onChange={(newRange) => setRange(newRange)}
-          />
-        }
-      />
+      <header className="a01-heading">
+        <div><p className="a01-eyebrow">BÁO CÁO VẬN HÀNH</p><h1>Tổng quan quản trị</h1></div>
+        <button type="button" className="a01-action" onClick={() => void loadData()} disabled={isLoading}><RefreshCw size={16} />Làm mới</button>
+      </header>
 
-      {/* Row 1: Priority Queue & Operational Notice (Việc cần xử lý ngay) */}
-      <ActionPriorityBanner
-        pendingModerationCount={pendingModerationCount}
-        urgentTicketsCount={urgentTicketsCount}
-        aiAlertCount={0}
-      />
+      <section className="a01-filters" aria-label="Bộ lọc thống kê Dashboard">
+        <div className="a01-filter-top">
+          <div className="a01-range" role="group" aria-label="Khoảng thời gian">
+            {RANGE_OPTIONS.map(option => <button key={option.value} type="button" aria-pressed={filter.range === option.value} className={filter.range === option.value ? 'selected' : ''} onClick={() => setFilter(previous => ({ ...previous, range: option.value }))}>{option.label}</button>)}
+          </div>
+          <button type="button" className="a01-reset" onClick={handleResetFilters}><RotateCcw size={15} /> Đặt lại bộ lọc</button>
+        </div>
+        {filter.range === 'custom' && <div className="a01-dates"><label>Từ ngày<input type="date" value={filter.startDate || ''} onChange={event => setFilter(previous => ({ ...previous, startDate: event.target.value }))} /></label><label>Đến ngày<input type="date" value={filter.endDate || ''} onChange={event => setFilter(previous => ({ ...previous, endDate: event.target.value }))} /></label></div>}
+        <div className="a01-selects">
+          <label>Nhóm chỉ số<select value={filter.category || 'all'} onChange={event => setFilter(previous => ({ ...previous, category: event.target.value as DashboardMetricGroup }))}>{METRIC_GROUP_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          <label>Vai trò<select value={filter.role || 'ALL'} onChange={event => setFilter(previous => ({ ...previous, role: event.target.value }))}><option value="ALL">Tất cả vai trò</option><option value="STUDENT">Học viên</option><option value="TEACHER">Giáo viên</option><option value="SUPPORT">Nhân viên hỗ trợ</option><option value="CONTENT_MANAGER">Quản lý nội dung</option><option value="ADMIN">Quản trị viên</option></select></label>
+          <label>Gói VIP<select value={filter.vipPlan || 'ALL'} onChange={event => setFilter(previous => ({ ...previous, vipPlan: event.target.value }))}><option value="ALL">Tất cả gói VIP</option><option value="FREE">Free</option><option value="BASIC">Basic</option><option value="PREMIUM">Premium</option></select></label>
+          <label>Trạng thái<select value={filter.status || 'ALL'} onChange={event => setFilter(previous => ({ ...previous, status: event.target.value }))}><option value="ALL">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="LOCKED">Bị khóa</option><option value="PENDING">Chờ duyệt</option></select></label>
+          <label>Giáo viên<select value={filter.teacherId || ''} onChange={event => setFilter(previous => ({ ...previous, teacherId: event.target.value, classId: '' }))}><option value="">Tất cả giáo viên</option>{(stats?.teacherOptions ?? []).map(teacher => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></label>
+          <label>Lớp học<select value={filter.classId || ''} onChange={event => setFilter(previous => ({ ...previous, classId: event.target.value }))}><option value="">Tất cả lớp học</option>{filteredClassOptions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        </div>
+      </section>
 
-      {/* Row 2: 6 Key Real SQL Server KPIs */}
-      <DashboardMetricsGrid metrics={displayMetrics} />
+      {errorMessage && <div className="a01-error" role="alert"><AlertTriangle size={20} /><span><strong>Không thể tải dữ liệu thống kê</strong><br />{errorMessage}</span><button type="button" onClick={() => void loadData()}>Thử lại</button></div>}
+      {isLoading && !stats && <div className="a01-loading" role="status">Đang tổng hợp dữ liệu từ hệ thống…</div>}
 
-      {/* Row 3: Analytics Row (Learning Activity + Role / HSK Distribution) */}
-      <div className="dashboard-analytics-row">
-        <LearningActivityChart
-          data={[]}
-          rangeLabel={range}
-        />
-        <HskDistributionCard distribution={[
-          {
-            levelId: 'students',
-            label: 'Học viên',
-            learnerCount: realStats?.totalStudents ?? 0,
-            percentage: 100,
-            colorVar: '#3b82f6',
-            stageNote: 'Học tập',
-          },
-          {
-            levelId: 'teachers',
-            label: 'Giáo viên',
-            learnerCount: realStats?.totalTeachers ?? 0,
-            percentage: 0,
-            colorVar: '#10b981',
-            stageNote: 'Giảng dạy',
-          },
-          {
-            levelId: 'staff',
-            label: 'Nhân sự vận hành',
-            learnerCount: realStats?.totalStaff ?? 0,
-            percentage: 0,
-            colorVar: '#f59e0b',
-            stageNote: 'Quản trị',
-          },
-        ]} />
-      </div>
+      {stats && <>
+        {kpiCards.length > 0 && <section className={`a01-overview ${!showGroup('revenue') ? 'a01-overview--metrics-only' : ''}`} aria-label="Chỉ số tổng quan">
+          {showGroup('revenue') && <div className="a01-lead-metric"><span>Doanh thu đã xác nhận</span><strong>{formatVnd(stats.confirmedRevenueVndInRange)}</strong><small>{stats.confirmedTransactionsInRange.toLocaleString('vi-VN')} giao dịch trong kỳ</small></div>}
+          {kpiCards.some(card => card.id !== 'revenue') && <div className="a01-metric-list">{kpiCards.filter(card => card.id !== 'revenue').map(card => <div className="a01-metric" key={card.id}><span>{card.title}</span><strong>{card.total}</strong><small>{card.sub}</small></div>)}</div>}
+        </section>}
 
-      {/* Row 4: Operations Row */}
-      <div className="dashboard-operations-row">
-        {/* Left Column: Recent Users */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-          <ContentScaleCard
-            contentScale={{
-              vocabulary: { key: 'vocab', label: 'Từ vựng', totalCount: realStats?.totalVocabularies ?? 0, addedInRange: 0, unit: 'từ' },
-              grammar: { key: 'grammar', label: 'Ngữ pháp', totalCount: realStats?.totalGrammarPoints ?? 0, addedInRange: 0, unit: 'điểm' },
-              characters: { key: 'chars', label: 'Chữ Hán', totalCount: realStats?.totalCharacters ?? 0, addedInRange: 0, unit: 'chữ' },
-              lessons: { key: 'lessons', label: 'Bài học', totalCount: realStats?.totalLessons ?? 0, addedInRange: 0, unit: 'bài' },
-              exercises: { key: 'exercises', label: 'Bài tập', totalCount: realStats?.totalExercises ?? 0, addedInRange: 0, unit: 'câu' },
-            }}
-            rangeLabel={range}
-          />
-          <RecentUsersCard users={realRecentUsers} />
+        <div className="a01-analysis">
+          <section className="a01-panel a01-chart" aria-label="Biểu đồ theo thời gian">
+            <div className="a01-panel-head"><div><p className="a01-eyebrow">XU HƯỚNG</p><h2>{activeMetricConfig.label}</h2></div><label className="a01-chart-picker">Chỉ số<select value={chartMetric} onChange={event => setChartMetric(event.target.value as ChartMetricKey)}>{CHART_METRICS.map(metric => <option key={metric.key} value={metric.key}>{metric.label}</option>)}</select></label></div>
+            {series.length === 0 || !hasAnyChartValue ? <p className="a01-empty">Chưa có dữ liệu cho chỉ số này trong khoảng thời gian đã chọn.</p> : <>
+              <div className="a01-chart-scroll"><svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} role="img" aria-label={`Biểu đồ ${activeMetricConfig.label} theo ngày`}>
+                {[0,1,2,3,4].map(step => { const y = padTop + plotH * (4-step)/4; const value = Math.round(maxChartVal*step/4); return <g key={step}><line x1={padLeft} y1={y} x2={svgWidth-padRight} y2={y} stroke="#e7deda" /><text x={padLeft-8} y={y+4} textAnchor="end" fontSize="10" fill="#71666a">{activeMetricConfig.isCurrency ? `${Math.round(value/1000)}k` : value}</text></g>; })}
+                {series.map((point,index) => { const slot = plotW/series.length; const width = Math.min(28,Math.max(6,slot*.6)); const value = Number(point[chartMetric] || 0); const height = maxChartVal > 0 ? value/maxChartVal*plotH : 0; const x = padLeft+index*slot+(slot-width)/2; const show = series.length <= 14 || index % Math.ceil(series.length/10) === 0 || index === series.length-1; return <g key={point.date} onMouseEnter={() => setHoveredIdx(index)} onMouseLeave={() => setHoveredIdx(null)}><rect x={x} y={padTop+plotH-height} width={width} height={Math.max(value>0?2:0,height)} rx={2} fill={hoveredIdx===index?'#642638':'#a86c7c'}><title>{point.date}: {activeMetricConfig.isCurrency ? formatVnd(value) : value.toLocaleString('vi-VN')}</title></rect>{show && <text x={x+width/2} y={svgHeight-10} textAnchor="middle" fontSize="10" fill="#71666a">{point.label}</text>}</g>; })}
+              </svg></div>
+              <div className="a01-chart-detail" aria-live="polite">{hoveredIdx !== null && series[hoveredIdx] ? `${series[hoveredIdx].date} · ${activeMetricConfig.isCurrency ? formatVnd(Number(series[hoveredIdx][chartMetric] || 0)) : Number(series[hoveredIdx][chartMetric] || 0).toLocaleString('vi-VN')}` : 'Rê chuột lên cột để xem giá trị từng ngày'}</div>
+            </>}
+          </section>
+          <section className="a01-panel a01-attention" aria-label="Cảnh báo vận hành"><div className="a01-panel-head"><div><p className="a01-eyebrow">CẦN THEO DÕI</p><h2>Vận hành</h2></div></div><Link to="/management/admin/support-requests" className="a01-attention-row"><span>Ticket chờ xử lý</span><strong>{stats.pendingSupportTickets ?? 0}</strong><ArrowRight size={16} /></Link><Link to="/management/admin/ai-management" className="a01-attention-row"><span>Lỗi AI trong 24 giờ</span><strong>{stats.recentAiFailuresCount}</strong><ArrowRight size={16} /></Link><div className="a01-attention-row"><span>Video nháp chờ duyệt</span><strong>{stats.pendingModerationCount}</strong></div></section>
         </div>
 
-        {/* Right Column: Support SLA Overview & Operations Activity Timeline */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-          <SupportOverviewCard overview={{
-            openCount: 0,
-            pendingCount: 0,
-            urgentCount: 0,
-            avgResponseTime: '—',
-            resolvedRate: 100,
-            urgentTickets: [],
-          }} />
-          <RecentActivityFeed activities={activities} />
-        </div>
-      </div>
+        {(showGroup('vip') || showGroup('support') || showGroup('ai')) && <section className="a01-breakdowns" aria-label="Phân tích theo nhóm dữ liệu">
+          {showGroup('vip') && <div className="a01-panel"><h2>Gói VIP đang hoạt động</h2>{stats.vipPlanDistribution.length === 0 ? <p className="a01-empty">Chưa có đăng ký VIP.</p> : stats.vipPlanDistribution.map(item => <div className="a01-progress" key={item.key}><div><span>{item.label}</span><strong>{item.count.toLocaleString('vi-VN')} · {item.percentage}%</strong></div><div className="a01-track"><span style={{width:`${item.percentage}%`}} /></div></div>)}</div>}
+          {showGroup('support') && <div className="a01-panel"><h2>Ticket theo trạng thái</h2>{stats.supportByStatus.length === 0 ? <p className="a01-empty">Chưa có ticket hỗ trợ.</p> : stats.supportByStatus.map(item => <div className="a01-progress" key={item.key}><div><span>{item.label}</span><strong>{item.count.toLocaleString('vi-VN')} · {item.percentage}%</strong></div><div className="a01-track"><span style={{width:`${item.percentage}%`}} /></div></div>)}</div>}
+          {showGroup('ai') && <div className="a01-panel"><h2>AI theo tính năng</h2>{stats.aiByFeature.length === 0 ? <p className="a01-empty">Chưa có lượt gọi AI trong kỳ.</p> : stats.aiByFeature.map(item => <div className="a01-ai-row" key={item.feature}><div><strong>{item.feature}</strong><small>{item.avgLatencyMs}ms · {item.totalTokens.toLocaleString('vi-VN')} tokens</small></div><div><strong>{item.totalRequests.toLocaleString('vi-VN')}</strong><small>{item.successRequests} thành công · {item.failedRequests} lỗi</small></div></div>)}</div>}
+        </section>}
+        <div className="a01-recent"><RecentUsersCard users={recentUsers} /><RecentActivityFeed activities={activities} /></div>
+      </>}
     </div>
   );
 };

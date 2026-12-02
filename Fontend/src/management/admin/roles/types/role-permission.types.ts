@@ -1,13 +1,11 @@
-export type SystemRoleCode = 'ADMIN' | 'TEACHER' | 'SUPPORT' | 'STUDENT' | 'CONTENT_MANAGER';
+export type SystemRoleCode = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'CONTENT_MANAGER';
 
 export type PermissionModuleId =
   | 'USER_MANAGEMENT'
   | 'TEACHER_MANAGEMENT'
-  | 'SUPPORT_STAFF'
   | 'LEARNING_CONTENT'
   | 'QUESTION_BANK'
   | 'ASSIGNMENTS'
-  | 'SUPPORT_TICKETS'
   | 'REPORTS'
   | 'SYSTEM';
 

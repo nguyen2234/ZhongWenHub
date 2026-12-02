@@ -53,32 +53,6 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     module: 'TEACHER_MANAGEMENT',
   },
 
-  // 3. Nhân viên hỗ trợ
-  {
-    code: 'SUPPORT_STAFF_VIEW',
-    name: 'Xem nhân viên hỗ trợ',
-    description: 'Xem danh sách đội ngũ hỗ trợ viên, ca trực và hiệu suất',
-    module: 'SUPPORT_STAFF',
-  },
-  {
-    code: 'SUPPORT_STAFF_CREATE',
-    name: 'Tạo nhân viên hỗ trợ',
-    description: 'Tạo hồ sơ và phân công ca trực cho nhân viên hỗ trợ',
-    module: 'SUPPORT_STAFF',
-  },
-  {
-    code: 'SUPPORT_STAFF_UPDATE',
-    name: 'Cập nhật nhân viên hỗ trợ',
-    description: 'Điều chỉnh phạm vi hỗ trợ và thông tin liên hệ',
-    module: 'SUPPORT_STAFF',
-  },
-  {
-    code: 'SUPPORT_STAFF_LOCK',
-    name: 'Khóa nhân viên hỗ trợ',
-    description: 'Tạm dừng hoạt động tiếp nhận hỗ trợ của nhân viên',
-    module: 'SUPPORT_STAFF',
-  },
-
   // 4. Nội dung học tập
   {
     code: 'CONTENT_VIEW',
@@ -175,50 +149,6 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     module: 'ASSIGNMENTS',
   },
 
-  // 7. Vé hỗ trợ & Yêu cầu
-  {
-    code: 'TICKET_VIEW',
-    name: 'Xem vé hỗ trợ',
-    description: 'Xem các ticket yêu cầu trợ giúp kỹ thuật hoặc giải đáp học tập',
-    module: 'SUPPORT_TICKETS',
-  },
-  {
-    code: 'TICKET_ASSIGN',
-    name: 'Phân công vé',
-    description: 'Điều phối ticket cho nhân viên trực theo chuyên môn',
-    module: 'SUPPORT_TICKETS',
-  },
-  {
-    code: 'TICKET_REPLY',
-    name: 'Phản hồi vé',
-    description: 'Gửi câu trả lời, trao đổi và hướng dẫn người dùng',
-    module: 'SUPPORT_TICKETS',
-  },
-  {
-    code: 'TICKET_CLOSE',
-    name: 'Đóng vé hỗ trợ',
-    description: 'Đánh dấu hoàn thành và đóng phiên hỗ trợ',
-    module: 'SUPPORT_TICKETS',
-  },
-  {
-    code: 'CONTENT_ISSUE_VIEW',
-    name: 'Xem báo cáo lỗi học liệu',
-    description: 'Tiếp nhận và theo dõi các báo cáo lỗi nội dung được Support chuyển lên',
-    module: 'SUPPORT_TICKETS',
-  },
-  {
-    code: 'CONTENT_ISSUE_ASSIGN',
-    name: 'Phân công xử lý lỗi học liệu',
-    description: 'Chỉ định Content Manager phụ trách xử lý báo cáo lỗi nội dung',
-    module: 'SUPPORT_TICKETS',
-  },
-  {
-    code: 'CONTENT_ISSUE_RESOLVE',
-    name: 'Xử lý báo cáo lỗi học liệu',
-    description: 'Chỉnh sửa, xuất bản bản vá và gửi phản hồi kết quả về Support',
-    module: 'SUPPORT_TICKETS',
-  },
-
   // 8. Báo cáo & Thống kê
   {
     code: 'REPORT_VIEW',
@@ -268,12 +198,6 @@ export const PERMISSION_MODULE_GROUPS: PermissionModuleGroup[] = [
     permissions: PERMISSION_CATALOG.filter((p) => p.module === 'TEACHER_MANAGEMENT'),
   },
   {
-    id: 'SUPPORT_STAFF',
-    name: 'Nhân viên hỗ trợ',
-    description: 'Đội ngũ trực hỗ trợ học viên và kỹ thuật',
-    permissions: PERMISSION_CATALOG.filter((p) => p.module === 'SUPPORT_STAFF'),
-  },
-  {
     id: 'LEARNING_CONTENT',
     name: 'Nội dung học tập',
     description: 'Kho bài giảng, chữ Hán, từ vựng và ngữ pháp',
@@ -290,12 +214,6 @@ export const PERMISSION_MODULE_GROUPS: PermissionModuleGroup[] = [
     name: 'Bài tập & Đánh giá',
     description: 'Giao bài tập, chấm điểm và theo dõi tiến độ',
     permissions: PERMISSION_CATALOG.filter((p) => p.module === 'ASSIGNMENTS'),
-  },
-  {
-    id: 'SUPPORT_TICKETS',
-    name: 'Vé hỗ trợ & Yêu cầu',
-    description: 'Tiếp nhận, xử lý phản hồi và giải đáp học viên',
-    permissions: PERMISSION_CATALOG.filter((p) => p.module === 'SUPPORT_TICKETS'),
   },
   {
     id: 'REPORTS',

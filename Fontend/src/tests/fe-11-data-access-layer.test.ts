@@ -580,5 +580,39 @@ describe('FE-11: Data Access Layer & Backend Readiness Unit Tests', () => {
       expect(getHeader('x-xsrf-token')).toBeNull();
       expect(getHeader('proxy-authorization')).toBeNull();
     });
+
+    test('preserves HTTP status and clears tokens on 401 with empty or malformed JSON body', async () => {
+      const client = new HttpClient();
+      authTokenService.setSession({ accessToken: 'token-to-clear' });
+
+      globalThis.fetch = async () => {
+        return new Response('{invalid-json', {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        });
+      };
+
+      try {
+        await client.get('/protected');
+        expect(true).toBe(false);
+      } catch (err: any) {
+        expect(err.status).toBe(401);
+        expect(authTokenService.isAuthenticated()).toBe(false);
+      }
+
+      globalThis.fetch = async () => {
+        return new Response('', {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
+
+      try {
+        await client.get('/server-error');
+        expect(true).toBe(false);
+      } catch (err: any) {
+        expect(err.status).toBe(500);
+      }
+    });
   });
 });

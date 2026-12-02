@@ -9,8 +9,15 @@ import {
   TeacherClassDetailPage,
   TeacherAssignmentsPage,
 } from '../../management/teacher';
-import { TeacherAIWorkspacePage } from '../../features/ai';
-import { SupportDashboardPage } from '../../management/support/pages/SupportDashboardPage';
+import { TeacherPackagesPage } from '../../management/teacher/pages/TeacherPackagesPage';
+import { TeacherCalendarPage } from '../../management/teacher/pages/TeacherCalendarPage';
+import { TeacherStudentsPage } from '../../management/teacher/pages/TeacherStudentsPage';
+import { TeacherStudentDetailPage } from '../../management/teacher/pages/TeacherStudentDetailPage';
+import { TeacherLessonsPage } from '../../management/teacher/pages/TeacherLessonsPage';
+import { TeacherGradingPage } from '../../management/teacher/pages/TeacherGradingPage';
+import { TeacherAIAnalyticsPage } from '../../management/teacher/pages/TeacherAIAnalyticsPage';
+import { TeacherSupportPage } from '../../management/teacher/pages/TeacherSupportPage';
+import { TeacherSettingsPage } from '../../management/teacher/pages/TeacherSettingsPage';
 
 import {
   AdminUsersPage,
@@ -18,7 +25,6 @@ import {
   AdminUserEditPage,
 } from '../../management/admin/users';
 import { AdminTeachersPage } from '../../management/admin/teachers/pages/AdminTeachersPage';
-import { AdminSupportStaffPage } from '../../management/admin/support-staff/pages/AdminSupportStaffPage';
 import { AdminRolesPage } from '../../management/admin/roles/pages/AdminRolesPage';
 import { AdminHskRepositoryPage } from '../../management/admin/content/pages/AdminHskRepositoryPage';
 import { AdminCurriculumPage } from '../../management/admin/content/pages/AdminCurriculumPage';
@@ -42,7 +48,7 @@ export const managementRoutes: RouteObject[] = [
   {
     path: '/management',
     element: (
-      <ManagementRouteGuard requiredRole={['ADMIN', 'CONTENT_MANAGER', 'TEACHER', 'SUPPORT']}>
+      <ManagementRouteGuard requiredRole={['ADMIN', 'CONTENT_MANAGER', 'TEACHER']}>
         <ManagementLayout />
       </ManagementRouteGuard>
     ),
@@ -104,14 +110,6 @@ export const managementRoutes: RouteObject[] = [
             ),
           },
           {
-            path: 'support-staff',
-            element: (
-              <ManagementRouteGuard requiredRole="ADMIN">
-                <AdminSupportStaffPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
             path: 'roles',
             element: (
               <ManagementRouteGuard requiredRole="ADMIN">
@@ -136,14 +134,6 @@ export const managementRoutes: RouteObject[] = [
 
           // 3. Vận hành & Hệ thống
           {
-            path: 'analytics',
-            element: (
-              <ManagementRouteGuard requiredRole="ADMIN">
-                <AdminOperationsPage kind="analytics" />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
             path: 'support-requests',
             element: (
               <ManagementRouteGuard requiredRole="ADMIN">
@@ -156,6 +146,22 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole="ADMIN">
                 <AdminOperationsPage kind="settings" />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'vip-plans',
+            element: (
+              <ManagementRouteGuard requiredRole="ADMIN">
+                <AdminOperationsPage kind="vip-plans" />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'teaching-packages',
+            element: (
+              <ManagementRouteGuard requiredRole="ADMIN">
+                <AdminOperationsPage kind="teaching-packages" />
               </ManagementRouteGuard>
             ),
           },
@@ -223,6 +229,14 @@ export const managementRoutes: RouteObject[] = [
             ),
           },
           {
+            path: 'calendar',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherCalendarPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
             path: 'classes',
             element: (
               <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
@@ -239,6 +253,30 @@ export const managementRoutes: RouteObject[] = [
             ),
           },
           {
+            path: 'students',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherStudentsPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'students/:studentId',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherStudentDetailPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'lessons',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherLessonsPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
             path: 'assignments',
             element: (
               <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
@@ -247,10 +285,46 @@ export const managementRoutes: RouteObject[] = [
             ),
           },
           {
-            path: 'ai-workspace',
+            path: 'grading',
             element: (
               <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
-                <TeacherAIWorkspacePage />
+                <TeacherGradingPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'packages',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherPackagesPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'ai-analytics',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherAIAnalyticsPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'ai-workspace',
+            element: <Navigate to="/management/teacher/ai-analytics" replace />,
+          },
+          {
+            path: 'support',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherSupportPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'settings',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherSettingsPage />
               </ManagementRouteGuard>
             ),
           },
@@ -374,35 +448,6 @@ export const managementRoutes: RouteObject[] = [
           {
             path: '*',
             element: <Navigate to="/management/content-manager/dashboard" replace />,
-          },
-        ],
-      },
-      {
-        path: 'support',
-        children: [
-          {
-            index: true,
-            element: <Navigate to="/management/support/dashboard" replace />,
-          },
-          {
-            path: 'dashboard',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportDashboardPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'tickets',
-            element: (
-              <ManagementRouteGuard requiredRole={['SUPPORT', 'ADMIN']}>
-                <SupportDashboardPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: '*',
-            element: <Navigate to="/management/support/dashboard" replace />,
           },
         ],
       },

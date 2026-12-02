@@ -1,44 +1,5 @@
-import React from 'react';
 import type { TeacherSummaryKPIs } from '../types/teacher.types';
-
-export interface TeacherSummaryStripProps {
-  kpis: TeacherSummaryKPIs;
+export interface TeacherSummaryStripProps { kpis: TeacherSummaryKPIs }
+export function TeacherSummaryStrip({ kpis }: TeacherSummaryStripProps) {
+  return <section className="a04-summary" aria-label="Thống kê nhanh giáo viên"><div><span>Tổng giáo viên</span><strong>{kpis.totalTeachers.toLocaleString('vi-VN')}</strong></div><div><span>Đang giảng dạy</span><strong>{kpis.activeTeaching.toLocaleString('vi-VN')}</strong></div><div><span>Tạm nghỉ</span><strong>{kpis.onLeaveTeaching.toLocaleString('vi-VN')}</strong></div><div><span>Lớp đang hoạt động</span><strong>{kpis.activeClasses.toLocaleString('vi-VN')}</strong></div></section>;
 }
-
-export const TeacherSummaryStrip: React.FC<TeacherSummaryStripProps> = ({ kpis }) => {
-  return (
-    <div className="teacher-summary-strip" role="region" aria-label="Thống kê nhanh giáo viên">
-      <div className="teacher-strip-item">
-        <span className="teacher-strip-dot" style={{ backgroundColor: 'var(--primary)' }} />
-        <div className="teacher-strip-content">
-          <span className="teacher-strip-val">{kpis.totalTeachers.toLocaleString()}</span>
-          <span className="teacher-strip-lbl">Tổng giáo viên</span>
-        </div>
-      </div>
-
-      <div className="teacher-strip-item">
-        <span className="teacher-strip-dot" style={{ backgroundColor: '#16a34a' }} />
-        <div className="teacher-strip-content">
-          <span className="teacher-strip-val">{kpis.activeTeaching.toLocaleString()}</span>
-          <span className="teacher-strip-lbl">Đang giảng dạy</span>
-        </div>
-      </div>
-
-      <div className="teacher-strip-item">
-        <span className="teacher-strip-dot" style={{ backgroundColor: '#d97706' }} />
-        <div className="teacher-strip-content">
-          <span className="teacher-strip-val">{kpis.onLeaveTeaching.toLocaleString()}</span>
-          <span className="teacher-strip-lbl">Tạm nghỉ</span>
-        </div>
-      </div>
-
-      <div className="teacher-strip-item">
-        <span className="teacher-strip-dot" style={{ backgroundColor: '#0284c7' }} />
-        <div className="teacher-strip-content">
-          <span className="teacher-strip-val">{kpis.activeClasses.toLocaleString()}</span>
-          <span className="teacher-strip-lbl">Lớp đang hoạt động</span>
-        </div>
-      </div>
-    </div>
-  );
-};

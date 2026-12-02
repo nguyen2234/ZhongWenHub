@@ -1,348 +1,128 @@
+import { httpClient } from '../../../core/api/client/http-client';
+import { authTokenService } from '../../../core/api/client/auth-token.service';
 import type {
   SupportTicket,
   TicketFilters,
   TicketStatus,
   SupportMetrics,
+  PagedSupportTickets,
+  SupportInboxThread,
+  SupportAnalytics,
+  SupportUserLookupItem,
+  SupportUserLookupDetail,
+  SupportKnowledgeArticle,
+  SupportResponseTemplate,
+  SupportAiAssistResponse,
 } from '../types/support-ticket.types';
-import { contentIssuesService } from '../../content-manager/services/content-issues.service';
 import type { ContentIssueType, ModerationContentType } from '../../content-manager/types/content-manager.types';
 
-const INITIAL_TICKETS: SupportTicket[] = [
-  {
-    id: 'TICK-2041',
-    studentId: 'stu-101',
-    studentName: 'Trần Minh Quân',
-    studentEmail: 'quan.tm@example.com',
-    subject: 'Sai giải thích ngữ pháp câu chữ Ba (把) trong bài học HSK 3',
-    description: 'Em thấy câu ví dụ "我把苹果吃了" trong phần ngữ pháp ghi dịch là "Tôi ăn quả táo rồi" nhưng phần giải thích vị ngữ lại nhầm sang thể bị động. Nhờ thầy cô xem lại giúp em.',
-    category: 'CONTENT',
-    priority: 'URGENT',
-    status: 'NEW',
-    assigneeName: 'Chưa phân công',
-    createdAt: '2026-10-27T08:15:00Z',
-    updatedAt: '2026-10-27T08:15:00Z',
-    slaDeadline: '2026-10-27T12:15:00Z',
-    isOverdue: false,
-    notes: [],
-    history: [
-      {
-        id: 'hist-1',
-        actorName: 'Hệ thống CSKH',
-        actorRole: 'SYSTEM',
-        action: 'Tạo vé hỗ trợ từ cổng học viên.',
-        timestamp: '2026-10-27T08:15:00Z',
-      },
-    ],
-  },
-  {
-    id: 'TICK-2038',
-    studentId: 'stu-104',
-    studentName: 'Nguyễn Thị Lan Anh',
-    studentEmail: 'lananh.nguyen@example.com',
-    subject: 'Lỗi âm thanh bài nghe HSK 2 bài 5 không tải được',
-    description: 'Khi bấm nghe tệp audio câu số 3 thì trình duyệt báo lỗi Network Error hoặc tải chậm không nghe rõ âm đọc.',
-    category: 'CONTENT',
-    priority: 'HIGH',
-    status: 'IN_PROGRESS',
-    assigneeId: 'sup-001',
-    assigneeName: 'Trần Thuỳ Trang (Support)',
-    createdAt: '2026-10-26T15:20:00Z',
-    updatedAt: '2026-10-27T09:00:00Z',
-    slaDeadline: '2026-10-27T11:20:00Z',
-    isOverdue: false,
-    contentIssueId: 'ISS-1004',
-    notes: [
-      {
-        id: 'note-1',
-        author: 'Trần Thuỳ Trang',
-        content: 'Đã tái hiện lỗi trên Safari iOS. Đã chuyển tiếp sang đội Quản lý học liệu mã ISS-1004 để kiểm tra CDN audio.',
-        createdAt: '2026-10-27T09:00:00Z',
-        isInternal: true,
-      },
-    ],
-    history: [
-      {
-        id: 'hist-2',
-        actorName: 'Trần Thuỳ Trang',
-        actorRole: 'SUPPORT',
-        action: 'Tiếp nhận xử lý và chuyển trạng thái sang Đang xử lý.',
-        timestamp: '2026-10-27T08:30:00Z',
-      },
-    ],
-  },
-  {
-    id: 'TICK-2032',
-    studentId: 'stu-108',
-    studentName: 'Lê Hoàng Nam',
-    studentEmail: 'nam.le@example.com',
-    subject: 'Không thể đăng nhập tài khoản bằng số điện thoại Viettel',
-    description: 'Hệ thống gửi mã OTP xác nhận về máy rất chậm, khi nhập mã thì hết hạn 60 giây.',
-    category: 'TECHNICAL',
-    priority: 'HIGH',
-    status: 'IN_PROGRESS',
-    assigneeId: 'sup-002',
-    assigneeName: 'Phạm Văn Dũng (Kỹ thuật)',
-    createdAt: '2026-10-26T10:00:00Z',
-    updatedAt: '2026-10-26T14:30:00Z',
-    slaDeadline: '2026-10-26T14:00:00Z',
-    isOverdue: true,
-    notes: [
-      {
-        id: 'note-2',
-        author: 'Phạm Văn Dũng',
-        content: 'Đã báo bên SMS Gateway kiểm tra độ trễ mạng Viettel.',
-        createdAt: '2026-10-26T14:30:00Z',
-        isInternal: true,
-      },
-    ],
-    history: [
-      {
-        id: 'hist-3',
-        actorName: 'Phạm Văn Dũng',
-        actorRole: 'SUPPORT',
-        action: 'Tiếp nhận vé hỗ trợ kỹ thuật SMS.',
-        timestamp: '2026-10-26T10:15:00Z',
-      },
-    ],
-  },
-  {
-    id: 'TICK-2025',
-    studentId: 'stu-112',
-    studentName: 'Vũ Quốc Huy',
-    studentEmail: 'huy.vq@example.com',
-    subject: 'Thắc mắc về hóa đơn gia hạn gói HSK Premium 1 năm',
-    description: 'Tôi đã thanh toán qua VNPay thành công nhưng chưa nhận được hóa đơn điện tử VAT gửi về email.',
-    category: 'BILLING',
-    priority: 'MEDIUM',
-    status: 'WAITING_STUDENT',
-    assigneeId: 'sup-001',
-    assigneeName: 'Trần Thuỳ Trang (Support)',
-    createdAt: '2026-10-25T09:10:00Z',
-    updatedAt: '2026-10-26T11:00:00Z',
-    slaDeadline: '2026-10-26T17:00:00Z',
-    isOverdue: false,
-    notes: [
-      {
-        id: 'note-3',
-        author: 'Trần Thuỳ Trang',
-        content: 'Đã gửi hóa đơn điện tử vào email huy.vq@example.com lúc 11:00. Chờ học viên xác nhận.',
-        createdAt: '2026-10-26T11:00:00Z',
-        isInternal: false,
-      },
-    ],
-    history: [
-      {
-        id: 'hist-4',
-        actorName: 'Trần Thuỳ Trang',
-        actorRole: 'SUPPORT',
-        action: 'Gửi bản nháp phản hồi và hóa đơn qua email học viên.',
-        timestamp: '2026-10-26T11:00:00Z',
-      },
-    ],
-  },
-  {
-    id: 'TICK-2019',
-    studentId: 'stu-115',
-    studentName: 'Đặng Mai Phương',
-    studentEmail: 'phuong.dm@example.com',
-    subject: 'Yêu cầu đổi giáo viên hướng dẫn khóa học HSK 4',
-    description: 'Do thay đổi lịch công tác vào ca tối, em xin phép đổi sang lớp HSK 4 của cô Hoàng Linh.',
-    category: 'ACCOUNT',
-    priority: 'LOW',
-    status: 'RESOLVED',
-    assigneeId: 'sup-001',
-    assigneeName: 'Trần Thuỳ Trang (Support)',
-    createdAt: '2026-10-24T14:00:00Z',
-    updatedAt: '2026-10-25T10:30:00Z',
-    slaDeadline: '2026-10-25T18:00:00Z',
-    isOverdue: false,
-    notes: [
-      {
-        id: 'note-4',
-        author: 'Trần Thuỳ Trang',
-        content: 'Đã hoàn tất thủ tục chuyển lớp sang CLS-HSK4-02 của cô Linh.',
-        createdAt: '2026-10-25T10:30:00Z',
-        isInternal: false,
-      },
-    ],
-    history: [
-      {
-        id: 'hist-5',
-        actorName: 'Trần Thuỳ Trang',
-        actorRole: 'SUPPORT',
-        action: 'Đã giải quyết yêu cầu chuyển lớp thành công.',
-        timestamp: '2026-10-25T10:30:00Z',
-      },
-    ],
-  },
-];
-
 class SupportTicketService {
-  private tickets: SupportTicket[] = structuredClone(INITIAL_TICKETS);
+  async getTicketsAsync(filters?: TicketFilters): Promise<SupportTicket[]> {
+    const params: Record<string, string> = {};
+    if (filters?.status && filters.status !== 'ALL') params.status = filters.status;
+    if (filters?.priority && filters.priority !== 'ALL') params.priority = filters.priority;
+    if (filters?.category && filters.category !== 'ALL') params.category = filters.category;
+    if (filters?.search?.trim()) params.search = filters.search.trim();
 
-  resetToInitial(): void {
-    this.tickets = structuredClone(INITIAL_TICKETS);
+    const data = await httpClient.get<SupportTicket[]>('/support/tickets', { params });
+    return Array.isArray(data) ? data : [];
   }
 
-  getTickets(filters?: TicketFilters): SupportTicket[] {
-    let result = structuredClone(this.tickets);
+  async queryTicketsAsync(filters?: TicketFilters): Promise<PagedSupportTickets> {
+    const params: Record<string, string> = {};
+    if (filters?.status && filters.status !== 'ALL') params.status = filters.status;
+    if (filters?.priority && filters.priority !== 'ALL') params.priority = filters.priority;
+    if (filters?.category && filters.category !== 'ALL') params.category = filters.category;
+    if (filters?.requesterRole && filters.requesterRole !== 'ALL') params.requesterRole = filters.requesterRole;
+    if (filters?.unassignedOnly) params.unassignedOnly = 'true';
+    if (filters?.assignedToMe) params.assignedToMe = 'true';
+    if (filters?.escalatedOnly) params.escalatedOnly = 'true';
+    if (filters?.overdueOnly) params.overdueOnly = 'true';
+    if (filters?.dueSoonOnly) params.dueSoonOnly = 'true';
+    if (filters?.fromDate) params.fromDate = filters.fromDate;
+    if (filters?.toDate) params.toDate = filters.toDate;
+    if (filters?.search?.trim()) params.search = filters.search.trim();
+    if (filters?.sortBy) params.sortBy = filters.sortBy;
+    if (filters?.sortDir) params.sortDir = filters.sortDir;
+    if (filters?.page) params.page = String(filters.page);
+    if (filters?.pageSize) params.pageSize = String(filters.pageSize);
 
-    if (filters?.status && filters.status !== 'ALL') {
-      result = result.filter((t) => t.status === filters.status);
-    }
-    if (filters?.priority && filters.priority !== 'ALL') {
-      result = result.filter((t) => t.priority === filters.priority);
-    }
-    if (filters?.category && filters.category !== 'ALL') {
-      result = result.filter((t) => t.category === filters.category);
-    }
-    if (filters?.assignee && filters.assignee !== 'ALL') {
-      result = result.filter((t) => t.assigneeName.includes(filters.assignee!));
-    }
-    if (filters?.search?.trim()) {
-      const q = filters.search.toLowerCase().trim();
-      result = result.filter(
-        (t) =>
-          t.id.toLowerCase().includes(q) ||
-          t.subject.toLowerCase().includes(q) ||
-          t.description.toLowerCase().includes(q) ||
-          t.studentName.toLowerCase().includes(q) ||
-          t.studentEmail.toLowerCase().includes(q) ||
-          t.assigneeName.toLowerCase().includes(q)
-      );
-    }
-
-    return result;
+    return httpClient.get<PagedSupportTickets>('/support/tickets/query', { params });
   }
 
-  getTicketById(id: string): SupportTicket | undefined {
-    const ticket = this.tickets.find((t) => t.id === id);
-    return ticket ? structuredClone(ticket) : undefined;
+  async getTicketByIdAsync(id: string): Promise<SupportTicket> {
+    return httpClient.get<SupportTicket>(`/support/tickets/${encodeURIComponent(id)}`);
   }
 
-  updateTicketStatus(
+  async getMetricsAsync(): Promise<SupportMetrics> {
+    const m = await httpClient.get<SupportMetrics>('/support/tickets/metrics');
+    return {
+      total: m.total ?? 0,
+      newCount: m.newCount ?? 0,
+      inProgress: m.inProgress ?? 0,
+      resolved: m.resolved ?? 0,
+      urgent: m.urgent ?? 0,
+      slaOverdue: m.slaOverdue ?? 0,
+      unassignedCount: m.unassignedCount ?? 0,
+      escalatedCount: m.escalatedCount ?? 0,
+      dueSoonCount: m.dueSoonCount ?? 0,
+      avgFirstResponseHours: m.avgFirstResponseHours ?? 0,
+      avgResolutionHours: m.avgResolutionHours ?? 0,
+      reopenRatePercent: m.reopenRatePercent ?? 0,
+      satisfactionRatePercent: m.satisfactionRatePercent ?? 0,
+    };
+  }
+
+  async updateTicketStatusAsync(
     id: string,
     newStatus: TicketStatus,
-    actor = 'Trần Thuỳ Trang (Support)',
+    _actor = 'Support Staff',
     note?: string
-  ): SupportTicket {
-    const index = this.tickets.findIndex((t) => t.id === id);
-    if (index === -1) throw new Error(`Không tìm thấy ticket: ${id}`);
-
-    const existing = this.tickets[index];
-    const now = new Date().toISOString();
-
-    const newHistoryEntry = {
-      id: `hist-${Date.now()}`,
-      actorName: actor,
-      actorRole: 'SUPPORT' as const,
-      action: `Chuyển trạng thái sang [${newStatus}]. ${note ? `Ghi chú: ${note}` : ''}`,
-      timestamp: now,
-    };
-
-    const newNotes = note
-      ? [
-          ...existing.notes.map((n) => ({ ...n })),
-          {
-            id: `note-${Date.now()}`,
-            author: actor,
-            content: note,
-            createdAt: now,
-            isInternal: true,
-          },
-        ]
-      : existing.notes.map((n) => ({ ...n }));
-
-    const updated: SupportTicket = {
-      ...existing,
+  ): Promise<SupportTicket> {
+    return httpClient.patch<SupportTicket>(`/support/tickets/${encodeURIComponent(id)}/status`, {
       status: newStatus,
-      updatedAt: now,
-      notes: newNotes,
-      history: [...existing.history.map((h) => ({ ...h })), newHistoryEntry],
-    };
-
-    this.tickets[index] = updated;
-    return structuredClone(updated);
+      note: note || null,
+    });
   }
 
-  assignTicket(
+  async assignTicketAsync(
     id: string,
     assigneeName: string,
-    actor = 'Trần Thuỳ Trang (Support)'
-  ): SupportTicket {
-    const index = this.tickets.findIndex((t) => t.id === id);
-    if (index === -1) throw new Error(`Không tìm thấy ticket: ${id}`);
-
-    const existing = this.tickets[index];
-    const now = new Date().toISOString();
-
-    const newHistoryEntry = {
-      id: `hist-${Date.now()}`,
-      actorName: actor,
-      actorRole: 'SUPPORT' as const,
-      action: `Phân công xử lý vé cho: ${assigneeName}.`,
-      timestamp: now,
-    };
-
-    const updated: SupportTicket = {
-      ...existing,
+    _actor = 'Support Staff',
+    assigneeId: string | null = null
+  ): Promise<SupportTicket> {
+    return httpClient.patch<SupportTicket>(`/support/tickets/${encodeURIComponent(id)}/assign`, {
+      assigneeId,
       assigneeName,
-      status: existing.status === 'NEW' ? 'IN_PROGRESS' : existing.status,
-      updatedAt: now,
-      notes: existing.notes.map((n) => ({ ...n })),
-      history: [...existing.history.map((h) => ({ ...h })), newHistoryEntry],
-    };
-
-    this.tickets[index] = updated;
-    return structuredClone(updated);
+    });
   }
 
-  addNote(
+  async claimTicketAsync(id: string): Promise<SupportTicket> {
+    return httpClient.post<SupportTicket>(`/support/tickets/${encodeURIComponent(id)}/claim`, {});
+  }
+
+  async addNoteAsync(
     id: string,
     content: string,
-    author = 'Trần Thuỳ Trang (Support)',
-    isInternal = true
-  ): SupportTicket {
-    const index = this.tickets.findIndex((t) => t.id === id);
-    if (index === -1) throw new Error(`Không tìm thấy ticket: ${id}`);
-
-    const existing = this.tickets[index];
-    const now = new Date().toISOString();
-
-    const newNote = {
-      id: `note-${Date.now()}`,
-      author,
+    _author = 'Support Staff',
+    isInternal = true,
+    clientMessageId?: string
+  ): Promise<SupportTicket> {
+    return httpClient.post<SupportTicket>(`/support/tickets/${encodeURIComponent(id)}/notes`, {
       content,
-      createdAt: now,
       isInternal,
-    };
-
-    const newHistoryEntry = {
-      id: `hist-${Date.now()}`,
-      actorName: author,
-      actorRole: 'SUPPORT' as const,
-      action: isInternal
-        ? `Thêm ghi chú nội bộ CSKH.`
-        : `Gửi phản hồi trao đổi tới học viên.`,
-      timestamp: now,
-    };
-
-    const updated: SupportTicket = {
-      ...existing,
-      updatedAt: now,
-      notes: [...existing.notes.map((n) => ({ ...n })), newNote],
-      history: [...existing.history.map((h) => ({ ...h })), newHistoryEntry],
-    };
-
-    this.tickets[index] = updated;
-    return structuredClone(updated);
+      clientMessageId: clientMessageId || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    });
   }
 
-  /**
-   * C3. ESCALATION TO CONTENT MANAGER
-   * Chuyển tiếp lỗi học liệu trực tiếp sang Content Manager workspace!
-   */
-  escalateToContentManager(
+  async escalateTicketAsync(
+    ticketId: string,
+    payload: { targetRole: string; reason: string; contentIssueId?: string }
+  ): Promise<SupportTicket> {
+    return httpClient.post<SupportTicket>(`/support/tickets/${encodeURIComponent(ticketId)}/escalate`, payload);
+  }
+
+  async escalateToContentManagerAsync(
     ticketId: string,
     payload: {
       targetContentId: string;
@@ -355,71 +135,119 @@ class SupportTicketService {
       reportedBy: string;
       supportStaffName?: string;
     }
-  ): { ticket: SupportTicket; contentIssueId: string } {
-    const index = this.tickets.findIndex((t) => t.id === ticketId);
-    if (index === -1) throw new Error(`Không tìm thấy ticket: ${ticketId}`);
+  ): Promise<{ ticket: SupportTicket; contentIssueId: string }> {
+    const contentIssueId = payload.targetContentId || ticketId;
 
-    const staffName = payload.supportStaffName || 'Trần Thuỳ Trang (Support)';
-
-    // 1. Tạo issue mới bên Content Manager
-    const createdIssue = contentIssuesService.createIssue({
-      targetContentId: payload.targetContentId,
-      targetContentType: payload.targetContentType,
-      targetContentTitle: payload.targetContentTitle,
-      title: payload.title,
-      description: payload.description,
-      issueType: payload.issueType,
-      priority: payload.priority,
-      reportedBy: payload.reportedBy,
-      supportStaffName: staffName,
+    const ticket = await this.escalateTicketAsync(ticketId, {
+      targetRole: 'CONTENT_MANAGER',
+      reason: `Chuyển tiếp lỗi học liệu [${contentIssueId}]: ${payload.title}`,
+      contentIssueId,
     });
 
-    // 2. Cập nhật ticket hiện tại
-    const existing = this.tickets[index];
-    const now = new Date().toISOString();
-
-    const newNote = {
-      id: `note-${Date.now()}`,
-      author: staffName,
-      content: `Đã chuyển tiếp lỗi học liệu sang Content Manager với mã báo cáo [${createdIssue.id}]. Tiêu đề: "${createdIssue.title}".`,
-      createdAt: now,
-      isInternal: true,
-    };
-
-    const newHistoryEntry = {
-      id: `hist-${Date.now()}`,
-      actorName: staffName,
-      actorRole: 'SUPPORT' as const,
-      action: `Chuyển tiếp báo cáo lỗi sang ban Quản lý học liệu (Mã: ${createdIssue.id}).`,
-      timestamp: now,
-    };
-
-    const updated: SupportTicket = {
-      ...existing,
-      contentIssueId: createdIssue.id,
-      status: 'IN_PROGRESS',
-      updatedAt: now,
-      notes: [...existing.notes.map((n) => ({ ...n })), newNote],
-      history: [...existing.history.map((h) => ({ ...h })), newHistoryEntry],
-    };
-
-    this.tickets[index] = updated;
-    return { ticket: structuredClone(updated), contentIssueId: createdIssue.id };
+    return { ticket, contentIssueId };
   }
 
-  getMetrics(): SupportMetrics {
-    const all = this.tickets;
-    const resolved = all.filter((t) => t.status === 'RESOLVED' || t.status === 'CLOSED').length;
-    return {
-      total: all.length,
-      newCount: all.filter((t) => t.status === 'NEW').length,
-      inProgress: all.filter((t) => t.status === 'IN_PROGRESS' || t.status === 'WAITING_STUDENT').length,
-      resolved,
-      urgent: all.filter((t) => t.priority === 'URGENT').length,
-      slaOverdue: all.filter((t) => t.isOverdue && t.status !== 'RESOLVED' && t.status !== 'CLOSED').length,
-      avgResolutionHours: 3.4,
-      satisfactionRate: 98.2,
-    };
+  async uploadAttachmentAsync(ticketId: string, file: File): Promise<SupportTicket> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return httpClient.post<SupportTicket>(`/support/tickets/${encodeURIComponent(ticketId)}/attachments`, formData);
+  }
+
+  getAttachmentDownloadUrl(ticketId: string, attachmentId: string): string {
+    return `/api/v1/support/tickets/${encodeURIComponent(ticketId)}/attachments/${encodeURIComponent(attachmentId)}`;
+  }
+
+  async downloadAttachmentAsync(ticketId: string, attachmentId: string, fileName: string): Promise<void> {
+    const token = authTokenService.getAccessToken();
+    const res = await fetch(this.getAttachmentDownloadUrl(ticketId, attachmentId), {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new Error('Không thể tải tệp đính kèm.');
+    }
+    const blob = await res.blob();
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async getInboxThreadsAsync(filter?: string, search?: string, signal?: AbortSignal): Promise<SupportInboxThread[]> {
+    const params: Record<string, string> = {};
+    if (filter && filter !== 'ALL') params.filter = filter;
+    if (search?.trim()) params.search = search.trim();
+    return httpClient.get<SupportInboxThread[]>('/support/inbox', { params, signal });
+  }
+
+  async getAnalyticsAsync(scope: 'me' | 'all' = 'all', fromDate?: string, toDate?: string): Promise<SupportAnalytics> {
+    const params: Record<string, string> = { scope };
+    if (fromDate) params.fromDate = fromDate;
+    if (toDate) params.toDate = toDate;
+    return httpClient.get<SupportAnalytics>('/support/analytics', { params });
+  }
+
+  async searchUsersAsync(search?: string): Promise<SupportUserLookupItem[]> {
+    const params: Record<string, string> = {};
+    if (search?.trim()) params.search = search.trim();
+    return httpClient.get<SupportUserLookupItem[]>('/support/users', { params });
+  }
+
+  async getUserDetailAsync(userId: string): Promise<SupportUserLookupDetail> {
+    return httpClient.get<SupportUserLookupDetail>(`/support/users/${encodeURIComponent(userId)}`);
+  }
+
+  async getKnowledgeArticlesAsync(category?: string, search?: string, includeUnpublished = true): Promise<SupportKnowledgeArticle[]> {
+    const params: Record<string, string> = { includeUnpublished: String(includeUnpublished) };
+    if (category && category !== 'ALL') params.category = category;
+    if (search?.trim()) params.search = search.trim();
+    return httpClient.get<SupportKnowledgeArticle[]>('/support/knowledge-base', { params });
+  }
+
+  async upsertKnowledgeArticleAsync(
+    id: string | null,
+    payload: { title: string; category: string; summary: string; content: string; tags?: string[]; isPublished?: boolean }
+  ): Promise<SupportKnowledgeArticle> {
+    if (id) {
+      return httpClient.put<SupportKnowledgeArticle>(`/support/knowledge-base/${encodeURIComponent(id)}`, payload);
+    }
+    return httpClient.post<SupportKnowledgeArticle>('/support/knowledge-base', payload);
+  }
+
+  async setArticlePublishedAsync(id: string, isPublished: boolean): Promise<SupportKnowledgeArticle> {
+    return httpClient.patch<SupportKnowledgeArticle>(
+      `/support/knowledge-base/${encodeURIComponent(id)}/publish`,
+      {},
+      { params: { isPublished: String(isPublished) } }
+    );
+  }
+
+  async getResponseTemplatesAsync(category?: string, search?: string, includeInactive = true): Promise<SupportResponseTemplate[]> {
+    const params: Record<string, string> = { includeInactive: String(includeInactive) };
+    if (category && category !== 'ALL') params.category = category;
+    if (search?.trim()) params.search = search.trim();
+    return httpClient.get<SupportResponseTemplate[]>('/support/templates', { params });
+  }
+
+  async upsertResponseTemplateAsync(
+    id: string | null,
+    payload: { title: string; category: string; shortcut?: string; content: string; isActive?: boolean }
+  ): Promise<SupportResponseTemplate> {
+    if (id) {
+      return httpClient.put<SupportResponseTemplate>(`/support/templates/${encodeURIComponent(id)}`, payload);
+    }
+    return httpClient.post<SupportResponseTemplate>('/support/templates', payload);
+  }
+
+  async generateAiAssistAsync(ticketId: string): Promise<SupportAiAssistResponse> {
+    return httpClient.post<SupportAiAssistResponse>(`/support/tickets/${encodeURIComponent(ticketId)}/ai-assist`, {});
   }
 }
 

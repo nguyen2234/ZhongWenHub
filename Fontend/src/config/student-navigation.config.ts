@@ -8,10 +8,6 @@ import {
   TrendingUp,
   GraduationCap,
   BookText,
-  Headphones,
-  Mic,
-  FileText,
-  PenTool,
   Film,
   Award,
   User,
@@ -25,7 +21,6 @@ import {
   ClipboardList,
   Gamepad2,
   MessageSquare,
-  Mail,
 } from 'lucide-react';
 
 export interface SecondaryFeatureItem {
@@ -117,9 +112,7 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
         path: '/vocabulary',
         label: 'Từ vựng HSK 1–6',
         icon: Languages,
-        badge: 'SRS',
-        badgeType: 'streak',
-        matchPrefixes: ['/vocabulary', '/srs-review'],
+        matchPrefixes: ['/vocabulary'],
       },
       {
         id: 'grammar',
@@ -149,44 +142,7 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
     ],
   },
 
-  // 3. Nhóm Kỹ năng (đổi tên từ Luyện tập)
-  {
-    id: 'skills',
-    groupTitle: 'KỸ NĂNG',
-    defaultOpen: true,
-    items: [
-      {
-        id: 'listening',
-        path: '/skills/listening',
-        label: 'Luyện nghe',
-        icon: Headphones,
-        matchPrefixes: ['/skills/listening'],
-      },
-      {
-        id: 'speaking',
-        path: '/skills/speaking',
-        label: 'Luyện nói',
-        icon: Mic,
-        matchPrefixes: ['/skills/speaking'],
-      },
-      {
-        id: 'reading',
-        path: '/skills/reading',
-        label: 'Đọc hiểu',
-        icon: FileText,
-        matchPrefixes: ['/skills/reading'],
-      },
-      {
-        id: 'writing',
-        path: '/skills/writing',
-        label: 'Luyện viết',
-        icon: PenTool,
-        matchPrefixes: ['/skills/writing'],
-      },
-    ],
-  },
-
-  // 4. Nhóm Luyện tập (tạo mới bên dưới Kỹ năng)
+  // 3. Nhóm Luyện tập
   {
     id: 'practice-zone',
     groupTitle: 'LUYỆN TẬP',
@@ -200,20 +156,36 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
         matchPrefixes: ['/ai-live', '/conversation'],
       },
       {
-        id: 'letter-writing',
-        path: '/ai-grading',
-        label: 'Viết thư',
-        icon: Mail,
-        matchPrefixes: ['/ai-grading', '/letter-writing'],
-      },
-      {
         id: 'ai-tutor',
         path: '/ai-tutor',
-        label: 'AI Tutor',
+        label: 'Phòng luyện nói AI',
         icon: Sparkles,
-        badge: 'AI',
+        badge: 'Live',
         badgeType: 'ai',
         matchPrefixes: ['/ai-tutor', '/ai-analytics', '/ai-learning'],
+      },
+    ],
+  },
+
+  // 4. Nhóm Học cùng giáo viên
+  {
+    id: 'learn-with-teacher',
+    groupTitle: 'HỌC CÙNG GIÁO VIÊN',
+    defaultOpen: true,
+    items: [
+      {
+        id: 'teacher-packages',
+        path: '/packages',
+        label: 'Đăng ký lớp học',
+        icon: GraduationCap,
+        matchPrefixes: ['/packages'],
+      },
+      {
+        id: 'my-classes',
+        path: '/classes',
+        label: 'Lớp học của tôi',
+        icon: Users,
+        matchPrefixes: ['/classes', '/homework'],
       },
     ],
   },
@@ -238,15 +210,11 @@ export const STUDENT_MAIN_NAV_ITEMS: StudentNavItem[] = [
     label: 'Học HSK',
     shortLabel: 'Học HSK',
     icon: BookOpen,
-    activeMatchPaths: ['/learning-path', '/lesson', '/grammar', '/skills'],
+    activeMatchPaths: ['/learning-path', '/lesson', '/grammar'],
     secondaryFeatures: [
       { id: 'path', path: '/learning-path', label: 'Lộ trình HSK', icon: BookOpen },
       { id: 'lesson', path: '/lesson', label: 'Bài học', icon: GraduationCap, badge: 'Bài 8' },
       { id: 'grammar', path: '/grammar', label: 'Ngữ pháp', icon: BookText },
-      { id: 'listening', path: '/skills/listening', label: 'Luyện nghe', icon: Headphones },
-      { id: 'speaking', path: '/skills/speaking', label: 'Luyện nói', icon: Mic },
-      { id: 'reading', path: '/skills/reading', label: 'Luyện đọc', icon: FileText },
-      { id: 'writing', path: '/skills/writing', label: 'Luyện viết', icon: PenTool },
     ],
   },
   {
@@ -255,12 +223,9 @@ export const STUDENT_MAIN_NAV_ITEMS: StudentNavItem[] = [
     label: 'Từ vựng',
     shortLabel: 'Từ vựng',
     icon: Languages,
-    badge: 'SRS',
-    badgeType: 'streak',
-    activeMatchPaths: ['/vocabulary', '/srs-review'],
+    activeMatchPaths: ['/vocabulary'],
     secondaryFeatures: [
-      { id: 'vocab-bank', path: '/vocabulary', label: 'Kho từ vựng', icon: Languages },
-      { id: 'srs-review', path: '/srs-review', label: 'Ôn tập SRS Flashcard', icon: Sparkles, badge: '18 từ' },
+      { id: 'vocab-bank', path: '/vocabulary', label: 'Kho từ vựng & Flashcard', icon: Languages },
     ],
   },
   {
@@ -335,6 +300,27 @@ export const ACCOUNT_MENU_ITEMS = [
     label: 'Lớp học của tôi',
     icon: Users,
     description: 'Lớp học & giáo viên hướng dẫn',
+  },
+  {
+    id: 'packages',
+    path: '/packages',
+    label: 'Gói dạy học',
+    icon: BookOpen,
+    description: 'Đăng ký gói học kèm với giảng viên',
+  },
+  {
+    id: 'subscription',
+    path: '/subscription',
+    label: 'Gói học VIP',
+    icon: Award,
+    description: 'Nâng cấp gói Basic/Premium & quyền lợi',
+  },
+  {
+    id: 'support',
+    path: '/support',
+    label: 'Hỗ trợ & Báo lỗi',
+    icon: MessageSquare,
+    description: 'Gửi yêu cầu hỗ trợ & theo dõi xử lý',
   },
 ];
 

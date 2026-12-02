@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   AlertCircle,
   TrendingUp,
+  Info,
 } from 'lucide-react';
 import { StatusBadge } from '../../../shared/components';
 import type {
@@ -379,7 +380,7 @@ export const SupportStaffDetailDrawer: React.FC<SupportStaffDetailDrawerProps> =
                   lineHeight: 1.4,
                 }}
               >
-                ℹ️ <strong>Lưu ý:</strong> Trạng thái làm việc và Khóa tài khoản được quản lý qua
+                <Info size={14} aria-hidden="true" /> <strong>Lưu ý:</strong> Trạng thái làm việc và Khóa tài khoản được quản lý qua
                 các luồng thao tác riêng biệt ở chân trang nhằm đảm bảo tính toàn vẹn hệ thống.
               </div>
             </form>

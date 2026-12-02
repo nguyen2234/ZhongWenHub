@@ -25,24 +25,48 @@ public sealed class GeminiProvider : IAIProvider
         _logger = logger;
     }
 
-    public async Task<AIProviderResponse> GenerateContentAsync(
+    public Task<AIProviderResponse> GenerateContentAsync(
         AIProviderRequest request,
         CancellationToken cancellationToken = default)
+        => GenerateContentAsync(request, null, null, null, null, cancellationToken);
+
+    public async Task<AIProviderResponse> GenerateContentAsync(
+        AIProviderRequest request,
+        string? baseUrlOverride,
+        string? modelOverride,
+        string? apiKeyOverride,
+        int? timeoutSecondsOverride,
+        CancellationToken cancellationToken = default)
     {
-        var apiKey = ResolveApiKey();
+        var apiKey = !string.IsNullOrWhiteSpace(apiKeyOverride)
+            ? apiKeyOverride.Trim()
+            : ResolveApiKey();
         if (string.IsNullOrWhiteSpace(apiKey))
         {
             _logger.LogWarning("Gemini AI call blocked: Gemini API key is not configured.");
             throw AITutorException.MissingConfiguration();
         }
 
-        var model = string.IsNullOrWhiteSpace(_options.Model) ? "gemini-3-flash-preview" : _options.Model.Trim();
-        var baseUrl = string.IsNullOrWhiteSpace(_options.BaseUrl)
+        var model = !string.IsNullOrWhiteSpace(modelOverride)
+            ? modelOverride.Trim()
+            : (string.IsNullOrWhiteSpace(_options.Model) ? "gemini-3-flash-preview" : _options.Model.Trim());
+        var rawBaseUrl = !string.IsNullOrWhiteSpace(baseUrlOverride)
+            ? baseUrlOverride.Trim()
+            : _options.BaseUrl;
+        var baseUrl = string.IsNullOrWhiteSpace(rawBaseUrl)
             ? "https://generativelanguage.googleapis.com/v1beta"
-            : _options.BaseUrl.TrimEnd('/');
+            : rawBaseUrl.TrimEnd('/');
+        try
+        {
+            await AiEndpointSafetyGuard.ValidatePublicAiBaseUrlAsync(baseUrl, cancellationToken);
+        }
+        catch (ArgumentException ex)
+        {
+            throw AITutorException.ProviderUnavailable(ex.Message);
+        }
         var endpoint = $"{baseUrl}/models/{Uri.EscapeDataString(model)}:generateContent";
 
-        var timeoutSeconds = Math.Clamp(_options.TimeoutSeconds, 5, 120);
+        var timeoutSeconds = Math.Clamp(timeoutSecondsOverride ?? _options.TimeoutSeconds, 5, 120);
         var maxRetries = Math.Clamp(_options.MaxRetries, 0, 3);
         var payloadJson = JsonSerializer.Serialize(BuildRequestPayload(request), JsonOptions);
         var sw = Stopwatch.StartNew();

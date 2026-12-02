@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search } from 'lucide-react';
+import { Search, RotateCcw } from 'lucide-react';
 import type { HskLevelCode, UserFilters, UserStatus } from '../types/user.types';
 
 export interface UserToolbarProps {
@@ -31,7 +31,6 @@ const ROLE_FILTER_OPTIONS: Array<{ value: 'ALL' | string; label: string }> = [
   { value: 'STUDENT', label: 'Học viên' },
   { value: 'TEACHER', label: 'Giáo viên' },
   { value: 'CONTENT_MANAGER', label: 'Quản lý nội dung' },
-  { value: 'SUPPORT', label: 'Hỗ trợ viên' },
   { value: 'ADMIN', label: 'Quản trị viên' },
 ];
 
@@ -59,7 +58,10 @@ export const UserToolbar: React.FC<UserToolbarProps> = ({
     filters.search.trim() !== '' ||
     filters.status !== 'ALL' ||
     filters.hskLevel !== 'ALL' ||
-    (filters.role && filters.role !== 'ALL');
+    (filters.role && filters.role !== 'ALL') ||
+    (filters.vipPlan && filters.vipPlan !== 'ALL') ||
+    Boolean(filters.joinedFrom) ||
+    Boolean(filters.joinedTo);
 
   return (
     <div className="user-toolbar-container">
@@ -126,6 +128,37 @@ export const UserToolbar: React.FC<UserToolbarProps> = ({
           ))}
         </select>
 
+        {/* VIP Plan Filter */}
+        <select
+          className="user-filter-select"
+          value={filters.vipPlan || 'ALL'}
+          onChange={(e) => onFilterChange({ ...filters, vipPlan: e.target.value })}
+          aria-label="Lọc theo gói VIP"
+        >
+          <option value="ALL">Tất cả gói VIP</option>
+          <option value="FREE">Free</option>
+          <option value="BASIC">Basic</option>
+          <option value="PREMIUM">Premium</option>
+        </select>
+
+        {/* Joined Date Range Filter */}
+        <input
+          type="date"
+          className="user-filter-select"
+          value={filters.joinedFrom || ''}
+          onChange={(e) => onFilterChange({ ...filters, joinedFrom: e.target.value })}
+          aria-label="Tham gia từ ngày"
+          title="Tham gia từ ngày"
+        />
+        <input
+          type="date"
+          className="user-filter-select"
+          value={filters.joinedTo || ''}
+          onChange={(e) => onFilterChange({ ...filters, joinedTo: e.target.value })}
+          aria-label="Tham gia đến ngày"
+          title="Tham gia đến ngày"
+        />
+
         {/* Reset Button */}
         {isFiltered && (
           <button
@@ -134,7 +167,7 @@ export const UserToolbar: React.FC<UserToolbarProps> = ({
             onClick={onResetFilters}
             aria-label="Đặt lại toàn bộ bộ lọc"
           >
-            ✕ Đặt lại bộ lọc
+            <RotateCcw size={14} /> Đặt lại bộ lọc
           </button>
         )}
       </div>

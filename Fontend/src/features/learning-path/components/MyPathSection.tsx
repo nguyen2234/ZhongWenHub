@@ -100,6 +100,26 @@ export const MyPathSection: React.FC<MyPathSectionProps> = ({
 
           <button
             type="button"
+            onClick={() => navigate('/diagnostic-assessment')}
+            style={{
+              padding: '12px 20px',
+              borderRadius: '10px',
+              backgroundColor: '#ffffff',
+              color: '#2563EB',
+              border: '1.5px solid #BFDBFE',
+              fontWeight: 700,
+              fontSize: '14px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            Kiểm tra đầu vào
+          </button>
+
+          <button
+            type="button"
             onClick={() => navigate('/practice')}
             style={{
               padding: '12px 20px',

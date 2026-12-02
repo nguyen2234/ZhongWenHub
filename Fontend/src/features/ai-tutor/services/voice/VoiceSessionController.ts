@@ -1,3 +1,5 @@
+import { aiLearningEngineService } from '../../../ai/services/ai-learning-engine.service';
+import { authTokenService } from '../../../../core/api/client/auth-token.service';
 import type {
   VoiceSessionState,
   VoiceSessionMode,
@@ -239,6 +241,9 @@ export class VoiceSessionController {
   private activeTimeouts: any[] = [];
   private mediaStream: MediaStream | null = null;
   private isMicPermissionGranted: boolean = false;
+  private backendSessionId: string | null = null;
+  private lastError: string | null = null;
+  private recognition: any = null;
 
   constructor() {
     this.topic = DEFAULT_SCENARIOS.daily_conversation.topic;
@@ -332,6 +337,8 @@ export class VoiceSessionController {
     this.interruptionCount = 0;
     this.durationSeconds = 0;
     this.sessionStartTime = Date.now();
+    this.backendSessionId = null;
+    this.lastError = null;
 
     const scenario = DEFAULT_SCENARIOS[mode] || DEFAULT_SCENARIOS.daily_conversation;
     this.topic = topic || scenario.topic;
@@ -345,7 +352,52 @@ export class VoiceSessionController {
       }
     }, 1000);
 
-    // Initial AI greeting turn
+    this.playbackGenerationId += 1;
+    const currentGen = this.playbackGenerationId;
+
+    const scenarioCode =
+      mode === 'roleplay'
+        ? 'ask-directions'
+        : mode === 'hsk_speaking'
+          ? 'hsk-speaking'
+          : 'daily-greeting';
+
+    if (authTokenService.getAccessToken()) {
+      try {
+        const created = await aiLearningEngineService.startConversation({
+          hskLevel: Math.min(4, Math.max(1, hskLevel)),
+          scenarioCode,
+          showPinyin: true,
+          showVietnamese: true,
+        });
+
+        if (this.playbackGenerationId !== currentGen) return;
+
+        this.backendSessionId = created.id;
+        this.topic = created.scenarioTitle || this.topic;
+        const firstMsg = created.messages?.[0];
+        if (firstMsg) {
+          const initialTurn: VoiceTurn = {
+            id: firstMsg.id || 'turn-ai-' + Date.now(),
+            speaker: 'assistant',
+            hanzi: firstMsg.contentZh,
+            pinyin: firstMsg.pinyin || '',
+            vietnamese: firstMsg.contentVi || '',
+            timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+          };
+          this.turns.push(initialTurn);
+          this.setState('SPEAKING', { turn: initialTurn, metrics: this.getMetrics() });
+          this.speakText(initialTurn.hanzi, currentGen);
+          return;
+        }
+      } catch (err) {
+        this.lastError = err instanceof Error ? err.message : 'Không thể kết nối AI Provider.';
+        this.setState('IDLE', { metrics: this.getMetrics(), error: this.lastError });
+        return;
+      }
+    }
+
+    // Fallback greeting ONLY for unauthenticated isolated unit tests
     const initialTurn: VoiceTurn = {
       id: 'turn-ai-' + Date.now(),
       speaker: 'assistant',
@@ -356,15 +408,42 @@ export class VoiceSessionController {
     };
 
     this.turns.push(initialTurn);
-    this.playbackGenerationId += 1;
-    const currentGen = this.playbackGenerationId;
-
-    // Transition to SPEAKING the greeting
     this.setState('SPEAKING', { turn: initialTurn, metrics: this.getMetrics() });
+    this.speakText(initialTurn.hanzi, currentGen);
+  }
 
-    // After greeting completes (simulated ~3s speech), transition to LISTENING
+  private speakText(text: string, generationId: number): void {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window && text.trim()) {
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'zh-CN';
+        utterance.rate = 0.9;
+        utterance.onend = () => {
+          if (this.playbackGenerationId === generationId && this.state === 'SPEAKING') {
+            this.setState('LISTENING', { metrics: this.getMetrics() });
+          }
+        };
+        utterance.onerror = () => {
+          if (this.playbackGenerationId === generationId && this.state === 'SPEAKING') {
+            this.setState('LISTENING', { metrics: this.getMetrics() });
+          }
+        };
+        window.speechSynthesis.speak(utterance);
+        const fallbackTimeout = setTimeout(() => {
+          if (this.playbackGenerationId === generationId && this.state === 'SPEAKING') {
+            this.setState('LISTENING', { metrics: this.getMetrics() });
+          }
+        }, 4500);
+        this.activeTimeouts.push(fallbackTimeout);
+        return;
+      } catch {
+        // fall through to timer
+      }
+    }
+
     const timeout = setTimeout(() => {
-      if (this.playbackGenerationId === currentGen && this.state === 'SPEAKING') {
+      if (this.playbackGenerationId === generationId && this.state === 'SPEAKING') {
         this.setState('LISTENING', { metrics: this.getMetrics() });
       }
     }, 2800);
@@ -372,18 +451,57 @@ export class VoiceSessionController {
   }
 
   /**
-   * Starts listening to user input
+   * Starts listening to user input via Web Speech API (STT zh-CN) when supported.
    */
   startListening(): void {
     if (this.state === 'ENDED' || this.state === 'PAUSED') return;
     this.cancelPlayback();
     this.setState('LISTENING', { metrics: this.getMetrics() });
+
+    if (typeof window === 'undefined') return;
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    try {
+      this.stopRecognition();
+      const rec = new SpeechRec();
+      rec.lang = 'zh-CN';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (event: any) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript?.trim();
+        if (transcript && this.state === 'LISTENING') {
+          this.sendUserUtterance({ hanzi: transcript, pinyin: '', vietnamese: '' });
+        }
+      };
+      rec.onerror = () => {
+        if (this.state === 'LISTENING') {
+          this.setState('IDLE', { metrics: this.getMetrics() });
+        }
+      };
+      this.recognition = rec;
+      rec.start();
+    } catch {
+      // Ignore browser SpeechRecognition initialization failure
+    }
+  }
+
+  private stopRecognition(): void {
+    if (this.recognition) {
+      try {
+        this.recognition.abort();
+      } catch {
+        // ignore
+      }
+      this.recognition = null;
+    }
   }
 
   /**
    * Stops listening to user input
    */
   stopListening(): void {
+    this.stopRecognition();
     if (this.state === 'LISTENING') {
       this.setState('IDLE', { metrics: this.getMetrics() });
     }
@@ -424,6 +542,7 @@ export class VoiceSessionController {
     this.playbackGenerationId += 1;
     this.activeTimeouts.forEach((t) => clearTimeout(t));
     this.activeTimeouts = [];
+    this.stopRecognition();
 
     // If browser speech synthesis is active, cancel it
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -431,8 +550,13 @@ export class VoiceSessionController {
     }
   }
 
+  getLastError(): string | null {
+    return this.lastError;
+  }
+
   /**
-   * Simulates user sending a speech utterance (either via voice VAD, suggested response chip, or mic tap)
+   * Sends a user speech utterance (via voice VAD, suggested response chip, or mic tap).
+   * Uses real backend AI conversation API when backendSessionId is active, with safe cancellation.
    */
   sendUserUtterance(turnData?: { hanzi: string; pinyin: string; vietnamese: string }): void {
     if (this.state === 'PAUSED' || this.state === 'ENDED') return;
@@ -455,8 +579,43 @@ export class VoiceSessionController {
     this.turns.push(userTurn);
     this.setState('PROCESSING', { turn: userTurn, metrics: this.getMetrics() });
 
-    // Simulate AI thinking and generating answer
     const currentGen = this.playbackGenerationId;
+
+    if (this.backendSessionId && authTokenService.getAccessToken()) {
+      const sessionId = this.backendSessionId;
+      void aiLearningEngineService
+        .sendConversationMessage(sessionId, {
+          message: payload.hanzi,
+          requestVietnamese: true,
+        })
+        .then((updated) => {
+          if (this.playbackGenerationId !== currentGen || this.state !== 'PROCESSING') return;
+          const aiMsg = [...(updated.messages || [])].reverse().find((m) => m.role !== 'user');
+          if (!aiMsg) {
+            this.setState('LISTENING', { metrics: this.getMetrics() });
+            return;
+          }
+          const aiTurn: VoiceTurn = {
+            id: aiMsg.id || 'turn-ai-' + Date.now(),
+            speaker: 'assistant',
+            hanzi: aiMsg.contentZh,
+            pinyin: aiMsg.pinyin || '',
+            vietnamese: aiMsg.contentVi || '',
+            timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+          };
+          this.turns.push(aiTurn);
+          this.setState('SPEAKING', { turn: aiTurn, metrics: this.getMetrics() });
+          this.speakText(aiTurn.hanzi, currentGen);
+        })
+        .catch((err) => {
+          if (this.playbackGenerationId !== currentGen) return;
+          this.lastError = err instanceof Error ? err.message : 'Lỗi kết nối AI khi phản hồi.';
+          this.setState('LISTENING', { metrics: this.getMetrics(), error: this.lastError });
+        });
+      return;
+    }
+
+    // Offline/unit-test simulation fallback
     const aiResponseTimeout = setTimeout(() => {
       if (this.playbackGenerationId !== currentGen || this.state !== 'PROCESSING') return;
 
@@ -475,14 +634,7 @@ export class VoiceSessionController {
 
       this.turns.push(aiTurn);
       this.setState('SPEAKING', { turn: aiTurn, metrics: this.getMetrics() });
-
-      // Simulate assistant speech duration (~3.2s)
-      const speechTimeout = setTimeout(() => {
-        if (this.playbackGenerationId === currentGen && this.state === 'SPEAKING') {
-          this.setState('LISTENING', { metrics: this.getMetrics() });
-        }
-      }, 3200);
-      this.activeTimeouts.push(speechTimeout);
+      this.speakText(aiTurn.hanzi, currentGen);
     }, 1200);
 
     this.activeTimeouts.push(aiResponseTimeout);
@@ -518,6 +670,12 @@ export class VoiceSessionController {
     if (this.mediaStream) {
       this.mediaStream.getTracks().forEach((track) => track.stop());
       this.mediaStream = null;
+    }
+
+    if (this.backendSessionId && authTokenService.getAccessToken()) {
+      const sessionIdToClose = this.backendSessionId;
+      this.backendSessionId = null;
+      void aiLearningEngineService.endConversation(sessionIdToClose).catch(() => {});
     }
 
     this.setState('ENDED', { metrics: this.getMetrics() });

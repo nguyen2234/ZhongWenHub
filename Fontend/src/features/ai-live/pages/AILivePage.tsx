@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -11,6 +11,9 @@ import {
   CheckCircle2,
   Sparkles,
   History,
+  Volume2,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import {
   aiLearningEngineService,
@@ -31,6 +34,75 @@ export const AILivePage: React.FC = () => {
   const [loadingInit, setLoadingInit] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
+  const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
+  const recognitionRef = useRef<any>(null);
+
+  const speakChinese = (text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'zh-CN';
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Ignore speech synthesis errors
+    }
+  };
+
+  const toggleVoiceInput = () => {
+    if (isRecordingVoice && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsRecordingVoice(false);
+      return;
+    }
+
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setErrorMsg('Trình duyệt hiện tại không hỗ trợ nhận diện giọng nói. Bạn có thể nhập văn bản trực tiếp.');
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = 'zh-CN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onresult = (event: any) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript;
+        if (transcript) {
+          setMessageInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        }
+      };
+      recognition.onerror = () => {
+        setIsRecordingVoice(false);
+      };
+      recognition.onend = () => {
+        setIsRecordingVoice(false);
+      };
+      recognitionRef.current = recognition;
+      setIsRecordingVoice(true);
+      recognition.start();
+    } catch {
+      setIsRecordingVoice(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore
+        }
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -132,6 +204,12 @@ export const AILivePage: React.FC = () => {
       });
       setActiveSession(updated);
       if (!textOverride) setMessageInput('');
+      if (autoSpeak && updated.messages.length > 0) {
+        const lastMsg = updated.messages[updated.messages.length - 1];
+        if (lastMsg && lastMsg.role !== 'user' && lastMsg.contentZh) {
+          speakChinese(lastMsg.contentZh);
+        }
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể gửi tin nhắn tới AI.');
     } finally {
@@ -183,6 +261,14 @@ export const AILivePage: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setAutoSpeak((prev) => !prev)}
+            style={{ padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: autoSpeak ? '#059669' : 'var(--background)', color: autoSpeak ? '#ffffff' : 'var(--foreground)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <Volume2 size={14} />
+            Âm thanh: {autoSpeak ? 'BẬT' : 'TẮT'}
+          </button>
           <button
             type="button"
             onClick={() => void handleToggleDisplay(!showPinyin, showVietnamese)}
@@ -369,7 +455,25 @@ export const AILivePage: React.FC = () => {
                         border: m.role === 'user' ? 'none' : '1px solid var(--border)',
                       }}
                     >
-                      <div style={{ fontSize: '15px', fontWeight: 700, lineHeight: 1.5 }}>{m.contentZh}</div>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 700, lineHeight: 1.5 }}>{m.contentZh}</div>
+                        <button
+                          type="button"
+                          onClick={() => speakChinese(m.contentZh)}
+                          aria-label="Nghe phát âm"
+                          title="Nghe phát âm"
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: m.role === 'user' ? '#ffffff' : 'var(--primary)',
+                            cursor: 'pointer',
+                            padding: '2px',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Volume2 size={14} />
+                        </button>
+                      </div>
                       {showPinyin && m.pinyin && (
                         <div style={{ fontSize: '12px', opacity: 0.85, marginTop: '4px' }}>{m.pinyin}</div>
                       )}
@@ -443,6 +547,26 @@ export const AILivePage: React.FC = () => {
                   placeholder={activeSession.status === 'ACTIVE' ? 'Nhập câu tiếng Trung của bạn (ví dụ: 你好！我想喝茶。)...' : 'Phiên đã kết thúc'}
                   style={{ flex: 1, padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--background)', color: 'var(--foreground)', fontSize: '14px' }}
                 />
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  disabled={submitting || activeSession.status !== 'ACTIVE'}
+                  aria-label={isRecordingVoice ? 'Dừng ghi âm' : 'Nói bằng micro'}
+                  title={isRecordingVoice ? 'Dừng ghi âm' : 'Nói tiếng Trung bằng micro'}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border)',
+                    backgroundColor: isRecordingVoice ? '#DC2626' : 'var(--background)',
+                    color: isRecordingVoice ? '#ffffff' : 'var(--foreground)',
+                    cursor: submitting || activeSession.status !== 'ACTIVE' ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {isRecordingVoice ? <MicOff size={16} /> : <Mic size={16} />}
+                </button>
                 <button
                   type="submit"
                   disabled={submitting || activeSession.status !== 'ACTIVE' || !messageInput.trim()}

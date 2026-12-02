@@ -73,14 +73,14 @@ public class SystemController : BaseApiController
         var dbConn = _dbContext.Database.GetDbConnection();
         var dbName = dbConn.Database ?? string.Empty;
         var sqlDataSource = dbConn.DataSource ?? string.Empty;
-        var isExactTestDb = string.Equals(dbName, "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase);
+        var isAuthorizedTestDb = DatabaseSafetyGuard.IsAuthorizedTestDatabase(dbName);
         var isTestingEnv = string.Equals(_env.EnvironmentName, "Testing", StringComparison.OrdinalIgnoreCase);
 
         return Ok(new
         {
             databaseName = dbName,
             dataSource = sqlDataSource,
-            isTestDatabase = isExactTestDb && isTestingEnv,
+            isTestDatabase = isAuthorizedTestDb && isTestingEnv,
             environment = _env.EnvironmentName,
             timestampUtc = DateTime.UtcNow
         });
@@ -106,13 +106,6 @@ public class SystemController : BaseApiController
     public IActionResult TeacherOnly()
     {
         return Ok(new { message = "Truy cập thành công với chính sách TeacherAccess." });
-    }
-
-    [HttpGet("support-test")]
-    [Authorize(Policy = PolicyConstants.SupportAccess)]
-    public IActionResult SupportOnly()
-    {
-        return Ok(new { message = "Truy cập thành công với chính sách SupportAccess." });
     }
 
     [HttpGet("content-manager-test")]

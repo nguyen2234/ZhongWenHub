@@ -17,6 +17,7 @@ import { authService } from '../../auth/services/authService';
 import { useLearningState } from '../../learning';
 import { learningApiService } from '../../learning/services/learning-api.service';
 import type { AuthUser } from '../../auth/types/auth.types';
+import '../../student-account.css';
 
 function getInitials(name?: string): string {
   if (!name || !name.trim()) return 'ZH';

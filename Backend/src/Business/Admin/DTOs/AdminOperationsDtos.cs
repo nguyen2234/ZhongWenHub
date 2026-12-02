@@ -18,13 +18,26 @@ public class AdminAIServiceStatusDto
     public int TotalEvents { get; set; }
 }
 
+public class AdminAiRecentErrorDto
+{
+    public DateTime CreatedAt { get; set; }
+    public string Feature { get; set; } = string.Empty;
+    public string Provider { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
+    public string ErrorCode { get; set; } = string.Empty;
+    public int LatencyMs { get; set; }
+}
+
 public class AdminAIOperationsStatsDto
 {
     public int TotalRequests { get; set; }
+    public int SuccessRequests { get; set; }
+    public int FailedRequests { get; set; }
     public int? AverageLatencyMs { get; set; }
     public double? SuccessRate { get; set; }
     public int? TotalTokens { get; set; }
     public List<AdminAIServiceStatusDto> Services { get; set; } = new();
+    public List<AdminAiRecentErrorDto> RecentErrors { get; set; } = new();
 }
 
 public class AdminHskLevelDistributionDto
@@ -65,4 +78,99 @@ public class AdminSystemSettingsDto
     public string SystemNotice { get; set; } = "Hệ thống hoạt động ổn định trên nền tảng ASP.NET Core 10 & SQL Server.";
     public bool IsMaintenanceMode { get; set; } = false;
     public DateTime LastUpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class AdminAiProviderProfileDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Provider { get; set; } = "Gemini";
+    public string BaseUrl { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
+    public string ApiKeyMasked { get; set; } = string.Empty;
+    public bool HasApiKey { get; set; }
+    public string Protocol { get; set; } = "OpenAI-Compatible";
+    public string ServiceType { get; set; } = "LLM";
+    public bool IsEnabled { get; set; } = true;
+    public int TimeoutSeconds { get; set; } = 30;
+    public int DailyLimit { get; set; } = 0; // 0 = unlimited
+}
+
+public class UpdateAdminAiProviderProfileDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Provider { get; set; } = "Gemini";
+    public string BaseUrl { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
+    public string? ApiKey { get; set; }
+    public string Protocol { get; set; } = "OpenAI-Compatible";
+    public string ServiceType { get; set; } = "LLM";
+    public bool IsEnabled { get; set; } = true;
+    public int TimeoutSeconds { get; set; } = 30;
+    public int DailyLimit { get; set; } = 0;
+}
+
+public class AdminAiProviderConfigDto
+{
+    public string Provider { get; set; } = "Gemini";
+    public string BaseUrl { get; set; } = string.Empty;
+    public string Model { get; set; } = "gemini-2.5-flash";
+    public string ApiKeyMasked { get; set; } = string.Empty;
+    public bool HasApiKey { get; set; }
+    public List<AdminAiProviderProfileDto> Providers { get; set; } = new();
+    public Dictionary<string, string> FeatureRouting { get; set; } = new();
+}
+
+public class UpdateAdminAiProviderConfigDto
+{
+    public string Provider { get; set; } = "Gemini";
+    public string BaseUrl { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
+    public string? ApiKey { get; set; }
+    public List<UpdateAdminAiProviderProfileDto>? Providers { get; set; }
+    public Dictionary<string, string>? FeatureRouting { get; set; }
+}
+
+public class TestAiConnectionRequestDto
+{
+    public string? ProfileId { get; set; }
+    public string Provider { get; set; } = "Gemini";
+    public string BaseUrl { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
+    public string? ApiKey { get; set; }
+    public int TimeoutSeconds { get; set; } = 15;
+}
+
+public class TestAiConnectionResultDto
+{
+    public bool Success { get; set; }
+    public int StatusCode { get; set; }
+    public string ErrorType { get; set; } = string.Empty; // OK, AUTH_ERROR, QUOTA_EXCEEDED, RATE_LIMIT, INVALID_MODEL, TIMEOUT, NETWORK_ERROR, INVALID_URL
+    public string Message { get; set; } = string.Empty;
+    public int LatencyMs { get; set; }
+    public List<string> AvailableModels { get; set; } = new();
+}
+
+public class AdminTeachingPackageOversightDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public Guid TeacherId { get; set; }
+    public string TeacherName { get; set; } = string.Empty;
+    public string TeacherEmail { get; set; } = string.Empty;
+    public decimal PriceVnd { get; set; }
+    public int TotalSessions { get; set; }
+    public Guid? TargetClassId { get; set; }
+    public string? TargetClassName { get; set; }
+    public int TotalEnrollments { get; set; }
+    public int PendingEnrollments { get; set; }
+    public int ApprovedEnrollments { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+}
+
+public class UpdateAdminTeachingPackageStatusDto
+{
+    public string Status { get; set; } = string.Empty; // DRAFT, PUBLISHED, ARCHIVED
 }

@@ -12,6 +12,7 @@ using ZhongWenHub.Business.Admin.DTOs;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Persistence;
+using ZhongWenHub.Business.Support;
 
 namespace ZhongWenHub.Business.Admin;
 
@@ -20,18 +21,68 @@ public class AdminOperationsService : IAdminOperationsService
     private readonly ApplicationDbContext _dbContext;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<AdminOperationsService> _logger;
+    private readonly System.Net.Http.HttpMessageHandler? _httpMessageHandler;
+    private readonly Func<string, CancellationToken, Task<System.Net.IPAddress[]>>? _dnsResolver;
+    private readonly ZhongWenHub.Business.AITutor.GeminiOptions? _geminiOptions;
+    private readonly IAdminSupportEmailSender? _supportEmailSender;
     private static readonly SemaphoreSlim _settingsLock = new(1, 1);
     private static readonly string SettingsFilePath = Path.Combine(AppContext.BaseDirectory, "system-settings.json");
 
     public AdminOperationsService(
         ApplicationDbContext dbContext,
         UserManager<ApplicationUser> userManager,
-        ILogger<AdminOperationsService> logger)
+        ILogger<AdminOperationsService> logger,
+        System.Net.Http.HttpMessageHandler? httpMessageHandler = null,
+        Func<string, CancellationToken, Task<System.Net.IPAddress[]>>? dnsResolver = null,
+        Microsoft.Extensions.Options.IOptions<ZhongWenHub.Business.AITutor.GeminiOptions>? geminiOptions = null,
+        IAdminSupportEmailSender? supportEmailSender = null)
     {
         _dbContext = dbContext;
         _userManager = userManager;
         _logger = logger;
+        _httpMessageHandler = httpMessageHandler;
+        _dnsResolver = dnsResolver;
+        _geminiOptions = geminiOptions?.Value;
+        _supportEmailSender = supportEmailSender;
     }
+
+    public async Task<IReadOnlyList<AdminSupportRequestDto>> GetAdminSupportRequestsAsync(string? status, string? search, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.SupportTickets.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("ALL", StringComparison.OrdinalIgnoreCase)) query = query.Where(t => t.Status == status);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(t => t.TicketCode.Contains(search) || t.Subject.Contains(search) || t.StudentEmail.Contains(search) || t.StudentName.Contains(search));
+        return await query.OrderByDescending(t => t.CreatedAt).Select(t => new AdminSupportRequestDto(t.Id, t.TicketCode, t.StudentName, t.StudentEmail, t.Subject, t.Description, t.Category, t.Priority, t.Status, t.CreatedAt, t.AdminResponse, t.AdminResponseSentAt, t.AdminResponderName, t.ResponseDeliveryStatus)).ToListAsync(cancellationToken);
+    }
+
+    public async Task<AdminSupportRequestDto> SendAdminSupportResponseAsync(Guid ticketId, Guid adminId, string adminName, SendAdminSupportResponseDto dto, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Message) || dto.Message.Length > 4000) throw new ArgumentException("Nội dung phản hồi không hợp lệ.", nameof(dto.Message));
+        var ticket = await _dbContext.SupportTickets.FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken) ?? throw new KeyNotFoundException("Không tìm thấy yêu cầu hỗ trợ.");
+        if (ticket.Status == "CLOSED") throw new InvalidOperationException("Yêu cầu đã đóng và không thể gửi phản hồi.");
+        if (ticket.ResponseDeliveryStatus == "SENT" || ticket.AdminResponseSentAt.HasValue) throw new InvalidOperationException("Yêu cầu này đã được phản hồi qua email.");
+        try
+        {
+            if (_supportEmailSender is null) throw new InvalidOperationException("Dịch vụ email hỗ trợ chưa được đăng ký.");
+            await _supportEmailSender.SendAsync(ticket.StudentEmail, ticket.Subject, dto.Message.Trim(), cancellationToken);
+            ticket.AdminResponse = dto.Message.Trim(); ticket.AdminResponseSentAt = DateTime.UtcNow; ticket.AdminResponderId = adminId; ticket.AdminResponderName = adminName; ticket.ResponseDeliveryStatus = "SENT"; ticket.Status = "RESOLVED"; ticket.UpdatedAt = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            ticket.ResponseDeliveryStatus = "FAILED";
+            await _dbContext.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+        return MapSupport(ticket);
+    }
+
+    public async Task<AdminSupportRequestDto> CloseAdminSupportRequestAsync(Guid ticketId, CancellationToken cancellationToken = default)
+    {
+        var ticket = await _dbContext.SupportTickets.FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken) ?? throw new KeyNotFoundException("Không tìm thấy yêu cầu hỗ trợ.");
+        ticket.Status = "CLOSED"; ticket.ClosedAt = DateTime.UtcNow; ticket.UpdatedAt = DateTime.UtcNow; await _dbContext.SaveChangesAsync(cancellationToken); return MapSupport(ticket);
+    }
+
+    private static AdminSupportRequestDto MapSupport(SupportTicket t) => new(t.Id, t.TicketCode, t.StudentName, t.StudentEmail, t.Subject, t.Description, t.Category, t.Priority, t.Status, t.CreatedAt, t.AdminResponse, t.AdminResponseSentAt, t.AdminResponderName, t.ResponseDeliveryStatus);
 
     public async Task<AdminAIOperationsStatsDto> GetAIOperationsStatsAsync(CancellationToken cancellationToken = default)
     {
@@ -168,13 +219,31 @@ public class AdminOperationsService : IAdminOperationsService
             }
         };
 
+        var recentErrors = await realLogsQuery
+            .Where(x => !x.Success)
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(10)
+            .Select(x => new AdminAiRecentErrorDto
+            {
+                CreatedAt = x.CreatedAt,
+                Feature = x.Feature,
+                Provider = x.Provider,
+                Model = x.Model,
+                ErrorCode = x.ErrorCode ?? "UNKNOWN_ERROR",
+                LatencyMs = x.LatencyMs
+            })
+            .ToListAsync(cancellationToken);
+
         return new AdminAIOperationsStatsDto
         {
             TotalRequests = totalRequests,
+            SuccessRequests = successCount,
+            FailedRequests = totalRequests - successCount,
             AverageLatencyMs = avgLatency,
             SuccessRate = successRate,
             TotalTokens = totalTokens,
-            Services = services
+            Services = services,
+            RecentErrors = recentErrors
         };
     }
 
@@ -462,5 +531,755 @@ public class AdminOperationsService : IAdminOperationsService
         {
             _settingsLock.Release();
         }
+    }
+
+    private sealed record StoredAiProviderProfile(
+        string Id,
+        string Name,
+        string Provider,
+        string BaseUrl,
+        string Model,
+        string ApiKey,
+        string Protocol = "OpenAI-Compatible",
+        string ServiceType = "LLM",
+        bool IsEnabled = true,
+        int TimeoutSeconds = 30,
+        int DailyLimit = 0);
+
+    private sealed record StoredAiProviderConfig(
+        string Provider,
+        string BaseUrl,
+        string Model,
+        string ApiKey,
+        List<StoredAiProviderProfile>? Providers = null,
+        Dictionary<string, string>? FeatureRouting = null);
+
+    private static string MaskApiKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return string.Empty;
+        var trimmed = key.Trim();
+        return trimmed.Length <= 4 ? "****" : $"****{trimmed[^4..]}";
+    }
+
+    private static bool IsDisallowedIp(System.Net.IPAddress ip)
+    {
+        if (ip.IsIPv4MappedToIPv6)
+        {
+            ip = ip.MapToIPv4();
+        }
+
+        if (System.Net.IPAddress.IsLoopback(ip)
+            || ip.Equals(System.Net.IPAddress.Any)
+            || ip.Equals(System.Net.IPAddress.IPv6Any)
+            || ip.Equals(System.Net.IPAddress.None))
+        {
+            return true;
+        }
+
+        var bytes = ip.GetAddressBytes();
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && bytes.Length == 4)
+        {
+            return bytes[0] == 0
+                || bytes[0] == 10
+                || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
+                || bytes[0] == 127
+                || (bytes[0] == 169 && bytes[1] == 254)
+                || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                || (bytes[0] == 192 && bytes[1] == 0 && bytes[2] == 0)
+                || (bytes[0] == 192 && bytes[1] == 0 && bytes[2] == 2)
+                || (bytes[0] == 192 && bytes[1] == 168)
+                || (bytes[0] == 198 && (bytes[1] == 18 || bytes[1] == 19))
+                || (bytes[0] == 198 && bytes[1] == 51 && bytes[2] == 100)
+                || (bytes[0] == 203 && bytes[1] == 0 && bytes[2] == 113)
+                || bytes[0] >= 224;
+        }
+
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        {
+            return ip.IsIPv6LinkLocal
+                || ip.IsIPv6SiteLocal
+                || ip.IsIPv6Multicast
+                || ip.IsIPv6UniqueLocal
+                || (bytes.Length >= 1 && (bytes[0] & 0xFE) == 0xFC);
+        }
+
+        return true;
+    }
+
+    private static Uri? ValidatePublicAiBaseUrl(string? baseUrl)
+    {
+        if (string.IsNullOrWhiteSpace(baseUrl)) return null;
+        if (!Uri.TryCreate(baseUrl.Trim(), UriKind.Absolute, out var uri))
+        {
+            throw new ArgumentException("Base URL không hợp lệ.");
+        }
+        if (uri.Scheme is not ("https" or "http"))
+        {
+            throw new ArgumentException("Base URL chỉ hỗ trợ giao thức HTTP/HTTPS.");
+        }
+        var host = uri.DnsSafeHost.Trim('[', ']').ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(host)
+            || host is "localhost" or "127.0.0.1" or "::1" or "0.0.0.0"
+            || host.EndsWith(".local", StringComparison.Ordinal)
+            || host.EndsWith(".internal", StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Không cho phép trỏ Base URL tới địa chỉ nội bộ hoặc localhost.");
+        }
+        if (System.Net.IPAddress.TryParse(host, out var ip) && IsDisallowedIp(ip))
+        {
+            throw new ArgumentException("Không cho phép trỏ Base URL tới dải IP nội bộ hoặc đặc biệt.");
+        }
+
+        return uri;
+    }
+
+    private async Task ValidatePublicAiBaseUrlAsync(string? baseUrl, CancellationToken cancellationToken)
+    {
+        var uri = ValidatePublicAiBaseUrl(baseUrl);
+        if (uri == null) return;
+
+        var host = uri.DnsSafeHost.Trim('[', ']');
+        if (System.Net.IPAddress.TryParse(host, out _))
+        {
+            return;
+        }
+
+        System.Net.IPAddress[] addresses;
+        try
+        {
+            addresses = _dnsResolver != null
+                ? await _dnsResolver(host, cancellationToken)
+                : await System.Net.Dns.GetHostAddressesAsync(host, cancellationToken);
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ArgumentException)
+        {
+            throw new ArgumentException("Không thể phân giải hostname của Base URL.", ex);
+        }
+
+        if (addresses.Length == 0 || addresses.Any(IsDisallowedIp))
+        {
+            throw new ArgumentException("Hostname của Base URL phân giải tới địa chỉ nội bộ hoặc không hợp lệ.");
+        }
+    }
+
+    public async Task<AdminAiProviderConfigDto> GetAiProviderConfigAsync(CancellationToken cancellationToken = default)
+    {
+        var setting = await _dbContext.SystemSettings
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Key == ZhongWenHub.Business.AITutor.ConfigurableAIProvider.AiConfigSettingKey, cancellationToken);
+
+        if (setting != null && !string.IsNullOrWhiteSpace(setting.Value))
+        {
+            try
+            {
+                var stored = JsonSerializer.Deserialize<StoredAiProviderConfig>(setting.Value, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (stored != null)
+                {
+                    var profiles = stored.Providers?.Select(p => new AdminAiProviderProfileDto
+                    {
+                        Id = p.Id,
+                        Name = p.Name,
+                        Provider = p.Provider,
+                        BaseUrl = p.BaseUrl,
+                        Model = p.Model,
+                        ApiKeyMasked = MaskApiKey(p.ApiKey),
+                        HasApiKey = !string.IsNullOrWhiteSpace(p.ApiKey),
+                        Protocol = p.Protocol,
+                        ServiceType = p.ServiceType,
+                        IsEnabled = p.IsEnabled,
+                        TimeoutSeconds = p.TimeoutSeconds,
+                        DailyLimit = p.DailyLimit
+                    }).ToList() ?? new List<AdminAiProviderProfileDto>();
+
+                    var fallbackKey = string.Equals(stored.Provider, "Gemini", StringComparison.OrdinalIgnoreCase)
+                        ? (!string.IsNullOrWhiteSpace(_geminiOptions?.ApiKey)
+                            ? _geminiOptions.ApiKey.Trim()
+                            : (Environment.GetEnvironmentVariable("GEMINI_API_KEY")?.Trim() ?? string.Empty))
+                        : string.Empty;
+                    var effectiveRootKey = !string.IsNullOrWhiteSpace(stored.ApiKey) ? stored.ApiKey : fallbackKey;
+                    var effectiveBaseUrl = !string.IsNullOrWhiteSpace(stored.BaseUrl)
+                        ? stored.BaseUrl
+                        : (string.Equals(stored.Provider, "Gemini", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(_geminiOptions?.BaseUrl)
+                            ? _geminiOptions.BaseUrl.Trim()
+                            : string.Empty);
+
+                    if (profiles.Count == 0)
+                    {
+                        profiles.Add(new AdminAiProviderProfileDto
+                        {
+                            Id = "default",
+                            Name = $"{stored.Provider} (Mặc định)",
+                            Provider = stored.Provider,
+                            BaseUrl = effectiveBaseUrl,
+                            Model = stored.Model,
+                            ApiKeyMasked = MaskApiKey(effectiveRootKey),
+                            HasApiKey = !string.IsNullOrWhiteSpace(effectiveRootKey),
+                            Protocol = stored.Provider == "OpenAI" ? "OpenAI-Compatible" : "Gemini REST",
+                            ServiceType = "LLM",
+                            IsEnabled = true,
+                            TimeoutSeconds = 30,
+                            DailyLimit = 0
+                        });
+                    }
+
+                    return new AdminAiProviderConfigDto
+                    {
+                        Provider = stored.Provider,
+                        BaseUrl = effectiveBaseUrl,
+                        Model = stored.Model,
+                        ApiKeyMasked = MaskApiKey(effectiveRootKey),
+                        HasApiKey = !string.IsNullOrWhiteSpace(effectiveRootKey),
+                        Providers = profiles,
+                        FeatureRouting = stored.FeatureRouting ?? new Dictionary<string, string>()
+                    };
+                }
+            }
+            catch { }
+        }
+
+        var fallbackApiKey = !string.IsNullOrWhiteSpace(_geminiOptions?.ApiKey)
+            ? _geminiOptions.ApiKey.Trim()
+            : (Environment.GetEnvironmentVariable("GEMINI_API_KEY")?.Trim() ?? string.Empty);
+        var fallbackModel = !string.IsNullOrWhiteSpace(_geminiOptions?.Model)
+            ? _geminiOptions.Model.Trim()
+            : "gemini-2.5-flash";
+        var fallbackBaseUrl = !string.IsNullOrWhiteSpace(_geminiOptions?.BaseUrl)
+            ? _geminiOptions.BaseUrl.Trim()
+            : "https://generativelanguage.googleapis.com/v1beta";
+
+        return new AdminAiProviderConfigDto
+        {
+            Provider = "Gemini",
+            BaseUrl = fallbackBaseUrl,
+            Model = fallbackModel,
+            ApiKeyMasked = MaskApiKey(fallbackApiKey),
+            HasApiKey = !string.IsNullOrWhiteSpace(fallbackApiKey),
+            Providers = new List<AdminAiProviderProfileDto>
+            {
+                new()
+                {
+                    Id = "default",
+                    Name = "Google Gemini (Mặc định)",
+                    Provider = "Gemini",
+                    BaseUrl = fallbackBaseUrl,
+                    Model = fallbackModel,
+                    ApiKeyMasked = MaskApiKey(fallbackApiKey),
+                    HasApiKey = !string.IsNullOrWhiteSpace(fallbackApiKey),
+                    Protocol = "Gemini REST",
+                    ServiceType = "LLM",
+                    IsEnabled = true,
+                    TimeoutSeconds = 30,
+                    DailyLimit = 0
+                }
+            },
+            FeatureRouting = new Dictionary<string, string>()
+        };
+    }
+
+    public async Task<AdminAiProviderConfigDto> UpdateAiProviderConfigAsync(UpdateAdminAiProviderConfigDto dto, CancellationToken cancellationToken = default)
+    {
+        var provider = dto.Provider?.Trim() ?? "Gemini";
+        if (provider is not ("Gemini" or "OpenAI" or "Mock"))
+        {
+            throw new ArgumentException("Provider phải là 'Gemini', 'OpenAI' hoặc 'Mock'.", nameof(dto.Provider));
+        }
+
+        var baseUrl = dto.BaseUrl?.Trim() ?? string.Empty;
+        ValidatePublicAiBaseUrl(baseUrl);
+
+        var model = string.IsNullOrWhiteSpace(dto.Model) ? (provider == "OpenAI" ? "gpt-4o-mini" : "gemini-2.5-flash") : dto.Model.Trim();
+
+        var existingSetting = await _dbContext.SystemSettings
+            .FirstOrDefaultAsync(s => s.Key == ZhongWenHub.Business.AITutor.ConfigurableAIProvider.AiConfigSettingKey, cancellationToken);
+
+        StoredAiProviderConfig? prevConfig = null;
+        if (existingSetting != null && !string.IsNullOrWhiteSpace(existingSetting.Value))
+        {
+            try
+            {
+                prevConfig = JsonSerializer.Deserialize<StoredAiProviderConfig>(existingSetting.Value, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            }
+            catch { }
+        }
+
+        var existingApiKey = prevConfig?.ApiKey ?? string.Empty;
+        var incomingKey = dto.ApiKey?.Trim();
+        var effectiveKey = !string.IsNullOrWhiteSpace(incomingKey) && !incomingKey.StartsWith("****", StringComparison.Ordinal)
+            ? incomingKey
+            : existingApiKey;
+
+        var storedProfiles = new List<StoredAiProviderProfile>();
+        if (dto.Providers != null && dto.Providers.Count > 0)
+        {
+            foreach (var p in dto.Providers)
+            {
+                var pProvider = p.Provider?.Trim() ?? "OpenAI";
+                if (pProvider is not ("Gemini" or "OpenAI" or "Mock"))
+                    throw new ArgumentException($"Provider '{pProvider}' không hợp lệ.");
+                ValidatePublicAiBaseUrl(p.BaseUrl);
+
+                var prevProfileKey = prevConfig?.Providers?.FirstOrDefault(x => x.Id == p.Id)?.ApiKey ?? string.Empty;
+                var pIncomingKey = p.ApiKey?.Trim();
+                var pEffectiveKey = !string.IsNullOrWhiteSpace(pIncomingKey) && !pIncomingKey.StartsWith("****", StringComparison.Ordinal)
+                    ? pIncomingKey
+                    : prevProfileKey;
+
+                storedProfiles.Add(new StoredAiProviderProfile(
+                    Id: string.IsNullOrWhiteSpace(p.Id) ? Guid.NewGuid().ToString("N")[..8] : p.Id.Trim(),
+                    Name: string.IsNullOrWhiteSpace(p.Name) ? $"{pProvider} ({p.Model})" : p.Name.Trim(),
+                    Provider: pProvider,
+                    BaseUrl: p.BaseUrl?.Trim() ?? string.Empty,
+                    Model: string.IsNullOrWhiteSpace(p.Model) ? (pProvider == "OpenAI" ? "gpt-4o-mini" : "gemini-2.5-flash") : p.Model.Trim(),
+                    ApiKey: pEffectiveKey,
+                    Protocol: string.IsNullOrWhiteSpace(p.Protocol) ? (pProvider == "OpenAI" ? "OpenAI-Compatible" : "Gemini REST") : p.Protocol.Trim(),
+                    ServiceType: string.IsNullOrWhiteSpace(p.ServiceType) ? "LLM" : p.ServiceType.Trim(),
+                    IsEnabled: p.IsEnabled,
+                    TimeoutSeconds: Math.Clamp(p.TimeoutSeconds, 5, 120),
+                    DailyLimit: Math.Max(0, p.DailyLimit)
+                ));
+            }
+        }
+        else
+        {
+            storedProfiles.Add(new StoredAiProviderProfile(
+                Id: "default",
+                Name: $"{provider} (Mặc định)",
+                Provider: provider,
+                BaseUrl: baseUrl,
+                Model: model,
+                ApiKey: effectiveKey,
+                Protocol: provider == "OpenAI" ? "OpenAI-Compatible" : "Gemini REST",
+                ServiceType: "LLM",
+                IsEnabled: true,
+                TimeoutSeconds: 30,
+                DailyLimit: 0
+            ));
+        }
+
+        var payload = JsonSerializer.Serialize(
+            new StoredAiProviderConfig(provider, baseUrl, model, effectiveKey, storedProfiles, dto.FeatureRouting ?? prevConfig?.FeatureRouting),
+            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+
+        if (existingSetting == null)
+        {
+            _dbContext.SystemSettings.Add(new ZhongWenHub.Data.Entities.SystemSetting
+            {
+                Key = ZhongWenHub.Business.AITutor.ConfigurableAIProvider.AiConfigSettingKey,
+                Value = payload,
+                Description = "Cấu hình AI Provider (Gemini / OpenAI-compatible)",
+                UpdatedAt = DateTime.UtcNow
+            });
+        }
+        else
+        {
+            existingSetting.Value = payload;
+            existingSetting.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return await GetAiProviderConfigAsync(cancellationToken);
+    }
+
+    public async Task<TestAiConnectionResultDto> TestAiProviderConnectionAsync(TestAiConnectionRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            await ValidatePublicAiBaseUrlAsync(dto.BaseUrl, cancellationToken);
+        }
+        catch (ArgumentException ex)
+        {
+            return new TestAiConnectionResultDto
+            {
+                Success = false,
+                StatusCode = 400,
+                ErrorType = "INVALID_URL",
+                Message = ex.Message,
+                LatencyMs = (int)sw.ElapsedMilliseconds
+            };
+        }
+
+        var provider = dto.Provider?.Trim() ?? "Gemini";
+        if (provider == "Mock")
+        {
+            return new TestAiConnectionResultDto
+            {
+                Success = true,
+                StatusCode = 200,
+                ErrorType = "OK",
+                Message = "Mock provider sẵn sàng (chỉ dùng cho môi trường test).",
+                LatencyMs = 1
+            };
+        }
+
+        // Resolve stored config once so BaseUrl, Model, and ApiKey share the same fallback chain as ConfigurableAIProvider
+        StoredAiProviderConfig? stored = null;
+        var setting = await _dbContext.SystemSettings.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Key == ZhongWenHub.Business.AITutor.ConfigurableAIProvider.AiConfigSettingKey, cancellationToken);
+        if (setting != null && !string.IsNullOrWhiteSpace(setting.Value))
+        {
+            try
+            {
+                stored = JsonSerializer.Deserialize<StoredAiProviderConfig>(setting.Value, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            }
+            catch { }
+        }
+
+        var storedProfile = !string.IsNullOrWhiteSpace(dto.ProfileId)
+            ? stored?.Providers?.FirstOrDefault(p => p.Id == dto.ProfileId)
+            : null;
+
+        var apiKey = dto.ApiKey?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(apiKey) || apiKey.StartsWith("****", StringComparison.Ordinal))
+        {
+            apiKey = storedProfile?.ApiKey ?? stored?.ApiKey ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(apiKey) && string.Equals(provider, "Gemini", StringComparison.OrdinalIgnoreCase))
+            {
+                apiKey = !string.IsNullOrWhiteSpace(_geminiOptions?.ApiKey)
+                    ? _geminiOptions.ApiKey.Trim()
+                    : (Environment.GetEnvironmentVariable("GEMINI_API_KEY")?.Trim() ?? string.Empty);
+            }
+        }
+
+        var resolvedBaseUrl = !string.IsNullOrWhiteSpace(dto.BaseUrl)
+            ? dto.BaseUrl.Trim()
+            : (!string.IsNullOrWhiteSpace(storedProfile?.BaseUrl)
+                ? storedProfile.BaseUrl.Trim()
+                : (!string.IsNullOrWhiteSpace(stored?.BaseUrl)
+                    ? stored.BaseUrl.Trim()
+                    : (string.Equals(provider, "Gemini", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(_geminiOptions?.BaseUrl)
+                        ? _geminiOptions.BaseUrl.Trim()
+                        : string.Empty)));
+
+        var resolvedModel = !string.IsNullOrWhiteSpace(dto.Model)
+            ? dto.Model.Trim()
+            : (!string.IsNullOrWhiteSpace(storedProfile?.Model)
+                ? storedProfile.Model.Trim()
+                : (!string.IsNullOrWhiteSpace(stored?.Model)
+                    ? stored.Model.Trim()
+                    : (string.Equals(provider, "Gemini", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(_geminiOptions?.Model)
+                        ? _geminiOptions.Model.Trim()
+                        : string.Empty)));
+
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return new TestAiConnectionResultDto
+            {
+                Success = false,
+                StatusCode = 401,
+                ErrorType = "AUTH_ERROR",
+                Message = "Chưa cấu hình API Key cho provider này.",
+                LatencyMs = (int)sw.ElapsedMilliseconds
+            };
+        }
+
+        using var ownedHandler = _httpMessageHandler == null ? CreatePinnedPublicHttpHandler() : null;
+        using var http = new System.Net.Http.HttpClient(_httpMessageHandler ?? ownedHandler!, disposeHandler: false)
+        {
+            Timeout = TimeSpan.FromSeconds(Math.Clamp(dto.TimeoutSeconds, 5, 30))
+        };
+        var availableModels = new List<string>();
+
+        try
+        {
+            if (provider == "OpenAI")
+            {
+                var cleanBase = string.IsNullOrWhiteSpace(resolvedBaseUrl) ? "https://api.openai.com/v1" : resolvedBaseUrl.TrimEnd('/');
+                if (cleanBase.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+                    cleanBase = cleanBase[..^"/chat/completions".Length];
+
+                // 1. Optional /models check
+                try
+                {
+                    using var modelsReq = new HttpRequestMessage(HttpMethod.Get, $"{cleanBase}/models");
+                    modelsReq.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+                    using var modelsResp = await http.SendAsync(modelsReq, cancellationToken);
+                    if (modelsResp.IsSuccessStatusCode)
+                    {
+                        var mJson = await modelsResp.Content.ReadAsStringAsync(cancellationToken);
+                        using var mDoc = JsonDocument.Parse(mJson);
+                        if (mDoc.RootElement.TryGetProperty("data", out var dataArr) && dataArr.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var item in dataArr.EnumerateArray().Take(15))
+                            {
+                                if (item.TryGetProperty("id", out var idEl) && idEl.GetString() is string mid)
+                                    availableModels.Add(mid);
+                            }
+                        }
+                    }
+                }
+                catch { }
+
+                // 2. Tiny chat completion ping
+                var chatPayload = JsonSerializer.Serialize(new
+                {
+                    model = string.IsNullOrWhiteSpace(resolvedModel) ? "gpt-4o-mini" : resolvedModel,
+                    messages = new[] { new { role = "user", content = "ping" } },
+                    max_tokens = 8
+                });
+                using var req = new HttpRequestMessage(HttpMethod.Post, $"{cleanBase}/chat/completions");
+                req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+                req.Content = new StringContent(chatPayload, System.Text.Encoding.UTF8, "application/json");
+                using var resp = await http.SendAsync(req, cancellationToken);
+                var body = await resp.Content.ReadAsStringAsync(cancellationToken);
+                sw.Stop();
+
+                return ClassifyAiHttpResponse((int)resp.StatusCode, body, (int)sw.ElapsedMilliseconds, availableModels);
+            }
+            else
+            {
+                // Gemini REST check
+                var cleanBase = string.IsNullOrWhiteSpace(resolvedBaseUrl)
+                    ? "https://generativelanguage.googleapis.com/v1beta"
+                    : resolvedBaseUrl.TrimEnd('/');
+                var model = string.IsNullOrWhiteSpace(resolvedModel) ? "gemini-2.5-flash" : resolvedModel;
+
+                try
+                {
+                    using var mReq = new HttpRequestMessage(HttpMethod.Get, $"{cleanBase}/models");
+                    mReq.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
+                    using var mResp = await http.SendAsync(mReq, cancellationToken);
+                    if (mResp.IsSuccessStatusCode)
+                    {
+                        var mJson = await mResp.Content.ReadAsStringAsync(cancellationToken);
+                        using var mDoc = JsonDocument.Parse(mJson);
+                        if (mDoc.RootElement.TryGetProperty("models", out var mArr) && mArr.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var item in mArr.EnumerateArray().Take(15))
+                            {
+                                if (item.TryGetProperty("name", out var nEl) && nEl.GetString() is string mName)
+                                    availableModels.Add(mName.Replace("models/", ""));
+                            }
+                        }
+                    }
+                }
+                catch { }
+
+                var gemPayload = JsonSerializer.Serialize(new
+                {
+                    contents = new[] { new { parts = new[] { new { text = "ping" } } } },
+                    generationConfig = new { maxOutputTokens = 8 }
+                });
+                using var req = new HttpRequestMessage(HttpMethod.Post, $"{cleanBase}/models/{Uri.EscapeDataString(model)}:generateContent");
+                req.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
+                req.Content = new StringContent(gemPayload, System.Text.Encoding.UTF8, "application/json");
+                using var resp = await http.SendAsync(req, cancellationToken);
+                var body = await resp.Content.ReadAsStringAsync(cancellationToken);
+                sw.Stop();
+
+                return ClassifyAiHttpResponse((int)resp.StatusCode, body, (int)sw.ElapsedMilliseconds, availableModels);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            sw.Stop();
+            return new TestAiConnectionResultDto
+            {
+                Success = false,
+                StatusCode = 504,
+                ErrorType = "TIMEOUT",
+                Message = "Hết thời gian chờ phản hồi từ AI Provider (Timeout).",
+                LatencyMs = (int)sw.ElapsedMilliseconds,
+                AvailableModels = availableModels
+            };
+        }
+        catch (HttpRequestException ex)
+        {
+            sw.Stop();
+            var safeMessage = ex.Message.Replace(apiKey, "****", StringComparison.Ordinal);
+            return new TestAiConnectionResultDto
+            {
+                Success = false,
+                StatusCode = 502,
+                ErrorType = "NETWORK_ERROR",
+                Message = $"Không thể kết nối tới endpoint: {safeMessage}",
+                LatencyMs = (int)sw.ElapsedMilliseconds,
+                AvailableModels = availableModels
+            };
+        }
+    }
+
+    private System.Net.Http.SocketsHttpHandler CreatePinnedPublicHttpHandler()
+    {
+        return new System.Net.Http.SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            ConnectCallback = async (context, cancellationToken) =>
+            {
+                var host = context.DnsEndPoint.Host.Trim('[', ']');
+                System.Net.IPAddress[] addresses;
+                if (System.Net.IPAddress.TryParse(host, out var parsedIp))
+                {
+                    addresses = [parsedIp];
+                }
+                else
+                {
+                    addresses = _dnsResolver != null
+                        ? await _dnsResolver(host, cancellationToken)
+                        : await System.Net.Dns.GetHostAddressesAsync(host, cancellationToken);
+                }
+
+                if (addresses.Length == 0 || addresses.Any(IsDisallowedIp))
+                {
+                    throw new System.Net.Http.HttpRequestException("Blocked non-public IP address during connection.");
+                }
+
+                var targetIp = addresses[0];
+                var socket = new System.Net.Sockets.Socket(targetIp.AddressFamily, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp)
+                {
+                    NoDelay = true
+                };
+                try
+                {
+                    await socket.ConnectAsync(targetIp, context.DnsEndPoint.Port, cancellationToken);
+                    return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            }
+        };
+    }
+
+    private static TestAiConnectionResultDto ClassifyAiHttpResponse(int statusCode, string body, int latencyMs, List<string> availableModels)
+    {
+        if (statusCode >= 200 && statusCode < 300)
+        {
+            return new TestAiConnectionResultDto
+            {
+                Success = true,
+                StatusCode = statusCode,
+                ErrorType = "OK",
+                Message = $"Kết nối thành công ({latencyMs} ms).",
+                LatencyMs = latencyMs,
+                AvailableModels = availableModels
+            };
+        }
+
+        var lower = (body ?? string.Empty).ToLowerInvariant();
+        if (statusCode is 401 or 403)
+        {
+            return new TestAiConnectionResultDto
+            {
+                Success = false,
+                StatusCode = statusCode,
+                ErrorType = "AUTH_ERROR",
+                Message = "Lỗi xác thực API Key (401/403 Unauthorized).",
+                LatencyMs = latencyMs,
+                AvailableModels = availableModels
+            };
+        }
+        if (statusCode == 429)
+        {
+            var isQuota = lower.Contains("quota") || lower.Contains("insufficient_quota") || lower.Contains("billing");
+            return new TestAiConnectionResultDto
+            {
+                Success = false,
+                StatusCode = statusCode,
+                ErrorType = isQuota ? "QUOTA_EXCEEDED" : "RATE_LIMIT",
+                Message = isQuota ? "Hết hạn mức sử dụng (Quota exceeded)." : "Vượt giới hạn tốc độ gọi API (Rate limit 429).",
+                LatencyMs = latencyMs,
+                AvailableModels = availableModels
+            };
+        }
+        if (statusCode == 404 || lower.Contains("model") && (lower.Contains("not found") || lower.Contains("invalid") || lower.Contains("does not exist")))
+        {
+            return new TestAiConnectionResultDto
+            {
+                Success = false,
+                StatusCode = statusCode,
+                ErrorType = "INVALID_MODEL",
+                Message = "Model ID không tồn tại hoặc không được hỗ trợ bởi provider.",
+                LatencyMs = latencyMs,
+                AvailableModels = availableModels
+            };
+        }
+
+        return new TestAiConnectionResultDto
+        {
+            Success = false,
+            StatusCode = statusCode,
+            ErrorType = "PROVIDER_ERROR",
+            Message = $"Provider trả về mã lỗi HTTP {statusCode}.",
+            LatencyMs = latencyMs,
+            AvailableModels = availableModels
+        };
+    }
+
+    public async Task<List<AdminTeachingPackageOversightDto>> GetAdminTeachingPackagesAsync(CancellationToken cancellationToken = default)
+    {
+        var packages = await (
+            from p in _dbContext.TeachingPackages.AsNoTracking()
+            join u in _dbContext.Users.AsNoTracking() on p.TeacherId equals u.Id
+            join c in _dbContext.TeachingClasses.AsNoTracking() on p.LinkedClassId equals c.Id into clsJoin
+            from cls in clsJoin.DefaultIfEmpty()
+            orderby p.CreatedAt descending
+            select new
+            {
+                p.Id,
+                p.Title,
+                p.TeacherId,
+                TeacherName = u.DisplayName,
+                TeacherEmail = u.Email ?? string.Empty,
+                PriceVnd = p.FeeVnd,
+                p.TotalSessions,
+                TargetClassId = p.LinkedClassId,
+                TargetClassName = cls != null ? cls.Name : null,
+                p.Status,
+                p.CreatedAt
+            }
+        ).ToListAsync(cancellationToken);
+
+        var pkgIds = packages.Select(p => p.Id).ToList();
+        var enrollments = pkgIds.Count > 0
+            ? await _dbContext.TeachingPackageEnrollments.AsNoTracking()
+                .Where(e => pkgIds.Contains(e.PackageId))
+                .Select(e => new { e.PackageId, e.Status })
+                .ToListAsync(cancellationToken)
+            : new();
+
+        return packages.Select(p =>
+        {
+            var pkgEnrollments = enrollments.Where(e => e.PackageId == p.Id).ToList();
+            return new AdminTeachingPackageOversightDto
+            {
+                Id = p.Id,
+                Title = p.Title,
+                TeacherId = p.TeacherId,
+                TeacherName = p.TeacherName,
+                TeacherEmail = p.TeacherEmail,
+                PriceVnd = p.PriceVnd,
+                TotalSessions = p.TotalSessions,
+                TargetClassId = p.TargetClassId,
+                TargetClassName = p.TargetClassName,
+                TotalEnrollments = pkgEnrollments.Count,
+                PendingEnrollments = pkgEnrollments.Count(e => e.Status == "PENDING"),
+                ApprovedEnrollments = pkgEnrollments.Count(e => e.Status == "APPROVED"),
+                Status = p.Status,
+                CreatedAt = p.CreatedAt
+            };
+        }).ToList();
+    }
+
+    public async Task<AdminTeachingPackageOversightDto?> UpdateAdminTeachingPackageStatusAsync(Guid packageId, string status, CancellationToken cancellationToken = default)
+    {
+        var normalized = (status ?? string.Empty).Trim().ToUpperInvariant();
+        if (normalized != "DRAFT" && normalized != "PUBLISHED" && normalized != "ARCHIVED")
+        {
+            throw new ArgumentException("Trạng thái gói dạy học không hợp lệ (DRAFT, PUBLISHED, ARCHIVED).");
+        }
+
+        var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
+        if (pkg == null) return null;
+
+        pkg.Status = normalized;
+        pkg.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var all = await GetAdminTeachingPackagesAsync(cancellationToken);
+        return all.FirstOrDefault(x => x.Id == packageId);
     }
 }

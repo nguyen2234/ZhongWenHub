@@ -26,6 +26,14 @@
   }
 }
 
+/* Keep floating AI Tutor button clear of StudentBottomNav on mobile/tablet */
+@media (max-width: 1023px) {
+  .ai-tutor-floating-btn {
+    bottom: 84px !important;
+    right: 16px !important;
+  }
+}
+
 .student-bottom-nav-inner {
   display: flex;
   align-items: center;

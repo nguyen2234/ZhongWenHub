@@ -8,6 +8,7 @@ namespace ZhongWenHub.Business.AITutor;
 public interface IAIUsageLogger
 {
     Task EnsureWithinDailyBudgetAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<int> GetTodayRequestCountAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(0);
 
     Task LogAsync(
         Guid userId,
@@ -43,6 +44,14 @@ public sealed class EfAIUsageLogger : IAIUsageLogger
         {
             throw AITutorException.QuotaExceeded();
         }
+    }
+
+    public async Task<int> GetTodayRequestCountAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var utcToday = DateTime.UtcNow.Date;
+        return await _dbContext.AiUsageLogs
+            .AsNoTracking()
+            .CountAsync(x => x.UserId == userId && x.CreatedAt >= utcToday && x.Success, cancellationToken);
     }
 
     public async Task LogAsync(

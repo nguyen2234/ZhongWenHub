@@ -394,7 +394,7 @@ describe('Phase FE-3: Connected Learning Experience', () => {
       const srsRec = recs.find((r) => r.category === 'srs-due');
       if (srsRec) {
         expect(srsRec.priority).toBe(1);
-        expect(srsRec.destinationRoute).toBe('/srs-review');
+        expect(srsRec.destinationRoute).toBe('/vocabulary');
       }
     });
 

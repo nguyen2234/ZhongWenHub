@@ -49,9 +49,14 @@ public class AuthService : IAuthService
 
         // Determine user roles strictly from database (cannot be spoofed by client)
         var userRoles = await _userManager.GetRolesAsync(user);
+        if (userRoles.Count == 0 || userRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
+        {
+            await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không còn vai trò được hỗ trợ.", cancellationToken);
+            return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản không có vai trò được phép truy cập hệ thống.");
+        }
         var isExemptFromLockout = userRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase);
 
-        // Auto-lockout from repeated password failures applies only to non-admin roles (STUDENT, TEACHER, CONTENT_MANAGER, SUPPORT)
+        // Auto-lockout from repeated password failures applies only to non-admin roles.
         if (!isExemptFromLockout && await _userManager.IsLockedOutAsync(user))
         {
             var lockoutEnd = await _userManager.GetLockoutEndDateAsync(user);
@@ -288,16 +293,83 @@ public class AuthService : IAuthService
             return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản người dùng đã bị khóa hoặc không tồn tại.");
         }
 
-        // Token rotation
-        var (newRawToken, newTokenHash, newExpiresAt) = _jwtTokenService.GenerateRefreshToken();
-        existingToken.Revoke(ipAddress, "Đã xoay vòng token (Rotated)", newTokenHash);
+        // Token rotation (atomic claim + issuance inside Serializable transaction on relational DB)
+        if (_dbContext.Database.IsRelational())
+        {
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
+                var (newRawToken, newTokenHash, newExpiresAt) = _jwtTokenService.GenerateRefreshToken();
+                var nowUtc = DateTime.UtcNow;
+                await using var tx = await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+
+                var claimed = await _dbContext.RefreshTokens
+                    .Where(rt => rt.Id == existingToken.Id && rt.RevokedAt == null)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(rt => rt.RevokedAt, nowUtc)
+                        .SetProperty(rt => rt.RevokedByIp, ipAddress)
+                        .SetProperty(rt => rt.RevocationReason, "Đã xoay vòng token (Rotated)")
+                        .SetProperty(rt => rt.ReplacedByTokenHash, newTokenHash),
+                        cancellationToken);
+
+                if (claimed == 0)
+                {
+                    _logger.LogWarning("Phát hiện concurrent refresh race / reuse cho UserId {UserId} từ IP {IpAddress}", existingToken.UserId, ipAddress);
+                    await _dbContext.RefreshTokens
+                        .Where(rt => rt.UserId == existingToken.UserId && rt.RevokedAt == null && rt.ExpiresAt > nowUtc)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(rt => rt.RevokedAt, nowUtc)
+                            .SetProperty(rt => rt.RevokedByIp, ipAddress)
+                            .SetProperty(rt => rt.RevocationReason, "Thu hồi khẩn cấp do phát hiện concurrent reuse"),
+                            cancellationToken);
+
+                    await RecordAuditAsync(existingToken.UserId, user.UserName, "REFRESH_REUSE_DETECTED", ipAddress, userAgent, false,
+                        "Phát hiện concurrent refresh token reuse.", cancellationToken);
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    await tx.CommitAsync(cancellationToken);
+
+                    return AuthResultDto.Failed(401, "Cảnh báo bảo mật", "Phát hiện dấu hiệu tấn công sử dụng lại token. Toàn bộ phiên làm việc của bạn đã bị đăng xuất vì lý do bảo mật.");
+                }
+
+                var txRefreshToken = new RefreshToken
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = user.Id,
+                    TokenHash = newTokenHash,
+                    ExpiresAt = newExpiresAt,
+                    CreatedByIp = ipAddress
+                };
+
+                _dbContext.RefreshTokens.Add(txRefreshToken);
+
+                var rolesTx = await _userManager.GetRolesAsync(user);
+                var userDtoTx = MapToUserDto(user, rolesTx);
+                var accessTokenTx = _jwtTokenService.GenerateAccessToken(userDtoTx, rolesTx);
+
+                await RecordAuditAsync(user.Id, user.UserName, "REFRESH_SUCCESS", ipAddress, userAgent, true, "Gia hạn token thành công.", cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+
+                return AuthResultDto.Succeeded(new LoginResponseDto
+                {
+                    AccessToken = accessTokenTx,
+                    ExpiresIn = _jwtSettings.AccessTokenExpirationMinutes * 60,
+                    TokenType = "Bearer",
+                    User = userDtoTx,
+                    RefreshTokenExpiry = newExpiresAt
+                }, newRawToken, newExpiresAt);
+            });
+        }
+
+        var (fallbackRawToken, fallbackTokenHash, fallbackExpiresAt) = _jwtTokenService.GenerateRefreshToken();
+        existingToken.Revoke(ipAddress, "Đã xoay vòng token (Rotated)", fallbackTokenHash);
 
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
-            TokenHash = newTokenHash,
-            ExpiresAt = newExpiresAt,
+            TokenHash = fallbackTokenHash,
+            ExpiresAt = fallbackExpiresAt,
             CreatedByIp = ipAddress
         };
 
@@ -316,10 +388,10 @@ public class AuthService : IAuthService
             ExpiresIn = _jwtSettings.AccessTokenExpirationMinutes * 60,
             TokenType = "Bearer",
             User = userDto,
-            RefreshTokenExpiry = newExpiresAt
+            RefreshTokenExpiry = fallbackExpiresAt
         };
 
-        return AuthResultDto.Succeeded(loginResponse, newRawToken, newExpiresAt);
+        return AuthResultDto.Succeeded(loginResponse, fallbackRawToken, fallbackExpiresAt);
     }
 
     public async Task<bool> RevokeRefreshTokenAsync(string rawRefreshToken, string? ipAddress, string reason = "User logged out", CancellationToken cancellationToken = default)

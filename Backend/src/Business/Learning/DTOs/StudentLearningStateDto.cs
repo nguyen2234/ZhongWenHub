@@ -41,3 +41,23 @@ public class StudentLearningStateDto
     public Dictionary<string, DailyActivityDto> DailyActivityHistory { get; set; } = new();
     public List<HskCourseProgressDto> HskProgress { get; set; } = new();
 }
+
+public class DailyCheckInResultDto
+{
+    public bool AlreadyCheckedIn { get; set; }
+    public string CheckedInDate { get; set; } = string.Empty;
+    public int StreakDays { get; set; }
+    public int XpAwarded { get; set; }
+    public StudentLearningStateDto State { get; set; } = new();
+}
+
+public class DailyVocabularySlideDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Hanzi { get; set; } = string.Empty;
+    public string Pinyin { get; set; } = string.Empty;
+    public string Meaning { get; set; } = string.Empty;
+    public int HskLevel { get; set; } = 1;
+    public string? Example { get; set; }
+    public string? ExampleMeaning { get; set; }
+}
