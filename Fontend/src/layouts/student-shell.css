@@ -1,0 +1,137 @@
+.student-app-shell {
+  --student-ink: #251d20;
+  --student-muted: #71666a;
+  --student-wine: #642638;
+  --student-paper: #f7f4f2;
+  --student-line: #e7deda;
+  background: var(--student-paper) !important;
+  color: var(--student-ink);
+  font-family: Inter, Arial, sans-serif;
+}
+
+.student-app-header {
+  height: 72px !important;
+  padding-inline: 8px;
+  border-bottom-color: var(--student-line) !important;
+  background: #fffdfb !important;
+}
+
+.student-sidebar-wrapper {
+  border-right: 1px solid var(--student-line);
+  background: #fbf9f7;
+}
+
+.student-sidebar-container {
+  border-right: 0 !important;
+  background: transparent !important;
+}
+
+.student-sidebar-brand-header {
+  border-bottom-color: var(--student-line) !important;
+}
+
+.student-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #d7cbcd transparent;
+}
+
+.mobile-sidebar-drawer {
+  border-right: 1px solid var(--student-line);
+  background: #fffdfb !important;
+}
+
+.mobile-sidebar-drawer-overlay {
+  background: #251d2055 !important;
+}
+
+.student-app-header .header-search-full,
+.student-app-header .header-search-compact {
+  border-color: var(--student-line) !important;
+  border-radius: 9px !important;
+  background: var(--student-paper) !important;
+  color: var(--student-muted) !important;
+}
+
+.student-app-header :is(button, a):focus-visible,
+.student-sidebar-container :is(button, a):focus-visible {
+  outline: 2px solid var(--student-wine);
+  outline-offset: 2px;
+}
+
+.student-sidebar-wrapper button[aria-current='page'],
+.mobile-sidebar-drawer button[aria-current='page'] {
+  border-color: var(--student-line) !important;
+  background: #f1e8e9 !important;
+  color: var(--student-wine) !important;
+}
+
+.student-sidebar-wrapper button[aria-current='page'] > div:first-child,
+.mobile-sidebar-drawer button[aria-current='page'] > div:first-child {
+  background: var(--student-wine) !important;
+}
+
+.student-sidebar-container button:hover {
+  color: var(--student-wine) !important;
+}
+
+.student-app-shell .mobile-header-left .auth-brand-mark {
+  background: var(--student-wine);
+}
+
+.student-app-shell .student-app-header .header-right-actions {
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .student-app-header {
+    height: 64px !important;
+    padding-inline: 4px;
+  }
+}
+
+.student-sidebar-brand-header > button > div {
+  border-radius: 9px !important;
+  background: var(--student-wine) !important;
+  box-shadow: none !important;
+}
+
+.student-sidebar-scroll > div > button {
+  color: var(--student-muted) !important;
+  letter-spacing: .055em;
+}
+
+.student-sidebar-scroll > div > div > button {
+  min-height: 40px;
+  border-radius: 8px !important;
+  color: var(--student-ink) !important;
+  font-weight: 550 !important;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.student-sidebar-scroll > div > div > button:hover {
+  background: #f3edeb !important;
+}
+
+.student-sidebar-scroll > div > div > button[aria-current='page'] {
+  background: #f1e8e9 !important;
+  color: var(--student-wine) !important;
+  font-weight: 700 !important;
+}
+
+.student-sidebar-scroll > div > div > button[aria-current='page'] > span {
+  color: var(--student-wine) !important;
+}
+
+.student-sidebar-scroll > div > div > button > div > span {
+  color: inherit;
+}
+
+.student-sidebar-landscape-footer {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .student-sidebar-scroll > div > div > button {
+    min-height: 44px;
+  }
+}

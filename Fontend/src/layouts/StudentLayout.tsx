@@ -15,6 +15,7 @@ import { StudentBottomNav } from './components/StudentBottomNav';
 import { ACCOUNT_MENU_ITEMS } from '../config/student-navigation.config';
 import { useAuthContext } from '../features/auth/context/AuthContext';
 import { PortalSwitcher, getActivePortalLabel } from '../management/shared/components/PortalSwitcher';
+import './student-shell.css';
 
 export const StudentLayout: React.FC = () => {
   const navigate = useNavigate();
