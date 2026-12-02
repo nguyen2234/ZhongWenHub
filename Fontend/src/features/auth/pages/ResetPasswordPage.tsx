@@ -119,7 +119,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ onNavigate
               </div>
             )}
 
-            <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <form onSubmit={handleSubmit} noValidate className="auth-fields">
               <AuthInput
                 id="reset-email"
                 label="Địa chỉ email tài khoản"
@@ -194,7 +194,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ onNavigate
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="ds-btn ds-btn-primary"
+                className="ds-btn ds-btn-primary auth-submit"
                 style={{
                   width: '100%',
                   minHeight: '44px',
@@ -277,7 +277,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ onNavigate
             <button
               type="button"
               onClick={() => onNavigate && onNavigate('login')}
-              className="ds-btn ds-btn-primary"
+              className="ds-btn ds-btn-primary auth-submit"
               style={{
                 width: '100%',
                 minHeight: '44px',

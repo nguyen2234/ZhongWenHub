@@ -105,7 +105,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       )}
 
       {/* Main Email / Password Form */}
-      <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+      <form onSubmit={handleSubmit} noValidate className="auth-fields">
         <AuthInput
           id="login-email"
           label="Email hoặc tên đăng nhập"
@@ -194,7 +194,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="ds-btn ds-btn-primary"
+          className="ds-btn ds-btn-primary auth-submit"
           style={{
             width: '100%',
             minHeight: '44px',
@@ -214,7 +214,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       </form>
 
       {/* Footer Switcher */}
-      <div
+      <div className="auth-switch"
         style={{
           marginTop: 'var(--space-5)',
           textAlign: 'center',

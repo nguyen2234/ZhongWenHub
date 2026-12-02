@@ -71,7 +71,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({ onNaviga
               </div>
             )}
 
-            <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+            <form onSubmit={handleSubmit} noValidate className="auth-fields">
               <AuthInput
                 id="forgot-email"
                 label="Địa chỉ email đã đăng ký"
@@ -92,7 +92,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({ onNaviga
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="ds-btn ds-btn-primary"
+                className="ds-btn ds-btn-primary auth-submit"
                 style={{
                   width: '100%',
                   minHeight: '44px',
@@ -182,7 +182,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({ onNaviga
               <button
                 type="button"
                 onClick={() => onNavigate && onNavigate('login')}
-                className="ds-btn ds-btn-primary"
+                className="ds-btn ds-btn-primary auth-submit"
                 style={{
                   width: '100%',
                   minHeight: '44px',
