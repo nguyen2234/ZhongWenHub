@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Check, RotateCw } from 'lucide-react';
 import type { ReviewQueueItem, SRSRating } from '../types';
+import { applyReviewRating } from '../review-session-actions';
 import { Flashcard } from './Flashcard';
 
 interface ReviewSessionProps {
@@ -29,12 +30,13 @@ export const ReviewSession: React.FC<ReviewSessionProps> = ({ queue: initialQueu
   const reveal = useCallback(() => setRevealed((value) => !value), []);
   const rate = useCallback((rating: SRSRating) => {
     if (!revealed || !current) return;
-    onRateCard?.(current.vocabulary.id, rating);
-    if (rating === 'again' || rating === 'hard') setHardItems((items) => [...items, current]);
+    const transition = applyReviewRating(queue, index, rating, (id, nextRating) => onRateCard?.(id, nextRating));
+    if (!transition) return;
+    if (transition.repeatThisWord) setHardItems((items) => [...items, current]);
     setCompleted((value) => value + 1);
-    if (index < queue.length - 1) { setIndex((value) => value + 1); setRevealed(false); }
+    if (!transition.isFinished) { setIndex(transition.nextIndex); setRevealed(false); }
     else { setFinished(true); onFinishSession?.({ count: queue.length }); }
-  }, [revealed, current, onRateCard, index, queue.length, onFinishSession]);
+  }, [revealed, current, onRateCard, index, queue, onFinishSession]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

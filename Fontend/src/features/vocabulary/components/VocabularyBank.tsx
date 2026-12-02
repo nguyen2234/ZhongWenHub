@@ -7,18 +7,13 @@ import { VocabularyDetailDrawer } from './VocabularyDetailDrawer';
 import { Button } from '../../../design-system';
 import { httpClient } from '../../../core/api/client/http-client';
 import { mapVocabularyDto } from '../vocabulary-utils';
+import { toggleVocabularySave } from '../vocabulary-actions';
 
 interface VocabularyBankProps {
   onStartReviewSession?: () => void;
   onReviewSingleWord?: (word: VocabularyItem) => void;
   isPreparingReview?: boolean;
   reviewError?: string | null;
-}
-
-function getStateMap(response: any): Record<string, UserVocabularyState> | null {
-  if (response?.userVocabStates && typeof response.userVocabStates === 'object') return response.userVocabStates;
-  if (response && typeof response === 'object' && !Array.isArray(response)) return response;
-  return null;
 }
 
 export const VocabularyBank: React.FC<VocabularyBankProps> = ({ onStartReviewSession, onReviewSingleWord, isPreparingReview = false, reviewError = null }) => {
@@ -58,19 +53,9 @@ export const VocabularyBank: React.FC<VocabularyBankProps> = ({ onStartReviewSes
   }, []);
 
   const handleToggleSave = useCallback(async (word: VocabularyItem) => {
-    const isSaved = Boolean(savedStates[word.id]);
     try {
-      const response = isSaved
-        ? await httpClient.delete<any>(`/learning/me/vocabulary/${encodeURIComponent(word.id)}`)
-        : await httpClient.post<any>('/learning/me/vocabulary', { vocabularyId: word.id, hanzi: word.hanzi, pinyin: word.pinyin });
-      const states = getStateMap(response);
-      if (states) setSavedStates(states);
-      else setSavedStates((current) => {
-        const next = { ...current };
-        if (isSaved) delete next[word.id];
-        else next[word.id] = { vocabularyId: word.id, status: 'learning', firstLearnedAt: '', lastReviewedAt: '', nextReviewAt: '', reviewCount: 0, correctCount: 0, isDueToday: false };
-        return next;
-      });
+      const nextStates = await toggleVocabularySave(httpClient, savedStates, word);
+      setSavedStates(nextStates);
       setError(null);
     } catch {
       setError('Không thể cập nhật kho từ vựng. Vui lòng đăng nhập hoặc thử lại.');
