@@ -123,4 +123,32 @@ describe('AI Tutor real API contracts', () => {
     expect(contentType).toBeNull();
     expect(multipart).toBe(true);
   });
+
+  test('submits speaking practice FormData through httpClient without overriding the multipart boundary', async () => {
+    authTokenService.setSession({ accessToken: 'speaking-memory-token' });
+    let capturedUrl = '';
+    let authorization = '';
+    let contentType: string | null = null;
+    let capturedForm: FormData | null = null;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      capturedUrl = String(input);
+      const headers = new Headers(init?.headers);
+      authorization = headers.get('Authorization') || '';
+      contentType = headers.get('Content-Type');
+      capturedForm = init?.body instanceof FormData ? init.body : null;
+      return new Response(JSON.stringify({ attemptId: 'attempt-1', practiceType: 'WORD', hskLevel: 1, targetTextZh: '你好', recognizedTranscriptZh: '你好', transcriptAccuracyPercent: 100, overallPronunciationScore: 90, assessmentMethod: 'speech', hasAcousticToneData: false, toneAssessmentNote: '', evaluationFeedbackVi: 'Tốt', wordBreakdown: [], sttProvider: 'test', isSttAvailable: true, attemptedAt: '2026-12-02T10:00:00Z' }), { status: 200, headers: jsonHeaders });
+    }) as typeof fetch;
+
+    const formData = new FormData();
+    formData.append('targetTextZh', '你好');
+    formData.append('audio', new Blob(['speech-bytes'], { type: 'audio/webm' }), 'practice.webm');
+    const result = await speakingService.submitSpeakingPracticeFormData(formData);
+
+    expect(capturedUrl).toEndWith('/api/v1/ai/speaking/submit');
+    expect(authorization).toBe('Bearer speaking-memory-token');
+    expect(contentType).toBeNull();
+    expect(capturedForm?.get('targetTextZh')).toBe('你好');
+    expect((capturedForm?.get('audio') as File)?.name).toBe('practice.webm');
+    expect(result.attemptId).toBe('attempt-1');
+  });
 });

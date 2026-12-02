@@ -69,20 +69,7 @@ export const speakingService = {
     httpClient.get<SpeakingPracticeItem[]>(`/ai/speaking/items?hskLevel=${hskLevel}&type=${type}`),
 
   submitSpeakingPracticeFormData: async (formData: FormData): Promise<SpeakingAssessmentResult> => {
-    // Uses native fetch or httpClient with multipart
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-    const res = await fetch('/api/v1/ai/speaking/submit', {
-      method: 'POST',
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: formData,
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: 'Lỗi nộp bài luyện nói' }));
-      throw new Error(err.detail || err.title || 'Lỗi nộp bài luyện nói');
-    }
-    return res.json();
+    return httpClient.post<SpeakingAssessmentResult>('/ai/speaking/submit', formData);
   },
 
   submitSpeakingPracticeJson: (payload: SubmitSpeakingPayload) =>
