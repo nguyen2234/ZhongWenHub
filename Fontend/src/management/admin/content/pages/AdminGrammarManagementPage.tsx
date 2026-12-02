@@ -1,3 +1,4 @@
+import { ContentStudioList } from '../components/ContentStudioList';
 import { ContentStudioToolbar } from '../components/ContentStudioToolbar';
 import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
@@ -15,7 +16,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import {
-  DataTable,
   Pagination,
   ConfirmDialog,
 } from '../../../shared/components';
@@ -314,10 +314,10 @@ export const AdminGrammarManagementPage: React.FC = () => {
       render: (item) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px' }}>
           <span style={{ color: item.linkedLessonIds.length > 0 ? '#0284C7' : 'var(--muted)' }}>
-            📚 {item.linkedLessonIds.length} bài học
+            <BookOpen size={12} /> {item.linkedLessonIds.length} bài học
           </span>
           <span style={{ color: item.linkedExerciseIds.length > 0 ? '#16A34A' : 'var(--muted)' }}>
-            ✏️ {item.linkedExerciseIds.length} câu hỏi
+            <FileText size={12} /> {item.linkedExerciseIds.length} câu hỏi
           </span>
         </div>
       ),
@@ -571,7 +571,7 @@ export const AdminGrammarManagementPage: React.FC = () => {
 
         {/* Data Table */}
         {!isLoading && (
-          <DataTable
+          <ContentStudioList
             columns={columns}
             data={paginatedData}
             keyExtractor={(item) => item.id}

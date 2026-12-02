@@ -1,3 +1,4 @@
+import { ContentStudioList } from '../components/ContentStudioList';
 import { ContentStudioToolbar } from '../components/ContentStudioToolbar';
 import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -21,7 +22,6 @@ import {
   SearchCheck,
 } from 'lucide-react';
 import {
-  DataTable,
   Pagination,
 } from '../../../shared/components';
 import { ContentStatusBadge } from '../components/ContentStatusBadge';
@@ -1133,7 +1133,7 @@ export const AdminExerciseBankPage: React.FC = () => {
             Đang tải dữ liệu Ngân hàng câu hỏi từ SQL Server...
           </div>
         ) : (
-          <DataTable<AdminExerciseItem>
+          <ContentStudioList<AdminExerciseItem>
             columns={columns}
             data={exerciseList}
             keyExtractor={(item) => item.id}

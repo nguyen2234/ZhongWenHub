@@ -1,3 +1,4 @@
+import './content-studio-editor.css';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -136,43 +137,14 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-        backdropFilter: 'blur(3px)',
-        zIndex: 1000,
-        display: 'flex',
-        justifyContent: 'flex-end',
-      }}
+    <div className="cs-drawer-backdrop"
       onClick={onClose}
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '700px',
-          height: '100%',
-          backgroundColor: 'var(--surface)',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: 'var(--shadow-xl)',
-          animation: 'slideInRight 0.25s ease-out',
-        }}
+      <div className="cs-drawer-panel"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
-        <div
-          style={{
-            padding: 'var(--space-4) var(--space-5)',
-            borderBottom: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: 'var(--space-2)',
-            backgroundColor: 'var(--background)',
-          }}
-        >
+        <div className="cs-editor-head">
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
               <span
