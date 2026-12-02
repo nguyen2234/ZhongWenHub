@@ -147,13 +147,13 @@ public static class DependencyInjection
                 policy.RequireRole(RoleConstants.Admin));
 
             options.AddPolicy(PolicyConstants.ContentManagementAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.ContentManager));
+                policy.RequireRole(RoleConstants.ContentManager));
 
             options.AddPolicy(PolicyConstants.TeacherAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.Teacher));
+                policy.RequireRole(RoleConstants.Teacher));
 
             options.AddPolicy(PolicyConstants.StudentAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Teacher, RoleConstants.Student));
+                policy.RequireRole(RoleConstants.Student));
 
             options.AddPolicy(PolicyConstants.SystemSettingsManage, policy =>
                 policy.RequireRole(RoleConstants.Admin));
@@ -162,7 +162,7 @@ public static class DependencyInjection
                 policy.RequireRole(RoleConstants.Admin));
 
             options.AddPolicy(PolicyConstants.QuestionBankReadAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Teacher));
+                policy.RequireRole(RoleConstants.ContentManager, RoleConstants.Teacher));
         });
 
         // Business Services

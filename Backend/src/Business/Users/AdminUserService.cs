@@ -28,10 +28,6 @@ public class AdminUserService : IAdminUserService
 
 {
 
-    public const string SoleAdminEmail = "admin@gmail.com";
-
-
-
     private readonly UserManager<ApplicationUser> _userManager;
 
     private readonly RoleManager<ApplicationRole> _roleManager;
@@ -903,24 +899,13 @@ public class AdminUserService : IAdminUserService
             ? dto.Roles
 
             : new List<string> { RoleConstants.Student };
+        targetRoles = targetRoles.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r.Trim().ToUpperInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (targetRoles.Count != 1 || !RoleConstants.AllRoles.Contains(targetRoles[0], StringComparer.OrdinalIgnoreCase))
+            return (false, null, "Mỗi tài khoản phải có đúng một vai trò hợp lệ.", 400);
 
         if (targetRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
         {
             return (false, null, "Vai trò SUPPORT đã bị loại bỏ. Chức năng hỗ trợ được quản lý trong Admin.", 400);
-        }
-
-
-
-        if (targetRoles.Contains(RoleConstants.Admin))
-
-        {
-
-            await RecordAuditAsync(currentUserId, null, "PRIVILEGE_ESCALATION_BLOCKED", ipAddress, null, false,
-
-                $"Cố gắng tạo thêm tài khoản với vai trò ADMIN ({email}).", cancellationToken);
-
-            return (false, null, "Hệ thống chỉ duy trì một tài khoản Quản trị viên duy nhất (admin@gmail.com). Không thể tạo thêm tài khoản với vai trò ADMIN.", 403);
-
         }
 
 
@@ -1061,20 +1046,9 @@ public class AdminUserService : IAdminUserService
 
 
 
-        var isSoleAdmin = string.Equals(user.Email, SoleAdminEmail, StringComparison.OrdinalIgnoreCase);
         // Email duplicate check
 
         var newEmail = dto.Email.Trim().ToLower();
-
-        if (isSoleAdmin && !string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
-
-        {
-
-            return (false, null, "Không thể thay đổi địa chỉ email của tài khoản quản trị viên duy nhất (admin@gmail.com).", 400);
-
-        }
-
-
 
         if (!string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
 
@@ -1242,15 +1216,15 @@ public class AdminUserService : IAdminUserService
 
         // Security check 1: Cannot lock the sole admin account
 
-        if (string.Equals(user.Email, SoleAdminEmail, StringComparison.OrdinalIgnoreCase))
+        if (await IsLastActiveAdminAsync(user))
 
         {
 
             await RecordAuditAsync(currentUserId, null, "ADMIN_PROTECTION_BLOCKED", ipAddress, null, false,
 
-                $"Cố gắng khóa tài khoản quản trị viên duy nhất ({SoleAdminEmail}).", cancellationToken);
+                $"Cố gắng khóa ADMIN cuối cùng đang hoạt động ({user.Email}).", cancellationToken);
 
-            return (false, null, "Không thể khóa tài khoản quản trị viên duy nhất trong hệ thống (admin@gmail.com).", 400);
+            return (false, null, "Không thể khóa ADMIN cuối cùng đang hoạt động.", 400);
 
         }
 
@@ -1557,18 +1531,15 @@ public class AdminUserService : IAdminUserService
 
         if (currentRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase) && !requestedRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase))
         {
-            var activeAdminCount = await (from ur in _dbContext.UserRoles
-                                          join u in _dbContext.Users on ur.UserId equals u.Id
-                                          join r in _dbContext.Roles on ur.RoleId equals r.Id
-                                          where r.Name == RoleConstants.Admin && !u.IsDeleted && u.Status == UserStatus.ACTIVE
-                                          select u.Id).CountAsync(cancellationToken);
-            if (activeAdminCount <= 1)
+            if (await IsLastActiveAdminAsync(user))
                 return (false, null, "Không thể gỡ vai trò ADMIN cuối cùng đang hoạt động.", 400);
         }
 
         var rolesToRemove = currentRoles.Except(requestedRoles, StringComparer.OrdinalIgnoreCase).ToList();
 
         var rolesToAdd = requestedRoles.Except(currentRoles, StringComparer.OrdinalIgnoreCase).ToList();
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
 
 
@@ -1577,7 +1548,11 @@ public class AdminUserService : IAdminUserService
         {
 
             var removeResult = await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
-            if (!removeResult.Succeeded) return (false, null, string.Join("; ", removeResult.Errors.Select(e => e.Description)), 400);
+            if (!removeResult.Succeeded)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return (false, null, string.Join("; ", removeResult.Errors.Select(e => e.Description)), 400);
+            }
 
         }
 
@@ -1588,7 +1563,11 @@ public class AdminUserService : IAdminUserService
         {
 
             var addResult = await _userManager.AddToRolesAsync(user, rolesToAdd);
-            if (!addResult.Succeeded) return (false, null, string.Join("; ", addResult.Errors.Select(e => e.Description)), 400);
+            if (!addResult.Succeeded)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return (false, null, string.Join("; ", addResult.Errors.Select(e => e.Description)), 400);
+            }
 
         }
 
@@ -1596,7 +1575,12 @@ public class AdminUserService : IAdminUserService
 
         user.UpdatedAt = DateTime.UtcNow;
 
-        await _userManager.UpdateAsync(user);
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return (false, null, string.Join("; ", updateResult.Errors.Select(e => e.Description)), 400);
+        }
 
         if (rolesToRemove.Count > 0 || rolesToAdd.Count > 0)
         {
@@ -1619,6 +1603,8 @@ public class AdminUserService : IAdminUserService
             $"Cập nhật vai trò {user.Email}: thêm [{string.Join(", ", rolesToAdd)}], xóa [{string.Join(", ", rolesToRemove)}]", cancellationToken);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
 
 
@@ -1680,15 +1666,15 @@ public class AdminUserService : IAdminUserService
 
         // Security check: Cannot delete the sole admin account
 
-        if (string.Equals(user.Email, SoleAdminEmail, StringComparison.OrdinalIgnoreCase))
+        if (await IsLastActiveAdminAsync(user))
 
         {
 
             await RecordAuditAsync(currentUserId, null, "ADMIN_PROTECTION_BLOCKED", ipAddress, null, false,
 
-                $"Cố gắng xóa tài khoản quản trị viên duy nhất ({SoleAdminEmail}).", cancellationToken);
+                $"Cố gắng xóa ADMIN cuối cùng đang hoạt động ({user.Email}).", cancellationToken);
 
-            return (false, "Không thể xóa hoặc vô hiệu hóa tài khoản quản trị viên duy nhất trong hệ thống (admin@gmail.com).", 400);
+            return (false, "Không thể xóa hoặc vô hiệu hóa ADMIN cuối cùng đang hoạt động.", 400);
 
         }
 
@@ -2180,17 +2166,8 @@ public class AdminUserService : IAdminUserService
             return (false, "Không tìm thấy người dùng.", 404);
         }
 
-        // Bảo vệ tài khoản ADMIN chính (admin@gmail.com): không cho phép reset qua luồng thông thường
-        if (string.Equals(user.Email, "admin@gmail.com", StringComparison.OrdinalIgnoreCase))
-        {
-            return (false, "Không thể đặt lại mật khẩu cho tài khoản Quản trị viên hệ thống (admin@gmail.com) thông qua chức năng này. Vui lòng sử dụng luồng quản trị bảo mật riêng.", 400);
-        }
-
-        var isSoleAdmin = string.Equals(user.Email, SoleAdminEmail, StringComparison.OrdinalIgnoreCase);
-        if (isSoleAdmin)
-        {
-            return (false, "Không thể đặt lại mật khẩu cho Quản trị viên duy nhất của hệ thống qua chức năng này.", 400);
-        }
+        if (!await IsActorAdminAsync(currentUserId))
+            return (false, "Bạn không có quyền đặt lại mật khẩu.", 403);
 
         if (dto.NewPassword != dto.ConfirmPassword)
         {
@@ -2208,6 +2185,14 @@ public class AdminUserService : IAdminUserService
 
         user.UpdatedAt = DateTime.UtcNow;
         await _userManager.UpdateAsync(user);
+        await _userManager.UpdateSecurityStampAsync(user);
+
+        var activeTokens = await _dbContext.RefreshTokens
+            .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+        foreach (var token in activeTokens)
+            token.Revoke(ipAddress, "Mật khẩu tài khoản đã được quản trị viên đặt lại.");
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
         await RecordAuditAsync(currentUserId, user.UserName, "PASSWORD_RESET", ipAddress, null, true,
             $"Admin đã đặt lại mật khẩu cho người dùng {user.Email}.", cancellationToken);
@@ -2354,6 +2339,20 @@ public class AdminUserService : IAdminUserService
             .ToListAsync(cancellationToken);
 
         return (true, MapToDetail(user, roles, wallet, subscription, allTransactions), null, 200);
+    }
+
+    private async Task<bool> IsLastActiveAdminAsync(ApplicationUser user)
+    {
+        var roles = await _userManager.GetRolesAsync(user);
+        if (!roles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase) || user.IsDeleted || user.Status != UserStatus.ACTIVE)
+            return false;
+
+        var activeAdminCount = await (from ur in _dbContext.UserRoles
+                                      join u in _dbContext.Users on ur.UserId equals u.Id
+                                      join r in _dbContext.Roles on ur.RoleId equals r.Id
+                                      where r.Name == RoleConstants.Admin && !u.IsDeleted && u.Status == UserStatus.ACTIVE
+                                      select u.Id).CountAsync();
+        return activeAdminCount <= 1;
     }
 }
 
