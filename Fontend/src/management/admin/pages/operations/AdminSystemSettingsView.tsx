@@ -59,7 +59,7 @@ export const AdminSystemSettingsView: React.FC = () => {
 
   return <div className="a09-settings">
     <div className="a09-settings__intro">
-      <div><span className="a09-settings__eyebrow"><SlidersHorizontal size={14} /> KHÔNG GIAN CẤU HÌNH</span><h2>Cài đặt nền tảng</h2><p>Thông tin dùng chung và các tuỳ chọn đang được API hỗ trợ chỉnh sửa.</p></div>
+      <div><span className="a09-settings__eyebrow"><SlidersHorizontal size={14} /> KHÔNG GIAN CẤU HÌNH</span><h2>Cấu hình vận hành</h2><p>Thông tin dùng chung và các tuỳ chọn đang được API hỗ trợ chỉnh sửa.</p></div>
       <div className="a09-settings__updated"><Clock3 size={15} /><span>Cập nhật gần nhất<strong>{formatUpdated(settings?.lastUpdatedAt)}</strong></span></div>
     </div>
 

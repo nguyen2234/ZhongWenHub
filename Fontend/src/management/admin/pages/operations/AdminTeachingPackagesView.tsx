@@ -44,6 +44,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
   useEffect(() => {
     void loadPackages();
   }, [loadPackages]);
+  const counts = { ALL: packages.length, DRAFT: packages.filter(p => p.status === 'DRAFT').length, PUBLISHED: packages.filter(p => p.status === 'PUBLISHED').length, ARCHIVED: packages.filter(p => p.status === 'ARCHIVED').length };
   const visible = filter === 'ALL' ? packages : packages.filter((p) => p.status === filter);
 
   const handleStatusChange = async (id: string, status: string) => {
@@ -90,15 +91,16 @@ export const AdminTeachingPackagesView: React.FC = () => {
         </div>
       )}
 
+      <div className="a11-summary" aria-label="Thống kê gói dạy học">{([['ALL','Tổng số gói'],['DRAFT','Bản nháp'],['PUBLISHED','Đã xuất bản'],['ARCHIVED','Lưu trữ']] as const).map(([key,label]) => <div key={key} className="a11-summary-item"><span>{label}</span><strong>{counts[key]}</strong></div>)}</div>
       <div className="a11-toolbar">{['ALL', 'DRAFT', 'PUBLISHED', 'ARCHIVED'].map((s) => <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>{s}</button>)}</div>
       {loading ? (
         <div style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>Đang tải danh sách gói dạy học...</div>
       ) : visible.length === 0 ? (
         <div style={{ padding: '36px', textAlign: 'center', border: '1px dashed var(--border)', borderRadius: '12px', color: 'var(--muted)' }}>
-          Chưa có gói dạy học nào được giáo viên tạo trên hệ thống.
+          {filter === 'ALL' ? 'Chưa có gói dạy học nào được giáo viên tạo trên hệ thống.' : 'Không có gói dạy học ở trạng thái đã chọn.'}
         </div>
       ) : (
-        <div style={{ overflowX: 'auto', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px' }}>
+        <div className="a11-table-wrap" style={{ overflowX: 'auto', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
@@ -114,25 +116,24 @@ export const AdminTeachingPackagesView: React.FC = () => {
             <tbody>
               {visible.map((pkg) => (
                 <tr key={pkg.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '10px 12px', fontWeight: 600 }}>{pkg.title}</td>
-                  <td style={{ padding: '10px 12px' }}>
+                  <td data-label="Tên gói" style={{ padding: '10px 12px', fontWeight: 600 }}>{pkg.title}</td>
+                  <td data-label="Giáo viên" style={{ padding: '10px 12px' }}>
                     <div>{pkg.teacherName}</div>
                     <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>{pkg.teacherEmail}</div>
                   </td>
-                  <td style={{ padding: '10px 12px', fontWeight: 700 }}>{pkg.priceVnd.toLocaleString('vi-VN')} ₫</td>
-                  <td style={{ padding: '10px 12px' }}>{pkg.totalSessions} buổi</td>
-                  <td style={{ padding: '10px 12px' }}>{pkg.targetClassName || 'Chưa gắn lớp'}</td>
-                  <td style={{ padding: '10px 12px' }}>
+                  <td data-label="Học phí" style={{ padding: '10px 12px', fontWeight: 700 }}>{pkg.priceVnd.toLocaleString('vi-VN')} ₫</td>
+                  <td data-label="Số buổi" style={{ padding: '10px 12px' }}>{pkg.totalSessions} buổi</td>
+                  <td data-label="Lớp liên kết" style={{ padding: '10px 12px' }}>{pkg.targetClassName || 'Chưa gắn lớp'}</td>
+                  <td data-label="Đăng ký" style={{ padding: '10px 12px' }}>
                     <strong>{pkg.totalEnrollments}</strong> ({pkg.approvedEnrollments} duyệt · {pkg.pendingEnrollments} chờ)
                   </td>
-                  <td style={{ padding: '10px 12px' }}>
+                  <td data-label="Trạng thái" style={{ padding: '10px 12px' }}>
                     <select
                       aria-label={`Trạng thái gói ${pkg.title}`}
                       value={pkg.status}
                       disabled={updatingId === pkg.id}
                       onChange={(e) => void handleStatusChange(pkg.id, e.target.value)}
                       className="ds-input"
-                      style={{ height: '30px', fontSize: '12px' }}
                     >
                       <option value="DRAFT">DRAFT</option>
                       <option value="PUBLISHED">PUBLISHED</option>
