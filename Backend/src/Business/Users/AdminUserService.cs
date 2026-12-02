@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
+using System.Data;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 using Microsoft.Extensions.Logging;
 
@@ -883,7 +885,8 @@ public class AdminUserService : IAdminUserService
 
     {
 
-        var email = dto.Email.Trim().ToLower();
+        await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
+        var email = dto.Email.Trim().ToLowerInvariant();
 
         var existing = await _userManager.FindByEmailAsync(email);
 
@@ -933,17 +936,18 @@ public class AdminUserService : IAdminUserService
 
         }
 
+        foreach (var role in targetRoles)
+        {
+            if (!await _roleManager.RoleExistsAsync(role))
+                return (false, null, $"Vai trò '{role}' không tồn tại trong hệ thống.", 400);
+        }
+
 
 
         var parsedStatus = UserStatus.ACTIVE;
-
-        if (!string.IsNullOrWhiteSpace(dto.Status) && Enum.TryParse<UserStatus>(dto.Status, true, out var s))
-
-        {
-
-            parsedStatus = s;
-
-        }
+        if (!string.IsNullOrWhiteSpace(dto.Status) &&
+            (!Enum.TryParse(dto.Status, true, out parsedStatus) || !Enum.IsDefined(typeof(UserStatus), parsedStatus)))
+            return (false, null, $"Trạng thái {dto.Status} không hợp lệ.", 400);
 
 
 
@@ -1000,18 +1004,9 @@ public class AdminUserService : IAdminUserService
 
         {
 
-            if (await _roleManager.RoleExistsAsync(role))
-
-            {
-
-                var roleResult = await _userManager.AddToRoleAsync(user, role);
-                if (!roleResult.Succeeded)
-                {
-                    await _userManager.DeleteAsync(user);
-                    return (false, null, "Không thể gán vai trò cho tài khoản.", 400);
-                }
-
-            }
+            var roleResult = await _userManager.AddToRoleAsync(user, role);
+            if (!roleResult.Succeeded)
+                return (false, null, string.Join("; ", roleResult.Errors.Select(e => e.Description)), 400);
 
         }
 
@@ -1022,6 +1017,8 @@ public class AdminUserService : IAdminUserService
             $"Tạo tài khoản {user.Email} với vai trò: {string.Join(", ", targetRoles)}", cancellationToken);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
 
 
@@ -1046,143 +1043,75 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
-
+        await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
-
         if (user == null || user.IsDeleted)
-
-        {
-
             return (false, null, "Không tìm thấy người dùng.", 404);
-
-        }
-
-
-
-        var isActorAdmin = await IsActorAdminAsync(currentUserId);
-
-        if (!isActorAdmin)
-
-        {
-
+        if (!await IsActorAdminAsync(currentUserId))
             return (false, null, "Bạn không có quyền chỉnh sửa người dùng.", 403);
 
-        }
-
-
-
-        // Email duplicate check
-
-        var newEmail = dto.Email.Trim().ToLower();
-
+        var newEmail = dto.Email.Trim().ToLowerInvariant();
         if (!string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
-
         {
-
             var existing = await _userManager.FindByEmailAsync(newEmail);
-
             if (existing != null && existing.Id != user.Id && !existing.IsDeleted)
-
-            {
-
                 return (false, null, "Email này đã được sử dụng bởi người dùng khác.", 409);
-
-            }
-
-            user.Email = newEmail;
-
-            user.UserName = newEmail.Split('@')[0] + "_" + user.Id.ToString("N")[..4];
-
         }
 
+        var currentRoles = (await _userManager.GetRolesAsync(user)).ToList();
+        List<string>? requestedRoles = null;
+        if (dto.Roles is { Count: > 0 })
+        {
+            requestedRoles = NormalizeRoleNames(dto.Roles);
+            if (requestedRoles.Count != 1 || !RoleConstants.AllRoles.Contains(requestedRoles[0], StringComparer.OrdinalIgnoreCase))
+                return (false, null, "Mỗi tài khoản phải có đúng một vai trò hợp lệ.", 400);
+            foreach (var role in requestedRoles)
+                if (!await _roleManager.RoleExistsAsync(role))
+                    return (false, null, $"Vai trò '{role}' không tồn tại trong hệ thống.", 400);
+        }
 
+        var newStatus = user.Status;
+        if (!string.IsNullOrWhiteSpace(dto.Status) &&
+            (!Enum.TryParse(dto.Status, true, out newStatus) || !Enum.IsDefined(typeof(UserStatus), newStatus)))
+            return (false, null, $"Trạng thái {dto.Status} không hợp lệ.", 400);
+        var effectiveRoles = requestedRoles ?? currentRoles;
+        if (await WouldRemoveLastActiveAdminAsync(user, newStatus, effectiveRoles, cancellationToken))
+            return (false, null, "Không thể thay đổi ADMIN cuối cùng đang hoạt động thành tài khoản không còn quyền ADMIN hoạt động.", 400);
 
+        var statusChanged = user.Status != newStatus;
+        user.Email = newEmail;
         user.DisplayName = dto.Name.Trim();
-
-        if (!string.IsNullOrWhiteSpace(dto.HskLevel))
-
-        {
-
-            user.CurrentHskLevel = dto.HskLevel;
-
-        }
-
-
-
-        if (!string.IsNullOrWhiteSpace(dto.Status) && Enum.TryParse<UserStatus>(dto.Status, true, out var parsedStatus))
-
-        {
-
-            user.Status = parsedStatus;
-
-        }
-
-
-
-        if (dto.Notes != null)
-
-        {
-
-            user.Notes = dto.Notes;
-
-        }
-
-
-
-        if (dto.Phone != null)
-
-        {
-
-            user.PhoneNumber = dto.Phone;
-
-        }
-
-
-
+        if (!string.IsNullOrWhiteSpace(dto.HskLevel)) user.CurrentHskLevel = dto.HskLevel;
+        user.Status = newStatus;
+        if (dto.Notes != null) user.Notes = dto.Notes;
+        if (dto.Phone != null) user.PhoneNumber = dto.Phone;
         user.UpdatedAt = DateTime.UtcNow;
 
-        var result = await _userManager.UpdateAsync(user);
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+            return (false, null, $"Cập nhật thất bại: {FormatIdentityErrors(updateResult)}", 400);
 
-        if (!result.Succeeded)
-
+        var rolesChanged = false;
+        if (requestedRoles != null)
         {
-
-            var errors = string.Join("; ", result.Errors.Select(e => e.Description));
-
-            return (false, null, $"Cập nhật thất bại: {errors}", 400);
-
+            var roleResult = await ApplyRolesAsync(user, requestedRoles, cancellationToken);
+            if (!roleResult.Success) return (false, null, roleResult.ErrorMessage, roleResult.StatusCode);
+            rolesChanged = roleResult.RolesChanged;
         }
 
-
-
-        if (dto.Roles != null && dto.Roles.Count > 0)
-
+        if (statusChanged || rolesChanged)
         {
-
-            var (roleSuccess, _, roleError, roleStatus) = await UpdateRolesAsync(id, dto.Roles, currentUserId, ipAddress, cancellationToken);
-
-            if (!roleSuccess)
-
-            {
-
-                return (false, null, roleError, roleStatus);
-
-            }
-
+            var revokeResult = await RevokeUserSessionsAsync(user, ipAddress, "Trạng thái hoặc quyền tài khoản đã được quản trị viên cập nhật.", cancellationToken);
+            if (!revokeResult.Succeeded)
+                return (false, null, $"Không thể thu hồi phiên đăng nhập: {FormatIdentityErrors(revokeResult)}", 400);
         }
-
-
 
         await RecordAuditAsync(currentUserId, null, "USER_UPDATED", ipAddress, null, true,
-
             $"Cập nhật thông tin người dùng {user.Email}", cancellationToken);
-
         await _dbContext.SaveChangesAsync(cancellationToken);
-
-
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         var roles = await _userManager.GetRolesAsync(user);
-
         return (true, MapToDetail(user, roles), null, 200);
 
     }
@@ -1202,105 +1131,29 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
-
+        await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
-
-        if (user == null || user.IsDeleted)
-
-        {
-
-            return (false, null, "Không tìm thấy người dùng.", 404);
-
-        }
-
-
-
-        // Security check 0: Cannot lock own account
-
-        if (user.Id == currentUserId)
-
-        {
-
-            return (false, null, "Không thể tự khóa tài khoản quản trị của chính mình.", 400);
-
-        }
-
-
-
-        var isActorAdmin = await IsActorAdminAsync(currentUserId);
-
-        if (!isActorAdmin)
-
-        {
-
-            return (false, null, "Bạn không có quyền khóa tài khoản.", 403);
-
-        }
-
-
-
-        // Security check 1: Cannot lock the sole admin account
-
-        if (await IsLastActiveAdminAsync(user))
-
-        {
-
-            await RecordAuditAsync(currentUserId, null, "ADMIN_PROTECTION_BLOCKED", ipAddress, null, false,
-
-                $"Cố gắng khóa ADMIN cuối cùng đang hoạt động ({user.Email}).", cancellationToken);
-
+        if (user == null || user.IsDeleted) return (false, null, "Không tìm thấy người dùng.", 404);
+        if (user.Id == currentUserId) return (false, null, "Không thể tự khóa tài khoản quản trị của chính mình.", 400);
+        if (!await IsActorAdminAsync(currentUserId)) return (false, null, "Bạn không có quyền khóa tài khoản.", 403);
+        if (await WouldRemoveLastActiveAdminAsync(user, UserStatus.LOCKED, null, cancellationToken))
             return (false, null, "Không thể khóa ADMIN cuối cùng đang hoạt động.", 400);
 
-        }
-
-
-
         user.Status = UserStatus.LOCKED;
-
-        user.LockReason = !string.IsNullOrWhiteSpace(reason) ? reason : "Tài khoản bị khóa bởi Quản trị viên.";
-
+        user.LockReason = string.IsNullOrWhiteSpace(reason) ? "Tài khoản bị khóa bởi Quản trị viên." : reason;
         user.LockedAt = DateTime.UtcNow;
-
         user.UpdatedAt = DateTime.UtcNow;
-
-
-
-        await _userManager.UpdateAsync(user);
-
-        await _userManager.UpdateSecurityStampAsync(user);
-
-
-
-        // Revoke all active refresh tokens of the locked user immediately
-
-        var activeTokens = await _dbContext.RefreshTokens
-
-            .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
-
-            .ToListAsync(cancellationToken);
-
-
-
-        foreach (var token in activeTokens)
-
-        {
-
-            token.Revoke(ipAddress, $"Tài khoản bị khóa: {user.LockReason}");
-
-        }
-
-
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded) return (false, null, $"Khóa tài khoản thất bại: {FormatIdentityErrors(updateResult)}", 400);
+        var revokeResult = await RevokeUserSessionsAsync(user, ipAddress, $"Tài khoản bị khóa: {user.LockReason}", cancellationToken);
+        if (!revokeResult.Succeeded) return (false, null, $"Không thể thu hồi phiên đăng nhập: {FormatIdentityErrors(revokeResult)}", 400);
 
         await RecordAuditAsync(currentUserId, null, "USER_LOCKED", ipAddress, null, true,
-
             $"Khóa tài khoản {user.Email}. Lý do: {user.LockReason}", cancellationToken);
-
         await _dbContext.SaveChangesAsync(cancellationToken);
-
-
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         var roles = await _userManager.GetRolesAsync(user);
-
         return (true, MapToDetail(user, roles), null, 200);
 
     }
@@ -1318,57 +1171,30 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
-
+        await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user == null || user.IsDeleted) return (false, null, "Không tìm thấy người dùng.", 404);
+        if (!await IsActorAdminAsync(currentUserId)) return (false, null, "Bạn không có quyền mở khóa tài khoản.", 403);
 
-        if (user == null || user.IsDeleted)
-
-        {
-
-            return (false, null, "Không tìm thấy người dùng.", 404);
-
-        }
-
-
-
-        var isActorAdmin = await IsActorAdminAsync(currentUserId);
-
-        if (!isActorAdmin)
-
-        {
-
-            return (false, null, "Bạn không có quyền mở khóa tài khoản.", 403);
-
-        }
-
-
-
+        var wasActive = user.Status == UserStatus.ACTIVE;
         user.Status = UserStatus.ACTIVE;
-
         user.LockReason = null;
-
         user.LockedAt = null;
-
         user.UpdatedAt = DateTime.UtcNow;
-
-
-
-        await _userManager.UpdateAsync(user);
-
-        await _userManager.UpdateSecurityStampAsync(user);
-
-
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded) return (false, null, $"Mở khóa tài khoản thất bại: {FormatIdentityErrors(updateResult)}", 400);
+        if (!wasActive)
+        {
+            var revokeResult = await RevokeUserSessionsAsync(user, ipAddress, "Trạng thái tài khoản đã được quản trị viên cập nhật.", cancellationToken);
+            if (!revokeResult.Succeeded) return (false, null, $"Không thể thu hồi phiên đăng nhập: {FormatIdentityErrors(revokeResult)}", 400);
+        }
 
         await RecordAuditAsync(currentUserId, null, "USER_UNLOCKED", ipAddress, null, true,
-
             $"Mở khóa tài khoản {user.Email}", cancellationToken);
-
         await _dbContext.SaveChangesAsync(cancellationToken);
-
-
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         var roles = await _userManager.GetRolesAsync(user);
-
         return (true, MapToDetail(user, roles), null, 200);
 
     }
@@ -1390,84 +1216,50 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
-
         if (string.Equals(status, "LOCKED", StringComparison.OrdinalIgnoreCase) ||
-
             string.Equals(status, "SUSPENDED", StringComparison.OrdinalIgnoreCase))
-
-        {
-
             return await LockUserAsync(id, reason, currentUserId, ipAddress, cancellationToken);
-
-        }
-
-
-
         if (string.Equals(status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
-
-        {
-
             return await UnlockUserAsync(id, currentUserId, ipAddress, cancellationToken);
 
-        }
+        if (!Enum.TryParse<UserStatus>(status, true, out var newStatus) || !Enum.IsDefined(typeof(UserStatus), newStatus))
+            return (false, null, $"Trạng thái {status} không hợp lệ.", 400);
 
-
-
+        await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user == null || user.IsDeleted) return (false, null, "Không tìm thấy người dùng.", 404);
+        if (!await IsActorAdminAsync(currentUserId)) return (false, null, "Bạn không có quyền thay đổi trạng thái tài khoản.", 403);
+        if (await WouldRemoveLastActiveAdminAsync(user, newStatus, null, cancellationToken))
+            return (false, null, "Không thể vô hiệu hóa ADMIN cuối cùng đang hoạt động.", 400);
 
-        if (user == null || user.IsDeleted)
-
+        var statusChanged = user.Status != newStatus;
+        user.Status = newStatus;
+        if (newStatus == UserStatus.ACTIVE)
         {
-
-            return (false, null, "Không tìm thấy người dùng.", 404);
-
+            user.LockReason = null;
+            user.LockedAt = null;
         }
-
-
-
-        if (Enum.TryParse<UserStatus>(status, true, out var newStatus))
-
+        else if (!string.IsNullOrWhiteSpace(reason))
         {
-
-            user.Status = newStatus;
-
-            user.UpdatedAt = DateTime.UtcNow;
-
-            await _userManager.UpdateAsync(user);
-
-            await _userManager.UpdateSecurityStampAsync(user);
-
-            if (newStatus != UserStatus.ACTIVE)
-            {
-                var activeTokens = await _dbContext.RefreshTokens
-                    .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
-                    .ToListAsync(cancellationToken);
-
-                foreach (var token in activeTokens)
-                {
-                    token.Revoke(ipAddress, $"Trạng thái tài khoản đổi sang {newStatus}");
-                }
-            }
-
-
-
-            await RecordAuditAsync(currentUserId, null, "USER_STATUS_CHANGED", ipAddress, null, true,
-
-                $"Thay đổi trạng thái tài khoản {user.Email} sang {newStatus}", cancellationToken);
-
-            await _dbContext.SaveChangesAsync(cancellationToken);
-
-
-
-            var roles = await _userManager.GetRolesAsync(user);
-
-            return (true, MapToDetail(user, roles), null, 200);
-
+            user.LockReason = reason;
+            user.LockedAt ??= DateTime.UtcNow;
         }
+        user.UpdatedAt = DateTime.UtcNow;
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded) return (false, null, $"Cập nhật trạng thái thất bại: {FormatIdentityErrors(updateResult)}", 400);
 
+        if (statusChanged)
+        {
+            var revokeResult = await RevokeUserSessionsAsync(user, ipAddress, $"Trạng thái tài khoản đổi sang {newStatus}.", cancellationToken);
+            if (!revokeResult.Succeeded) return (false, null, $"Không thể thu hồi phiên đăng nhập: {FormatIdentityErrors(revokeResult)}", 400);
+        }
+        await RecordAuditAsync(currentUserId, null, "USER_STATUS_CHANGED", ipAddress, null, true,
+            $"Thay đổi trạng thái tài khoản {user.Email} sang {newStatus}", cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
-
-        return (false, null, $"Trạng thái {status} không hợp lệ.", 400);
+        var roles = await _userManager.GetRolesAsync(user);
+        return (true, MapToDetail(user, roles), null, 200);
 
     }
 
@@ -1486,155 +1278,36 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
-
+        await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user == null || user.IsDeleted) return (false, null, "Không tìm thấy người dùng.", 404);
+        if (!await IsActorAdminAsync(currentUserId)) return (false, null, "Bạn không có quyền phân quyền tài khoản.", 403);
+        if (id == currentUserId) return (false, null, "Bạn không thể tự thay đổi vai trò của chính mình.", 403);
 
-        if (user == null || user.IsDeleted)
-
-        {
-
-            return (false, null, "Không tìm thấy người dùng.", 404);
-
-        }
-
-
-
-        var isActorAdmin = await IsActorAdminAsync(currentUserId);
-
-        if (!isActorAdmin)
-
-        {
-
-            return (false, null, "Bạn không có quyền phân quyền tài khoản.", 403);
-
-        }
-
-
-
-        var requestedRoles = newRoles.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r.Trim().ToUpperInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var requestedRoles = NormalizeRoleNames(newRoles);
         if (requestedRoles.Count != 1 || !RoleConstants.AllRoles.Contains(requestedRoles[0], StringComparer.OrdinalIgnoreCase))
             return (false, null, "Mỗi tài khoản phải có đúng một vai trò hợp lệ.", 400);
-        if (id == currentUserId)
-            return (false, null, "Bạn không thể tự thay đổi vai trò của chính mình.", 403);
-
-
-
-        if (requestedRoles.Contains("SUPER_ADMIN", StringComparer.OrdinalIgnoreCase))
-
-        {
-
-            return (false, null, "Vai trò SUPER_ADMIN không còn tồn tại trên hệ thống.", 400);
-
-        }
-
-        if (requestedRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
-        {
-            return (false, null, "Vai trò SUPPORT đã bị loại bỏ. Chức năng hỗ trợ được quản lý trong Admin.", 400);
-        }
-
-
-
-        // Validate all new roles exist
-
-        foreach (var r in requestedRoles)
-
-        {
-
-            if (!await _roleManager.RoleExistsAsync(r))
-
-            {
-
-                return (false, null, $"Vai trò '{r}' không tồn tại trong hệ thống.", 400);
-
-            }
-
-        }
-
-
+        foreach (var role in requestedRoles)
+            if (!await _roleManager.RoleExistsAsync(role))
+                return (false, null, $"Vai trò '{role}' không tồn tại trong hệ thống.", 400);
 
         var currentRoles = await _userManager.GetRolesAsync(user);
+        if (await WouldRemoveLastActiveAdminAsync(user, user.Status, requestedRoles, cancellationToken))
+            return (false, null, "Không thể gỡ vai trò ADMIN cuối cùng đang hoạt động.", 400);
+        var roleResult = await ApplyRolesAsync(user, requestedRoles, cancellationToken);
+        if (!roleResult.Success) return (false, null, roleResult.ErrorMessage, roleResult.StatusCode);
 
-        if (currentRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase) && !requestedRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase))
+        if (roleResult.RolesChanged)
         {
-            if (await IsLastActiveAdminAsync(user))
-                return (false, null, "Không thể gỡ vai trò ADMIN cuối cùng đang hoạt động.", 400);
+            var revokeResult = await RevokeUserSessionsAsync(user, ipAddress, "Quyền hạn của tài khoản đã được quản trị viên cập nhật.", cancellationToken);
+            if (!revokeResult.Succeeded) return (false, null, $"Không thể thu hồi phiên đăng nhập: {FormatIdentityErrors(revokeResult)}", 400);
         }
-
-        var rolesToRemove = currentRoles.Except(requestedRoles, StringComparer.OrdinalIgnoreCase).ToList();
-
-        var rolesToAdd = requestedRoles.Except(currentRoles, StringComparer.OrdinalIgnoreCase).ToList();
-
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-
-
-        if (rolesToRemove.Count > 0)
-
-        {
-
-            var removeResult = await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
-            if (!removeResult.Succeeded)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return (false, null, string.Join("; ", removeResult.Errors.Select(e => e.Description)), 400);
-            }
-
-        }
-
-
-
-        if (rolesToAdd.Count > 0)
-
-        {
-
-            var addResult = await _userManager.AddToRolesAsync(user, rolesToAdd);
-            if (!addResult.Succeeded)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return (false, null, string.Join("; ", addResult.Errors.Select(e => e.Description)), 400);
-            }
-
-        }
-
-
-
-        user.UpdatedAt = DateTime.UtcNow;
-
-        var updateResult = await _userManager.UpdateAsync(user);
-        if (!updateResult.Succeeded)
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            return (false, null, string.Join("; ", updateResult.Errors.Select(e => e.Description)), 400);
-        }
-
-        if (rolesToRemove.Count > 0 || rolesToAdd.Count > 0)
-        {
-            await _userManager.UpdateSecurityStampAsync(user);
-
-            var activeTokens = await _dbContext.RefreshTokens
-                .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
-                .ToListAsync(cancellationToken);
-
-            foreach (var token in activeTokens)
-            {
-                token.Revoke(ipAddress, "Quyền hạn của tài khoản đã được quản trị viên cập nhật.");
-            }
-        }
-
-
-
         await RecordAuditAsync(currentUserId, null, "USER_ROLES_UPDATED", ipAddress, null, true,
-
-            $"Cập nhật vai trò {user.Email}: thêm [{string.Join(", ", rolesToAdd)}], xóa [{string.Join(", ", rolesToRemove)}]", cancellationToken);
-
+            $"Cập nhật vai trò {user.Email}: [{string.Join(", ", currentRoles)}] thành [{string.Join(", ", requestedRoles)}]", cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-
-
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         var updatedRoles = await _userManager.GetRolesAsync(user);
-
         return (true, MapToDetail(user, updatedRoles), null, 200);
 
     }
@@ -1652,103 +1325,26 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
-
+        await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
-
-        if (user == null || user.IsDeleted)
-
-        {
-
-            return (false, "Không tìm thấy người dùng.", 404);
-
-        }
-
-
-
-        // Security check: cannot delete own account
-
-        if (user.Id == currentUserId)
-
-        {
-
-            return (false, "Không thể tự xóa hoặc vô hiệu hóa tài khoản quản trị của chính mình.", 400);
-
-        }
-
-
-
-        var isActorAdmin = await IsActorAdminAsync(currentUserId);
-
-        if (!isActorAdmin)
-
-        {
-
-            return (false, "Bạn không có quyền thực hiện thao tác này.", 403);
-
-        }
-
-
-
-        // Security check: Cannot delete the sole admin account
-
-        if (await IsLastActiveAdminAsync(user))
-
-        {
-
-            await RecordAuditAsync(currentUserId, null, "ADMIN_PROTECTION_BLOCKED", ipAddress, null, false,
-
-                $"Cố gắng xóa ADMIN cuối cùng đang hoạt động ({user.Email}).", cancellationToken);
-
+        if (user == null || user.IsDeleted) return (false, "Không tìm thấy người dùng.", 404);
+        if (user.Id == currentUserId) return (false, "Không thể tự xóa hoặc vô hiệu hóa tài khoản quản trị của chính mình.", 400);
+        if (!await IsActorAdminAsync(currentUserId)) return (false, "Bạn không có quyền thực hiện thao tác này.", 403);
+        if (await WouldRemoveLastActiveAdminAsync(user, UserStatus.SUSPENDED, null, cancellationToken))
             return (false, "Không thể xóa hoặc vô hiệu hóa ADMIN cuối cùng đang hoạt động.", 400);
 
-        }
-
-
-
-        // Soft delete: marks user as deleted, sets status to SUSPENDED
-
         user.IsDeleted = true;
-
         user.Status = UserStatus.SUSPENDED;
-
         user.UpdatedAt = DateTime.UtcNow;
-
-
-
-        await _userManager.UpdateAsync(user);
-
-        await _userManager.UpdateSecurityStampAsync(user);
-
-
-
-        // Revoke all active refresh tokens immediately
-
-        var activeTokens = await _dbContext.RefreshTokens
-
-            .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
-
-            .ToListAsync(cancellationToken);
-
-
-
-        foreach (var token in activeTokens)
-
-        {
-
-            token.Revoke(ipAddress, "Tài khoản bị xóa / vô hiệu hóa bởi Quản trị viên.");
-
-        }
-
-
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded) return (false, $"Vô hiệu hóa tài khoản thất bại: {FormatIdentityErrors(updateResult)}", 400);
+        var revokeResult = await RevokeUserSessionsAsync(user, ipAddress, "Tài khoản bị xóa / vô hiệu hóa bởi Quản trị viên.", cancellationToken);
+        if (!revokeResult.Succeeded) return (false, $"Không thể thu hồi phiên đăng nhập: {FormatIdentityErrors(revokeResult)}", 400);
 
         await RecordAuditAsync(currentUserId, null, "USER_DELETED", ipAddress, null, true,
-
             $"Vô hiệu hóa / xóa mềm tài khoản {user.Email}", cancellationToken);
-
         await _dbContext.SaveChangesAsync(cancellationToken);
-
-
-
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
         return (true, null, 200);
 
     }
@@ -2004,7 +1600,7 @@ public class AdminUserService : IAdminUserService
 
         var actor = await _userManager.FindByIdAsync(actorId.ToString());
 
-        if (actor == null) return false;
+        if (actor == null || actor.IsDeleted || actor.Status != UserStatus.ACTIVE) return false;
 
 
 
@@ -2185,6 +1781,7 @@ public class AdminUserService : IAdminUserService
         string? ipAddress,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null || user.IsDeleted)
         {
@@ -2212,19 +1809,15 @@ public class AdminUserService : IAdminUserService
         var updateResult = await _userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
             return (false, string.Join("; ", updateResult.Errors.Select(e => e.Description)), 400);
-        var stampResult = await _userManager.UpdateSecurityStampAsync(user);
-        if (!stampResult.Succeeded)
-            return (false, string.Join("; ", stampResult.Errors.Select(e => e.Description)), 400);
-
-        var activeTokens = await _dbContext.RefreshTokens
-            .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow)
-            .ToListAsync(cancellationToken);
-        foreach (var token in activeTokens)
-            token.Revoke(ipAddress, "Mật khẩu tài khoản đã được quản trị viên đặt lại.");
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        var revokeResult = await RevokeUserSessionsAsync(
+            user, ipAddress, "Mật khẩu tài khoản đã được quản trị viên đặt lại.", cancellationToken);
+        if (!revokeResult.Succeeded)
+            return (false, FormatIdentityErrors(revokeResult), 400);
 
         await RecordAuditAsync(currentUserId, user.UserName, "PASSWORD_RESET", ipAddress, null, true,
             $"Admin đã đặt lại mật khẩu cho người dùng {user.Email}.", cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         return (true, null, 200);
     }
@@ -2370,18 +1963,90 @@ public class AdminUserService : IAdminUserService
         return (true, MapToDetail(user, roles, wallet, subscription, allTransactions), null, 200);
     }
 
-    private async Task<bool> IsLastActiveAdminAsync(ApplicationUser user)
+    private async Task<IDbContextTransaction?> BeginAdminMutationTransactionAsync(CancellationToken cancellationToken)
     {
-        var roles = await _userManager.GetRolesAsync(user);
-        if (!roles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase) || user.IsDeleted || user.Status != UserStatus.ACTIVE)
-            return false;
+        if (_dbContext.Database.CurrentTransaction != null || !_dbContext.Database.IsRelational())
+            return null;
 
-        var activeAdminCount = await (from ur in _dbContext.UserRoles
-                                      join u in _dbContext.Users on ur.UserId equals u.Id
-                                      join r in _dbContext.Roles on ur.RoleId equals r.Id
-                                      where r.Name == RoleConstants.Admin && !u.IsDeleted && u.Status == UserStatus.ACTIVE
-                                      select u.Id).CountAsync();
+        return await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+    }
+
+    private async Task<bool> WouldRemoveLastActiveAdminAsync(
+        ApplicationUser user,
+        UserStatus targetStatus,
+        IReadOnlyCollection<string>? targetRoles,
+        CancellationToken cancellationToken)
+    {
+        var currentRoles = await _userManager.GetRolesAsync(user);
+        var isCurrentlyActiveAdmin = !user.IsDeleted && user.Status == UserStatus.ACTIVE &&
+            currentRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase);
+        if (!isCurrentlyActiveAdmin) return false;
+
+        IEnumerable<string> effectiveRoles = targetRoles is null ? currentRoles : targetRoles;
+        var remainsActiveAdmin = targetStatus == UserStatus.ACTIVE &&
+            effectiveRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase);
+        if (remainsActiveAdmin) return false;
+
+        var activeAdminCount = await (
+            from ur in _dbContext.UserRoles
+            join u in _dbContext.Users on ur.UserId equals u.Id
+            join role in _dbContext.Roles on ur.RoleId equals role.Id
+            where role.Name == RoleConstants.Admin && !u.IsDeleted && u.Status == UserStatus.ACTIVE
+            select u.Id).Distinct().CountAsync(cancellationToken);
         return activeAdminCount <= 1;
     }
+
+    private async Task<(bool Success, string? ErrorMessage, int StatusCode, bool RolesChanged)> ApplyRolesAsync(
+        ApplicationUser user,
+        List<string> requestedRoles,
+        CancellationToken cancellationToken)
+    {
+        var currentRoles = await _userManager.GetRolesAsync(user);
+        var rolesToRemove = currentRoles.Except(requestedRoles, StringComparer.OrdinalIgnoreCase).ToList();
+        var rolesToAdd = requestedRoles.Except(currentRoles, StringComparer.OrdinalIgnoreCase).ToList();
+        if (rolesToRemove.Count == 0 && rolesToAdd.Count == 0)
+            return (true, null, 200, false);
+
+        if (rolesToRemove.Count > 0)
+        {
+            var removeResult = await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
+            if (!removeResult.Succeeded) return (false, FormatIdentityErrors(removeResult), 400, false);
+        }
+        if (rolesToAdd.Count > 0)
+        {
+            var addResult = await _userManager.AddToRolesAsync(user, rolesToAdd);
+            if (!addResult.Succeeded) return (false, FormatIdentityErrors(addResult), 400, false);
+        }
+
+        user.UpdatedAt = DateTime.UtcNow;
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded) return (false, FormatIdentityErrors(updateResult), 400, false);
+        return (true, null, 200, true);
+    }
+
+    private async Task<IdentityResult> RevokeUserSessionsAsync(
+        ApplicationUser user,
+        string? ipAddress,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        var stampResult = await _userManager.UpdateSecurityStampAsync(user);
+        if (!stampResult.Succeeded) return stampResult;
+
+        var activeTokens = await _dbContext.RefreshTokens
+            .Where(token => token.UserId == user.Id && token.RevokedAt == null && token.ExpiresAt > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+        foreach (var token in activeTokens) token.Revoke(ipAddress, reason);
+        return IdentityResult.Success;
+    }
+
+    private static List<string> NormalizeRoleNames(IEnumerable<string>? roles) =>
+        roles?.Where(role => !string.IsNullOrWhiteSpace(role))
+            .Select(role => role.Trim().ToUpperInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? new List<string>();
+
+    private static string FormatIdentityErrors(IdentityResult result) =>
+        string.Join("; ", result.Errors.Select(error => error.Description));
 }
 
