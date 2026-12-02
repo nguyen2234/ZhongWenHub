@@ -61,6 +61,15 @@ describe('Student classroom API and presentation behavior', () => {
     expect(sessions[0]).toMatchObject({ status: 'CANCELLED', startTime: '19:00', cancelledReason: 'Giáo viên bận' });
   });
 
+  it('distinguishes a genuinely empty calendar from an API failure', async () => {
+    authTokenService.setSession({ accessToken: 'student-token' });
+    globalThis.fetch = mock(async () => new Response('[]', { status: 200 })) as unknown as typeof fetch;
+    await expect(teacherPortalService.getStudentCalendar('2026-12-01', '2026-12-31')).resolves.toEqual([]);
+
+    globalThis.fetch = mock(async () => new Response(JSON.stringify({ detail: 'Lịch đang tạm thời không khả dụng.' }), { status: 503 })) as unknown as typeof fetch;
+    await expect(teacherPortalService.getStudentCalendar('2026-12-01', '2026-12-31')).rejects.toThrow('Lịch đang tạm thời không khả dụng.');
+  });
+
   it('classifies real lifecycle values, maps known HSK IDs, and never invents a label for unknown IDs', () => {
     expect(getClassStatus('COMPLETED')).toEqual({ label: 'Đã kết thúc', tone: 'completed' });
     expect(getClassStatus('UPCOMING').label).toBe('Sắp khai giảng');

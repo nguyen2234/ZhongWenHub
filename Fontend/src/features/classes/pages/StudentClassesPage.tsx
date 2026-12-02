@@ -53,6 +53,17 @@ export const StudentClassesPage: React.FC = () => {
     setLoading(false);
   }, []);
 
+  const retryCalendar = useCallback(async () => {
+    setCalendarError(null);
+    try {
+      const today = getHcmDateKey();
+      const items = await teacherPortalService.getStudentCalendar(today, shiftDateKey(today, 45));
+      setSessions(items as StudentCalendarSession[]);
+    } catch {
+      setCalendarError('Lịch buổi học chưa tải được. Hãy thử lại để xem lịch mới nhất.');
+    }
+  }, []);
+
   useEffect(() => {
     if (authLoading) return;
     if (!isAuthenticated) return;
@@ -101,7 +112,7 @@ export const StudentClassesPage: React.FC = () => {
         <Link className="classroom-text-link" to={`/classes/${encodeURIComponent(nextSession.classId)}`}>Chi tiết lớp <ArrowRight size={15} /></Link>
       </div>
     </section>}
-    {!pageLoading && !pageError && calendarError && <p className="classroom-data-note" role="status">{calendarError}</p>}
+    {!pageLoading && !pageError && calendarError && <div className="classroom-data-note" role="alert"><span>{calendarError}</span><button type="button" className="classroom-text-link" onClick={() => void retryCalendar()}><RefreshCw size={14} /> Thử lại lịch</button></div>}
 
     <div className="classroom-list-toolbar">
       <div className="classroom-tabs" role="tablist" aria-label="Lọc lớp học">

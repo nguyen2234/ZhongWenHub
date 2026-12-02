@@ -57,6 +57,17 @@ export const StudentClassDetailPage: React.FC = () => {
     setLoading(false);
   }, [classId]);
 
+  const retryCalendar = useCallback(async () => {
+    setCalendarError(null);
+    try {
+      const today = getHcmDateKey();
+      const items = await teacherPortalService.getStudentCalendar(shiftDateKey(today, -30), shiftDateKey(today, 60));
+      setSessions(items.filter((item) => item.classId === classId) as StudentCalendarSession[]);
+    } catch {
+      setCalendarError('Lịch buổi học chưa tải được. Hãy thử lại để xem lịch mới nhất.');
+    }
+  }, [classId]);
+
   useEffect(() => {
     const timer = setTimeout(() => { void loadClass(); }, 0);
     return () => { clearTimeout(timer); requestId.current += 1; };
@@ -92,8 +103,8 @@ export const StudentClassDetailPage: React.FC = () => {
           <section className="classroom-panel classroom-schedule-panel">
             <div className="classroom-panel-heading"><div><p className="classroom-eyebrow">THỜI KHÓA BIỂU</p><h2>Lịch các buổi học</h2></div><CalendarClock size={20} /></div>
             {classInfo.schedulesSummary && classInfo.schedulesSummary !== 'Chưa xếp lịch' && <p className="classroom-weekly-schedule"><Clock3 size={15} /> Lịch cố định: {classInfo.schedulesSummary}</p>}
-            {calendarError && <p className="classroom-data-note" role="status">{calendarError}</p>}
-            {orderedSessions.length === 0 ? <div className="classroom-inline-empty"><CalendarDays size={21} /><p>Chưa có buổi học trong khoảng thời gian gần đây.</p></div> : <ol className="classroom-session-list">
+            {calendarError && <div className="classroom-data-note" role="alert"><span>{calendarError}</span><button type="button" className="classroom-text-link" onClick={() => void retryCalendar()}><RefreshCw size={14} /> Thử lại lịch</button></div>}
+            {!calendarError && orderedSessions.length === 0 ? <div className="classroom-inline-empty"><CalendarDays size={21} /><p>Chưa có buổi học trong khoảng thời gian gần đây.</p></div> : orderedSessions.length > 0 && <ol className="classroom-session-list">
               {orderedSessions.map((session) => {
                 const sessionState = sessionStatus(session.status);
                 const meetingUrl = session.status.toUpperCase() === 'SCHEDULED' ? resolveSafeMeetingUrl(session.meetingUrl) : null;
