@@ -7,6 +7,15 @@ import type {
 } from '../types/student-homework.types';
 
 const STORAGE_PREFIX = 'zh_attempt_draft_';
+const LEGACY_STORAGE_PREFIX = STORAGE_PREFIX;
+
+function getStoragePrefix(studentId: string): string {
+  return `${STORAGE_PREFIX}${encodeURIComponent(studentId)}__`;
+}
+
+function getStorageKey(studentId: string, attemptId: string): string {
+  return `${getStoragePrefix(studentId)}${encodeURIComponent(attemptId)}`;
+}
 
 /**
  * Service managing student homework attempts and submission lifecycle.
@@ -16,24 +25,24 @@ class StudentAttemptService {
   private attemptsStore: StudentAssignmentAttempt[] = [];
   private lastClientSequence: Record<string, number> = {};
   private submissionsInFlight = new Map<string, Promise<StudentAssignmentAttempt>>();
+  private hydratedStudents = new Set<string>();
 
-  constructor() {
-    this.hydrateFromStorage();
-  }
-
-  private hydrateFromStorage() {
+  private hydrateFromStorage(studentId: string) {
     if (typeof window === 'undefined' || !window.localStorage) return;
+    if (this.hydratedStudents.has(studentId)) return;
     try {
-      const keys = Object.keys(window.localStorage).filter((k) => k.startsWith(STORAGE_PREFIX));
+      const prefix = getStoragePrefix(studentId);
+      const keys = Object.keys(window.localStorage).filter((k) => k.startsWith(prefix));
       keys.forEach((key) => {
         const item = window.localStorage.getItem(key);
         if (item) {
           const parsed = JSON.parse(item) as StudentAssignmentAttempt;
-          if (parsed && parsed.id && !this.attemptsStore.some((a) => a.id === parsed.id)) {
+          if (parsed && parsed.id && parsed.studentId === studentId && !this.attemptsStore.some((a) => a.id === parsed.id && a.studentId === studentId)) {
             this.attemptsStore.push(parsed);
           }
         }
       });
+      this.hydratedStudents.add(studentId);
     } catch (err) {
       console.warn('[StudentAttemptService] Error restoring local storage drafts:', err);
     }
@@ -42,13 +51,14 @@ class StudentAttemptService {
   private syncToStorage(attempt: StudentAssignmentAttempt) {
     if (typeof window === 'undefined' || !window.localStorage) return;
     try {
-      window.localStorage.setItem(`${STORAGE_PREFIX}${attempt.id}`, JSON.stringify(attempt));
+      window.localStorage.setItem(getStorageKey(attempt.studentId, attempt.id), JSON.stringify(attempt));
     } catch (err) {
       console.warn('[StudentAttemptService] Error writing draft to local storage:', err);
     }
   }
 
   rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number }, studentId: string): StudentAssignmentAttempt {
+    this.hydrateFromStorage(studentId);
     const existing = this.attemptsStore.find((attempt) => attempt.id === taking.submissionId && attempt.studentId === studentId);
     const startedAt = taking.startedAt || existing?.startedAt || new Date().toISOString();
     const expiresAt = taking.timeLimitMinutes && taking.timeLimitMinutes > 0
@@ -80,6 +90,7 @@ class StudentAttemptService {
     studentId: string,
     assignmentId?: string
   ): Promise<StudentAssignmentAttempt[]> {
+    this.hydrateFromStorage(studentId);
     await new Promise((r) => setTimeout(r, 20));
 
     let list = this.attemptsStore.filter((a) => a.studentId === studentId);
@@ -97,6 +108,7 @@ class StudentAttemptService {
     assignmentId: string,
     studentId: string
   ): Promise<StudentAssignmentAttempt | undefined> {
+    this.hydrateFromStorage(studentId);
     const attempt = this.attemptsStore.find(
       (a) => a.assignmentId === assignmentId && a.studentId === studentId && a.status === 'IN_PROGRESS'
     );
@@ -122,6 +134,7 @@ class StudentAttemptService {
     assignmentId: string,
     studentId: string
   ): Promise<StudentAssignmentAttempt> {
+    this.hydrateFromStorage(studentId);
     const token = authTokenService.getAccessToken();
     if (token) {
       const takingDto = await studentHomeworkService.startAttempt(assignmentId);
@@ -214,6 +227,7 @@ class StudentAttemptService {
     attemptId: string,
     studentId: string
   ): Promise<StudentAssignmentAttempt> {
+    this.hydrateFromStorage(studentId);
     await new Promise((r) => setTimeout(r, 20));
 
     const attempt = this.attemptsStore.find((a) => a.id === attemptId && a.studentId === studentId);
@@ -235,18 +249,21 @@ class StudentAttemptService {
    */
   async saveAttemptAnswers(
     attemptId: string,
+    studentId: string,
     answers: Record<string, StudentQuestionAnswer>,
     sequenceNumber: number,
     timeSpentSeconds?: number
   ): Promise<{ saved: boolean; sequenceNumber: number }> {
-    const lastSeq = this.lastClientSequence[attemptId] || 0;
+    this.hydrateFromStorage(studentId);
+    const attemptKey = `${studentId}:${attemptId}`;
+    const lastSeq = this.lastClientSequence[attemptKey] || 0;
     if (sequenceNumber < lastSeq) {
       return { saved: false, sequenceNumber: lastSeq };
     }
 
-    this.lastClientSequence[attemptId] = sequenceNumber;
+    this.lastClientSequence[attemptKey] = sequenceNumber;
 
-    const attempt = this.attemptsStore.find((a) => a.id === attemptId);
+    const attempt = this.attemptsStore.find((a) => a.id === attemptId && a.studentId === studentId);
     if (!attempt) {
       throw new Error(`Không tìm thấy bài làm để lưu: ${attemptId}`);
     }
@@ -273,13 +290,15 @@ class StudentAttemptService {
     finalAnswers?: Record<string, StudentQuestionAnswer>,
     finalTimeSpentSeconds?: number
   ): Promise<StudentAssignmentAttempt> {
-    const pending = this.submissionsInFlight.get(attemptId);
+    this.hydrateFromStorage(studentId);
+    const attemptKey = `${studentId}:${attemptId}`;
+    const pending = this.submissionsInFlight.get(attemptKey);
     if (pending) return pending;
     const localAttempt = this.attemptsStore.find((attempt) => attempt.id === attemptId && attempt.studentId === studentId);
     if (localAttempt && localAttempt.status !== 'IN_PROGRESS') return Promise.resolve({ ...localAttempt });
     const request = this.submitAttemptOnce(attemptId, studentId, finalAnswers, finalTimeSpentSeconds)
-      .finally(() => this.submissionsInFlight.delete(attemptId));
-    this.submissionsInFlight.set(attemptId, request);
+      .finally(() => this.submissionsInFlight.delete(attemptKey));
+    this.submissionsInFlight.set(attemptKey, request);
     return request;
   }
 
@@ -321,7 +340,7 @@ class StudentAttemptService {
         finalTimeSpentSeconds || 0
       );
 
-      let attempt = this.attemptsStore.find((a) => a.id === attemptId);
+      let attempt = this.attemptsStore.find((a) => a.id === attemptId && a.studentId === studentId);
       if (!attempt) {
         attempt = {
           id: attemptId,
@@ -387,10 +406,11 @@ class StudentAttemptService {
     totalQuestions: number;
     answeredCount: number;
   } | undefined> {
+    this.hydrateFromStorage(studentId);
     const token = authTokenService.getAccessToken();
     if (token) {
       const result = await studentHomeworkService.getResult(attemptId);
-      let attempt = this.attemptsStore.find((a) => a.id === attemptId);
+      let attempt = this.attemptsStore.find((a) => a.id === attemptId && a.studentId === studentId);
       if (!attempt) {
         attempt = {
           id: attemptId,
@@ -452,11 +472,15 @@ class StudentAttemptService {
 
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
-        const keys = Object.keys(window.localStorage).filter((k) => k.startsWith(STORAGE_PREFIX));
+        const keys = Object.keys(window.localStorage).filter((k) => k.startsWith(LEGACY_STORAGE_PREFIX));
         keys.forEach((key) => {
           if (!studentId) {
             window.localStorage.removeItem(key);
           } else {
+            if (key.startsWith(getStoragePrefix(studentId))) {
+              window.localStorage.removeItem(key);
+              return;
+            }
             const item = window.localStorage.getItem(key);
             if (item) {
               const parsed = JSON.parse(item) as StudentAssignmentAttempt;
@@ -470,6 +494,8 @@ class StudentAttemptService {
         // ignore
       }
     }
+    if (studentId) this.hydratedStudents.delete(studentId);
+    else this.hydratedStudents.clear();
   }
 }
 

@@ -29,6 +29,7 @@ export function useAssignmentRunner({ runnerData, attempt, onSubmit }: UseAssign
 
   const { autosaveStatus, lastSavedAt, triggerAutosave, flushSave } = useAssignmentAutosave({
     attemptId: attempt.id,
+    studentId: attempt.studentId,
   });
 
   const handleExpire = useCallback(() => {

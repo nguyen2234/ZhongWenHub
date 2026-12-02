@@ -73,7 +73,7 @@ describe('Student homework behavior against the backend contract', () => {
     const attemptId = `submission-lock-${Date.now()}`;
     const attempt = studentAttemptService.rememberServerAttempt({ submissionId: attemptId, assignmentId: 'asgn-lock', startedAt: new Date().toISOString(), timeLimitMinutes: 20 }, studentId);
     const answer: StudentQuestionAnswer = { questionId: 'question-lock', exerciseType: 'multiple-choice' as never, value: 'B', answeredAt: new Date().toISOString() };
-    await studentAttemptService.saveAttemptAnswers(attemptId, { 'question-lock': answer }, 1);
+    await studentAttemptService.saveAttemptAnswers(attemptId, studentId, { 'question-lock': answer }, 1);
     let calls = 0;
     globalThis.fetch = (async (_input: RequestInfo | URL, options?: RequestInit) => {
       calls++;
@@ -92,12 +92,31 @@ describe('Student homework behavior against the backend contract', () => {
 
     const failedId = `submission-failed-${Date.now()}`;
     studentAttemptService.rememberServerAttempt({ submissionId: failedId, assignmentId: 'asgn-lock', startedAt: new Date().toISOString() }, studentId);
-    await studentAttemptService.saveAttemptAnswers(failedId, answers, 2);
+    await studentAttemptService.saveAttemptAnswers(failedId, studentId, answers, 2);
     globalThis.fetch = (async () => new Response(JSON.stringify({ detail: 'Mạng tạm thời gián đoạn.' }), { status: 503 })) as typeof fetch;
     await expect(studentAttemptService.submitAttempt(failedId, studentId, answers, 30)).rejects.toThrow('Mạng tạm thời gián đoạn.');
     const stillActive = await studentAttemptService.getActiveAttempt('asgn-lock', studentId);
     expect(stillActive?.answers['question-lock'].value).toBe('B');
     expect(attempt.status).toBe('IN_PROGRESS');
+  });
+
+  it('isolates answer drafts by both account and server submission id', async () => {
+    const submissionId = `shared-id-${Date.now()}`;
+    const firstStudent = `student-a-${Date.now()}`;
+    const secondStudent = `student-b-${Date.now()}`;
+    studentAttemptService.rememberServerAttempt({ submissionId, assignmentId: 'asgn-scope' }, firstStudent);
+    studentAttemptService.rememberServerAttempt({ submissionId, assignmentId: 'asgn-scope' }, secondStudent);
+
+    await studentAttemptService.saveAttemptAnswers(submissionId, secondStudent, {
+      q1: { questionId: 'q1', exerciseType: 'multiple-choice' as never, value: 'B', answeredAt: new Date().toISOString() },
+    }, 1);
+
+    const first = await studentAttemptService.getAttemptsForStudent(firstStudent);
+    const second = await studentAttemptService.getAttemptsForStudent(secondStudent);
+    expect(first[0].answers).toEqual({});
+    expect(second[0].answers.q1.value).toBe('B');
+    studentAttemptService.clearUserCache(firstStudent);
+    studentAttemptService.clearUserCache(secondStudent);
   });
 
   it('maps server grading, feedback and answer review response without revealing unavailable review', async () => {

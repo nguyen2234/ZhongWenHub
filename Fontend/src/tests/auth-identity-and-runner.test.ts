@@ -156,7 +156,7 @@ describe('Auth, Identity Isolation, and Runner Protection Suite', () => {
       expect(attempt1.studentId).toBe(student1);
 
       // Save draft answer for student 1
-      await studentAttemptService.saveAttemptAnswers(attempt1.id, {
+      await studentAttemptService.saveAttemptAnswers(attempt1.id, student1, {
         'q-1': { questionId: 'q-1', selectedOptionId: 'opt-a' },
       });
 
