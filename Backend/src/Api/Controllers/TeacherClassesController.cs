@@ -218,6 +218,7 @@ public class TeacherClassesController : BaseApiController
     [HttpPost("classes/{classId:guid}/archive")]
     [Authorize(Policy = PolicyConstants.TeacherAccess)]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ArchiveClass(Guid classId, CancellationToken cancellationToken)
     {
@@ -233,6 +234,10 @@ public class TeacherClassesController : BaseApiController
         catch (UnauthorizedAccessException ex)
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
         }
         catch (Exception ex)
         {

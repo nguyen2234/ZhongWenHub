@@ -1285,7 +1285,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.Members)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(x => x.Student)
                 .WithMany()
@@ -1337,7 +1337,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.Attendances)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(x => x.Schedule)
                 .WithMany()
@@ -1494,7 +1494,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.AssignmentTargets)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(x => new { x.AssignmentId, x.ClassId }).IsUnique().HasDatabaseName("idx_assignment_targets_assignment_class_unique");
             b.HasIndex(x => x.ClassId).HasDatabaseName("idx_assignment_targets_class");

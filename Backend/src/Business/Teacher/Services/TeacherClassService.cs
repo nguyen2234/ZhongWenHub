@@ -201,6 +201,7 @@ public class TeacherClassService : ITeacherClassService
             throw new InvalidOperationException($"Mã lớp học '{dto.Code}' đã tồn tại trong hệ thống.");
         }
 
+        ValidateCourseDuration(dto.StartDate, dto.EndDate);
         ValidateSchedules(dto.Schedules);
 
         var classEntity = new TeachingClass
@@ -280,6 +281,14 @@ public class TeacherClassService : ITeacherClassService
             throw new UnauthorizedAccessException("Bạn không có quyền chỉnh sửa thông tin lớp học này.");
         }
 
+        ValidateCourseDuration(dto.StartDate, dto.EndDate);
+
+        var activeEnrollmentCount = await _dbContext.TeachingClassMembers
+            .CountAsync(m => m.ClassId == classId && m.Status == "ACTIVE", cancellationToken);
+        if (dto.Capacity < activeEnrollmentCount)
+        {
+            throw new InvalidOperationException("Sĩ số tối đa không được nhỏ hơn số học viên đang theo học.");
+        }
         classEntity.Name = dto.Name.Trim();
         classEntity.Description = dto.Description?.Trim() ?? string.Empty;
         classEntity.HskLevelId = dto.HskLevelId.Trim();
@@ -336,28 +345,61 @@ public class TeacherClassService : ITeacherClassService
 
     public async Task<bool> ArchiveClassAsync(Guid classId, CancellationToken cancellationToken = default)
     {
-        var (userId, isAdmin) = GetCurrentUserInfo();
-
-        var classEntity = await _dbContext.TeachingClasses.FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
-        if (classEntity == null)
+        var classLock = _classEnrollmentLocks.GetOrAdd(classId, _ => new SemaphoreSlim(1, 1));
+        await classLock.WaitAsync(cancellationToken);
+        try
         {
-            throw new KeyNotFoundException($"Không tìm thấy lớp học với mã định danh '{classId}'.");
+            await ArchiveClassCoreAsync(classId, cancellationToken);
+            return true;
         }
-
-        if (!isAdmin && classEntity.TeacherId != userId)
+        finally
         {
-            throw new UnauthorizedAccessException("Bạn không có quyền lưu trữ lớp học này.");
+            classLock.Release();
         }
+    }
 
-        classEntity.Status = "ARCHIVED";
-        classEntity.IsArchived = true;
-        classEntity.ArchivedAt = DateTime.UtcNow;
-        classEntity.UpdatedAt = DateTime.UtcNow;
+    private async Task ArchiveClassCoreAsync(Guid classId, CancellationToken cancellationToken)
+    {
+            var (userId, isAdmin) = GetCurrentUserInfo();
+            var isRelational = false;
+            try { isRelational = _dbContext.Database.IsRelational(); } catch { }
+            await using var transaction = isRelational
+                ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+                : null;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("Lớp học {ClassId} ({ClassCode}) đã được chuyển sang trạng thái lưu trữ (ARCHIVED).", classEntity.Id, classEntity.Code);
+            var classEntity = await _dbContext.TeachingClasses.FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
+            if (classEntity == null)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy lớp học với mã định danh '{classId}'.");
+            }
 
-        return true;
+            if (!isAdmin && classEntity.TeacherId != userId)
+            {
+                throw new UnauthorizedAccessException("Bạn không có quyền lưu trữ lớp học này.");
+            }
+
+            // PAUSED/SUSPENDED members remain enrolled; only terminal statuses end membership.
+            var hasCurrentMembers = await _dbContext.TeachingClassMembers
+                .AnyAsync(m => m.ClassId == classId && m.Status != "DROPPED" && m.Status != "COMPLETED" && m.Status != "REMOVED", cancellationToken);
+            var isExpired = classEntity.EndDate.HasValue && classEntity.EndDate.Value.Date < DateTime.UtcNow.Date;
+            if (!isExpired && hasCurrentMembers)
+            {
+                throw new InvalidOperationException("Chỉ có thể xóa lớp khi khóa học đã hết hạn hoặc không còn học viên đang theo học.");
+            }
+
+            // Archive is a soft delete. Learning history, attendance, submissions, and enrollment records remain intact.
+            classEntity.Status = "ARCHIVED";
+            classEntity.IsArchived = true;
+            classEntity.ArchivedAt = DateTime.UtcNow;
+            classEntity.UpdatedAt = DateTime.UtcNow;
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction != null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            _logger.LogInformation("Lớp học {ClassId} ({ClassCode}) đã được chuyển sang trạng thái lưu trữ (ARCHIVED).", classEntity.Id, classEntity.Code);
     }
 
     public async Task<IReadOnlyList<ClassMemberViewDto>> GetClassMembersAsync(Guid classId, string? search = null, string? statusFilter = null, CancellationToken cancellationToken = default)
@@ -1635,6 +1677,19 @@ public class TeacherClassService : ITeacherClassService
     {
         "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"
     };
+
+    private static void ValidateCourseDuration(DateTime startDate, DateTime? endDate)
+    {
+        if (startDate == default)
+        {
+            throw new ArgumentException("Ngày khai giảng là bắt buộc.");
+        }
+
+        if (endDate.HasValue && endDate.Value.Date < startDate.Date)
+        {
+            throw new ArgumentException("Ngày kết thúc khóa học phải cùng ngày hoặc sau ngày khai giảng.");
+        }
+    }
 
     private static void ValidateSchedules(IEnumerable<ClassScheduleDto>? schedules)
     {

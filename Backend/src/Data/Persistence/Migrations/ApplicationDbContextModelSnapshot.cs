@@ -1022,6 +1022,9 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<Guid?>("LessonId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("LessonPresentationJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("OptionsJson")
                         .HasColumnType("nvarchar(max)");
 
@@ -2847,9 +2850,9 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.SupportTicket", b =>
                 {
-                    b.Property<string>("AdminResponse")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("AdminResponderId")
                         .HasColumnType("uniqueidentifier");
@@ -2858,15 +2861,12 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("AdminResponse")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<DateTime?>("AdminResponseSentAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<string>("ResponseDeliveryStatus")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("AssigneeId")
                         .HasColumnType("uniqueidentifier");
@@ -2979,6 +2979,10 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<DateTime?>("ResolvedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("ResponseDeliveryStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<DateTime>("SlaDeadline")
                         .HasColumnType("datetime2");
@@ -4598,7 +4602,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "TeachingClass")
                         .WithMany("AssignmentTargets")
                         .HasForeignKey("ClassId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Assignment");
@@ -4741,7 +4745,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "TeachingClass")
                         .WithMany("Attendances")
                         .HasForeignKey("ClassId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "RecordedByTeacher")
@@ -4773,7 +4777,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "TeachingClass")
                         .WithMany("Members")
                         .HasForeignKey("ClassId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Student")

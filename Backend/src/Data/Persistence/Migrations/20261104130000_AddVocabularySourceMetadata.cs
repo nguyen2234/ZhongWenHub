@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -6,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace ZhongWenHub.Data.Persistence.Migrations
 {
     /// <inheritdoc />
-    [DbContext(typeof(ApplicationDbContext))]
     [Migration("20261104130000_AddVocabularySourceMetadata")]
     public partial class AddVocabularySourceMetadata : Migration
     {
