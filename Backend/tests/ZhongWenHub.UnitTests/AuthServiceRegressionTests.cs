@@ -231,6 +231,6 @@ public sealed class AuthServiceRegressionTests
         }, "127.0.0.1");
 
         Assert.True(reset.Success);
-        Assert.True((await users.FindByIdAsync(user.Id.ToString()))!.EmailConfirmed);
+        Assert.False((await users.FindByIdAsync(user.Id.ToString()))!.EmailConfirmed);
     }
 }

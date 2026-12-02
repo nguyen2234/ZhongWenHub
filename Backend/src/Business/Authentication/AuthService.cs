@@ -708,18 +708,6 @@ public class AuthService : IAuthService
                 return (false, firstError);
             }
 
-            if (!user.EmailConfirmed)
-            {
-                user.EmailConfirmed = true;
-                user.UpdatedAt = DateTime.UtcNow;
-                var confirmResult = await _userManager.UpdateAsync(user);
-                if (!confirmResult.Succeeded)
-                {
-                    if (transaction != null) await transaction.RollbackAsync(cancellationToken);
-                    return (false, "Không thể hoàn tất cập nhật trạng thái xác thực tài khoản.");
-                }
-            }
-
             // Security: Revoke all existing refresh tokens to invalidate stale sessions across all devices
             var activeRefreshTokens = await _dbContext.RefreshTokens
                 .Where(r => r.UserId == user.Id && r.RevokedAt == null)

@@ -1079,6 +1079,10 @@ public class AdminUserService : IAdminUserService
             return (false, null, "Không thể thay đổi ADMIN cuối cùng đang hoạt động thành tài khoản không còn quyền ADMIN hoạt động.", 400);
 
         var statusChanged = user.Status != newStatus;
+        if (!string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            user.EmailConfirmed = false;
+        }
         user.Email = newEmail;
         user.DisplayName = dto.Name.Trim();
         if (!string.IsNullOrWhiteSpace(dto.HskLevel)) user.CurrentHskLevel = dto.HskLevel;
