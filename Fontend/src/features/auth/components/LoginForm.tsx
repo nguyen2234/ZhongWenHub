@@ -4,8 +4,6 @@ import { AuthCard } from './AuthCard';
 import { AuthHeader } from './AuthHeader';
 import { AuthInput } from './AuthInput';
 import { PasswordInput } from './PasswordInput';
-import { SocialLoginButton } from './SocialLoginButton';
-import { AuthDivider } from './AuthDivider';
 import { useAuth } from '../hooks/useAuth';
 import type { AuthUser, LoginRequest } from '../types/auth.types';
 
@@ -20,7 +18,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   onNavigateToRegister,
   onNavigateToForgotPassword,
 }) => {
-  const { isSubmitting, apiError, apiSuccess, login, loginWithGoogle } = useAuth();
+  const { isSubmitting, apiError, apiSuccess, login } = useAuth();
 
   const [formData, setFormData] = useState<LoginRequest>({
     email: '',
@@ -54,26 +52,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     login(formData, onSuccess);
   };
 
-  const handleGoogleAuth = () => {
-    loginWithGoogle(onSuccess);
-  };
-
   return (
     <AuthCard>
       <AuthHeader
-        title="Chào mừng bạn trở lại 👋"
-        subtitle="Tiếp tục hành trình chinh phục tiếng Trung của bạn."
+        title="Đăng nhập"
+        subtitle="Tiếp tục học tập với tài khoản của bạn."
       />
-
-      {/* Social Google Login Button */}
-      <SocialLoginButton
-        text="Tiếp tục với Google"
-        onClick={handleGoogleAuth}
-        isLoading={isSubmitting}
-        disabled={isSubmitting}
-      />
-
-      <AuthDivider text="hoặc tiếp tục bằng email" />
 
       {/* API Feedback Alerts */}
       {apiError && (

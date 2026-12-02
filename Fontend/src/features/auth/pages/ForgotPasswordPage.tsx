@@ -45,8 +45,8 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({ onNaviga
         {!submittedEmail ? (
           <>
             <AuthHeader
-              title="Quên mật khẩu? 🔒"
-              subtitle="Đừng lo lắng! Nhập địa chỉ email đăng ký, ZhongWenHub sẽ gửi đường dẫn đặt lại mật khẩu cho bạn."
+              title="Quên mật khẩu"
+              subtitle="Nhập email đăng ký để nhận hướng dẫn đặt lại mật khẩu."
             />
 
             {apiError && (

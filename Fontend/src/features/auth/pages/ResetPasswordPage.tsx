@@ -93,7 +93,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ onNavigate
         {!isSuccess ? (
           <>
             <AuthHeader
-              title="Đặt lại mật khẩu 🔑"
+              title="Đặt lại mật khẩu"
               subtitle="Nhập mã xác thực đã nhận cùng mật khẩu mới an toàn cho tài khoản của bạn."
             />
 
@@ -260,7 +260,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ onNavigate
                 marginBottom: 'var(--space-2)',
               }}
             >
-              Đặt lại mật khẩu thành công! 🎉
+              Đặt lại mật khẩu thành công!
             </h3>
 
             <p
