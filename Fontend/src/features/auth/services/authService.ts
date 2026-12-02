@@ -545,51 +545,6 @@ export const authService = {
   },
 
   /**
-   * Google OAuth login
-   */
-  async loginWithGoogle(): Promise<AuthResponse> {
-    if (isAuthMockTestRuntime) {
-      const mockUser: AuthUser = {
-        id: 'usr-google-demo',
-        fullName: 'Học viên Google (Demo)',
-        email: 'student.google@zhongwenhub.edu.vn',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop',
-        currentHskLevel: 2,
-        streakDays: 5,
-        xpPoints: 350,
-        roles: ['STUDENT'],
-        role: 'STUDENT',
-      };
-
-      const mockToken = 'mock-google-token-demo';
-      authTokenService.setSession({
-        accessToken: mockToken,
-        expiresAt: Date.now() + 86400000,
-      });
-
-      managementAuthService.setSession({
-        id: mockUser.id,
-        name: mockUser.fullName,
-        email: mockUser.email,
-        role: 'STUDENT',
-        permissions: [],
-        avatarUrl: mockUser.avatarUrl,
-      });
-
-      setDevStudentIdentity(mockUser.id);
-
-      return {
-        success: true,
-        message: 'Đăng nhập Google thành công (Demo Mode)! Đang chuyển hướng...',
-        user: mockUser,
-        accessToken: mockToken,
-      };
-    }
-
-    throw new Error('Tính năng đăng nhập với Google trên máy chủ ASP.NET Core yêu cầu cấu hình Google OAuth ClientId và RedirectURI.');
-  },
-
-  /**
    * Forgot password (anti-enumeration protected)
    */
   async forgotPassword(email: string): Promise<{ success: boolean; message: string }> {

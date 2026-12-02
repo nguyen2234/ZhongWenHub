@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
-import { User, Mail, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { AlertCircle, ArrowRight, CheckCircle2, Mail, UserRound } from 'lucide-react';
 import { AuthCard } from './AuthCard';
 import { AuthHeader } from './AuthHeader';
 import { AuthInput } from './AuthInput';
 import { PasswordInput } from './PasswordInput';
 import { PasswordStrength } from './PasswordStrength';
-import { SocialLoginButton } from './SocialLoginButton';
-import { AuthDivider } from './AuthDivider';
 import { useAuth } from '../hooks/useAuth';
 import { usePasswordStrength } from '../hooks/usePasswordStrength';
 import type { AuthUser, RegisterRequest } from '../types/auth.types';
@@ -16,317 +14,81 @@ export interface RegisterFormProps {
   onNavigateToLogin: () => void;
 }
 
-export const RegisterForm: React.FC<RegisterFormProps> = ({
-  onSuccess,
-  onNavigateToLogin,
-}) => {
-  const { isSubmitting, apiError, apiSuccess, register, loginWithGoogle } = useAuth();
-
-  const [formData, setFormData] = useState<RegisterRequest>({
-    fullName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    agreeTerms: false,
-  });
-
-  const [errors, setErrors] = useState<{
-    fullName?: string;
-    email?: string;
-    password?: string;
-    confirmPassword?: string;
-    agreeTerms?: string;
-  }>({});
-
+export function RegisterForm({ onSuccess, onNavigateToLogin }: RegisterFormProps) {
+  const { isSubmitting, apiError, apiSuccess, register } = useAuth();
+  const [formData, setFormData] = useState<RegisterRequest>({ fullName: '', email: '', password: '', confirmPassword: '', agreeTerms: false });
+  const [errors, setErrors] = useState<{ fullName?: string; email?: string; password?: string; confirmPassword?: string; agreeTerms?: string }>({});
   const passwordStrength = usePasswordStrength(formData.password);
 
-  const validate = (): boolean => {
-    const newErrors: {
-      fullName?: string;
-      email?: string;
-      password?: string;
-      confirmPassword?: string;
-      agreeTerms?: string;
-    } = {};
-
-    if (!formData.fullName.trim()) {
-      newErrors.fullName = 'Vui lòng nhập họ và tên.';
-    }
-
-    if (!formData.email.trim()) {
-      newErrors.email = 'Vui lòng nhập email.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-      newErrors.email = 'Email không đúng định dạng.';
-    }
-
-    if (!formData.password) {
-      newErrors.password = 'Vui lòng nhập mật khẩu.';
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'Mật khẩu phải có ít nhất 8 ký tự.';
-    }
-
-    if (!formData.confirmPassword) {
-      newErrors.confirmPassword = 'Vui lòng xác nhận mật khẩu.';
-    } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = 'Mật khẩu xác nhận không khớp.';
-    }
-
-    if (!formData.agreeTerms) {
-      newErrors.agreeTerms = 'Vui lòng đồng ý với Điều khoản dịch vụ và Chính sách bảo mật.';
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextErrors: typeof errors = {};
+    const fullName = formData.fullName.trim();
+    const email = formData.email.trim();
+    if (fullName.length < 2 || fullName.length > 100) nextErrors.fullName = 'Họ và tên cần có từ 2 đến 100 ký tự.';
+    if (!email) nextErrors.email = 'Nhập email để tạo tài khoản.';
+    else if (email.length > 256 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) nextErrors.email = 'Nhập email có tên người dùng và tên miền hợp lệ.';
+    if (formData.password.length < 8 || formData.password.length > 100) nextErrors.password = 'Mật khẩu cần có từ 8 đến 100 ký tự.';
+    else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/.test(formData.password)) nextErrors.password = 'Thêm ít nhất một chữ hoa, một chữ thường và một chữ số.';
+    if (!formData.confirmPassword) nextErrors.confirmPassword = 'Nhập lại mật khẩu để xác nhận.';
+    else if (formData.password !== formData.confirmPassword) nextErrors.confirmPassword = 'Mật khẩu xác nhận chưa khớp.';
+    if (!formData.agreeTerms) nextErrors.agreeTerms = 'Xác nhận bạn đồng ý với điều khoản sử dụng.';
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+    void register({ ...formData, fullName, email }, onSuccess);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validate()) return;
-
-    register(formData, onSuccess);
-  };
-
-  const handleGoogleAuth = () => {
-    loginWithGoogle(onSuccess);
+  const update = (field: keyof RegisterRequest, value: string | boolean) => {
+    setFormData((previous) => ({ ...previous, [field]: value }));
+    setErrors((previous) => ({ ...previous, [field]: undefined }));
   };
 
   return (
     <AuthCard>
-      <AuthHeader
-        title="Bắt đầu hành trình học tiếng Trung"
-        subtitle="Tạo tài khoản miễn phí và bắt đầu học ngay hôm nay."
-      />
+      <AuthHeader badge="BẮT ĐẦU HỌC TIẾNG TRUNG" title="Tạo tài khoản" subtitle="Đăng ký tài khoản học viên để lưu tiến độ và tiếp tục học trên các thiết bị." />
+      {apiError && <div className="auth-message auth-message-error" role="alert"><AlertCircle size={17} /><span>{apiError}</span></div>}
+      {apiSuccess && <div className="auth-message auth-message-success" role="status"><CheckCircle2 size={17} /><span>{apiSuccess}</span></div>}
 
-      {/* Social Google Signup Button */}
-      <SocialLoginButton
-        text="Đăng ký với Google"
-        onClick={handleGoogleAuth}
-        isLoading={isSubmitting}
-        disabled={isSubmitting}
-      />
-
-      <AuthDivider text="hoặc đăng ký bằng email" />
-
-      {/* API Feedback Alerts */}
-      {apiError && (
-        <div
-          role="alert"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-2)',
-            padding: '10px 14px',
-            backgroundColor: 'var(--danger-bg)',
-            border: '1px solid var(--danger-border)',
-            borderRadius: 'var(--radius-lg)',
-            color: 'var(--danger)',
-            fontSize: 'var(--text-xs)',
-            fontWeight: 500,
-            marginBottom: 'var(--space-4)',
-          }}
-        >
-          <AlertCircle size={16} style={{ flexShrink: 0 }} />
-          <span>{apiError}</span>
-        </div>
-      )}
-
-      {apiSuccess && (
-        <div
-          role="status"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-2)',
-            padding: '10px 14px',
-            backgroundColor: 'var(--success-bg)',
-            border: '1px solid var(--success-border)',
-            borderRadius: 'var(--radius-lg)',
-            color: 'var(--success)',
-            fontSize: 'var(--text-xs)',
-            fontWeight: 600,
-            marginBottom: 'var(--space-4)',
-          }}
-        >
-          <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
-          <span>{apiSuccess}</span>
-        </div>
-      )}
-
-      {/* Form Fields */}
-      <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-        {/* Full Name */}
+      <form onSubmit={handleSubmit} noValidate className="auth-fields">
         <AuthInput
-          id="register-fullname"
-          label="Họ và tên"
-          type="text"
-          isRequired
-          placeholder="Ví dụ: Nguyễn Văn A"
-          value={formData.fullName}
-          onChange={(e) => {
-            setFormData({ ...formData, fullName: e.target.value });
-            if (errors.fullName) setErrors({ ...errors, fullName: undefined });
-          }}
-          error={errors.fullName}
-          iconLeft={<User size={16} />}
-          disabled={isSubmitting}
-          autoComplete="name"
+          id="register-fullname" label="Họ và tên" type="text" isRequired placeholder="Tên bạn muốn dùng trong lớp học"
+          value={formData.fullName} onChange={(event) => update('fullName', event.target.value)} error={errors.fullName}
+          iconLeft={<UserRound size={16} />} disabled={isSubmitting} autoComplete="name" maxLength={100}
         />
-
-        {/* Email */}
         <AuthInput
-          id="register-email"
-          label="Email học tập"
-          type="email"
-          isRequired
-          placeholder="ban@example.com"
-          value={formData.email}
-          onChange={(e) => {
-            setFormData({ ...formData, email: e.target.value });
-            if (errors.email) setErrors({ ...errors, email: undefined });
-          }}
-          error={errors.email}
-          iconLeft={<Mail size={16} />}
-          disabled={isSubmitting}
-          autoComplete="email"
+          id="register-email" label="Email" type="email" isRequired placeholder="ban@example.com"
+          value={formData.email} onChange={(event) => update('email', event.target.value)} error={errors.email}
+          iconLeft={<Mail size={16} />} disabled={isSubmitting} autoComplete="email" maxLength={256} autoCapitalize="none" spellCheck={false}
         />
-
-        {/* Password */}
         <div>
           <PasswordInput
-            id="register-password"
-            label="Mật khẩu"
-            isRequired
-            placeholder="Tối thiểu 8 ký tự"
-            value={formData.password}
-            onChange={(e) => {
-              setFormData({ ...formData, password: e.target.value });
-              if (errors.password) setErrors({ ...errors, password: undefined });
-            }}
-            error={errors.password}
-            disabled={isSubmitting}
-            autoComplete="new-password"
+            id="register-password" label="Mật khẩu" isRequired placeholder="Ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số"
+            value={formData.password} onChange={(event) => update('password', event.target.value)} error={errors.password}
+            disabled={isSubmitting} autoComplete="new-password" maxLength={100}
           />
-
-          {formData.password && (
-            <PasswordStrength strength={passwordStrength} showChecklist={true} />
-          )}
+          {formData.password && <div className="auth-password-strength"><PasswordStrength strength={passwordStrength} showChecklist /></div>}
         </div>
-
-        {/* Confirm Password */}
         <PasswordInput
-          id="register-confirm-password"
-          label="Xác nhận mật khẩu"
-          isRequired
-          placeholder="Nhập lại mật khẩu vừa tạo"
-          value={formData.confirmPassword}
-          onChange={(e) => {
-            setFormData({ ...formData, confirmPassword: e.target.value });
-            if (errors.confirmPassword) setErrors({ ...errors, confirmPassword: undefined });
-          }}
-          error={errors.confirmPassword}
-          disabled={isSubmitting}
-          autoComplete="new-password"
+          id="register-confirm-password" label="Xác nhận mật khẩu" isRequired placeholder="Nhập lại mật khẩu"
+          value={formData.confirmPassword} onChange={(event) => update('confirmPassword', event.target.value)} error={errors.confirmPassword}
+          disabled={isSubmitting} autoComplete="new-password" maxLength={100}
         />
 
-        {/* Terms Agreement Checkbox */}
-        <div style={{ marginTop: 'var(--space-1)' }}>
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 'var(--space-2)',
-              cursor: 'pointer',
-              userSelect: 'none',
-              fontSize: '13px',
-              color: 'var(--foreground)',
-              lineHeight: 1.45,
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={formData.agreeTerms}
-              onChange={(e) => {
-                setFormData({ ...formData, agreeTerms: e.target.checked });
-                if (errors.agreeTerms) setErrors({ ...errors, agreeTerms: undefined });
-              }}
-              disabled={isSubmitting}
-              style={{
-                width: '16px',
-                height: '16px',
-                marginTop: '2px',
-                accentColor: 'var(--primary)',
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-            />
-            <span>
-              Tôi đồng ý với{' '}
-              <span style={{ color: 'var(--primary)', fontWeight: 600 }}>Điều khoản dịch vụ</span>{' '}
-              và{' '}
-              <span style={{ color: 'var(--primary)', fontWeight: 600 }}>Chính sách bảo mật</span>{' '}
-              của ZhongWenHub.
-            </span>
+        <div>
+          <label className="auth-terms">
+            <input type="checkbox" checked={Boolean(formData.agreeTerms)} onChange={(event) => update('agreeTerms', event.target.checked)} disabled={isSubmitting} />
+            <span>Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật của ZhongWenHub.</span>
           </label>
-          {errors.agreeTerms && (
-            <p className="ds-error-text" role="alert" style={{ marginTop: '4px' }}>
-              {errors.agreeTerms}
-            </p>
-          )}
+          {errors.agreeTerms && <p className="ds-error-text" role="alert">{errors.agreeTerms}</p>}
         </div>
 
-        {/* Primary CTA */}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="ds-btn ds-btn-primary"
-          style={{
-            width: '100%',
-            minHeight: '44px',
-            fontSize: 'var(--text-sm)',
-            fontWeight: 700,
-            marginTop: 'var(--space-2)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 'var(--space-2)',
-            boxShadow: '0 2px 8px rgba(67, 56, 202, 0.25)',
-          }}
-        >
-          <span>{isSubmitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}</span>
-          {!isSubmitting && <ArrowRight size={16} />}
+        <button type="submit" className="ds-btn ds-btn-primary auth-submit" disabled={isSubmitting}>
+          <span>{isSubmitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản học viên'}</span>
+          {!isSubmitting && <ArrowRight size={17} aria-hidden="true" />}
         </button>
       </form>
 
-      {/* Footer Switcher */}
-      <div
-        style={{
-          marginTop: 'var(--space-4)',
-          textAlign: 'center',
-          fontSize: 'var(--text-sm)',
-          color: 'var(--muted)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 'var(--space-1)',
-        }}
-      >
-        <span>Đã có tài khoản?</span>
-        <button
-          type="button"
-          onClick={onNavigateToLogin}
-          className="ds-btn ds-btn-ghost"
-          style={{
-            padding: 0,
-            height: 'auto',
-            minHeight: 'auto',
-            fontSize: 'var(--text-sm)',
-            color: 'var(--primary)',
-            fontWeight: 700,
-          }}
-        >
-          Đăng nhập
-        </button>
-      </div>
+      <div className="auth-switch"><span>Đã có tài khoản?</span><button type="button" onClick={onNavigateToLogin}>Đăng nhập</button></div>
     </AuthCard>
   );
-};
+}

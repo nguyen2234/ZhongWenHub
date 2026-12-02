@@ -39,10 +39,12 @@ export const AuthInput: React.FC<AuthInputProps> = ({
 
   return (
     <div className="ds-field" style={{ width: '100%' }}>
-      <label htmlFor={inputId} className="ds-label" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-        {label}
-        {isRequired && <span style={{ color: 'var(--danger)', marginLeft: '2px' }}>*</span>}
-      </label>
+      {label && (
+        <label htmlFor={inputId} className="ds-label" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
+          {label}
+          {isRequired && <span style={{ color: 'var(--danger)', marginLeft: '2px' }}>*</span>}
+        </label>
+      )}
 
       <div className="ds-input-wrapper">
         {hasIconLeft && (

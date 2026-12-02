@@ -1,7 +1,7 @@
 import { useAuthContext } from '../context/AuthContext';
 import { useState, useCallback } from 'react';
 import { authService } from '../services/authService';
-import type { LoginRequest, RegisterRequest, ResetPasswordRequest, AuthUser } from '../types/auth.types';
+import type { LoginRequest, RegisterRequest, ResetPasswordRequest, ChangePasswordRequest, AuthUser } from '../types/auth.types';
 
 export function useAuth() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,30 +62,6 @@ export function useAuth() {
     [authContext]
   );
 
-  const loginWithGoogle = useCallback(
-    async (onSuccess: (user: AuthUser) => void) => {
-      setIsSubmitting(true);
-      setApiError(null);
-      setApiSuccess(null);
-
-      try {
-        const response = await authService.loginWithGoogle();
-        if (response.success && response.user) {
-          setApiSuccess(response.message || 'Đăng nhập Google thành công!');
-          setTimeout(() => {
-            onSuccess(response.user!);
-          }, 450);
-        }
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Đăng nhập bằng Google không thành công.';
-        setApiError(message);
-      } finally {
-        setIsSubmitting(false);
-      }
-    },
-    []
-  );
-
   const forgotPassword = useCallback(
     async (email: string, onSuccess: () => void) => {
       setIsSubmitting(true);
@@ -130,15 +106,35 @@ export function useAuth() {
     []
   );
 
+  const changePassword = useCallback(
+    async (request: ChangePasswordRequest) => {
+      setIsSubmitting(true);
+      setApiError(null);
+      setApiSuccess(null);
+      try {
+        const response = await authService.changePassword(request);
+        setApiSuccess(response.message);
+        return response;
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Không thể đổi mật khẩu.';
+        setApiError(message);
+        return null;
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    []
+  );
+
   return {
     isSubmitting,
     apiError,
     apiSuccess,
     login,
     register,
-    loginWithGoogle,
     forgotPassword,
     resetPassword,
+    changePassword,
     clearMessages,
   };
 }

@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   LifeBuoy,
+  KeyRound,
 } from 'lucide-react';
 import type { UserRole } from '../../../types';
 import { authService } from '../../../features/auth/services/authService';
@@ -472,6 +473,29 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
               >
                 <Settings size={14} style={{ color: 'var(--muted)' }} />
                 <span>{canAccessAdminSettings ? 'Cài đặt hệ thống' : 'Cài đặt tài khoản'}</span>
+              </Link>
+
+              <Link
+                to="/change-password"
+                onClick={() => setIsUserMenuOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  width: '100%',
+                  padding: '8px 10px',
+                  background: 'none',
+                  border: 'none',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '12px',
+                  color: 'var(--foreground)',
+                  cursor: 'pointer',
+                  textDecoration: 'none',
+                }}
+                className="dropdown-item"
+              >
+                <KeyRound size={14} style={{ color: 'var(--muted)' }} />
+                <span>Đổi mật khẩu</span>
               </Link>
 
               <PortalSwitcher

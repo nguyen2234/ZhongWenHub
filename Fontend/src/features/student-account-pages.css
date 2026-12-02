@@ -3,6 +3,7 @@
 .student-profile-page button, .student-profile-page input, .student-settings-page button, .student-settings-page input, .student-settings-page select { font:inherit; }
 .student-profile-page button:focus-visible, .student-profile-page a:focus-visible, .student-profile-page input:focus-visible, .student-settings-page button:focus-visible, .student-settings-page a:focus-visible, .student-settings-page input:focus-visible, .student-settings-page select:focus-visible { outline:3px solid var(--ring-focus); outline-offset:2px; }
 .student-account-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:25px; }
+.student-account-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .student-account-eyebrow { margin:0 0 8px; color:var(--primary); font-size:10px; font-weight:750; letter-spacing:.11em; }
 .student-account-heading h1 { margin:0; font-size:clamp(28px,3vw,35px); line-height:1.15; letter-spacing:-.035em; }
 .student-account-heading > div > p:last-child { margin:8px 0 0; color:var(--muted); font-size:14px; line-height:1.5; }
@@ -36,6 +37,7 @@
 @media(max-width:640px) {
   .student-profile-page, .student-settings-page { width:min(100% - 30px,980px); padding:24px 0 92px; }
   .student-account-heading { align-items:flex-start; flex-direction:column; gap:12px; margin-bottom:18px; }
+  .student-account-actions { justify-content:flex-start; }
   .student-account-heading h1 { font-size:29px; }
   .account-form-footer { align-items:stretch; flex-direction:column; }
   .account-primary-button { width:100%; }

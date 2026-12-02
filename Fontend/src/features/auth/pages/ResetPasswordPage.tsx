@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Mail, KeyRound, ArrowLeft, CheckCircle2, AlertCircle, Check } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Mail } from 'lucide-react';
 import { AuthLayout } from '../components/AuthLayout';
 import { AuthCard } from '../components/AuthCard';
 import { AuthHeader } from '../components/AuthHeader';
@@ -14,282 +14,71 @@ export interface ResetPasswordPageProps {
   onNavigate?: (route: 'login' | 'register' | 'forgot-password' | 'dashboard') => void;
 }
 
-export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ onNavigate: customNav }) => {
-  const routerNavigate = useNavigate();
-  const onNavigate = customNav ?? ((r) => routerNavigate(`/${r}`));
+export function ResetPasswordPage({ onNavigate: customNav }: ResetPasswordPageProps) {
+  const navigate = useNavigate();
+  const onNavigate = customNav ?? ((route: string) => navigate(`/${route}`));
   const [searchParams] = useSearchParams();
-
-  const initialEmail = searchParams.get('email') || '';
-  const initialToken = searchParams.get('token') || '';
-
-  const [email, setEmail] = useState(initialEmail);
-  const [token, setToken] = useState(initialToken);
+  const { isSubmitting, apiError, apiSuccess, resetPassword } = useAuth();
+  const [email, setEmail] = useState(searchParams.get('email') ?? '');
+  const [token, setToken] = useState(searchParams.get('token') ?? '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-
-  const [emailError, setEmailError] = useState<string | undefined>();
-  const [tokenError, setTokenError] = useState<string | undefined>();
-  const [passwordError, setPasswordError] = useState<string | undefined>();
-  const [confirmPasswordError, setConfirmPasswordError] = useState<string | undefined>();
+  const [errors, setErrors] = useState<{ email?: string; token?: string; password?: string; confirmPassword?: string }>({});
   const [isSuccess, setIsSuccess] = useState(false);
+  const strength = usePasswordStrength(password);
 
-  const { isSubmitting, apiError, apiSuccess, resetPassword } = useAuth();
-  const strengthResult = usePasswordStrength(password);
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextErrors: typeof errors = {};
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) nextErrors.email = 'Nhập email có tên người dùng và tên miền hợp lệ.';
+    if (!token.trim()) nextErrors.token = 'Mở liên kết trong email hoặc dán mã đặt lại mật khẩu.';
+    if (password.length < 8 || password.length > 100) nextErrors.password = 'Mật khẩu cần có từ 8 đến 100 ký tự.';
+    else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/.test(password)) nextErrors.password = 'Thêm ít nhất một chữ hoa, một chữ thường và một chữ số.';
+    if (!confirmPassword) nextErrors.confirmPassword = 'Nhập lại mật khẩu mới để xác nhận.';
+    else if (password !== confirmPassword) nextErrors.confirmPassword = 'Mật khẩu xác nhận chưa khớp.';
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+    void resetPassword({ email: cleanEmail, token: token.trim(), newPassword: password, confirmPassword }, () => setIsSuccess(true));
+  };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    let hasError = false;
-
-    if (!email.trim()) {
-      setEmailError('Vui lòng nhập địa chỉ email.');
-      hasError = true;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setEmailError('Email không đúng định dạng.');
-      hasError = true;
-    }
-
-    if (!token.trim()) {
-      setTokenError('Vui lòng cung cấp mã xác thực đặt lại mật khẩu.');
-      hasError = true;
-    }
-
-    if (!password) {
-      setPasswordError('Vui lòng nhập mật khẩu mới.');
-      hasError = true;
-    } else if (password.length < 8) {
-      setPasswordError('Mật khẩu phải chứa ít nhất 8 ký tự.');
-      hasError = true;
-    }
-
-    if (!confirmPassword) {
-      setConfirmPasswordError('Vui lòng xác nhận mật khẩu mới.');
-      hasError = true;
-    } else if (password !== confirmPassword) {
-      setConfirmPasswordError('Mật khẩu xác nhận không khớp.');
-      hasError = true;
-    }
-
-    if (hasError) return;
-
-    resetPassword(
-      {
-        email: email.trim(),
-        token: token.trim(),
-        newPassword: password,
-        confirmPassword,
-      },
-      () => {
-        setIsSuccess(true);
-      }
-    );
+  const change = (field: keyof typeof errors, value: string) => {
+    if (field === 'email') setEmail(value);
+    if (field === 'token') setToken(value);
+    if (field === 'password') setPassword(value);
+    if (field === 'confirmPassword') setConfirmPassword(value);
+    setErrors((previous) => ({ ...previous, [field]: undefined }));
   };
 
   return (
-    <AuthLayout
-      activeRoute="login"
-      onNavigate={(r) => onNavigate && onNavigate(r)}
-    >
+    <AuthLayout activeRoute="login" onNavigate={onNavigate}>
       <AuthCard>
-        {!isSuccess ? (
-          <>
-            <AuthHeader
-              title="Đặt lại mật khẩu 🔑"
-              subtitle="Nhập mã xác thực đã nhận cùng mật khẩu mới an toàn cho tài khoản của bạn."
-            />
-
-            {apiError && (
-              <div
-                role="alert"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--space-2)',
-                  padding: '10px 14px',
-                  backgroundColor: 'var(--danger-bg)',
-                  border: '1px solid var(--danger-border)',
-                  borderRadius: 'var(--radius-lg)',
-                  color: 'var(--danger)',
-                  fontSize: 'var(--text-xs)',
-                  fontWeight: 500,
-                  marginBottom: 'var(--space-4)',
-                }}
-              >
-                <AlertCircle size={16} style={{ flexShrink: 0 }} />
-                <span>{apiError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-              <AuthInput
-                id="reset-email"
-                label="Địa chỉ email tài khoản"
-                type="email"
-                isRequired
-                placeholder="ban@example.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (emailError) setEmailError(undefined);
-                }}
-                error={emailError}
-                iconLeft={<Mail size={16} />}
-                disabled={isSubmitting}
-                autoComplete="email"
-              />
-
-              <AuthInput
-                id="reset-token"
-                label="Mã token khôi phục"
-                type="text"
-                isRequired
-                placeholder="Dán mã xác thực nhận được từ email"
-                value={token}
-                onChange={(e) => {
-                  setToken(e.target.value);
-                  if (tokenError) setTokenError(undefined);
-                }}
-                error={tokenError}
-                iconLeft={<KeyRound size={16} />}
-                disabled={isSubmitting}
-                autoComplete="off"
-              />
-
-              <div>
-                <PasswordInput
-                  id="reset-new-password"
-                  label="Mật khẩu mới"
-                  isRequired
-                  placeholder="Tối thiểu 8 ký tự"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (passwordError) setPasswordError(undefined);
-                  }}
-                  error={passwordError}
-                  disabled={isSubmitting}
-                  autoComplete="new-password"
-                />
-                {password.length > 0 && (
-                  <div style={{ marginTop: 'var(--space-2)' }}>
-                    <PasswordStrength strength={strengthResult} />
-                  </div>
-                )}
-              </div>
-
-              <PasswordInput
-                id="reset-confirm-password"
-                label="Xác nhận mật khẩu mới"
-                isRequired
-                placeholder="Nhập lại mật khẩu mới"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  if (confirmPasswordError) setConfirmPasswordError(undefined);
-                }}
-                error={confirmPasswordError}
-                disabled={isSubmitting}
-                autoComplete="new-password"
-              />
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="ds-btn ds-btn-primary"
-                style={{
-                  width: '100%',
-                  minHeight: '44px',
-                  fontSize: 'var(--text-sm)',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 'var(--space-2)',
-                  marginTop: 'var(--space-2)',
-                  boxShadow: '0 2px 8px rgba(67, 56, 202, 0.25)',
-                }}
-              >
-                <span>{isSubmitting ? 'Đang cập nhật...' : 'Xác nhận đặt lại mật khẩu'}</span>
-                {!isSubmitting && <Check size={16} />}
-              </button>
-            </form>
-
-            <div style={{ marginTop: 'var(--space-5)', textAlign: 'center' }}>
-              <button
-                type="button"
-                onClick={() => onNavigate && onNavigate('login')}
-                className="ds-btn ds-btn-ghost"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 'var(--space-1-5)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--muted)',
-                  fontWeight: 600,
-                }}
-              >
-                <ArrowLeft size={16} />
-                <span>Quay lại đăng nhập</span>
-              </button>
+        {!isSuccess ? <>
+          <AuthHeader badge="KHÔI PHỤC TÀI KHOẢN" title="Đặt lại mật khẩu" subtitle="Dùng mã trong email để chọn mật khẩu mới cho tài khoản." />
+          {apiError && <div className="auth-message auth-message-error" role="alert"><AlertCircle size={17} /><span>{apiError}</span></div>}
+          <form onSubmit={handleSubmit} noValidate className="auth-fields">
+            <AuthInput id="reset-email" label="Email tài khoản" type="email" isRequired placeholder="ban@example.com" value={email}
+              onChange={(event) => change('email', event.target.value)} error={errors.email} iconLeft={<Mail size={16} />}
+              disabled={isSubmitting} autoComplete="email" autoCapitalize="none" spellCheck={false} />
+            <AuthInput id="reset-token" label="Mã đặt lại mật khẩu" type="text" isRequired placeholder="Dán mã nhận được qua email" value={token}
+              onChange={(event) => change('token', event.target.value)} error={errors.token} iconLeft={<KeyRound size={16} />}
+              disabled={isSubmitting} autoComplete="one-time-code" />
+            <div>
+              <PasswordInput id="reset-new-password" label="Mật khẩu mới" isRequired placeholder="Ít nhất 8 ký tự" value={password}
+                onChange={(event) => change('password', event.target.value)} error={errors.password} disabled={isSubmitting} autoComplete="new-password" />
+              {password && <div className="auth-password-strength"><PasswordStrength strength={strength} /></div>}
             </div>
-          </>
-        ) : (
-          /* SUCCESS STATE */
-          <div style={{ textAlign: 'center', padding: 'var(--space-4) 0' }}>
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: 'var(--radius-full)',
-                backgroundColor: 'var(--success-bg)',
-                border: '1px solid var(--success-border)',
-                color: 'var(--success)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto var(--space-4)',
-              }}
-            >
-              <CheckCircle2 size={32} />
-            </div>
-
-            <h3
-              style={{
-                fontSize: 'var(--text-xl)',
-                fontWeight: 800,
-                color: 'var(--foreground)',
-                marginBottom: 'var(--space-2)',
-              }}
-            >
-              Đặt lại mật khẩu thành công! 🎉
-            </h3>
-
-            <p
-              style={{
-                fontSize: 'var(--text-sm)',
-                color: 'var(--muted)',
-                lineHeight: 1.6,
-                marginBottom: 'var(--space-6)',
-              }}
-            >
-              {apiSuccess || 'Mật khẩu tài khoản đã được cập nhật thành công. Tất cả phiên đăng nhập cũ đã được thu hồi vì lý do an toàn.'}
-            </p>
-
-            <button
-              type="button"
-              onClick={() => onNavigate && onNavigate('login')}
-              className="ds-btn ds-btn-primary"
-              style={{
-                width: '100%',
-                minHeight: '44px',
-                fontSize: 'var(--text-sm)',
-                fontWeight: 700,
-              }}
-            >
-              Đăng nhập ngay
-            </button>
-          </div>
-        )}
+            <PasswordInput id="reset-confirm-password" label="Xác nhận mật khẩu mới" isRequired placeholder="Nhập lại mật khẩu mới" value={confirmPassword}
+              onChange={(event) => change('confirmPassword', event.target.value)} error={errors.confirmPassword} disabled={isSubmitting} autoComplete="new-password" />
+            <button type="submit" className="ds-btn ds-btn-primary auth-submit" disabled={isSubmitting}>{isSubmitting ? 'Đang cập nhật…' : 'Đặt lại mật khẩu'}</button>
+          </form>
+          <button type="button" className="auth-back-link" onClick={() => onNavigate('login')}><ArrowLeft size={16} />Quay lại đăng nhập</button>
+        </> : <section className="auth-success-state" aria-live="polite">
+          <span className="auth-success-icon"><CheckCircle2 size={23} /></span>
+          <AuthHeader badge="CẬP NHẬT THÀNH CÔNG" title="Mật khẩu đã đổi" subtitle={apiSuccess || 'Bạn có thể dùng mật khẩu mới để đăng nhập.'} />
+          <button type="button" className="ds-btn ds-btn-primary auth-submit" onClick={() => onNavigate('login')}>Đăng nhập</button>
+        </section>}
       </AuthCard>
     </AuthLayout>
   );
-};
+}

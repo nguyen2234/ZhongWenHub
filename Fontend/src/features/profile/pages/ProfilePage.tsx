@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CircleUserRound, LoaderCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CircleUserRound, KeyRound, LoaderCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { authService } from '../../auth/services/authService';
 import type { AuthUser } from '../../auth/types/auth.types';
 import '../../student-account-pages.css';
@@ -72,7 +72,7 @@ export const ProfilePage = () => {
 
   return (
     <main className="student-content-container student-profile-page">
-      <header className="student-account-heading"><div><p className="student-account-eyebrow">TÀI KHOẢN CỦA BẠN</p><h1>Hồ sơ cá nhân</h1><p>Quản lý thông tin nhận diện dùng trong tài khoản ZhongWenHub.</p></div><Link className="account-page-link" to="/settings">Mục tiêu học tập <ArrowRight size={16} /></Link></header>
+      <header className="student-account-heading"><div><p className="student-account-eyebrow">TÀI KHOẢN CỦA BẠN</p><h1>Hồ sơ cá nhân</h1><p>Quản lý thông tin nhận diện dùng trong tài khoản ZhongWenHub.</p></div><nav className="student-account-actions" aria-label="Tác vụ tài khoản"><Link className="account-page-link" to="/change-password"><KeyRound size={15} />Đổi mật khẩu</Link><Link className="account-page-link" to="/settings">Mục tiêu học tập <ArrowRight size={16} /></Link></nav></header>
       <section className="profile-identity-panel" aria-label="Thông tin tài khoản">
         <div className="profile-avatar">{initialsFrom(user.fullName || name)}</div>
         <div className="profile-identity-copy"><span><ShieldCheck size={14} />Tài khoản đã đăng nhập</span><h2>{user.fullName || 'Học viên'}</h2><p>{user.email}</p></div>
