@@ -156,7 +156,7 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
     <div className="cs-modal-backdrop"
       onClick={onClose}
     >
-      <div className="cs-modal-panel"
+      <div className="cs-modal-panel" role="dialog" aria-modal="true" aria-label="Tạo câu hỏi"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="cs-editor-head">
@@ -174,9 +174,9 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
         </div>
 
         <form onSubmit={handleSubmit} className="cs-editor-form">
-          <div className="cs-form-section">Thông tin và nội dung</div>
+          <div className="cs-form-intro"><strong>Biên soạn câu hỏi</strong><span>Chọn dạng câu hỏi, nhập đề và đáp án để lưu bản nháp.</span></div>
           {errorMsg && (
-            <div
+            <div role="alert" className="cs-validation-error"
               style={{
                 padding: '8px 12px',
                 backgroundColor: '#FEE2E2',
@@ -190,6 +190,7 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           )}
 
+          <section className="cs-form-group"><h4>Phân loại câu hỏi</h4>
           <div className="cs-form-grid">
             <div>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
@@ -277,6 +278,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           </div>
 
+          </section>
+          <section className="cs-form-group"><h4>Nội dung đề bài</h4>
           <div>
             <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
               Tiêu đề câu hỏi *
@@ -350,6 +353,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             />
           </div>
 
+          </section>
+          <section className="cs-form-group"><h4>Đáp án theo dạng câu hỏi</h4>
           {/* Type specific: Options for Multiple choice / Fill blank */}
           {(exerciseType === 'multiple-choice' ||
             exerciseType === 'fill-blank' ||
@@ -456,6 +461,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           )}
 
+          </section>
+          <section className="cs-form-group"><h4>Giải thích và liên kết</h4>
           <div>
             <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
               Lời giải thích đáp án *
@@ -501,7 +508,8 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             </div>
           </div>
 
-          <div
+          </section>
+          <div className="cs-form-footer"
             style={{
               paddingTop: 'var(--space-3)',
               borderTop: '1px solid var(--border)',
