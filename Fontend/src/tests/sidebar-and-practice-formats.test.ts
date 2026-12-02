@@ -24,14 +24,13 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
     const practiceZone = HANBEEGO_STUDENT_NAV_GROUPS[2].items.map((i) => i.label);
     const learnWithTeacher = HANBEEGO_STUDENT_NAV_GROUPS[3].items.map((i) => i.label);
 
-    expect(overview).toEqual(['Dashboard']);
+    expect(overview).toEqual(['Tổng quan']);
     expect(courses).toEqual([
-      'Lộ trình học tập',
+      'Lộ trình cá nhân',
       'Giáo trình HSK',
       'Từ vựng HSK 1–6',
       'Ngữ pháp HSK 1–6',
       'Học qua video',
-      'Bài tập',
     ]);
     expect(practiceZone).toEqual(['Hội thoại', 'Phòng luyện nói AI']);
     expect(learnWithTeacher).toEqual(['Đăng ký lớp học', 'Lớp học của tôi']);

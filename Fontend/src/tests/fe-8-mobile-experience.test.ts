@@ -1,8 +1,9 @@
 // @ts-ignore
 import { describe, it, expect } from 'bun:test';
 import { MOBILE_BOTTOM_NAV_ITEMS } from '../layouts/components/StudentBottomNav';
-import { TOC_SECTIONS } from '../features/lesson/components/LessonTableOfContents';
 import { DEMO_VIDEOS } from '../features/videos/data/demoVideos';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 describe('FE-8: Mobile-First Student Experience & Responsive Architecture', () => {
   describe('1. Mobile Bottom Navigation (StudentBottomNav)', () => {
@@ -53,29 +54,14 @@ describe('FE-8: Mobile-First Student Experience & Responsive Architecture', () =
   });
 
   describe('2. Mobile HSK Textbook & Bottom Sheet Table of Contents', () => {
-    it('should define all 6 required curriculum sections in pedagogical order', () => {
-      expect(TOC_SECTIONS).toHaveLength(6);
-      const sectionIds = TOC_SECTIONS.map((s) => s.id);
-      expect(sectionIds).toEqual([
-        'overview',
-        'vocabulary',
-        'grammar',
-        'dialogue',
-        'practice',
-        'complete',
-      ]);
-    });
-
-    it('should provide localized Vietnamese labels for each TOC section', () => {
-      const titles = TOC_SECTIONS.map((s) => s.label);
-      expect(titles).toEqual([
-        'Tổng quan',
-        'Từ vựng',
-        'Ngữ pháp',
-        'Hội thoại',
-        'Luyện tập củng cố',
-        'Kết quả',
-      ]);
+    it('keeps lesson navigation linked to real content sections and adapts the outline on small screens', () => {
+      const page = readFileSync(join(import.meta.dir, '../features/lesson/pages/HskTextbookLessonPage.tsx'), 'utf8');
+      const styles = readFileSync(join(import.meta.dir, '../features/lesson/pages/student-lesson-studio.css'), 'utf8');
+      expect(page).toContain('scrollToSection(section.id)');
+      expect(page).toContain('sections.map((section, index)');
+      expect(page).toContain("{ id: 'reading', label: 'Bài đọc' }");
+      expect(styles).toContain('overflow-x:auto');
+      expect(styles).toContain('@media (max-width:640px)');
     });
 
     it('should calculate scroll progress accurately between 0% and 100%', () => {

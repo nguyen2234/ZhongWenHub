@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { Loader2, AlertCircle, BookOpen } from 'lucide-react';
 import { LessonExperience } from '../LessonExperience';
 import { lessonContentService } from '../services';
 import { LessonPlayerAdapter } from '../adapters/lesson-player.adapter';
@@ -34,7 +34,7 @@ export const LessonPage: React.FC<LessonPageProps> = ({
     startLesson: initLearningLesson,
   } = useLearningState();
 
-  const activeLessonId = lessonId || queryId || learningState.currentLessonId || 'les-8';
+  const activeLessonId = lessonId || queryId || learningState.currentLessonId || '';
 
   const [lessonDetail, setLessonDetail] = useState<LessonDetailDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -47,6 +47,12 @@ export const LessonPage: React.FC<LessonPageProps> = ({
     async function fetchLessonData() {
       setIsLoading(true);
       setErrorMessage(null);
+      if (!activeLessonId) {
+        setLessonDetail(null);
+        setErrorMessage('Chọn một bài học từ giáo trình để bắt đầu.');
+        setIsLoading(false);
+        return;
+      }
       try {
         const detailData = await lessonContentService.getLessonDetail(activeLessonId);
 
@@ -83,11 +89,11 @@ export const LessonPage: React.FC<LessonPageProps> = ({
       currentStepIndex: 0,
       maxUnlockedStepIndex: 0,
       quizScore: 0,
-      totalQuizQuestions: 5,
+      totalQuizQuestions: lessonDetail?.exercises.filter((item) => item.section === 'QUIZ').length ?? 0,
       xpEarned: 0,
-      updatedAt: new Date().toISOString(),
+      updatedAt: '',
     };
-  }, [learningState.lessonProgress, activeLessonId, learningState.studentId]);
+  }, [learningState.lessonProgress, activeLessonId, learningState.studentId, lessonDetail]);
 
   // Handle step progression with shared LearningStateService
   const handleStepChange = useCallback(
@@ -122,7 +128,7 @@ export const LessonPage: React.FC<LessonPageProps> = ({
     restartLearningLesson(lessonDetail.id);
   }, [lessonDetail, restartLearningLesson]);
 
-  const handleBack = onBackToLearningPath ?? (() => navigate('/learning-path'));
+  const handleBack = onBackToLearningPath ?? (() => navigate('/learning-path?mode=hsk'));
   const handleNext =
     onNextLesson ??
     (() => {
@@ -144,8 +150,6 @@ export const LessonPage: React.FC<LessonPageProps> = ({
   const learningSummary = useMemo(() => ({
     xpTotal: learningState.xpTotal,
     streakDays: learningState.streakDays,
-    dailyGoalProgress: 3,
-    dailyGoalTarget: 5,
   }), [learningState.xpTotal, learningState.streakDays]);
 
   // 1. Loading State
@@ -203,17 +207,17 @@ export const LessonPage: React.FC<LessonPageProps> = ({
             gap: 'var(--space-3)',
           }}
         >
-          <AlertCircle size={40} style={{ color: 'var(--error, #ef4444)' }} />
+          <AlertCircle size={34} style={{ color: 'var(--primary)' }} />
           <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: 700 }}>
-            Không thể tải bài học
+            {activeLessonId ? 'Không thể tải bài học' : 'Chưa chọn bài học'}
           </h2>
           <p style={{ fontSize: 'var(--text-sm)', color: 'var(--muted)' }}>
             {errorMessage || 'Dữ liệu bài học không khả dụng.'}
           </p>
           <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
-            <Button variant="primary" onClick={() => window.location.reload()}>
+            {activeLessonId && <Button variant="primary" onClick={() => window.location.reload()}>
               Thử lại
-            </Button>
+            </Button>}
             <Button variant="secondary" onClick={handleBack}>
               Quay lại lộ trình
             </Button>
@@ -226,7 +230,12 @@ export const LessonPage: React.FC<LessonPageProps> = ({
   // 3. Render LessonExperience with prepared data & services
   return (
     <div className="student-lesson-page">
+    <div className="student-lesson-study-mode">
+      <span>Chế độ học tập trung</span>
+      <Link to={`/lesson/${encodeURIComponent(lessonDetail?.id || activeLessonId)}`}><BookOpen size={15} />Mở giáo trình đầy đủ</Link>
+    </div>
     <LessonExperience
+      key={lessonDetail?.id || activeLessonId}
       lessonData={playerLessonData}
       initialProgress={progress || undefined}
       learningSummary={learningSummary || undefined}

@@ -77,7 +77,7 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       expect(paths).toContain('/vocabulary');
       expect(paths).toContain('/grammar');
       expect(paths).toContain('/videos');
-      expect(paths).toContain('/practice');
+      expect(paths).toContain('/learning-path?mode=hsk');
       expect(paths).not.toContain('/skills/listening');
       expect(paths).not.toContain('/skills/speaking');
       expect(paths).not.toContain('/skills/reading');
@@ -86,6 +86,8 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       expect(paths).not.toContain('/srs-review');
       expect(paths).toContain('/ai-live');
       expect(paths).toContain('/ai-tutor');
+      expect(paths).toContain('/packages');
+      expect(paths).toContain('/classes');
     });
   });
 
