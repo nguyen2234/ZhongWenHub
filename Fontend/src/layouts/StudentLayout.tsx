@@ -135,7 +135,7 @@ export const StudentLayout: React.FC = () => {
     if (pathname.startsWith('/leaderboard')) return 'Bảng xếp hạng Học viên';
     if (pathname.startsWith('/achievements')) return 'Thành tựu & Huy hiệu';
     if (pathname.startsWith('/profile')) return 'Hồ sơ Học viên';
-    if (pathname.startsWith('/settings')) return 'Cài đặt Hệ thống';
+    if (pathname.startsWith('/settings')) return 'Mục tiêu học tập';
     if (pathname.startsWith('/learning-path')) return 'Lộ trình HSK';
     if (pathname.startsWith('/practice')) return 'Bài tập luyện tiếng Trung';
     if (pathname.startsWith('/design-system')) return 'Design System Showcase';

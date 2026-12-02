@@ -1,0 +1,43 @@
+.student-profile-page, .student-settings-page { width:min(100% - 52px,980px); margin:0 auto; padding:34px 0 76px; color:var(--foreground); }
+.student-profile-page *, .student-profile-page *::before, .student-profile-page *::after, .student-settings-page *, .student-settings-page *::before, .student-settings-page *::after { box-sizing:border-box; }
+.student-profile-page button, .student-profile-page input, .student-settings-page button, .student-settings-page input, .student-settings-page select { font:inherit; }
+.student-profile-page button:focus-visible, .student-profile-page a:focus-visible, .student-profile-page input:focus-visible, .student-settings-page button:focus-visible, .student-settings-page a:focus-visible, .student-settings-page input:focus-visible, .student-settings-page select:focus-visible { outline:3px solid var(--ring-focus); outline-offset:2px; }
+.student-account-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:25px; }
+.student-account-eyebrow { margin:0 0 8px; color:var(--primary); font-size:10px; font-weight:750; letter-spacing:.11em; }
+.student-account-heading h1 { margin:0; font-size:clamp(28px,3vw,35px); line-height:1.15; letter-spacing:-.035em; }
+.student-account-heading > div > p:last-child { margin:8px 0 0; color:var(--muted); font-size:14px; line-height:1.5; }
+.account-page-link { display:inline-flex; min-height:39px; align-items:center; gap:7px; padding:0 11px; border:1px solid var(--border); border-radius:var(--radius-md,10px); background:var(--surface); color:var(--primary); font-size:12px; font-weight:650; text-decoration:none; white-space:nowrap; }
+.account-page-link:hover { border-color:var(--primary-border); background:var(--primary-light); }
+.account-page-state { display:flex; min-height:330px; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--muted); font-size:13px; text-align:center; }
+.account-page-state h1 { margin:0; color:var(--foreground); font-size:19px; }
+.account-page-state p { max-width:480px; margin:0; line-height:1.5; }
+.account-page-state button { min-height:38px; padding:0 12px; margin-top:4px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--primary); cursor:pointer; font-size:12px; font-weight:650; }
+.account-page-error { color:var(--danger); }
+.account-page-error > svg { color:var(--danger); }
+.account-section-heading { display:flex; align-items:center; justify-content:space-between; gap:15px; margin-bottom:19px; }
+.account-section-heading .student-account-eyebrow { margin-bottom:5px; }
+.account-section-heading h2 { margin:0; font-size:18px; }
+.account-section-heading > p { margin:5px 0 0; color:var(--muted); font-size:12px; }
+.account-section-heading > svg { color:var(--primary); }
+.account-field { display:flex; min-width:0; flex-direction:column; gap:7px; }
+.account-field > span { color:var(--foreground); font-size:12px; font-weight:650; }
+.account-field input, .account-field select { width:100%; min-width:0; min-height:43px; padding:0 11px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--foreground); font-size:13px; }
+.account-field input:disabled, .account-field input[readonly] { background:var(--background); color:var(--muted); }
+.account-field small { color:var(--muted); font-size:10px; line-height:1.45; }
+.account-form-error, .account-form-success { padding:10px 12px; margin-bottom:16px; border:1px solid var(--danger-border); border-radius:9px; background:var(--danger-bg); color:var(--danger); font-size:12px; }
+.account-form-success { border-color:var(--success-border); background:var(--success-bg); color:var(--success); }
+.account-form-footer { display:flex; align-items:center; justify-content:space-between; gap:15px; padding-top:17px; margin-top:23px; border-top:1px solid var(--border); }
+.account-form-footer > span { max-width:520px; color:var(--muted); font-size:11px; line-height:1.45; }
+.account-primary-button { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:7px; padding:0 13px; border:0; border-radius:9px; background:var(--primary); color:#fff; cursor:pointer; font-size:12px; font-weight:650; white-space:nowrap; }
+.account-primary-button:hover:not(:disabled) { background:var(--primary-hover); }
+.account-primary-button:disabled { cursor:not-allowed; opacity:.62; }
+.account-spin { animation:account-spin .85s linear infinite; }
+@keyframes account-spin { to { transform:rotate(360deg); } }
+@media(max-width:640px) {
+  .student-profile-page, .student-settings-page { width:min(100% - 30px,980px); padding:24px 0 92px; }
+  .student-account-heading { align-items:flex-start; flex-direction:column; gap:12px; margin-bottom:18px; }
+  .student-account-heading h1 { font-size:29px; }
+  .account-form-footer { align-items:stretch; flex-direction:column; }
+  .account-primary-button { width:100%; }
+}
+@media(prefers-reduced-motion:reduce){.student-profile-page *, .student-profile-page *::before, .student-profile-page *::after, .student-settings-page *, .student-settings-page *::before, .student-settings-page *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
