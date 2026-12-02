@@ -7,12 +7,15 @@ import {
 } from '../features/classes/services/student-teaching-packages.service';
 import type { TeachingPackageEnrollmentDto } from '../management/teacher/services/teaching-package.service';
 
+const packageId = '00000000-0000-0000-0000-000000000101';
+const enrollmentId = '00000000-0000-0000-0000-000000000201';
+
 const originalFetch = globalThis.fetch;
 
 const enrollment = (status: TeachingPackageEnrollmentDto['status']): TeachingPackageEnrollmentDto => ({
-  id: 'enrollment-1', packageId: 'package-1', packageTitle: 'Gói HSK 2', feeVnd: 1200000,
-  totalSessions: 12, scheduleSummary: 'Thứ 3, 5', teacherId: 'teacher-1', teacherName: 'Linh Nguyễn',
-  studentId: 'student-1', studentName: 'Học viên', studentEmail: 'student@example.test', status, createdAt: '2026-12-01T10:00:00Z',
+  id: enrollmentId, packageId, packageTitle: 'Gói HSK 2', feeVnd: 1200000,
+  totalSessions: 12, scheduleSummary: 'Thứ 3, 5', teacherId: '00000000-0000-0000-0000-000000000301', teacherName: 'Linh Nguyễn',
+  studentId: '00000000-0000-0000-0000-000000000601', studentName: 'Học viên', studentEmail: 'student@example.test', status, createdAt: '2026-12-01T10:00:00Z',
 });
 
 afterEach(() => {
@@ -25,14 +28,14 @@ describe('Student teaching package API behavior', () => {
     const calls: string[] = [];
     globalThis.fetch = async (url) => {
       calls.push(String(url));
-      return new Response(JSON.stringify(url.toString().includes('package%2F1') ? { id: 'package/1', title: 'Chi tiết' } : [{ id: 'package/1', title: 'Gói thật', status: 'PUBLISHED' }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify(url.toString().endsWith(`/teaching-packages/${packageId}`) ? { id: packageId, title: 'Chi tiết' } : [{ id: packageId, title: 'Gói thật', status: 'PUBLISHED' }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
     };
     const list = await studentTeachingPackagesService.listPublished();
-    const detail = await studentTeachingPackagesService.getPublished('package/1');
+    const detail = await studentTeachingPackagesService.getPublished(packageId);
     expect(list[0].status).toBe('PUBLISHED');
-    expect(detail.id).toBe('package/1');
+    expect(detail.id).toBe(packageId);
     expect(calls.some((url) => url.includes('/teaching-packages'))).toBe(true);
-    expect(calls.some((url) => url.includes('/teaching-packages/package%2F1'))).toBe(true);
+    expect(calls.some((url) => url.endsWith(`/teaching-packages/${packageId}`))).toBe(true);
   });
 
   it('sends only the optional student note and returns the backend enrollment state', async () => {
@@ -41,17 +44,17 @@ describe('Student teaching package API behavior', () => {
       requestBody = String(init?.body ?? '');
       return new Response(JSON.stringify(enrollment('PENDING')), { status: 200, headers: { 'Content-Type': 'application/json' } });
     };
-    const result = await studentTeachingPackagesService.enroll('package-1', { note: '  Buổi tối phù hợp  ' });
+    const result = await studentTeachingPackagesService.enroll(packageId, { note: '  Buổi tối phù hợp  ' });
     expect(JSON.parse(requestBody)).toEqual({ note: 'Buổi tối phù hợp' });
     expect(result.status).toBe('PENDING');
-    expect(result.id).toBe('enrollment-1');
+    expect(result.id).toBe(enrollmentId);
   });
 
   it('prevents duplicate pending or approved requests but allows a rejected request to be retried', () => {
     expect(isEnrollmentPendingOrApproved(enrollment('PENDING'))).toBe(true);
     expect(isEnrollmentPendingOrApproved(enrollment('APPROVED'))).toBe(true);
     expect(isEnrollmentPendingOrApproved(enrollment('REJECTED'))).toBe(false);
-    expect(findActivePackageEnrollment([enrollment('REJECTED'), enrollment('PENDING')], 'package-1')?.status).toBe('PENDING');
+    expect(findActivePackageEnrollment([enrollment('REJECTED'), enrollment('PENDING')], packageId)?.status).toBe('PENDING');
     expect(findActivePackageEnrollment([enrollment('APPROVED')], 'other-package')).toBeNull();
   });
 

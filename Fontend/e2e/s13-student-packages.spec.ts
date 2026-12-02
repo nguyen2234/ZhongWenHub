@@ -1,18 +1,20 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+const packageId = '00000000-0000-0000-0000-000000000101';
+const secondPackageId = '00000000-0000-0000-0000-000000000102';
 const packageRecord = {
-  id: 'package-1', teacherId: 'teacher-1', teacherName: 'Linh Nguyễn', title: 'Tiếng Trung giao tiếp HSK 2',
-  description: 'Luyện giao tiếp theo các tình huống thường ngày.', hskLevelId: 'level-hsk-2', courseId: 'course-2',
+  id: packageId, teacherId: '00000000-0000-0000-0000-000000000301', teacherName: 'Linh Nguyễn', title: 'Tiếng Trung giao tiếp HSK 2',
+  description: 'Luyện giao tiếp theo các tình huống thường ngày.', hskLevelId: '00000000-0000-0000-0000-000000000401', courseId: '00000000-0000-0000-0000-000000000501',
   courseTitle: 'Giáo trình HSK 2', status: 'PUBLISHED', version: 3, feeVnd: 1200000, totalSessions: 12,
-  scheduleSummary: 'Thứ 3, 5 · 19:00', linkedClassId: 'class-2', linkedClassName: 'Lớp HSK 2 buổi tối',
-  assignmentTemplates: [{ title: 'Ôn tập bài 1–3', description: 'Củng cố từ vựng và mẫu câu.', durationMinutes: 30, passScore: 70, questionIds: ['q1'] }],
+  scheduleSummary: 'Thứ 3, 5 · 19:00', linkedClassId: '00000000-0000-0000-0000-000000000701', linkedClassName: 'Lớp HSK 2 buổi tối',
+  assignmentTemplates: [{ title: 'Ôn tập bài 1–3', description: 'Củng cố từ vựng và mẫu câu.', durationMinutes: 30, passScore: 70, questionIds: ['00000000-0000-0000-0000-000000000801'] }],
   createdAt: '2026-11-01T10:00:00Z',
 };
 
 const pendingRequest = {
-  id: 'enrollment-1', packageId: 'package-1', packageTitle: packageRecord.title, feeVnd: 1200000,
-  totalSessions: 12, scheduleSummary: packageRecord.scheduleSummary, teacherId: 'teacher-1', teacherName: 'Linh Nguyễn',
-  studentId: 'student-1', studentName: 'Học viên', studentEmail: 'student@example.test', status: 'PENDING',
+  id: '00000000-0000-0000-0000-000000000201', packageId, packageTitle: packageRecord.title, feeVnd: 1200000,
+  totalSessions: 12, scheduleSummary: packageRecord.scheduleSummary, teacherId: '00000000-0000-0000-0000-000000000301', teacherName: 'Linh Nguyễn',
+  studentId: '00000000-0000-0000-0000-000000000601', studentName: 'Học viên', studentEmail: 'student@example.test', status: 'PENDING',
   studentNote: 'Buổi tối phù hợp', teacherNote: null, reviewedAt: null, createdAt: '2026-12-01T10:00:00Z',
 };
 
@@ -23,11 +25,11 @@ async function installPackageFixtures(page: Page, options: { initialEnrollments?
     const path = new URL(request.url()).pathname;
     calls.push(`${request.method()} ${path}`);
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-    if (path.endsWith('/auth/refresh')) return json({ accessToken: 'fixture-student-token', expiresIn: 900, user: { id: 'student-1', email: 'student@example.test', displayName: 'Học viên', roles: ['STUDENT'] } });
+    if (path.endsWith('/auth/refresh')) return json({ accessToken: 'fixture-student-token', expiresIn: 900, user: { id: '00000000-0000-0000-0000-000000000601', email: 'student@example.test', displayName: 'Học viên', roles: ['STUDENT'] } });
     if (path.endsWith('/teaching-packages/my-enrollments')) return json(options.initialEnrollments ?? [], options.enrollmentStatus ?? 200);
-    if (request.method() === 'POST' && path.endsWith('/teaching-packages/package-1/enroll')) return json({ ...pendingRequest, studentNote: JSON.parse(request.postData() || '{}').note });
-    if (path.endsWith('/teaching-packages/package-1')) return json(packageRecord);
-    if (path.endsWith('/teaching-packages')) return json([packageRecord, { ...packageRecord, id: 'package-2', title: 'Nền tảng HSK 1', teacherName: 'Minh Trần', hskLevelId: 'level-hsk-1', courseTitle: null }]);
+    if (request.method() === 'POST' && path.endsWith(`/teaching-packages/${packageId}/enroll`)) return json({ ...pendingRequest, studentNote: JSON.parse(request.postData() || '{}').note });
+    if (path.endsWith(`/teaching-packages/${packageId}`)) return json(packageRecord);
+    if (path.endsWith('/teaching-packages')) return json([packageRecord, { ...packageRecord, id: secondPackageId, title: 'Nền tảng HSK 1', teacherName: 'Minh Trần', hskLevelId: 'level-hsk-1', courseTitle: null }]);
     return json({});
   });
   return calls;
@@ -48,7 +50,7 @@ test('student can search, filter and inspect actual published package data', asy
   await expect(page.getByRole('heading', { name: 'Nội dung chương trình' })).toBeVisible();
   await expect(page.getByText('Gửi yêu cầu không thu học phí ngay.')).toBeVisible();
   expect(calls).toContain('GET /api/v1/teaching-packages');
-  expect(calls).toContain('GET /api/v1/teaching-packages/package-1');
+  expect(calls).toContain(`GET /api/v1/teaching-packages/${packageId}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: `/tmp/s13-packages-detail-${test.info().project.name}.png`, fullPage: true });
 });
@@ -60,7 +62,7 @@ test('enrollment is pending until teacher review and preserves the backend respo
   await page.getByLabel('Lời nhắn cho giảng viên').fill('Buổi tối phù hợp');
   await page.getByRole('button', { name: 'Gửi yêu cầu đăng ký' }).click();
   await expect(page.getByRole('dialog').getByText('Đang chờ giảng viên phản hồi')).toBeVisible();
-  expect(calls).toContain('POST /api/v1/teaching-packages/package-1/enroll');
+  expect(calls).toContain(`POST /api/v1/teaching-packages/${packageId}/enroll`);
   await page.getByRole('button', { name: 'Đóng chi tiết gói học' }).click();
   await page.getByRole('tab', { name: /Yêu cầu của tôi/ }).click();
   await expect(page.getByRole('heading', { name: 'Tiếng Trung giao tiếp HSK 2' })).toBeVisible();
