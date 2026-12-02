@@ -59,7 +59,6 @@ const isWalletAndPlanEligible = (user: UserDetail) => {
 
 const isSoleAdmin = (user: UserDetail) => {
   return (
-    user.email.toLowerCase() === 'admin@gmail.com' ||
     user.roles?.includes('ADMIN') ||
     user.role === 'ADMIN'
   );

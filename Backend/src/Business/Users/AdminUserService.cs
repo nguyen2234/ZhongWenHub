@@ -960,7 +960,12 @@ public class AdminUserService : IAdminUserService
 
 
 
-        var password = string.IsNullOrWhiteSpace(dto.Password) ? "UserPassword123!" : dto.Password;
+        if (string.IsNullOrWhiteSpace(dto.Password))
+        {
+            return (false, null, "Mật khẩu ban đầu là bắt buộc.", 400);
+        }
+
+        var password = dto.Password;
 
         var createResult = await _userManager.CreateAsync(user, password);
 
@@ -984,7 +989,12 @@ public class AdminUserService : IAdminUserService
 
             {
 
-                await _userManager.AddToRoleAsync(user, role);
+                var roleResult = await _userManager.AddToRoleAsync(user, role);
+                if (!roleResult.Succeeded)
+                {
+                    await _userManager.DeleteAsync(user);
+                    return (false, null, "Không thể gán vai trò cho tài khoản.", 400);
+                }
 
             }
 

@@ -36,7 +36,8 @@ export const defaultApiConfig: ApiConfig = {
   // Flag to toggle between Mock and HTTP adapters in the service container.
   // In Bun test runner: true (so synchronous unit test fixtures run cleanly).
   // In real browser runtime: false by default (real SQL Server HTTP API), unless explicitly set to 'true'.
-  useMock: isBunTest || import.meta.env?.VITE_USE_MOCK_API === 'true',
+  // Mocks are test-only; production builds must always use the real API.
+  useMock: isBunTest || (import.meta.env?.MODE !== 'production' && import.meta.env?.VITE_USE_MOCK_API === 'true'),
   // Standard credential mode (same-origin by default to restrict cookie leakage)
   credentials: 'same-origin',
   // Explicit trusted origins allowlist

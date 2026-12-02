@@ -36,9 +36,6 @@ const ROLE_OPTIONS: Array<{ value: UserRole; label: string; desc: string }> = [
   { value: 'ADMIN', label: 'Quản trị viên (ADMIN)', desc: 'Toàn quyền quản trị hệ thống' },
 ];
 
-const isSoleAdmin = (email: string) => {
-  return email.trim().toLowerCase() === 'admin@gmail.com';
-};
 
 export const AdminUserEditPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -120,11 +117,6 @@ export const AdminUserEditPage: React.FC = () => {
       errors.email = 'Địa chỉ email là bắt buộc.';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       errors.email = 'Địa chỉ email không đúng định dạng.';
-    }
-
-    // Security Guard: Prevent assigning ADMIN role to other users
-    if (user && !isSoleAdmin(user.email) && formData.role === 'ADMIN') {
-      errors.role = 'Hệ thống chỉ duy trì một tài khoản Quản trị viên duy nhất (admin@gmail.com). Không thể cấp vai trò ADMIN cho tài khoản khác.';
     }
 
     setFormErrors(errors);

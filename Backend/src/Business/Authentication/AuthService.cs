@@ -49,7 +49,7 @@ public class AuthService : IAuthService
 
         // Determine user roles strictly from database (cannot be spoofed by client)
         var userRoles = await _userManager.GetRolesAsync(user);
-        if (userRoles.Count == 0 || userRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
+        if (!HasExactlyOneSupportedRole(userRoles))
         {
             await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không còn vai trò được hỗ trợ.", cancellationToken);
             return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản không có vai trò được phép truy cập hệ thống.");
@@ -192,7 +192,13 @@ public class AuthService : IAuthService
         }
 
         // Mặc định gán vai trò STUDENT
-        await _userManager.AddToRoleAsync(user, ZhongWenHub.Data.Constants.RoleConstants.Student);
+        var roleResult = await _userManager.AddToRoleAsync(user, RoleConstants.Student);
+        if (!roleResult.Succeeded)
+        {
+            await _userManager.DeleteAsync(user);
+            await RecordAuditAsync(null, username, "REGISTER_FAILED_ROLE", ipAddress, userAgent, false, "Không thể gán vai trò mặc định.", cancellationToken);
+            return AuthResultDto.Failed(500, "Đăng ký không thành công", "Không thể hoàn tất thiết lập tài khoản.");
+        }
 
         var roles = new List<string> { ZhongWenHub.Data.Constants.RoleConstants.Student };
         var userDto = MapToUserDto(user, roles);
@@ -276,6 +282,14 @@ public class AuthService : IAuthService
             existingToken.Revoke(ipAddress, "Người dùng không còn khả dụng");
             await _dbContext.SaveChangesAsync(cancellationToken);
             return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản người dùng đã bị khóa hoặc không tồn tại.");
+        }
+
+        var refreshRoles = await _userManager.GetRolesAsync(user);
+        if (!HasExactlyOneSupportedRole(refreshRoles))
+        {
+            existingToken.Revoke(ipAddress, "Tài khoản có cấu hình vai trò không hợp lệ");
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản không có vai trò hợp lệ.");
         }
 
         // Token rotation (atomic claim + issuance inside Serializable transaction on relational DB)
@@ -378,6 +392,9 @@ public class AuthService : IAuthService
 
         return AuthResultDto.Succeeded(loginResponse, fallbackRawToken, fallbackExpiresAt);
     }
+
+    private static bool HasExactlyOneSupportedRole(IList<string> roles) =>
+        roles.Count == 1 && RoleConstants.AllRoles.Contains(roles[0], StringComparer.OrdinalIgnoreCase);
 
     public async Task<bool> RevokeRefreshTokenAsync(string rawRefreshToken, string? ipAddress, string reason = "User logged out", CancellationToken cancellationToken = default)
     {

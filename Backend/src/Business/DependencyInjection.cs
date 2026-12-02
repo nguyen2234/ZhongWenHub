@@ -100,8 +100,8 @@ public static class DependencyInjection
                     }
 
                     var tokenStamp = context.Principal?.FindFirst("security_stamp")?.Value;
-                    if (!string.IsNullOrEmpty(user.SecurityStamp) &&
-                        !string.IsNullOrEmpty(tokenStamp) &&
+                    if (string.IsNullOrWhiteSpace(user.SecurityStamp) ||
+                        string.IsNullOrWhiteSpace(tokenStamp) ||
                         !string.Equals(tokenStamp, user.SecurityStamp, StringComparison.Ordinal))
                     {
                         context.Fail("Phiên làm việc đã bị hủy do thay đổi trạng thái hoặc quyền tài khoản.");
@@ -113,6 +113,16 @@ public static class DependencyInjection
                                               join r in dbContext.Roles.AsNoTracking() on ur.RoleId equals r.Id
                                               where ur.UserId == userId
                                               select r.Name).ToListAsync();
+
+                    var allowedRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Teacher, RoleConstants.Student
+                    };
+                    if (currentRoles.Count != 1 || currentRoles[0] is null || !allowedRoles.Contains(currentRoles[0]))
+                    {
+                        context.Fail("Tài khoản phải có chính xác một vai trò hợp lệ.");
+                        return;
+                    }
 
                     if (context.Principal?.Identity is ClaimsIdentity identity)
                     {
