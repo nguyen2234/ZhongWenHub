@@ -1,331 +1,111 @@
 import React, { useState } from 'react';
-import { ThumbsUp, ThumbsDown, Copy, Check } from 'lucide-react';
+import { Bot, Check, Copy, UserRound } from 'lucide-react';
 import type { AITutorMessage } from '../types';
 import { AIBlockRenderer } from './blocks/AIBlockRenderer';
-import { StickerIllustration } from '../../../design-system';
 
 interface AITutorMessageItemProps {
   message: AITutorMessage;
   onActionClick?: (action: string) => void;
 }
 
-/**
- * Render inline **bold** segments safely without dangerouslySetInnerHTML.
- */
-function renderInlineSegments(line: string): React.ReactNode[] {
-  const parts = line.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={idx} style={{ fontWeight: 700, color: '#0f172a' }}>
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
+function renderInline(text: string): React.ReactNode[] {
+  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  return tokens.map((token, index) => {
+    if (token.startsWith('**') && token.endsWith('**')) return <strong key={index}>{token.slice(2, -2)}</strong>;
+    if (token.startsWith('`') && token.endsWith('`')) return <code key={index}>{token.slice(1, -1)}</code>;
+    return <React.Fragment key={index}>{token}</React.Fragment>;
   });
 }
 
-function renderFormattedContent(content: string): React.ReactNode {
-  const lines = content.split('\n');
-  const elements: React.ReactNode[] = [];
-  let listItems: string[] = [];
-
-  const flushList = (keyPrefix: string) => {
-    if (listItems.length === 0) return;
-    elements.push(
-      <ul
-        key={`list-${keyPrefix}`}
-        style={{
-          margin: '4px 0',
-          paddingLeft: '18px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '4px',
-        }}
-      >
-        {listItems.map((item, i) => (
-          <li key={i}>{renderInlineSegments(item)}</li>
-        ))}
-      </ul>
-    );
-    listItems = [];
+function renderSafeMarkdown(value: string): React.ReactNode {
+  const lines = value.split(/\r?\n/);
+  const output: React.ReactNode[] = [];
+  let list: string[] = [];
+  let code: string[] = [];
+  let inCode = false;
+  const flushList = (key: string) => {
+    if (!list.length) return;
+    output.push(<ul key={`list-${key}`}>{list.map((item, i) => <li key={i}>{renderInline(item)}</li>)}</ul>);
+    list = [];
   };
-
-  lines.forEach((rawLine, index) => {
-    const trimmed = rawLine.trim();
-    const bulletMatch = trimmed.match(/^(?:[-•*]|\d+\.)\s+(.+)$/);
-
-    if (bulletMatch) {
-      listItems.push(bulletMatch[1]);
+  lines.forEach((line, index) => {
+    if (line.trim().startsWith('```')) {
+      flushList(String(index));
+      if (inCode) output.push(<pre key={`code-${index}`}><code>{code.join('\n')}</code></pre>);
+      code = [];
+      inCode = !inCode;
       return;
     }
-
+    if (inCode) { code.push(line); return; }
+    const bullet = line.trim().match(/^(?:[-*•]|\d+\.)\s+(.+)$/);
+    if (bullet) { list.push(bullet[1]); return; }
     flushList(String(index));
-
-    if (!trimmed) {
-      elements.push(<div key={`gap-${index}`} style={{ height: '6px' }} />);
-    } else {
-      elements.push(
-        <p key={`p-${index}`} style={{ margin: 0 }}>
-          {renderInlineSegments(rawLine)}
-        </p>
-      );
-    }
+    if (!line.trim()) return;
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
+    output.push(heading
+      ? <h3 key={`h-${index}`}>{renderInline(heading[1])}</h3>
+      : <p key={`p-${index}`}>{renderInline(line)}</p>);
   });
-
   flushList('end');
-  return elements;
+  if (inCode && code.length) output.push(<pre key="code-end"><code>{code.join('\n')}</code></pre>);
+  return output;
 }
 
-function getCopyableMessageText(message: AITutorMessage): string {
-  if (message.content) return message.content;
-  const blocks = message.structuredResponse?.blocks ?? [];
-  const parts = blocks
-    .map((block) => {
-      if (block.type === 'explanation') return `${block.title ? `${block.title}\n` : ''}${block.content}`;
-      if (block.type === 'chinese_example') return `${block.hanzi}\n${block.pinyin}\n${block.vietnamese}`;
-      if (block.type === 'correction') return `${block.correctedSentence}\n${block.pinyin}\n${block.explanation}`;
-      if (block.type === 'practice') return `${block.instruction}\n${block.exercise.promptHanzi ?? ''}`;
-      return '';
-    })
-    .filter(Boolean);
-  return (
-    parts.join('\n\n') ||
-    message.structuredResponse?.markdownFallback ||
-    message.structuredResponse?.summary ||
-    ''
-  );
+function getCopyText(message: AITutorMessage): string {
+  if (message.role === 'user') return message.content || '';
+  const response = message.structuredResponse;
+  const blockText = response?.blocks.map((block) => {
+    if (block.type === 'explanation') return [block.title, block.content].filter(Boolean).join('\n');
+    if (block.type === 'chinese_example') return `${block.hanzi}\n${block.pinyin}\n${block.vietnamese}`;
+    if (block.type === 'correction') return `${block.correctedSentence}\n${block.pinyin}\n${block.explanation}`;
+    if (block.type === 'practice') return `${block.instruction}\n${block.exercise.promptHanzi ?? ''}`;
+    return '';
+  }).filter(Boolean).join('\n\n');
+  return blockText || response?.markdownFallback || message.content || response?.summary || '';
 }
 
-export const AITutorMessageItem: React.FC<AITutorMessageItemProps> = ({
-  message,
-  onActionClick,
-}) => {
+export const AITutorMessageItem: React.FC<AITutorMessageItemProps> = ({ message, onActionClick }) => {
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
-  const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
+  const blocks = message.structuredResponse?.blocks ?? [];
+  const fallback = message.structuredResponse?.markdownFallback || message.content || '';
 
-  const handleCopy = async () => {
-    const textToCopy = getCopyableMessageText(message);
-    if (!textToCopy) return;
+  const copy = async () => {
     try {
-      await navigator.clipboard.writeText(textToCopy);
+      await navigator.clipboard.writeText(getCopyText(message));
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
-    }
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch { /* Clipboard may be unavailable on restricted origins. */ }
   };
 
-  if (isUser) {
-    return (
-      <div
-        className="ai-tutor-message-user"
-        style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          width: '100%',
-        }}
-      >
-        <div
-          style={{
-            maxWidth: '82%',
-            backgroundColor: '#e0ecff',
-            color: '#0f172a',
-            border: '1px solid #c7dafa',
-            padding: '10px 14px',
-            borderRadius: '18px 18px 4px 18px',
-            fontSize: 'var(--text-xs)',
-            lineHeight: 1.55,
-            fontWeight: 500,
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-            overflowWrap: 'anywhere',
-          }}
-        >
-          {message.content}
-        </div>
-      </div>
-    );
-  }
-
-  const isWelcomeMessage = message.id.startsWith('welcome-');
-  const hasStructuredBlocks = Boolean(
-    message.structuredResponse?.blocks && message.structuredResponse.blocks.length > 0
-  );
-
-  // Assistant Message (Left-aligned with preserved AI character icon)
   return (
-    <div
-      className="ai-tutor-message-assistant"
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: '10px',
-        width: '100%',
-        animation: 'fadeIn 0.2s ease',
-      }}
-    >
-      <div
-        style={{
-          width: '30px',
-          height: '30px',
-          borderRadius: '10px',
-          backgroundColor: '#f1f5f9',
-          border: '1px solid #e2e8f0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-          marginTop: '2px',
-          overflow: 'hidden',
-        }}
-      >
-        <StickerIllustration name="aiTutor" size="xs" decorative />
-      </div>
-
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-        }}
-      >
-        {hasStructuredBlocks ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {message.structuredResponse!.blocks.map((block, idx) => (
-              <AIBlockRenderer key={idx} block={block} />
+    <article className={`aitw-message ${isUser ? 'is-user' : 'is-assistant'}`}>
+      <span className="aitw-message-avatar" aria-hidden="true">{isUser ? <UserRound size={15} /> : <Bot size={16} />}</span>
+      <div className="aitw-message-content">
+        <div className="aitw-message-author">{isUser ? 'Bạn' : 'Trợ giảng'}</div>
+        {blocks.length > 0 ? (
+          <>
+            {message.structuredResponse?.summary && <p className="aitw-message-summary">{message.structuredResponse.summary}</p>}
+            <div className="aitw-response-blocks">{blocks.map((block, index) => <AIBlockRenderer key={`${message.id}-${index}`} block={block} />)}</div>
+          </>
+        ) : (
+          <div className="aitw-message-body">{renderSafeMarkdown(fallback)}</div>
+        )}
+        {!isUser && (
+          <div className="aitw-message-actions">
+            <button type="button" onClick={() => void copy()} aria-label="Sao chép phản hồi">
+              {copied ? <Check size={14} /> : <Copy size={14} />}{copied ? 'Đã sao chép' : 'Sao chép'}
+            </button>
+          </div>
+        )}
+        {!isUser && message.structuredResponse?.suggestedActions && message.structuredResponse.suggestedActions.length > 0 && (
+          <div className="aitw-followups" aria-label="Câu hỏi gợi ý">
+            {message.structuredResponse.suggestedActions.map((action) => (
+              <button key={action} type="button" onClick={() => onActionClick?.(action)}>{action}</button>
             ))}
           </div>
-        ) : (
-          <div
-            style={{
-              backgroundColor: '#f1f5f9',
-              border: '1px solid #e2e8f0',
-              padding: '12px 14px',
-              borderRadius: '18px 18px 18px 4px',
-              fontSize: 'var(--text-xs)',
-              color: '#0f172a',
-              lineHeight: 1.6,
-              wordBreak: 'break-word',
-              overflowWrap: 'anywhere',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-            }}
-          >
-            {renderFormattedContent(
-              message.content ||
-                message.structuredResponse?.markdownFallback ||
-                'Mình có thể hỗ trợ gì cho bạn hôm nay?'
-            )}
-          </div>
-        )}
-
-        {/* Follow-up suggestions (compact, max 3) */}
-        {message.structuredResponse?.suggestedActions &&
-          message.structuredResponse.suggestedActions.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {message.structuredResponse.suggestedActions.slice(0, 3).map((act, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => onActionClick?.(act)}
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    padding: '5px 10px',
-                    borderRadius: '9999px',
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    color: '#334155',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s ease, color 0.15s ease',
-                    textAlign: 'left',
-                  }}
-                >
-                  {act}
-                </button>
-              ))}
-            </div>
-          )}
-
-        {/* Copy & Feedback actions */}
-        {!isWelcomeMessage && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '11px',
-              color: '#64748b',
-              padding: '0 2px',
-            }}
-          >
-            <button
-              type="button"
-              onClick={handleCopy}
-              aria-label="Sao chép phản hồi"
-              title="Sao chép"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                color: copied ? '#16a34a' : '#64748b',
-                padding: '2px 4px',
-                fontSize: '11px',
-              }}
-            >
-              {copied ? <Check size={12} /> : <Copy size={12} />}
-              <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFeedback((prev) => (prev === 'up' ? null : 'up'))}
-              aria-label="Phản hồi hữu ích"
-              aria-pressed={feedback === 'up'}
-              title="Hữu ích"
-              style={{
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                color: feedback === 'up' ? '#2563eb' : '#64748b',
-                padding: '2px',
-                display: 'inline-flex',
-                alignItems: 'center',
-              }}
-            >
-              <ThumbsUp size={12} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFeedback((prev) => (prev === 'down' ? null : 'down'))}
-              aria-label="Phản hồi chưa rõ"
-              aria-pressed={feedback === 'down'}
-              title="Chưa đúng hoặc chưa rõ"
-              style={{
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                color: feedback === 'down' ? '#dc2626' : '#64748b',
-                padding: '2px',
-                display: 'inline-flex',
-                alignItems: 'center',
-              }}
-            >
-              <ThumbsDown size={12} />
-            </button>
-          </div>
         )}
       </div>
-    </div>
+    </article>
   );
 };
