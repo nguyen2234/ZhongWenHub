@@ -54,10 +54,8 @@ public class AuthService : IAuthService
             await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không còn vai trò được hỗ trợ.", cancellationToken);
             return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản không có vai trò được phép truy cập hệ thống.");
         }
-        var isExemptFromLockout = userRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase);
-
-        // Auto-lockout from repeated password failures applies only to non-admin roles.
-        if (!isExemptFromLockout && await _userManager.IsLockedOutAsync(user))
+        // Identity lockout applies uniformly to every role, including ADMIN.
+        if (await _userManager.IsLockedOutAsync(user))
         {
             var lockoutEnd = await _userManager.GetLockoutEndDateAsync(user);
             await RecordAuditAsync(user.Id, user.UserName, "LOGIN_LOCKED", ipAddress, userAgent, false, $"Tài khoản bị tạm khóa đến {lockoutEnd}.", cancellationToken);
@@ -84,21 +82,7 @@ public class AuthService : IAuthService
         var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);
         if (!isPasswordValid)
         {
-            if (!isExemptFromLockout)
-            {
-                // Non-admin roles increment failure count and auto-lockout after 5 attempts
-                await _userManager.AccessFailedAsync(user);
-            }
-            else
-            {
-                // Admin account is exempt from auto-lockout DOS attacks.
-                // Reset failed count and clear any potential lockout expiration.
-                await _userManager.ResetAccessFailedCountAsync(user);
-                if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
-                {
-                    await _userManager.SetLockoutEndDateAsync(user, null);
-                }
-            }
+            await _userManager.AccessFailedAsync(user);
 
             // Record audit without logging password, tokens, or sensitive information
             await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Sai mật khẩu.", cancellationToken);
@@ -180,7 +164,8 @@ public class AuthService : IAuthService
         var existingUserByName = await _userManager.FindByNameAsync(username);
         if (existingUserByName != null)
         {
-            username = $"{username}_{Guid.NewGuid().ToString("N")[..4]}";
+            await RecordAuditAsync(null, username, "REGISTER_FAILED_USERNAME_EXISTS", ipAddress, userAgent, false, "Username đã được sử dụng.", cancellationToken);
+            return AuthResultDto.Failed(409, "Username đã tồn tại", "Tên người dùng này đã được đăng ký.");
         }
 
         var user = new ApplicationUser
@@ -191,7 +176,7 @@ public class AuthService : IAuthService
             DisplayName = request.FullName.Trim(),
             Status = UserStatus.ACTIVE,
             CurrentHskLevel = "HSK 1",
-            EmailConfirmed = true,
+            EmailConfirmed = false,
             CreatedAt = DateTime.UtcNow
         };
 

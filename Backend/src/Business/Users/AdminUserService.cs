@@ -1062,9 +1062,6 @@ public class AdminUserService : IAdminUserService
 
 
         var isSoleAdmin = string.Equals(user.Email, SoleAdminEmail, StringComparison.OrdinalIgnoreCase);
-
-
-
         // Email duplicate check
 
         var newEmail = dto.Email.Trim().ToLower();
@@ -1515,55 +1512,15 @@ public class AdminUserService : IAdminUserService
 
 
 
-        var isSoleAdmin = string.Equals(user.Email, SoleAdminEmail, StringComparison.OrdinalIgnoreCase);
-
-
-
-        // Security check 1: Cannot remove ADMIN from sole admin
-
-        if (isSoleAdmin && !newRoles.Contains(RoleConstants.Admin))
-
-        {
-
-            return (false, null, "Không thể gỡ bỏ vai trò ADMIN của tài khoản quản trị viên duy nhất (admin@gmail.com).", 400);
-
-        }
-
-
-
-        // Security check 2: Cannot grant ADMIN to any other account
-
-        if (!isSoleAdmin && newRoles.Contains(RoleConstants.Admin))
-
-        {
-
-            await RecordAuditAsync(currentUserId, null, "PRIVILEGE_ESCALATION_BLOCKED", ipAddress, null, false,
-
-                $"Cố gắng cấp vai trò ADMIN cho {user.Email}.", cancellationToken);
-
-            return (false, null, "Hệ thống chỉ duy trì một tài khoản Quản trị viên duy nhất (admin@gmail.com). Không thể cấp vai trò ADMIN cho tài khoản khác.", 403);
-
-        }
-
-
-
-        // Security check 3: User cannot modify their own roles (self privilege escalation) unless is Sole Admin
-
-        if (id == currentUserId && !isSoleAdmin)
-
-        {
-
-            await RecordAuditAsync(currentUserId, null, "PRIVILEGE_ESCALATION_BLOCKED", ipAddress, null, false,
-
-                "Người dùng cố gắng tự thay đổi vai trò của chính mình.", cancellationToken);
-
+        var requestedRoles = newRoles.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r.Trim().ToUpperInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (requestedRoles.Count != 1 || !RoleConstants.AllRoles.Contains(requestedRoles[0], StringComparer.OrdinalIgnoreCase))
+            return (false, null, "Mỗi tài khoản phải có đúng một vai trò hợp lệ.", 400);
+        if (id == currentUserId)
             return (false, null, "Bạn không thể tự thay đổi vai trò của chính mình.", 403);
 
-        }
 
 
-
-        if (newRoles.Contains("SUPER_ADMIN", StringComparer.OrdinalIgnoreCase))
+        if (requestedRoles.Contains("SUPER_ADMIN", StringComparer.OrdinalIgnoreCase))
 
         {
 
@@ -1571,7 +1528,7 @@ public class AdminUserService : IAdminUserService
 
         }
 
-        if (newRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
+        if (requestedRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
         {
             return (false, null, "Vai trò SUPPORT đã bị loại bỏ. Chức năng hỗ trợ được quản lý trong Admin.", 400);
         }
@@ -1580,7 +1537,7 @@ public class AdminUserService : IAdminUserService
 
         // Validate all new roles exist
 
-        foreach (var r in newRoles)
+        foreach (var r in requestedRoles)
 
         {
 
@@ -1598,9 +1555,20 @@ public class AdminUserService : IAdminUserService
 
         var currentRoles = await _userManager.GetRolesAsync(user);
 
-        var rolesToRemove = currentRoles.Except(newRoles).ToList();
+        if (currentRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase) && !requestedRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase))
+        {
+            var activeAdminCount = await (from ur in _dbContext.UserRoles
+                                          join u in _dbContext.Users on ur.UserId equals u.Id
+                                          join r in _dbContext.Roles on ur.RoleId equals r.Id
+                                          where r.Name == RoleConstants.Admin && !u.IsDeleted && u.Status == UserStatus.ACTIVE
+                                          select u.Id).CountAsync(cancellationToken);
+            if (activeAdminCount <= 1)
+                return (false, null, "Không thể gỡ vai trò ADMIN cuối cùng đang hoạt động.", 400);
+        }
 
-        var rolesToAdd = newRoles.Except(currentRoles).ToList();
+        var rolesToRemove = currentRoles.Except(requestedRoles, StringComparer.OrdinalIgnoreCase).ToList();
+
+        var rolesToAdd = requestedRoles.Except(currentRoles, StringComparer.OrdinalIgnoreCase).ToList();
 
 
 
@@ -1608,7 +1576,8 @@ public class AdminUserService : IAdminUserService
 
         {
 
-            await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
+            var removeResult = await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
+            if (!removeResult.Succeeded) return (false, null, string.Join("; ", removeResult.Errors.Select(e => e.Description)), 400);
 
         }
 
@@ -1618,7 +1587,8 @@ public class AdminUserService : IAdminUserService
 
         {
 
-            await _userManager.AddToRolesAsync(user, rolesToAdd);
+            var addResult = await _userManager.AddToRolesAsync(user, rolesToAdd);
+            if (!addResult.Succeeded) return (false, null, string.Join("; ", addResult.Errors.Select(e => e.Description)), 400);
 
         }
 
