@@ -137,7 +137,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
       )}
 
       {/* Form Fields */}
-      <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+      <form onSubmit={handleSubmit} noValidate className="auth-fields">
         {/* Full Name */}
         <AuthInput
           id="register-fullname"
@@ -262,7 +262,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="ds-btn ds-btn-primary"
+          className="ds-btn ds-btn-primary auth-submit"
           style={{
             width: '100%',
             minHeight: '44px',
@@ -282,7 +282,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
       </form>
 
       {/* Footer Switcher */}
-      <div
+      <div className="auth-switch"
         style={{
           marginTop: 'var(--space-4)',
           textAlign: 'center',
