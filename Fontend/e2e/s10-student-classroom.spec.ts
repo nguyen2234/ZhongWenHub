@@ -12,8 +12,9 @@ const sessions = [
 ];
 const homework = [{ assignmentId: 'assignment-1', title: 'Ôn tập HSK 2 · Bài 5', description: 'Bài tập của lớp', classId: 'class-1', className: currentClass.name, classCode: currentClass.code, hskLevelId: 'level-hsk-2', status: 'PUBLISHED', dueDate: '2026-12-12', maxAttempts: 2, attemptsUsed: 0, isOverdue: false, isClosed: false, canStartAttempt: true, totalPoints: 100 }];
 
-async function fixtureApi(page: Page, options: { empty?: boolean; inaccessible?: boolean; failList?: boolean } = {}) {
+async function fixtureApi(page: Page, options: { empty?: boolean; inaccessible?: boolean; failList?: boolean; failCalendar?: boolean } = {}) {
   const calls: string[] = [];
+  let calendarFailuresRemaining = options.failCalendar ? 1 : 0;
   await page.route('**/api/v1/**', async (route: Route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -22,7 +23,10 @@ async function fixtureApi(page: Page, options: { empty?: boolean; inaccessible?:
     if (path.endsWith('/auth/refresh')) return json({ accessToken: 'fixture-student-token', expiresIn: 900, user: { id: 'student-fixture', email: 'student@example.test', displayName: 'Học viên', roles: ['STUDENT'], currentHskLevel: 2 } });
     if (path.endsWith('/teacher/my-enrolled-classes/class-1')) return options.inaccessible ? json({ detail: 'Bạn chưa được ghi danh.' }, 404) : json(currentClass);
     if (path.endsWith('/teacher/my-enrolled-classes')) return options.failList ? json({ detail: 'Tạm thời không khả dụng.' }, 503) : json(options.empty ? [] : [currentClass, completedClass]);
-    if (path.endsWith('/student/calendar')) return json(sessions);
+    if (path.endsWith('/student/calendar')) {
+      if (calendarFailuresRemaining > 0) { calendarFailuresRemaining--; return json({ detail: 'Lịch tạm thời không khả dụng.' }, 503); }
+      return json(sessions);
+    }
     if (path.endsWith('/student/homework')) return json(homework);
     return json({});
   });
@@ -60,6 +64,22 @@ test('class list separates lifecycle states, searches current enrollment and ope
   expect(calls.some((call) => call.includes('/student/calendar?from='))).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: `/tmp/s10-classroom-${test.info().project.name}.png`, fullPage: true });
+});
+
+test('calendar HTTP errors stay visible with retry on class list and class detail', async ({ page }) => {
+  await fixtureApi(page, { failCalendar: true });
+  await page.goto('/ZhongWenHub/classes');
+  await expect(page.getByRole('alert').getByText(/Lịch buổi học chưa tải được/)).toBeVisible();
+  await page.getByRole('button', { name: 'Thử lại lịch' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('BUỔI HỌC SẮP TỚI')).toBeVisible();
+
+  await fixtureApi(page, { failCalendar: true });
+  await page.goto('/ZhongWenHub/classes/class-1');
+  await expect(page.getByRole('alert').getByText(/Lịch buổi học chưa tải được/)).toBeVisible();
+  await page.getByRole('button', { name: 'Thử lại lịch' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('Mua sắm')).toBeVisible();
 });
 
 test('classroom distinguishes empty, service error, and no longer enrolled states', async ({ page }) => {
