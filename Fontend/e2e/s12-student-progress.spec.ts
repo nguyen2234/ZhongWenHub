@@ -47,6 +47,7 @@ test('progress workspace renders backend records and navigation without horizont
   await expect(page.getByText('85%', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Điểm mạnh và nội dung cần củng cố' })).toBeVisible();
   await expect(page.getByText('把字句')).toBeVisible();
+  expect(await page.locator('.student-app-shell').evaluate((node) => getComputedStyle(node).getPropertyValue('--primary').trim())).toBe('#642638');
   expect(calls).toContain('GET /api/v1/learning/me');
   expect(calls).toContain('GET /api/v1/learning-path/progress');
   expect(calls).toContain('GET /api/v1/question-bank/practice-history');

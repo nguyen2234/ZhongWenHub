@@ -1,9 +1,9 @@
 .student-learning-path-page {
-  --lp-ink: #251d20;
-  --lp-muted: #71666a;
-  --lp-wine: #642638;
-  --lp-paper: #f7f4f2;
-  --lp-line: #e7deda;
+  --lp-ink: var(--foreground);
+  --lp-muted: var(--muted);
+  --lp-wine: var(--primary);
+  --lp-paper: var(--background);
+  --lp-line: var(--border);
   display: flex;
   width: min(100%, 1240px);
   flex-direction: column;

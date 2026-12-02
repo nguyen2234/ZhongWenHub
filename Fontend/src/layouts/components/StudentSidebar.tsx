@@ -182,7 +182,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                   width: '36px',
                   height: '36px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, var(--primary) 0%, #e11d48 100%)',
+                  background: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -190,7 +190,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                   fontFamily: 'var(--font-hanzi)',
                   fontWeight: 700,
                   fontSize: '18px',
-                  boxShadow: '0 4px 10px -2px rgba(211, 47, 47, 0.25)',
+                  boxShadow: 'none',
                   flexShrink: 0,
                 }}
               >
@@ -363,12 +363,12 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                           width: '100%',
                           padding: isCollapsed ? '10px 0' : '9px 12px',
                           borderRadius: '10px',
-                          border: active ? '1px solid #fed7da' : '1px solid transparent',
+                          border: active ? '1px solid var(--border)' : '1px solid transparent',
                           cursor: 'pointer',
                           textAlign: 'left',
                           transition: 'all 0.15s ease',
-                          backgroundColor: active ? 'var(--primary-light, #FFF0F1)' : 'transparent',
-                          color: active ? 'var(--primary, #E60012)' : '#475569',
+                          backgroundColor: active ? 'var(--primary-light)' : 'transparent',
+                          color: active ? 'var(--primary)' : '#475569',
                           fontWeight: active ? 700 : 500,
                           fontSize: '13px',
                         }}
@@ -385,7 +385,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                               bottom: '16%',
                               width: '3.5px',
                               borderRadius: '0 4px 4px 0',
-                              backgroundColor: 'var(--primary, #E60012)',
+                              backgroundColor: 'var(--primary)',
                             }}
                           />
                         )}
@@ -398,7 +398,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                             justifyContent: 'center',
                             width: '18px',
                             height: '18px',
-                            color: active ? 'var(--primary, #E60012)' : '#64748b',
+                            color: active ? 'var(--primary)' : '#64748b',
                             flexShrink: 0,
                           }}
                         >
@@ -435,8 +435,8 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                                   padding: '2px 7px',
                                   borderRadius: '9999px',
                                   whiteSpace: 'nowrap',
-                                  backgroundColor: active ? '#E60012' : '#FFF0F1',
-                                  color: active ? '#ffffff' : '#E60012',
+                                  backgroundColor: active ? 'var(--primary)' : 'var(--primary-light)',
+                                  color: active ? '#ffffff' : 'var(--primary)',
                                   letterSpacing: '0.02em',
                                 }}
                               >

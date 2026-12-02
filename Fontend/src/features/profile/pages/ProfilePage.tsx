@@ -242,7 +242,7 @@ export const ProfilePage: React.FC = () => {
                   touchAction: 'manipulation',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--primary, #E60012)';
+                  e.currentTarget.style.borderColor = 'var(--border-focus)';
                   e.currentTarget.style.transform = 'translateY(-1px)';
                 }}
                 onMouseLeave={(e) => {

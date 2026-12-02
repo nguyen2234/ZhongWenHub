@@ -189,9 +189,9 @@ export const SubscriptionPage: React.FC = () => {
           style={{
             padding: '12px 16px',
             borderRadius: '10px',
-            backgroundColor: '#FFF0F1',
-            border: '1px solid #fed7da',
-            color: '#c92a2a',
+            backgroundColor: 'var(--primary-light)',
+            border: '1px solid var(--danger-border)',
+            color: 'var(--danger)',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',

@@ -4,8 +4,8 @@
   --hw-line: var(--border, #e7e1e2);
   --hw-paper: var(--surface, #fff);
   --hw-canvas: var(--background, #faf9f7);
-  --hw-brand: var(--primary, #641c2b);
-  --hw-brand-soft: var(--primary-light, #f7edf0);
+  --hw-brand: var(--primary);
+  --hw-brand-soft: var(--primary-light);
   box-sizing: border-box;
   color: var(--hw-ink);
   width: min(100%, 1160px);

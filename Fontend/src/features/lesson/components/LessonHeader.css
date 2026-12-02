@@ -1,17 +1,17 @@
-.focus-lesson-header { position:sticky;top:42px;z-index:25;padding:11px clamp(16px,4vw,52px) 9px;background:#fffdfc;border-bottom:1px solid #e8e2e0; }
+.focus-lesson-header { position:sticky;top:42px;z-index:25;padding:11px clamp(16px,4vw,52px) 9px;background:var(--surface);border-bottom:1px solid var(--border); }
 .focus-lesson-header-inner { max-width:900px;margin:0 auto;display:grid;gap:12px; }
 .focus-lesson-header-main { display:flex;align-items:center;gap:16px;min-width:0; }
-.focus-lesson-back { display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:1px solid #e7dedf;border-radius:6px;background:#fff;color:#642638;font-size:12px;font-weight:650;cursor:pointer; }
+.focus-lesson-back { display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--primary);font-size:12px;font-weight:650;cursor:pointer; }
 .focus-lesson-heading { display:grid;gap:4px;min-width:0;flex:1; }
 .focus-lesson-kicker { display:flex;align-items:center;gap:7px;color:#82767a;font-size:10px;font-weight:700;letter-spacing:.035em; }
 .focus-lesson-kicker span { color:#c5b9bd; }
 .focus-lesson-title-line { display:flex;align-items:baseline;gap:10px;min-width:0; }
-.focus-lesson-title-line strong { overflow:hidden;color:#292427;text-overflow:ellipsis;white-space:nowrap;font:600 20px/1.3 var(--font-hanzi,serif); }
-.focus-lesson-title-line>span { overflow:hidden;color:#8a5966;text-overflow:ellipsis;white-space:nowrap;font-size:11px; }
+.focus-lesson-title-line strong { overflow:hidden;color:var(--foreground);text-overflow:ellipsis;white-space:nowrap;font:600 20px/1.3 var(--font-hanzi,serif); }
+.focus-lesson-title-line>span { overflow:hidden;color:var(--primary);text-overflow:ellipsis;white-space:nowrap;font-size:11px; }
 .focus-lesson-metrics { display:flex;align-items:center;gap:8px; }
-.focus-lesson-metrics>span,.focus-lesson-metrics>b { display:flex;align-items:center;gap:5px;color:#766b6f;font-size:11px;font-weight:600; }
-.focus-lesson-metrics>span svg { color:#8a5966; }
-.focus-lesson-metrics>b { padding:5px 8px;background:#f5ecef;color:#642638;border-radius:4px; }
+.focus-lesson-metrics>span,.focus-lesson-metrics>b { display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;font-weight:600; }
+.focus-lesson-metrics>span svg { color:var(--primary); }
+.focus-lesson-metrics>b { padding:5px 8px;background:var(--primary-light);color:var(--primary);border-radius:4px; }
 .focus-lesson-metrics>b i { font-style:normal;color:#b99ca4; }
 .focus-lesson-header .lesson-step-labels { color:#766d70!important; }
 .focus-lesson-header .lesson-step-labels button { min-height:25px;padding:4px 6px!important;font-size:10px!important; }

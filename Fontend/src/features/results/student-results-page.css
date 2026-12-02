@@ -1,2 +1,2 @@
-.student-results-page button:focus-visible, .student-results-page a:focus-visible { outline: 3px solid rgba(230,0,18,.3); outline-offset: 3px; }
+.student-results-page button:focus-visible, .student-results-page a:focus-visible { outline: 3px solid var(--ring-focus); outline-offset: 3px; }
 @media (max-width: 640px) { .student-results-page { padding-bottom: 88px; } .student-results-page h1 { font-size: 24px !important; } }

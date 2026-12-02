@@ -363,7 +363,7 @@ export const StudentLayout: React.FC = () => {
                 fontFamily: 'var(--font-hanzi)',
                 fontWeight: 700,
                 fontSize: '18px',
-                boxShadow: '0 2px 0 0 #B80010',
+                boxShadow: 'none',
                 flexShrink: 0,
               }}
             >
@@ -488,7 +488,7 @@ export const StudentLayout: React.FC = () => {
             <span>pīn</span>
           </button>
 
-          {isAuthenticated && <NotificationBell />}
+          {isAuthenticated && <NotificationBell studentBrand />}
 
           {/* Conditional Header Content: Guest vs Authenticated */}
           {!isAuthenticated ? (
@@ -519,7 +519,7 @@ export const StudentLayout: React.FC = () => {
                   padding: '6px 14px',
                   fontSize: '13px',
                   fontWeight: 700,
-                  backgroundColor: 'var(--primary, #E60012)',
+                  backgroundColor: 'var(--primary)',
                   color: '#ffffff',
                   borderRadius: '8px',
                   border: 'none',
@@ -572,7 +572,7 @@ export const StudentLayout: React.FC = () => {
                         width: '30px',
                         height: '30px',
                         borderRadius: '50%',
-                        backgroundColor: 'var(--primary, #E60012)',
+                        backgroundColor: 'var(--primary)',
                         color: '#ffffff',
                         display: 'flex',
                         alignItems: 'center',
@@ -647,8 +647,8 @@ export const StudentLayout: React.FC = () => {
                             display: 'inline-block',
                             padding: '2px 6px',
                             borderRadius: '4px',
-                            backgroundColor: isAdmin ? '#fef2f2' : '#e0e7ff',
-                            color: isAdmin ? '#dc2626' : '#4338ca',
+                            backgroundColor: isAdmin ? 'var(--primary-light)' : '#e0e7ff',
+                            color: isAdmin ? 'var(--primary)' : '#4338ca',
                             fontSize: '10px',
                             fontWeight: 700,
                           }}
@@ -739,16 +739,16 @@ export const StudentLayout: React.FC = () => {
                         borderRadius: '8px',
                         border: 'none',
                         backgroundColor: 'transparent',
-                        color: '#e11d48',
+                        color: 'var(--danger)',
                         fontSize: '12px',
                         fontWeight: 700,
                         cursor: 'pointer',
                         textAlign: 'left',
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#fff1f2')}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--danger-bg)')}
                       onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                     >
-                      <LogOut size={16} style={{ color: '#e11d48' }} />
+                      <LogOut size={16} style={{ color: 'var(--danger)' }} />
                       <span>Đăng xuất</span>
                     </button>
                   </div>

@@ -517,7 +517,7 @@ export const AIExerciseGeneratorPage: React.FC = () => {
                     padding: '10px 12px',
                     borderRadius: '10px',
                     border: chosen ? '2px solid var(--primary)' : '1px solid var(--border)',
-                    backgroundColor: chosen ? 'rgba(230, 0, 18, 0.06)' : 'var(--background)',
+                    backgroundColor: chosen ? 'var(--primary-light)' : 'var(--background)',
                     cursor: isLocked ? 'default' : 'pointer',
                     fontSize: '13px',
                     fontWeight: 600,

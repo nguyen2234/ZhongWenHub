@@ -314,7 +314,7 @@ export const AILivePage: React.FC = () => {
                       padding: '8px 0',
                       borderRadius: '10px',
                       border: selectedHsk === lvl ? '2px solid var(--primary)' : '1px solid var(--border)',
-                      backgroundColor: selectedHsk === lvl ? 'rgba(230, 0, 18, 0.08)' : 'var(--background)',
+                      backgroundColor: selectedHsk === lvl ? 'var(--primary-light)' : 'var(--background)',
                       color: selectedHsk === lvl ? 'var(--primary)' : 'var(--foreground)',
                       fontWeight: 800,
                       fontSize: '13px',

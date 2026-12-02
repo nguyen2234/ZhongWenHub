@@ -2,8 +2,8 @@
   --progress-ink: var(--foreground, #172033);
   --progress-muted: var(--muted, #64748b);
   --progress-line: var(--border-strong, #e2e8f0);
-  --progress-brand: var(--primary, #641c2b);
-  --progress-brand-soft: var(--primary-light, #f7edf0);
+  --progress-brand: var(--primary);
+  --progress-brand-soft: var(--primary-light);
   width: min(100%, 1280px);
   margin: 0 auto;
   padding: clamp(18px, 3vw, 32px);
@@ -144,7 +144,7 @@
 .vocab-status-list > span { display: inline-flex; align-items: center; gap: 5px; color: var(--progress-muted); font-size: 11px; }
 .vocab-status-list b { color: var(--progress-ink); font-weight: 700; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--neutral, #64748b); }
-.status-new { background: var(--color-ocean, #1d4ed8); }.status-learning { background: var(--warning, #d97706); }.status-reviewing { background: var(--primary, #641c2b); }.status-mastered { background: var(--success, #059669); }
+.status-new { background: var(--color-ocean, #1d4ed8); }.status-learning { background: var(--warning, #d97706); }.status-reviewing { background: var(--primary); }.status-mastered { background: var(--success, #059669); }
 
 .progress-session-list { display: flex; flex-direction: column; }
 .progress-session-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 11px 0; }

@@ -1,7 +1,7 @@
 .aitw-page {
   --aitw-ink: var(--student-ink, #251d20);
   --aitw-muted: var(--student-muted, #71666a);
-  --aitw-brand: var(--student-wine, #642638);
+  --aitw-brand: var(--primary);
   --aitw-paper: var(--student-paper, #f7f4f2);
   --aitw-line: var(--student-line, #e7deda);
   --aitw-surface: #fffdfb;

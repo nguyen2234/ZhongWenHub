@@ -1,0 +1,20 @@
+import { defineConfig } from '@playwright/test';
+
+/** DS-01 visual checks use API fixtures and do not assert live Backend integration. */
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: 'ds01-student-theme.spec.ts',
+  timeout: 30000,
+  expect: { timeout: 7000 },
+  fullyParallel: false,
+  reporter: 'list',
+  use: {
+    baseURL: process.env.DS01_BASE_URL || 'http://127.0.0.1:5179',
+    screenshot: 'only-on-failure',
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : undefined,
+  },
+  projects: [
+    { name: 'desktop-chromium', use: { browserName: 'chromium', viewport: { width: 1440, height: 960 } } },
+    { name: 'mobile-chromium-390', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true } },
+  ],
+});

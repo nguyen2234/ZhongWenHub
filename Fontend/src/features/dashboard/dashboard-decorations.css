@@ -1,7 +1,7 @@
 /* ==========================================================================
    ZHONGWENHUB DASHBOARD & SIDEBAR CHINESE WATERCOLOR LANDSCAPE DECORATIONS
    Subtle watercolor/pastel ink landscapes for Chinese cultural ambience.
-   Preserves ZhongWenHub Viettel Red-White theme and perfect text contrast.
+   Preserves the Student burgundy and warm-white theme with text contrast.
    ========================================================================== */
 
 /* 1. Dashboard Layout Canvas */
@@ -114,7 +114,7 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: #881337;
+  color: var(--primary);
   background-color: rgba(255, 255, 255, 0.88);
   padding: 1px 6px;
   border-radius: 4px;

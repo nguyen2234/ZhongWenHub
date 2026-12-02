@@ -1,16 +1,16 @@
 .lesson-studio {
-  --ls-ink: #282326;
-  --ls-muted: #766d70;
-  --ls-line: #e9e3e1;
-  --ls-paper: #f8f6f4;
-  --ls-surface: #fff;
-  --ls-brand: var(--primary, #642638);
-  --ls-brand-soft: #f5ecef;
+  --ls-ink: var(--foreground);
+  --ls-muted: var(--muted);
+  --ls-line: var(--border);
+  --ls-paper: var(--background);
+  --ls-surface: var(--surface);
+  --ls-brand: var(--primary);
+  --ls-brand-soft: var(--primary-light);
   --lesson-brand: var(--ls-brand);
   --lesson-brand-soft: var(--ls-brand-soft);
   --lesson-study: var(--ls-brand);
   --lesson-study-soft: var(--ls-brand-soft);
-  --lesson-study-border: #e5d4da;
+  --lesson-study-border: var(--student-primary-border);
   --lesson-support: #52715f;
   --lesson-support-soft: #edf3ef;
   --lesson-support-border: #d2e0d6;

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { notificationService, type UserNotificationDto } from '../services/notification.service';
 import { useAuthContext } from '../../auth/context/AuthContext';
 
-export const NotificationBell: React.FC = () => {
+export const NotificationBell: React.FC<{ studentBrand?: boolean }> = ({ studentBrand = false }) => {
   const navigate = useNavigate();
   const { isLoading: authLoading, isAuthenticated } = useAuthContext();
   const [open, setOpen] = useState(false);
@@ -87,7 +87,7 @@ export const NotificationBell: React.FC = () => {
               height: '16px',
               padding: '0 4px',
               borderRadius: '999px',
-              backgroundColor: '#ef4444',
+              backgroundColor: studentBrand ? 'var(--primary)' : '#ef4444',
               color: '#ffffff',
               fontSize: '10px',
               fontWeight: 700,

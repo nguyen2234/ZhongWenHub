@@ -1,12 +1,49 @@
 .student-app-shell {
+  --primary: var(--student-primary);
+  --primary-hover: var(--student-primary-hover);
+  --primary-light: var(--student-primary-light);
+  --border-focus: var(--student-border-focus);
+  --ring-focus: var(--student-ring-focus);
+  --seal: var(--student-primary);
+  --seal-bg: var(--student-primary-light);
+  --seal-border: var(--student-primary-border);
+  --background: #f7f4f2;
+  --surface: #fffdfb;
+  --surface-overlay: #fffdfb;
+  --foreground: #251d20;
+  --muted: #71666a;
+  --border: #e7deda;
+  --border-strong: #d8cacc;
+  --secondary: #f3edeb;
+  --secondary-hover: #eee5e3;
+  --button-hover: #f3edeb;
+  --item-hover: #f3edeb;
   --student-ink: #251d20;
   --student-muted: #71666a;
-  --student-wine: #642638;
+  --student-wine: var(--student-primary);
   --student-paper: #f7f4f2;
   --student-line: #e7deda;
   background: var(--student-paper) !important;
   color: var(--student-ink);
   font-family: Inter, Arial, sans-serif;
+}
+
+/* AITutorDrawer is rendered beside the route shell, so give that Student-only
+   overlay the same tokens directly instead of relying on ancestor inheritance. */
+.ai-tutor-drawer {
+  --primary: var(--student-primary);
+  --primary-hover: var(--student-primary-hover);
+  --primary-light: var(--student-primary-light);
+  --border-focus: var(--student-border-focus);
+  --ring-focus: var(--student-ring-focus);
+  --seal: var(--student-primary);
+  --seal-bg: var(--student-primary-light);
+  --background: #f7f4f2;
+  --surface: #fffdfb;
+  --foreground: #251d20;
+  --muted: #71666a;
+  --border: #e7deda;
+  --border-strong: #d8cacc;
 }
 
 .student-app-header {
