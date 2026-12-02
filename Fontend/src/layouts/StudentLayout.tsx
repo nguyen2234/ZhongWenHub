@@ -119,6 +119,7 @@ export const StudentLayout: React.FC = () => {
   }, [isMobileDrawerOpen]);
 
   const getPageTitle = () => {
+    if (pathname.startsWith('/notifications')) return 'Thông báo';
     if (pathname.startsWith('/ai-tutor')) return 'Trợ giảng AI';
     if (pathname.startsWith('/ai-live') || pathname.startsWith('/conversation')) return 'Hội thoại AI Live';
     if (pathname.startsWith('/ai-grading')) return 'AI Chấm điểm';
