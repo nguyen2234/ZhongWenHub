@@ -94,8 +94,8 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
     items: [
       {
         id: 'beginner',
-        path: '/learning-path?mode=beginner',
-        label: 'Lộ trình học tập',
+        path: '/learning-path',
+        label: 'Lộ trình cá nhân',
         icon: GraduationCap,
       },
       {

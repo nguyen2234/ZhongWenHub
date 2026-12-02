@@ -1,571 +1,105 @@
-/* HskCurriculumView.css - FE-5.5 Compact HSK Curriculum (HanbeeGo Layout) */
-
-.hsk-curriculum-root {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  width: 100%;
-}
-
-/* 5.1 Compact Pill Tabs Row */
-.hsk-pill-tabs-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  padding: 2px 0;
-}
-
-.hsk-pill-tabs-row::-webkit-scrollbar {
-  display: none;
-}
-
-.hsk-pill-tab {
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 9999px;
-  font-family: var(--font-sans);
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  outline: none;
-}
-
-.hsk-pill-tab.active {
-  background-color: var(--primary, #E60012);
-  color: #ffffff;
-  border: 1px solid var(--primary, #E60012);
-  box-shadow: 0 2px 8px rgba(230, 0, 18, 0.22);
-}
-
-.hsk-pill-tab.inactive {
-  background-color: #ffffff;
-  color: #475569;
-  border: 1px solid #e2e8f0;
-}
-
-.hsk-pill-tab.inactive:hover {
-  border-color: #cbd5e1;
-  background-color: #f8fafc;
-  color: #0f172a;
-}
-
-.hsk-pill-tab:focus-visible {
-  outline: 2px solid var(--primary, #E60012);
-  outline-offset: 2px;
-}
-
-/* 5.2 Compact Course Header Section */
-.hsk-course-header {
+.hsk-curriculum {
+  --hsk-ink: #251d20;
+  --hsk-muted: #71666a;
+  --hsk-wine: #642638;
+  --hsk-paper: #f7f4f2;
+  --hsk-line: #e7deda;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: clamp(14px, 1.8vw, 20px);
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: clamp(16px, 2vw, 20px) clamp(18px, 2.2vw, 24px);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
-}
-
-.hsk-course-header-sticker {
-  display: none;
-}
-
-@media (min-width: 900px) {
-  .hsk-course-header {
-    grid-template-columns: minmax(0, 1fr) auto minmax(240px, 300px);
-    align-items: center;
-    gap: clamp(14px, 1.8vw, 20px);
-  }
-
-  .hsk-course-header-sticker {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-}
-
-/* 5.3 Two Column Layout: Left Topics (24-28%) & Right Lessons (72-76%) */
-.hsk-two-columns {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: clamp(14px, 1.8vw, 20px);
-  align-items: start;
-}
-
-@media (min-width: 1024px) {
-  .hsk-two-columns {
-    grid-template-columns: minmax(220px, 25%) minmax(0, 75%);
-    gap: clamp(14px, 1.8vw, 20px);
-  }
-}
-
-/* Left column - Topic List */
-.hsk-topics-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-}
-
-@media (max-width: 1023px) {
-  .hsk-topics-list {
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 10px;
-    scrollbar-width: thin;
-  }
-
-  .hsk-topic-item {
-    min-width: 220px;
-    flex-shrink: 0;
-  }
-}
-
-.hsk-topic-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  background-color: #ffffff;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.15s ease;
-  position: relative;
-  overflow: hidden;
-  font-family: var(--font-sans);
-}
-
-.hsk-topic-item:hover {
-  background-color: #f8fafc;
-  border-color: #e2e8f0;
-}
-
-.hsk-topic-item.active {
-  background-color: var(--secondary, #f1f5f9);
-  border-color: var(--border, #e2e8f0);
-  font-weight: 600;
-}
-
-/* ==========================================================================
-   FE-5.5: MỘT KHUNG TRẮNG DUY NHẤT BAO NGOÀI DANH SÁCH BÀI HỌC (HANBEEGO STYLE)
-   ========================================================================== */
-.hsk-lessons-card-box {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-  display: flex;
-  flex-direction: column;
-}
-
-/* Header chủ đề ở đầu container */
-.hsk-topic-header-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 20px;
-  background-color: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-/* Container chứa danh sách các hàng bài học xếp dọc */
-.hsk-lessons-list {
-  display: flex;
-  flex-direction: column;
-}
-
-/* ==========================================================================
-   FE-5.5: LESSON ROW COMPACT (64–76px desktop)
-   ========================================================================== */
-.hsk-lesson-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 64px;
-  padding: 12px 20px;
-  border-bottom: 1px solid #f1f5f9;
-  background-color: #ffffff;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-  position: relative;
-  text-decoration: none;
-  box-sizing: border-box;
-}
-
-.hsk-lesson-row:last-child {
-  border-bottom: none;
-}
-
-.hsk-lesson-row:hover {
-  background-color: #f8fafc;
-}
-
-.hsk-lesson-row.in-progress {
-  background-color: #fffbfb;
-  border-left: 3.5px solid var(--primary, #E60012);
-}
-
-.hsk-lesson-row.in-progress:hover {
-  background-color: #fff5f6;
-}
-
-.hsk-lesson-row.completed {
-  background-color: #ffffff;
-}
-
-/* Circle index number or completion icon */
-.hsk-lesson-circle {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 700;
-  flex-shrink: 0;
-  transition: all 0.15s ease;
-}
-
-.hsk-lesson-circle.completed {
-  background-color: #ecfdf5;
-  color: #059669;
-  border: 1px solid #a7f3d0;
-}
-
-.hsk-lesson-circle.in-progress {
-  background-color: #fff0f1;
-  color: var(--primary, #E60012);
-  border: 1.5px solid var(--primary, #E60012);
-}
-
-.hsk-lesson-circle.not-started {
-  background-color: #f8fafc;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
-}
-
-/* Content block in lesson row */
-.hsk-lesson-content {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  flex: 1;
+  gap: 18px;
   min-width: 0;
-  margin-left: 14px;
-  margin-right: 14px;
+  color: var(--hsk-ink);
 }
 
-.hsk-lesson-primary-line {
+.hsk-curriculum-intro {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.hsk-lesson-hanzi {
-  font-family: var(--font-hanzi);
-  font-size: 15.5px;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.3;
-}
-
-.hsk-lesson-pinyin {
-  font-family: var(--font-pinyin);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--primary, #E60012);
-}
-
-.hsk-lesson-meaning {
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 500;
-  color: #475569;
-  line-height: 1.4;
-}
-
-.hsk-lesson-meta-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: 11.5px;
-  color: #64748b;
-  font-family: var(--font-sans);
-}
-
-/* Status & Action in row */
-.hsk-lesson-status-box {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.hsk-lesson-status-text {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.hsk-lesson-status-text.completed {
-  color: #059669;
-  font-weight: 600;
-}
-
-.hsk-lesson-status-text.in-progress {
-  color: var(--primary, #E60012);
-  font-weight: 700;
-}
-
-.hsk-lesson-status-text.not-started {
-  color: #94a3b8;
-  font-weight: 500;
-}
-
-.hsk-lesson-arrow-btn {
-  color: #94a3b8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.15s ease, transform 0.15s ease;
-}
-
-.hsk-lesson-row:hover .hsk-lesson-arrow-btn {
-  color: var(--primary, #E60012);
-  transform: translateX(2px);
-}
-
-/* Bottom Sections: Practice Card & FAQ */
-.hsk-practice-card {
-  display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 20px 24px;
-  border-radius: 16px;
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  gap: 24px;
+}
+.hsk-eyebrow { margin: 0 0 6px; color: var(--hsk-wine); font-size: 10px; font-weight: 750; letter-spacing: .1em; }
+.hsk-curriculum-intro h2 { margin: 0; font-size: 20px; letter-spacing: -.025em; }
+.hsk-curriculum-intro p:not(.hsk-eyebrow) { margin: 6px 0 0; color: var(--hsk-muted); font-size: 13px; }
+.hsk-progress-summary { display: grid; gap: 8px; width: min(270px, 32%); min-width: 180px; }
+.hsk-progress-summary > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.hsk-progress-summary strong { font-size: 18px; font-weight: 700; }
+.hsk-progress-summary strong span { color: var(--hsk-muted); font-size: 12px; font-weight: 500; }
+.hsk-progress-summary small { color: var(--hsk-muted); font-size: 11px; }
+.hsk-progress-track { height: 5px; overflow: hidden; border-radius: 9px; background: #eae3e1; }
+.hsk-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--hsk-wine); transition: width .2s ease; }
+
+.hsk-level-picker { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--hsk-line); border-radius: 9px; background: #fffdfb; overflow: hidden; }
+.hsk-level-picker button { display: grid; min-width: 0; gap: 3px; justify-items: start; padding: 11px 14px; border: 0; border-right: 1px solid var(--hsk-line); background: transparent; color: var(--hsk-muted); text-align: left; cursor: pointer; }
+.hsk-level-picker button:last-child { border-right: 0; }
+.hsk-level-picker button[aria-pressed='true'] { background: #f1e8e9; color: var(--hsk-wine); box-shadow: inset 0 -2px 0 var(--hsk-wine); }
+.hsk-level-picker button span { font-size: 13px; font-weight: 700; }
+.hsk-level-picker button small { font-size: 10px; }
+.hsk-curriculum :is(button, a):focus-visible { outline: 2px solid var(--hsk-wine); outline-offset: 2px; position: relative; z-index: 1; }
+
+.hsk-resume { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--hsk-line); border-left: 3px solid var(--hsk-wine); border-radius: 8px; background: #fffdfb; }
+.hsk-resume-icon { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border-radius: 8px; background: #f1e8e9; color: var(--hsk-wine); }
+.hsk-resume-copy { flex: 1; min-width: 0; }
+.hsk-resume-copy > span { color: var(--hsk-wine); font-size: 9px; font-weight: 750; letter-spacing: .09em; }
+.hsk-resume-copy h3 { overflow: hidden; margin: 3px 0; font-size: 15px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.hsk-resume-copy p { margin: 0; color: var(--hsk-muted); font-size: 11px; }
+.hsk-resume-copy p span[lang='zh'] { color: var(--hsk-ink); font-size: 13px; }
+.hsk-resume > button { display: inline-flex; min-height: 38px; align-items: center; gap: 8px; padding: 0 12px; border: 0; border-radius: 7px; background: var(--hsk-wine); color: white; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+
+.hsk-topic-list { display: grid; gap: 9px; min-width: 0; }
+.hsk-topic { min-width: 0; overflow: hidden; border: 1px solid var(--hsk-line); border-radius: 8px; background: #fffdfb; }
+.hsk-topic-toggle { display: flex; width: 100%; min-height: 62px; align-items: center; gap: 13px; padding: 10px 15px; border: 0; background: #fffdfb; color: var(--hsk-ink); text-align: left; cursor: pointer; }
+.hsk-topic-toggle:hover { background: #faf7f5; }
+.hsk-topic-index { display: grid; flex: 0 0 34px; height: 34px; place-items: center; border: 1px solid var(--hsk-line); border-radius: 7px; color: var(--hsk-wine); font-size: 11px; font-weight: 700; }
+.hsk-topic-title { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.hsk-topic-title strong { overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.hsk-topic-title small { color: var(--hsk-muted); font-size: 10px; }
+.hsk-topic-progress { color: var(--hsk-muted); font-size: 11px; white-space: nowrap; }
+.hsk-topic-toggle > svg { flex: 0 0 auto; color: var(--hsk-muted); }
+.hsk-topic-lessons { border-top: 1px solid var(--hsk-line); }
+.hsk-lesson { display: flex; width: 100%; min-height: 60px; align-items: center; gap: 13px; padding: 9px 16px; border: 0; border-bottom: 1px solid #eee9e6; background: #fffdfb; color: var(--hsk-ink); text-align: left; cursor: pointer; }
+.hsk-lesson:last-child { border-bottom: 0; }
+.hsk-lesson:hover { background: #faf7f5; }
+.hsk-lesson.is-current { background: #f8f1f2; }
+.hsk-lesson-state { display: grid; flex: 0 0 28px; height: 28px; place-items: center; border: 1px solid var(--hsk-line); border-radius: 50%; color: var(--hsk-muted); font-size: 10px; }
+.hsk-lesson.is-current .hsk-lesson-state { border-color: var(--hsk-wine); color: var(--hsk-wine); }
+.hsk-lesson.is-complete .hsk-lesson-state { border-color: #d8e3d9; background: #f0f5f0; color: #486b4c; }
+.hsk-lesson-copy { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.hsk-lesson-copy strong { overflow: hidden; font-family: "Noto Sans SC", sans-serif; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.hsk-lesson-copy > span { overflow: hidden; color: var(--hsk-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.hsk-lesson-duration { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; color: var(--hsk-muted); font-size: 10px; }
+.hsk-lesson-action { display: grid; flex: 0 0 24px; place-items: center; color: var(--hsk-muted); }
+.hsk-lesson.is-complete .hsk-lesson-action { color: #486b4c; }
+.hsk-progress-note { margin: 0; color: var(--hsk-muted); font-size: 11px; }
+
+.hsk-state { display: flex; min-height: 150px; align-items: center; justify-content: center; gap: 12px; padding: 24px; border: 1px solid var(--hsk-line); border-radius: 8px; background: #fffdfb; color: var(--hsk-muted); }
+.hsk-state > div { max-width: 480px; }
+.hsk-state strong { color: var(--hsk-ink); font-size: 14px; font-weight: 650; }
+.hsk-state p { margin: 5px 0 0; font-size: 12px; line-height: 1.5; }
+.hsk-state button { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; padding: 0 12px; border: 1px solid var(--hsk-line); border-radius: 7px; background: white; color: var(--hsk-wine); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
+.hsk-error { border-color: #e7d5d5; color: #883b42; }
+.hsk-error strong { color: #762832; }
+.hsk-spin { animation: hsk-spin 1s linear infinite; }
+@keyframes hsk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hsk-spin { animation-duration: 4s; } }
+
+@media (max-width: 700px) {
+  .hsk-curriculum-intro { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .hsk-progress-summary { width: 100%; min-width: 0; }
+  .hsk-level-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hsk-level-picker button { min-height: 55px; border-bottom: 1px solid var(--hsk-line); }
+  .hsk-level-picker button:nth-child(3n) { border-right: 0; }
+  .hsk-level-picker button:nth-last-child(-n+3) { border-bottom: 0; }
 }
 
-.hsk-faq-container {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 22px 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+@media (max-width: 480px) {
+  .hsk-curriculum { gap: 13px; }
+  .hsk-resume { flex-wrap: wrap; padding: 13px; }
+  .hsk-resume-copy { flex-basis: calc(100% - 54px); }
+  .hsk-resume-copy h3 { font-size: 14px; }
+  .hsk-resume > button { width: 100%; justify-content: center; }
+  .hsk-topic-toggle { gap: 9px; padding: 9px 10px; }
+  .hsk-topic-progress { font-size: 10px; }
+  .hsk-lesson { gap: 9px; padding-inline: 10px; }
+  .hsk-lesson-duration { gap: 3px; font-size: 9px; }
+  .hsk-lesson-action { flex-basis: 18px; }
+  .hsk-state { flex-wrap: wrap; justify-content: flex-start; padding: 18px; }
 }
-
-.hsk-faq-item {
-  border-bottom: 1px solid #f1f5f9;
-}
-
-.hsk-faq-item:last-child {
-  border-bottom: none;
-}
-
-.hsk-faq-trigger {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 2px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: var(--font-sans);
-  font-size: 14.5px;
-  font-weight: 700;
-  color: #0f172a;
-  text-align: left;
-  transition: color 0.15s ease;
-}
-
-.hsk-faq-trigger:hover {
-  color: var(--primary, #E60012);
-}
-
-.hsk-faq-content {
-  padding: 0 2px 14px;
-  font-family: var(--font-sans);
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: #475569;
-}
-
-/* ==========================================================================
-   MOBILE HSK CURRICULUM ACCORDION (FE-8)
-   ========================================================================== */
-
-.hsk-mobile-accordion {
-  display: none;
-}
-
-.hsk-mobile-topic-card {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.hsk-mobile-topic-card:hover {
-  border-color: #cbd5e1;
-}
-
-.hsk-mobile-topic-header {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  background-color: #ffffff;
-  border: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  text-align: left;
-  gap: 12px;
-  min-height: 52px;
-  transition: background-color 0.15s ease;
-}
-
-.hsk-mobile-topic-header:active {
-  background-color: #f8fafc;
-}
-
-.hsk-mobile-topic-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background-color: #FFF0F1;
-  color: var(--primary, #E60012);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.hsk-mobile-topic-title {
-  font-size: 14.5px;
-  font-weight: 800;
-  color: #0f172a;
-  line-height: 1.25;
-}
-
-.hsk-mobile-topic-sub {
-  font-size: 11px;
-  color: #64748b;
-  margin-top: 2px;
-  font-family: var(--font-hanzi);
-}
-
-.hsk-mobile-topic-badge {
-  font-size: 11px;
-  font-weight: 700;
-  color: #475569;
-  background-color: #f1f5f9;
-  padding: 2px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.hsk-mobile-topic-progress {
-  width: 100%;
-  height: 3px;
-  background-color: #f1f5f9;
-  overflow: hidden;
-}
-
-.hsk-mobile-topic-progress-fill {
-  height: 100%;
-  background-color: var(--primary, #E60012);
-  transition: width 0.3s ease;
-}
-
-/* Responsive adjustments for mobile & desktop */
-@media (min-width: 1024px) {
-  .hsk-mobile-accordion {
-    display: none !important;
-  }
-}
-
-@media (max-width: 1023px) {
-  .hsk-two-columns {
-    display: none !important;
-  }
-
-  .hsk-mobile-accordion {
-    display: flex !important;
-    flex-direction: column;
-    gap: 14px;
-    width: 100%;
-  }
-
-  .hsk-pill-tabs-row {
-    padding: 4px 2px;
-    gap: 6px;
-  }
-
-  .hsk-pill-tab {
-    height: 34px;
-    padding: 0 14px;
-    font-size: 12.5px;
-  }
-}
-
-@media (max-width: 640px) {
-  .hsk-lesson-row {
-    padding: 12px 14px;
-    align-items: flex-start;
-  }
-
-  .hsk-lesson-content {
-    margin-left: 10px;
-    margin-right: 8px;
-  }
-
-  .hsk-lesson-meta-line {
-    font-size: 11px;
-    gap: 8px;
-  }
-
-  .hsk-practice-card {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 16px;
-  }
-
-  .hsk-practice-card button {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
