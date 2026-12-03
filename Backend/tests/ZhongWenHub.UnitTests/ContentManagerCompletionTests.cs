@@ -74,4 +74,45 @@ public class ContentManagerCompletionTests
         Assert.Equal(course.Id, reloadedClass!.CourseId);
         Assert.Equal(course.Id, reloadedCopy!.SourceSystemCourseId);
     }
+
+    [Fact]
+    public async Task CM04_GetQualityMetricsAsync_HandlesEmptyAndLargeDatasetsWithRealFormulas()
+    {
+        await using var db = CreateDb();
+        var service = new ContentService(db);
+
+        // 1. Empty dataset -> NO_DATA & null QualityPassRate
+        var empty = await service.GetQualityMetricsAsync();
+        Assert.Equal(0, empty.TotalContentItems);
+        Assert.Equal("NO_DATA", empty.QualityStatus);
+        Assert.Null(empty.QualityPassRate);
+
+        // 2. > 100 items (120 vocabs: 110 complete PUBLISHED, 10 missing MeaningVi DRAFT) + 1 invalid exercise
+        for (int i = 0; i < 110; i++)
+        {
+            db.Vocabularies.Add(new VocabularyEntity { Id = Guid.NewGuid(), Hanzi = $"词{i}", Pinyin = "cí", MeaningVi = "Từ", HskLevel = 1, Status = "PUBLISHED" });
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            db.Vocabularies.Add(new VocabularyEntity { Id = Guid.NewGuid(), Hanzi = $"缺{i}", Pinyin = "quē", MeaningVi = "", HskLevel = 2, Status = "DRAFT" });
+        }
+        db.Exercises.Add(new ExerciseEntity { Id = Guid.NewGuid(), Title = "Câu hỏi lỗi", HskLevel = 1, Status = "DRAFT", CorrectAnswer = "", CorrectOptionIndex = null });
+        await db.SaveChangesAsync();
+
+        var metrics = await service.GetQualityMetricsAsync();
+        Assert.Equal("READY", metrics.QualityStatus);
+        Assert.Equal(121, metrics.TotalContentItems);
+        Assert.Equal(120, metrics.TotalVocabularies);
+        Assert.Equal(110, metrics.PublishedCount);
+        Assert.Equal(11, metrics.DraftCount);
+        Assert.Equal(10, metrics.MissingRequiredFieldsCount);
+        Assert.Equal(1, metrics.InvalidAnswerExercisesCount);
+        Assert.Equal(11, metrics.IncompleteCount);
+        Assert.Equal(90.9, metrics.QualityPassRate);
+
+        // 3. Filter by HskLevel = 2
+        var hsk2 = await service.GetQualityMetricsAsync(hskLevel: 2);
+        Assert.Equal(10, hsk2.TotalContentItems);
+        Assert.Equal(0.0, hsk2.QualityPassRate);
+    }
 }

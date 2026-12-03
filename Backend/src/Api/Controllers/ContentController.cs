@@ -35,6 +35,24 @@ public class ContentController : BaseApiController
     }
 
     // ==========================================
+    // QUALITY METRICS
+    // ==========================================
+
+    [HttpGet("quality-metrics")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [ProducesResponseType(typeof(ContentQualityMetricsDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetQualityMetrics(
+        [FromQuery] int? hskLevel = null,
+        [FromQuery] string? contentType = null,
+        [FromQuery] string? status = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await _contentService.GetQualityMetricsAsync(hskLevel, contentType, status, from, to, cancellationToken));
+    }
+
+    // ==========================================
     // COURSES
     // ==========================================
 
