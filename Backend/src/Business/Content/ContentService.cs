@@ -1258,19 +1258,19 @@ public class ContentService : IContentService
         Guid? reviewerUserId,
         LessonReleaseReadinessDto readiness)
     {
-        if (!lesson.Status.Equals("PENDING_REVIEW", StringComparison.OrdinalIgnoreCase))
+        var allowedSources = lesson.Status.Equals("DRAFT", StringComparison.OrdinalIgnoreCase)
+            || lesson.Status.Equals("PENDING_REVIEW", StringComparison.OrdinalIgnoreCase)
+            || lesson.Status.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase)
+            || lesson.Status.Equals("ARCHIVED", StringComparison.OrdinalIgnoreCase);
+
+        if (!allowedSources)
         {
-            throw new InvalidOperationException("Quy trình xuất bản yêu cầu bài học phải trải qua bước kiểm duyệt (PENDING_REVIEW) và có sự phê duyệt của người có thẩm quyền trước khi xuất bản (PUBLISHED). Không thể chuyển thẳng từ DRAFT sang PUBLISHED.");
+            throw new InvalidOperationException($"Trạng thái hiện tại '{lesson.Status}' không hợp lệ để xuất bản.");
         }
 
         if (!reviewerUserId.HasValue || reviewerUserId.Value == Guid.Empty)
         {
-            throw new InvalidOperationException("Yêu cầu thông tin định danh của người thẩm định (ReviewedByUserId) để hoàn tất phê duyệt xuất bản.");
-        }
-
-        if (lesson.UpdatedByUserId.HasValue && lesson.UpdatedByUserId.Value == reviewerUserId.Value)
-        {
-            throw new InvalidOperationException("Vi phạm nguyên tắc phân tách nhiệm vụ (Segregation of Duties): Người tạo hoặc gửi yêu cầu kiểm duyệt bài học không được phép tự phê duyệt xuất bản bài học của chính mình.");
+            throw new InvalidOperationException("Yêu cầu thông tin định danh của người xuất bản (ReviewedByUserId) để hoàn tất xuất bản.");
         }
 
         if (!readiness.IsReadyForPublish)
