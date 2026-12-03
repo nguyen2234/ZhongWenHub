@@ -94,6 +94,7 @@ public class StudentHomeworkController : BaseApiController
     [ProducesResponseType(typeof(SaveHomeworkDraftResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SaveHomeworkDraft(
         Guid submissionId,
         [FromBody] SaveHomeworkDraftDto dto,
@@ -107,6 +108,10 @@ public class StudentHomeworkController : BaseApiController
         catch (KeyNotFoundException ex)
         {
             return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status409Conflict, "Conflict", ex.Message);
         }
         catch (InvalidOperationException ex)
         {

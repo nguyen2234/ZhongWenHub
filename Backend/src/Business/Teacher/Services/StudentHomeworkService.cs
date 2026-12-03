@@ -306,7 +306,7 @@ public class StudentHomeworkService : IStudentHomeworkService
             throw new InvalidOperationException("Bài tập đã quá hạn nộp, không thể lưu bản nháp.");
         }
 
-        if (dto.ClientSequence < submission.DraftVersion)
+        if (dto.ClientSequence < submission.DraftVersion || (dto.ClientSequence == submission.DraftVersion && submission.DraftVersion > 0))
         {
             return new SaveHomeworkDraftResponseDto
             {
@@ -329,7 +329,40 @@ public class StudentHomeworkService : IStudentHomeworkService
         submission.DraftVersion = Math.Max(submission.DraftVersion + 1, dto.ClientSequence);
         submission.UpdatedAt = nowUtc;
 
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _context.ChangeTracker.Clear();
+            var latest = await _context.StudentAssignmentSubmissions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == submissionId && s.StudentId == studentId, cancellationToken);
+
+            if (latest == null)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy phiên làm bài {submissionId}");
+            }
+
+            if (latest.Status != "IN_PROGRESS")
+            {
+                throw new DbUpdateConcurrencyException("Bài tập đã được nộp ở một phiên khác, không thể lưu thêm bản nháp.");
+            }
+
+            if (dto.ClientSequence <= latest.DraftVersion)
+            {
+                return new SaveHomeworkDraftResponseDto
+                {
+                    SubmissionId = latest.Id,
+                    DraftVersion = latest.DraftVersion,
+                    SavedAt = latest.UpdatedAt ?? latest.StartedAt,
+                    StaleIgnored = true,
+                };
+            }
+
+            throw new DbUpdateConcurrencyException("Bản nháp vừa được cập nhật từ một tab hoặc thiết bị khác. Vui lòng thử lại.");
+        }
 
         return new SaveHomeworkDraftResponseDto
         {

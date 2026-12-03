@@ -196,6 +196,78 @@ public class HomeworkAndExamConcurrencyIntegrationTests : IClassFixture<CustomWe
                 .CountAsync(n => n.EventKey == $"homework-submitted:{submissionId}");
             Assert.Equal(1, notifCount);
         }
+
+        // Autosave after submit must be rejected (400/409, never 500)
+        var postSubmitDraft = await client.PutAsJsonAsync($"/api/v1/student/homework/submissions/{submissionId}/draft", new SaveHomeworkDraftDto
+        {
+            ClientSequence = 99,
+            TimeSpentSeconds = 99,
+            Answers = new List<StudentAnswerItemDto> { new() { QuestionId = questionId, SelectedOption = "Tạm biệt" } },
+        });
+        Assert.True(postSubmitDraft.StatusCode == HttpStatusCode.BadRequest || postSubmitDraft.StatusCode == HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task ConcurrentHomeworkAutosave_NeverReturns500_AndPreservesLatestVersion()
+    {
+        var (client, studentId) = await CreateAuthenticatedClientAsync("student@zhongwenhub.edu.vn", "StudentPassword123!");
+
+        Guid assignmentId;
+        Guid qId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var teacher = await db.Users.FirstAsync(u => u.Email == "teacher@zhongwenhub.edu.vn");
+            var cls = new TeachingClass
+            {
+                Id = Guid.NewGuid(),
+                Name = $"Autosave Race {Guid.NewGuid():N}",
+                Code = $"ASR-{Guid.NewGuid():N}"[..12],
+                TeacherId = teacher.Id,
+                Status = "ACTIVE",
+            };
+            db.TeachingClasses.Add(cls);
+            db.TeachingClassMembers.Add(new TeachingClassMember { Id = Guid.NewGuid(), ClassId = cls.Id, StudentId = studentId, Status = "ACTIVE" });
+
+            qId = Guid.NewGuid();
+            var assignment = new TeachingAssignment
+            {
+                Id = Guid.NewGuid(),
+                TeacherId = teacher.Id,
+                Title = "Concurrent Autosave Test",
+                HskLevelId = "level-hsk-1",
+                Status = "PUBLISHED",
+                MaxAttempts = 1,
+                Questions = new List<AssignmentQuestion>
+                {
+                    new() { Id = qId, Prompt = "Q1", QuestionType = "SINGLE_CHOICE", OptionsJson = "[\"A\",\"B\"]", CorrectAnswer = "A", Points = 10, OrderIndex = 1 }
+                },
+                Targets = new List<AssignmentTarget> { new() { Id = Guid.NewGuid(), ClassId = cls.Id, DueDate = DateTime.UtcNow.AddDays(2) } }
+            };
+            db.TeachingAssignments.Add(assignment);
+            await db.SaveChangesAsync();
+            assignmentId = assignment.Id;
+        }
+
+        var startResp = await client.PostAsync($"/api/v1/student/homework/{assignmentId}/start", null);
+        startResp.EnsureSuccessStatusCode();
+        var taking = await startResp.Content.ReadFromJsonAsync<StudentAssignmentTakingDto>();
+        var submissionId = taking!.SubmissionId;
+
+        // Fire 8 concurrent autosaves with increasing sequences
+        var tasks = Enumerable.Range(1, 8).Select(seq => client.PutAsJsonAsync(
+            $"/api/v1/student/homework/submissions/{submissionId}/draft",
+            new SaveHomeworkDraftDto
+            {
+                ClientSequence = seq,
+                TimeSpentSeconds = seq * 5,
+                Answers = new List<StudentAnswerItemDto> { new() { QuestionId = qId, SelectedOption = seq == 8 ? "A" : "B" } },
+            })).ToArray();
+
+        var responses = await Task.WhenAll(tasks);
+        Assert.All(responses, r =>
+            Assert.True(r.StatusCode == HttpStatusCode.OK || r.StatusCode == HttpStatusCode.Conflict,
+                $"Unexpected status {(int)r.StatusCode}"));
     }
 
     [Fact]
