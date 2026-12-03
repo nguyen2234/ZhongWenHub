@@ -1,0 +1,67 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using ZhongWenHub.Business.Authorization;
+using ZhongWenHub.Business.Common.DTOs;
+using ZhongWenHub.Business.Wallet;
+
+namespace ZhongWenHub.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/admin/wallet")]
+[Authorize(Policy = PolicyConstants.AdminAccess)]
+public class AdminWalletController : BaseApiController
+{
+    private readonly IWalletService _walletService;
+
+    public AdminWalletController(IWalletService walletService)
+    {
+        _walletService = walletService;
+    }
+
+    [HttpGet("transactions")]
+    [ProducesResponseType(typeof(PagedResponse<AdminWalletTransactionListItemDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTransactions(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? transactionType = null,
+        [FromQuery] string? status = null,
+        [FromQuery] Guid? userId = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await _walletService.GetAdminTransactionsAsync(
+            page, pageSize, search, transactionType, status, userId, from, to, cancellationToken));
+    }
+
+    [HttpGet("transactions/{id:guid}")]
+    [ProducesResponseType(typeof(AdminWalletTransactionListItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTransactionById(Guid id, CancellationToken cancellationToken)
+    {
+        var tx = await _walletService.GetAdminTransactionByIdAsync(id, cancellationToken);
+        return tx == null ? NotFound(new { message = "Không tìm thấy giao dịch." }) : Ok(tx);
+    }
+
+    [HttpGet("reconciliation")]
+    [ProducesResponseType(typeof(WalletReconciliationReportDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetReconciliation(
+        [FromQuery] Guid? userId = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await _walletService.GetReconciliationReportAsync(userId, cancellationToken));
+    }
+
+    [HttpGet("audit-logs")]
+    [ProducesResponseType(typeof(PagedResponse<AdminWalletTransactionListItemDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAuditLogs(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] Guid? userId = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await _walletService.GetAdminTransactionsAsync(
+            page, pageSize, null, null, null, userId, null, null, cancellationToken));
+    }
+}

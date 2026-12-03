@@ -186,6 +186,8 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ILearningService, LearningService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<ZhongWenHub.Business.Wallet.IWalletService, ZhongWenHub.Business.Wallet.WalletService>();
+        services.AddScoped<ZhongWenHub.Business.AILearning.Services.Companion.IAILearningCompanionService, ZhongWenHub.Business.AILearning.Services.Companion.AILearningCompanionService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISupportTicketService, SupportTicketService>();
         services.AddScoped<ISupportWorkspaceService, SupportWorkspaceService>();

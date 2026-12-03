@@ -704,6 +704,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasKey(w => w.Id);
             b.Property(w => w.Balance).HasColumnType("decimal(18,2)").HasDefaultValue(0m).IsRequired();
             b.Property(w => w.Currency).HasMaxLength(10).HasDefaultValue("VND").IsRequired();
+            b.Property(w => w.RowVersion).IsRowVersion();
             b.Property(w => w.CreatedAt).HasColumnType("datetime2").IsRequired();
             b.Property(w => w.UpdatedAt).HasColumnType("datetime2");
 
@@ -724,6 +725,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(t => t.BalanceBefore).HasColumnType("decimal(18,2)").IsRequired();
             b.Property(t => t.BalanceAfter).HasColumnType("decimal(18,2)").IsRequired();
             b.Property(t => t.TransactionType).HasMaxLength(50).IsRequired();
+            b.Property(t => t.Status).HasMaxLength(30).HasDefaultValue("COMPLETED").IsRequired();
+            b.Property(t => t.ReferenceCode).HasMaxLength(64);
+            b.Property(t => t.IdempotencyKey).HasMaxLength(128);
+            b.Property(t => t.PaymentProvider).HasMaxLength(50);
+            b.Property(t => t.ProviderTransactionId).HasMaxLength(128);
+            b.Property(t => t.ExpiresAt).HasColumnType("datetime2");
+            b.Property(t => t.CompletedAt).HasColumnType("datetime2");
+            b.Property(t => t.MetadataJson).HasColumnType("nvarchar(max)");
             b.Property(t => t.Reason).HasMaxLength(500).IsRequired();
             b.Property(t => t.CreatedAt).HasColumnType("datetime2").IsRequired();
             b.Property(t => t.UpdatedAt).HasColumnType("datetime2");
@@ -741,6 +750,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
 
             b.HasIndex(t => t.UserId).HasDatabaseName("idx_wallet_transactions_user_id");
             b.HasIndex(t => t.WalletId).HasDatabaseName("idx_wallet_transactions_wallet_id");
+            b.HasIndex(t => t.ReferenceCode)
+                .IsUnique()
+                .HasFilter("[ReferenceCode] IS NOT NULL")
+                .HasDatabaseName("idx_wallet_transactions_reference_code_unique");
+            b.HasIndex(t => new { t.UserId, t.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("[IdempotencyKey] IS NOT NULL")
+                .HasDatabaseName("idx_wallet_transactions_user_idempotency_unique");
+            b.HasIndex(t => t.ProviderTransactionId)
+                .IsUnique()
+                .HasFilter("[ProviderTransactionId] IS NOT NULL")
+                .HasDatabaseName("idx_wallet_transactions_provider_tx_unique");
         });
 
         builder.Entity<UserSubscription>(b =>
