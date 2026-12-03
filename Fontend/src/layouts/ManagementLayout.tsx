@@ -10,6 +10,7 @@ import { managementAuthService } from '../management/shared/services/management-
 import type { UserRole } from '../types';
 import { AdminShell } from '../management/admin/shell/AdminShell';
 import '../management/teacher/components/teacher-theme.css';
+import '../management/content-manager/components/content-manager-theme.css';
 
 export const ManagementLayout: React.FC = () => {
   const isAdmin = useLocation().pathname.startsWith('/management/admin');

@@ -1,4 +1,5 @@
 import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
+import { ExcelImportExport } from '../../../content-manager/components/ExcelImportExport';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ClipboardList,
@@ -279,6 +280,7 @@ export const AdminExamRepositoryPage: React.FC = () => {
 
   return (
     <div className="lcm-page lcm-exam-repository">
+      <ExcelImportExport module="exams" />
       <ContentWorkspaceHeader
         title="Kho đề thi"
         subtitle="Quản lý bộ đề luyện tập, đề thi thử HSK 1 – HSK 6 (HSK 2.0) liên kết trực tiếp Ngân hàng câu hỏi."

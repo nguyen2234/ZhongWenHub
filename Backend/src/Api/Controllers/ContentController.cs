@@ -35,6 +35,24 @@ public class ContentController : BaseApiController
     }
 
     // ==========================================
+    // QUALITY METRICS
+    // ==========================================
+
+    [HttpGet("quality-metrics")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [ProducesResponseType(typeof(ContentQualityMetricsDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetQualityMetrics(
+        [FromQuery] int? hskLevel = null,
+        [FromQuery] string? contentType = null,
+        [FromQuery] string? status = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await _contentService.GetQualityMetricsAsync(hskLevel, contentType, status, from, to, cancellationToken));
+    }
+
+    // ==========================================
     // COURSES
     // ==========================================
 
@@ -96,18 +114,40 @@ public class ContentController : BaseApiController
         return Ok(updated);
     }
 
+    [HttpPost("courses/{id:guid}/archive")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [ProducesResponseType(typeof(CourseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ArchiveCourse(Guid id, CancellationToken cancellationToken)
+    {
+        var archived = await _contentService.ArchiveCourseAsync(id, cancellationToken);
+        if (archived == null)
+        {
+            return NotFound(new { message = $"Không tìm thấy khóa học với ID {id}." });
+        }
+        return Ok(archived);
+    }
+
     [HttpDelete("courses/{id:guid}")]
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteCourse(Guid id, CancellationToken cancellationToken)
     {
-        var deleted = await _contentService.DeleteCourseAsync(id, cancellationToken);
-        if (!deleted)
+        try
         {
-            return NotFound(new { message = $"Không tìm thấy khóa học với ID {id}." });
+            var deleted = await _contentService.DeleteCourseAsync(id, cancellationToken);
+            if (!deleted)
+            {
+                return NotFound(new { message = $"Không tìm thấy khóa học với ID {id}." });
+            }
+            return NoContent();
         }
-        return NoContent();
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message, code = "COURSE_DELETE_BLOCKED" });
+        }
     }
 
     // ==========================================

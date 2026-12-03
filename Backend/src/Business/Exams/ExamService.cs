@@ -389,19 +389,14 @@ public class ExamService : IExamService
 
     public static void ValidateCanPublishExam(string currentStatus, Guid? updatedByUserId, Guid? reviewerUserId, int questionCount)
     {
-        if (currentStatus != "PENDING_REVIEW")
+        if (currentStatus != "DRAFT" && currentStatus != "PENDING_REVIEW" && currentStatus != "PUBLISHED" && currentStatus != "ARCHIVED")
         {
-            throw new InvalidOperationException("Đề thi phải ở trạng thái PENDING_REVIEW trước khi xuất bản (PUBLISHED).");
+            throw new InvalidOperationException($"Trạng thái '{currentStatus}' không hợp lệ để xuất bản đề thi.");
         }
 
-        if (reviewerUserId == null)
+        if (reviewerUserId == null || reviewerUserId == Guid.Empty)
         {
-            throw new InvalidOperationException("Yêu cầu danh tính người kiểm duyệt hợp lệ để xuất bản đề thi.");
-        }
-
-        if (updatedByUserId.HasValue && updatedByUserId.Value == reviewerUserId.Value)
-        {
-            throw new InvalidOperationException("Vi phạm phân tách nhiệm vụ: người biên tập cuối cùng không thể tự xuất bản đề thi này.");
+            throw new InvalidOperationException("Yêu cầu danh tính người xuất bản hợp lệ để xuất bản đề thi.");
         }
 
         if (questionCount <= 0)
