@@ -20,17 +20,6 @@ export type ContentIssueStatus =
 
 export type ContentPriority = 'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW';
 
-export interface ContentAuditLogEntry {
-  id: string;
-  action: 'CREATE' | 'UPDATE' | 'SUBMIT' | 'APPROVE' | 'REJECT' | 'PUBLISH' | 'UNPUBLISH' | 'ARCHIVE' | 'RESTORE' | 'ISSUE_RESOLVED';
-  actorName: string;
-  actorRole: string;
-  timestamp: string;
-  notes?: string;
-  previousVersion?: number;
-  newVersion?: number;
-}
-
 export interface ModerationItem {
   id: string;
   contentId: string;
@@ -48,11 +37,6 @@ export interface ModerationItem {
   reviewNotes?: string;
   rejectionReason?: string;
   changesSummary: string;
-  diffSummary?: {
-    field: string;
-    oldValue: string;
-    newValue: string;
-  }[];
   previewData: {
     title: string;
     subtitle?: string;
@@ -98,9 +82,6 @@ export interface ContentIssue {
   updatedAt: string;
   resolvedAt?: string;
   closedAt?: string;
-  resolutionNotes?: string;
-  resolutionVersion?: number;
-  feedbackToSupport?: string;
   isOverdue?: boolean;
   history: ContentIssueActivity[];
 }

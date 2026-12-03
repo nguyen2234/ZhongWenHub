@@ -172,6 +172,11 @@ describe('Phase FE-12: Content Manager Workspace & Real API Architecture', () =>
       expect(draft.status).toBe('DRAFT');
     });
 
+    it('rejects an incomplete moderation load instead of presenting partial API failure as an empty queue', async () => {
+      globalThis.fetch = async () => new Response(JSON.stringify({ title: 'Unavailable' }), { status: 503, headers: { 'Content-Type': 'application/problem+json' } });
+      await expect(contentModerationService.fetchModerationItems()).rejects.toThrow('Không thể tải đầy đủ học liệu');
+    });
+
   });
 
   describe('3. Real-API Content Issue Escalation Workflow', () => {

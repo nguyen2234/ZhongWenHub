@@ -68,6 +68,12 @@ class ContentModerationService {
       httpClient.get<PagedResult<RawGrammar>>('/content/grammar?pageSize=100'),
     ]);
 
+    const failedSources = [lessonsRes, vocabsRes, grammarRes].filter((result) => result.status === 'rejected');
+    if (failedSources.length > 0) {
+      this.items = [];
+      throw new Error('Không thể tải đầy đủ học liệu để kiểm duyệt. Hãy thử tải lại.');
+    }
+
     const mapped: ModerationItem[] = [];
 
     if (lessonsRes.status === 'fulfilled') {

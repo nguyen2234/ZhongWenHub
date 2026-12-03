@@ -15,3 +15,8 @@
 - **Next phase:** `CM12 — Frontend Regression & Responsive QA`.
 - **Runtime integration:** not yet assessed; no live Backend QA has been performed.
 - **Scope:** Frontend, Frontend tests, this checkpoint, and final QA handover only. No Backend or database changes.
+
+- **CM12 delivery:** completed a scoped Content Manager deep-burgundy token bridge (`#681C35`) without changing Admin/Teacher tokens; resolved mobile header compression and dashboard priority-action width; made moderation and issue queue loading/API failures explicit with retry; action failures now remain visible; removed unbacked version-diff/resolution-version presentation and stale version fields.
+- **CM12 checks:** `bun install --frozen-lockfile` succeeded; lint passed with existing repository warnings; TypeScript + production build passed (existing bundle-size and ineffective-dynamic-import warnings); all 534 Bun tests passed (5,169 expectations); `git diff --check` passed. Chromium fixture smoke was used for Content Manager routes and responsive widths 375/768/1440; no live Backend was available, so fixture smoke is not integration PASS. Some scrollable filter/tab rows intentionally scroll horizontally; the document viewport remained constrained in reviewed screenshots.
+- **Final runtime integration:** BLOCKED — `http://127.0.0.1:5000/api/v1/content/quality-metrics` was unreachable in Cloud. Anti must run real authenticated requests for Quality Metrics and Excel template/preview (SKIP and UPDATE)/single-use confirm/error workbook/export plus 401/403 role boundaries.
+- **Final QA handover:** see `docs/qa/content-manager/FRONTEND_QA_REPORT.md`.

@@ -9,6 +9,7 @@ import {
 import { managementAuthService } from '../management/shared/services/management-auth.service';
 import type { UserRole } from '../types';
 import { AdminShell } from '../management/admin/shell/AdminShell';
+import '../management/content-manager/components/content-manager-theme.css';
 
 export const ManagementLayout: React.FC = () => {
   const isAdmin = useLocation().pathname.startsWith('/management/admin');
@@ -82,6 +83,7 @@ const OtherManagementLayout: React.FC = () => {
   return (
     <div
       className="management-layout-root"
+      data-management-role={currentRole}
       style={{
         display: 'flex',
         minHeight: '100dvh',

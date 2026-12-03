@@ -1,6 +1,7 @@
 import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
 import { ExcelImportExport } from '../components/ExcelImportExport';
 import React, { useState, useMemo, useEffect } from 'react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import {
   Search,
   Eye,
@@ -24,12 +25,15 @@ export const ContentModerationPage: React.FC = () => {
   const [selectedHsk, setSelectedHsk] = useState<string>('ALL');
   const [selectedItem, setSelectedItem] = useState<ModerationItem | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [dataTick, setDataTick] = useState(0);
+  const [loadResult, setLoadResult] = useState<{ key: number; status: 'loading' | 'error' | 'ready'; message?: string }>({ key: 0, status: 'loading' });
+  const loadStatus = loadResult.key === refreshKey ? loadResult.status : 'loading';
 
   useEffect(() => {
     let active = true;
     void contentModerationService.fetchModerationItems().then(() => {
-      if (active) setDataTick((t) => t + 1);
+      if (active) setLoadResult({ key: refreshKey, status: 'ready' });
+    }).catch((error: unknown) => {
+      if (active) setLoadResult({ key: refreshKey, status: 'error', message: error instanceof Error ? error.message : 'Không thể tải học liệu.' });
     });
     return () => {
       active = false;
@@ -48,7 +52,7 @@ export const ContentModerationPage: React.FC = () => {
       hskLevel: selectedHsk === 'ALL' ? undefined : Number(selectedHsk),
       search: searchQuery,
     });
-  }, [activeTab, selectedType, selectedHsk, searchQuery, refreshKey, dataTick]);
+  }, [activeTab, selectedType, selectedHsk, searchQuery, refreshKey]);
 
   const totalPages = Math.ceil(items.length / pageSize) || 1;
   const paginatedItems = useMemo(() => {
@@ -66,7 +70,7 @@ export const ContentModerationPage: React.FC = () => {
       DRAFT: all.filter((i) => i.status === 'DRAFT').length,
       ARCHIVED: all.filter((i) => i.status === 'ARCHIVED').length,
     };
-  }, [refreshKey, dataTick]);
+  }, [refreshKey]);
 
   const handleApprovePublish = async (item: ModerationItem, notes: string) => {
     await contentModerationService.approveAndPublish(item.id, notes);
@@ -89,8 +93,10 @@ export const ContentModerationPage: React.FC = () => {
   return (
     <div className="lcm-moderation-page">
     <div className="cm-container">
-      <ContentOperationsHeader section="KIỂM DUYỆT" title="Kiểm duyệt học liệu" description="Rà soát trạng thái học liệu và tự xuất bản nội dung đã sẵn sàng." status={<span className="cm-badge">{tabCounts.PENDING_REVIEW} chờ duyệt</span>} />
+      <ContentOperationsHeader section="KIỂM DUYỆT" title="Kiểm duyệt học liệu" description="Rà soát trạng thái học liệu và tự xuất bản nội dung đã sẵn sàng." status={<span className="cm-badge">{loadStatus === 'ready' ? tabCounts.PENDING_REVIEW : '—'} chờ duyệt</span>} action={<button type="button" className="cm-btn cm-btn-outline" onClick={() => setRefreshKey((key) => key + 1)} disabled={loadStatus === 'loading'}><RefreshCw size={15} /> Làm mới</button>} />
       <ExcelImportExport module="moderation" />
+      {loadStatus === 'loading' && <div className="cm-feedback" role="status" aria-live="polite"><RefreshCw size={16} className="cm-spin" /> Đang tải học liệu từ máy chủ…</div>}
+      {loadStatus === 'error' && <div className="cm-feedback cm-feedback-error" role="alert"><AlertCircle size={16} /><span>{loadResult.message || 'Không thể tải học liệu.'}</span><button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Thử lại</button></div>}
 
       {/* 2. Tabs Bar */}
       <div className="cm-tab-bar">
@@ -100,7 +106,7 @@ export const ContentModerationPage: React.FC = () => {
           onClick={() => setActiveTab('PENDING_REVIEW')}
         >
           <span>Chờ xử lý</span>
-          <span className="cm-tab-badge">{tabCounts.PENDING_REVIEW}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.PENDING_REVIEW : '—'}</span>
         </button>
         <button
           type="button"
@@ -108,7 +114,7 @@ export const ContentModerationPage: React.FC = () => {
           onClick={() => setActiveTab('PUBLISHED')}
         >
           <span>Đã xuất bản</span>
-          <span className="cm-tab-badge">{tabCounts.PUBLISHED}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.PUBLISHED : '—'}</span>
         </button>
         <button
           type="button"
@@ -116,7 +122,7 @@ export const ContentModerationPage: React.FC = () => {
           onClick={() => setActiveTab('DRAFT')}
         >
           <span>Bản nháp</span>
-          <span className="cm-tab-badge">{tabCounts.DRAFT}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.DRAFT : '—'}</span>
         </button>
         <button
           type="button"
@@ -124,7 +130,7 @@ export const ContentModerationPage: React.FC = () => {
           onClick={() => setActiveTab('ARCHIVED')}
         >
           <span>Kho lưu trữ</span>
-          <span className="cm-tab-badge">{tabCounts.ARCHIVED}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.ARCHIVED : '—'}</span>
         </button>
         <button
           type="button"
@@ -132,7 +138,7 @@ export const ContentModerationPage: React.FC = () => {
           onClick={() => setActiveTab('ALL')}
         >
           <span>Tất cả</span>
-          <span className="cm-tab-badge">{tabCounts.ALL}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.ALL : '—'}</span>
         </button>
       </div>
 
@@ -193,7 +199,7 @@ export const ContentModerationPage: React.FC = () => {
       </div>
 
       {/* 4. Desktop Data Table */}
-      <div className="cm-table-wrapper">
+      {loadStatus === 'ready' && <div className="cm-table-wrapper">
         <table className="cm-table">
           <thead>
             <tr>
@@ -269,10 +275,10 @@ export const ContentModerationPage: React.FC = () => {
             )}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       {/* 5. Mobile Cards View (R9 - zero horizontal overflow) */}
-      <div className="cm-mobile-list">
+      {loadStatus === 'ready' && <div className="cm-mobile-list">
         {paginatedItems.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '30px', color: 'var(--muted)', backgroundColor: 'var(--surface)', borderRadius: '12px' }}>
             Không tìm thấy học liệu nào.
@@ -319,10 +325,10 @@ export const ContentModerationPage: React.FC = () => {
             </div>
           ))
         )}
-      </div>
+      </div>}
 
       {/* Pagination */}
-      {items.length > pageSize && (
+      {loadStatus === 'ready' && items.length > pageSize && (
         <div style={{ marginTop: 'var(--space-4)' }}>
           <Pagination
             currentPage={page}
