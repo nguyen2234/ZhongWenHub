@@ -189,10 +189,6 @@ class AssignmentService {
   /**
    * Returns current teacher ID.
    */
-  getCurrentTeacherId(): string {
-    return CURRENT_TEACHER_ID;
-  }
-
   /**
    * Returns the IDs of all classes owned by current teacher.
    */
@@ -404,6 +400,8 @@ class AssignmentService {
           classId: t.classId,
           className: t.className,
           classCode: t.classCode,
+          studentId: t.studentId,
+          studentName: t.studentName,
           hskLevelName: level?.name || 'HSK',
           dueDate: t.dueDate,
           closeDate: t.dueDate,
@@ -487,6 +485,7 @@ class AssignmentService {
           shuffleQuestions: dto.shuffleQuestions || false,
           showCorrectAnswers: dto.showCorrectAnswers ?? true,
           classIds: (dto.targets || []).map((t: any) => t.classId),
+          individualTargets: dto.individualTargets || [],
           dueDate: (dto.targets || []).find((t: any) => t.dueDate)?.dueDate,
           questions: dto.questions.map((q, idx) => ({
             questionBankItemId:
@@ -585,6 +584,7 @@ class AssignmentService {
           shuffleQuestions: dto.shuffleQuestions || false,
           showCorrectAnswers: dto.showCorrectAnswers ?? true,
           classIds: (dto.targets || []).map((t: any) => t.classId),
+          individualTargets: dto.individualTargets || [],
           dueDate: (dto.targets || []).find((t: any) => t.dueDate)?.dueDate,
           questions: dto.questions.map((q, idx) => ({
             questionBankItemId:
@@ -806,11 +806,12 @@ class AssignmentService {
         prompt: q.promptHanzi || q.title,
         questionType: (q.exerciseType || 'single-choice').toUpperCase().replace('-', '_'),
       })),
-      targets: existing.targets.map((t) => ({
+      targets: existing.targets.filter((target) => !target.studentId).map((t) => ({
         classId: t.classId,
         dueDate: t.dueDate,
         closeDate: t.closeDate,
       })),
+      individualTargets: existing.targets.filter((target) => Boolean(target.studentId)).map((target) => ({ classId: target.classId, studentId: target.studentId!, dueDate: target.dueDate })),
     };
 
     return this.createAssignment(createDto);

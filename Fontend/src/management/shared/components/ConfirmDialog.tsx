@@ -8,6 +8,8 @@ export interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   isDestructive?: boolean;
+  isLoading?: boolean;
+  errorMessage?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -19,6 +21,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   confirmLabel = 'Xác nhận',
   cancelLabel = 'Hủy bỏ',
   isDestructive = false,
+  isLoading = false,
+  errorMessage,
   onConfirm,
   onCancel,
 }) => {
@@ -28,10 +32,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <p style={{ fontSize: 'var(--text-sm)', color: 'var(--muted)', margin: '0 0 var(--space-6) 0' }}>
           {message}
         </p>
+        {errorMessage && <p role="alert" style={{ fontSize: 'var(--text-sm)', color: 'var(--danger)', margin: '0 0 var(--space-4)' }}>{errorMessage}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
           <button
             type="button"
             onClick={onCancel}
+            disabled={isLoading}
             className="ds-btn ds-btn-outline ds-btn-sm"
           >
             {cancelLabel}
@@ -39,9 +45,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <button
             type="button"
             onClick={onConfirm}
+            disabled={isLoading}
+            aria-busy={isLoading}
             className={`ds-btn ds-btn-sm ${isDestructive ? 'ds-btn-danger' : 'ds-btn-primary'}`}
           >
-            {confirmLabel}
+            {isLoading ? 'Đang xử lý…' : confirmLabel}
           </button>
         </div>
       </div>

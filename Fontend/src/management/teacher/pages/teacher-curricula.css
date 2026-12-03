@@ -1,0 +1,46 @@
+.teacher-curricula { display:flex; flex-direction:column; gap:18px; min-width:0; }
+.teacher-curricula .tc-alert { display:flex; align-items:center; flex-wrap:wrap; gap:9px; padding:11px 13px; border:1px solid; border-radius:9px; font-size:13px; }
+.teacher-curricula .tc-error { color:#8f2638; background:#fcf0f1; border-color:#efc3c8; }
+.teacher-curricula .tc-success { color:#286144; background:#eff8f1; border-color:#b9d8c6; }
+.teacher-curricula .tc-workspace { display:grid; grid-template-columns:minmax(260px, .78fr) minmax(0,1.8fr); gap:16px; align-items:start; min-width:0; }
+.teacher-curricula .tc-library,.teacher-curricula .tc-detail { min-width:0; display:flex; flex-direction:column; gap:15px; }
+.teacher-curricula .tc-library > section,.teacher-curricula .tc-detail { padding:18px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.teacher-curricula .tc-library > section { padding:14px; }
+.teacher-curricula .tc-list-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:9px; }
+.teacher-curricula .tc-list-heading h2 { margin:0 0 3px; color:var(--foreground); font-size:14px; }
+.teacher-curricula .tc-list-heading span,.teacher-curricula .tc-muted { color:var(--muted); font-size:11px; }
+.teacher-curricula .tc-list-item { width:100%; display:flex; align-items:center; gap:9px; padding:10px 8px; border:0; border-radius:8px; background:transparent; color:var(--muted); text-align:left; cursor:pointer; }
+.teacher-curricula .tc-list-item:hover,.teacher-curricula .tc-list-item.selected { background:var(--accent); color:var(--primary); }
+.teacher-curricula .tc-list-item > span { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.teacher-curricula .tc-list-item strong { color:var(--foreground); font-size:12px; overflow-wrap:anywhere; }
+.teacher-curricula .tc-list-item small { color:var(--muted); font-size:10px; }
+.teacher-curricula .tc-detail { min-height:250px; }
+.teacher-curricula .tc-detail-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding-bottom:14px; border-bottom:1px solid var(--border); }
+.teacher-curricula .tc-detail-heading h2 { margin:5px 0; font-size:21px; color:var(--foreground); }
+.teacher-curricula .tc-detail-heading p { margin:0; color:var(--muted); font-size:12px; }
+.teacher-curricula .tc-eyebrow { color:var(--primary); font-size:10px; font-weight:750; letter-spacing:.08em; }
+.teacher-curricula .tc-form,.teacher-curricula .tc-lesson-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; padding:14px 0; }
+.teacher-curricula .tc-form label,.teacher-curricula .tc-form-grid label { display:flex; min-width:0; flex-direction:column; gap:5px; color:var(--foreground); font-size:11px; font-weight:650; }
+.teacher-curricula .tc-form input,.teacher-curricula .tc-form select,.teacher-curricula .tc-form textarea,.teacher-curricula .tc-form-grid input,.teacher-curricula .tc-form-grid textarea { box-sizing:border-box; width:100%; min-width:0; border:1px solid var(--border); border-radius:7px; padding:9px 10px; background:var(--surface); color:var(--foreground); font:inherit; font-size:12px; }
+.teacher-curricula .tc-wide { grid-column:span 2; }
+.teacher-curricula .tc-form-actions { grid-column:span 2; display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid var(--border); padding-top:11px; color:var(--muted); font-size:10px; }
+.teacher-curricula .tc-subheading { margin-top:4px; border-top:1px solid var(--border); padding-top:13px; }
+.teacher-curricula .tc-subheading h3,.teacher-curricula .tc-lesson-form h3 { margin:0 0 4px; color:var(--foreground); font-size:15px; }
+.teacher-curricula .tc-subheading span { color:var(--muted); font-size:10px; }
+.teacher-curricula .tc-unit { border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+.teacher-curricula .tc-unit summary { display:flex; justify-content:space-between; gap:10px; padding:11px 12px; background:var(--background); color:var(--foreground); font-size:12px; font-weight:700; cursor:pointer; }
+.teacher-curricula .tc-unit summary span,.teacher-curricula .tc-system-lesson small { color:var(--muted); font-size:10px; font-weight:500; }
+.teacher-curricula .tc-lesson-list { padding:0 12px; }
+.teacher-curricula .tc-system-lesson,.teacher-curricula .tc-personal-lesson { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:10px 0; border-top:1px solid var(--border); }
+.teacher-curricula .tc-system-lesson div,.teacher-curricula .tc-personal-lesson > div:first-child { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.teacher-curricula .tc-system-lesson strong,.teacher-curricula .tc-personal-lesson strong { color:var(--foreground); font-size:12px; }
+.teacher-curricula .tc-system-lesson span,.teacher-curricula .tc-personal-lesson span,.teacher-curricula .tc-personal-lesson p { color:var(--muted); font-size:11px; margin:0; overflow-wrap:anywhere; }
+.teacher-curricula .tc-personal-lesson > div:last-child { display:flex; gap:5px; }
+.teacher-curricula .tc-lesson-form { display:block; border-top:1px solid var(--border); margin-top:4px; }
+.teacher-curricula .tc-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+.teacher-curricula .tc-spin { animation:tc-spin 1s linear infinite; }
+.teacher-curricula .tc-state { min-height:200px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; color:var(--muted); font-size:12px; text-align:center; }
+.teacher-curricula .tc-state strong { color:var(--foreground); }
+@keyframes tc-spin { to { transform:rotate(360deg); } }
+@media(max-width:900px) { .teacher-curricula .tc-workspace { grid-template-columns:minmax(220px,.7fr) minmax(0,1.3fr); gap:10px; } .teacher-curricula .tc-detail-heading { flex-direction:column; } }
+@media(max-width:650px) { .teacher-curricula .tc-workspace { grid-template-columns:1fr; } .teacher-curricula .tc-library { order:2; } .teacher-curricula .tc-detail { order:1; padding:14px; } .teacher-curricula .tc-form,.teacher-curricula .tc-form-grid { grid-template-columns:1fr; } .teacher-curricula .tc-wide,.teacher-curricula .tc-form-actions { grid-column:1; } .teacher-curricula .tc-form-actions { align-items:flex-start; flex-direction:column; } }

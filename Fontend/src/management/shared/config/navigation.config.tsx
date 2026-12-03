@@ -4,6 +4,7 @@ import {
   GraduationCap,
   ShieldCheck,
   BookOpen,
+  BookCopy,
   FolderKanban,
   FileText,
   CheckSquare,
@@ -164,6 +165,13 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
     id: 'teacher-professional',
     title: 'NGHIỆP VỤ CHUYÊN MÔN',
     items: [
+      {
+        id: 'teacher-curricula',
+        label: 'Giáo trình',
+        path: '/management/teacher/curricula',
+        icon: <BookCopy size={17} />,
+        roles: ['TEACHER'],
+      },
       {
         id: 'teacher-lessons',
         label: 'Soạn bài',

@@ -143,17 +143,10 @@ class TeacherPortalService {
     if ((globalThis as any).process?.env?.NODE_ENV === 'test') {
       return true;
     }
-    if (typeof window !== 'undefined' && (window as any).__ZWH_DEMO_MODE__) {
-      return true;
-    }
-    if (import.meta.env?.DEV || import.meta.env?.MODE === 'test') {
-      return true;
-    }
-    return false;
-  }
-
-  getCurrentTeacherId(): string {
-    return CURRENT_TEACHER_ID;
+    if (import.meta.env?.MODE === 'test') return true;
+    // Visual fixtures require an explicit non-production opt-in; a failed API
+    // request in the ordinary development server must remain an error state.
+    return import.meta.env?.MODE !== 'production' && import.meta.env?.VITE_TEACHER_FIXTURE_PREVIEW === 'true';
   }
 
   /* ==========================================================================
@@ -301,7 +294,7 @@ class TeacherPortalService {
       hskLevel: level,
       course: course,
       derivedEnrollmentCount: detail.derivedEnrollmentCount ?? 0,
-      derivedAttendanceAverage: detail.derivedAttendanceAverage ?? 100.0,
+      derivedAttendanceAverage: detail.derivedAttendanceAverage,
       schedules: (detail.schedules || []).map((s: any) => ({
         id: s.id,
         classId: s.classId || detail.classInfo.id,
@@ -313,12 +306,7 @@ class TeacherPortalService {
         meetingUrl: s.meetingUrl,
         roomLocation: s.roomLocation,
       })),
-      membersSummary: detail.membersSummary || {
-        total: detail.derivedEnrollmentCount || 0,
-        active: detail.derivedEnrollmentCount || 0,
-        paused: 0,
-        dropped: 0,
-      },
+      membersSummary: detail.membersSummary,
     };
   }
 
@@ -785,11 +773,11 @@ class TeacherPortalService {
     return res.json();
   }
 
-  async setClassCurriculum(classId: string, courseId: string): Promise<boolean> {
+  async setClassCurriculum(classId: string, selection: string | { courseId?: string | null; teacherCurriculumId?: string | null }): Promise<boolean> {
     const res = await fetch(getApiUrl(`/teacher/classes/${classId}/curriculum`), {
       method: 'PUT',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ courseId }),
+      body: JSON.stringify(typeof selection === 'string' ? { courseId: selection } : selection),
     });
     if (!res.ok) {
       const detail = await extractErrorDetail(res, 'Không thể cập nhật giáo trình lớp học.');
@@ -881,9 +869,20 @@ class TeacherPortalService {
       teacherName: CURRENT_TEACHER_NAME,
       teacherEmail: CURRENT_TEACHER_EMAIL,
       metrics: {
+        totalClassesCount: teacherClasses.length,
         activeClassesCount: activeClasses.length,
         totalEnrolledStudents,
+        upcomingSessionsCount: upcomingSessions.length,
+        activeAssignmentsCount: 0,
         pendingSubmissionsCount: submissionsStore.length,
+        publishedResultsCount: 0,
+        assignmentCompletionRate: 0,
+        averageAttendanceRate: null,
+        pendingPackageEnrollmentsCount: 0,
+        pendingPackageApprovalsCount: 0,
+        atRiskStudentsCount: 0,
+        unreadSupportCount: 0,
+        unreadNotificationsCount: 0,
         weeklyTeachingHours: Math.round(weeklyTeachingHours * 10) / 10,
       },
       upcomingSessions,
@@ -956,7 +955,7 @@ class TeacherPortalService {
           className: cls.name,
           classCode: cls.code,
           hskLevelName: level ? level.name : 'HSK',
-          hskLevelColor: level?.colorToken || '#4338ca',
+      hskLevelColor: level?.colorToken || 'var(--brand-secondary)',
           dayOfWeekText: isToday ? 'Hôm nay' : dayLabel?.full || sch.dayOfWeek,
           dateFormatted: '14/10/2026',
           timeRange: `${sch.startTime} – ${sch.endTime}`,

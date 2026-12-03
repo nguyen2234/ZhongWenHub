@@ -132,7 +132,7 @@ export const TeacherStudentDetailPage: React.FC = () => {
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ fontWeight: 700 }}>{a.score !== null && a.score !== undefined ? `${a.score}/${a.maxScore}` : a.status}</div>
-                      <Link to={`/management/teacher/grading?submissionId=${a.submissionId}`} style={{ fontSize: '11px', color: '#2563eb' }}>
+                      <Link to={`/management/teacher/grading?submissionId=${a.submissionId}`} style={{ fontSize: '11px', color: 'var(--primary)' }}>
                         Xem bài làm
                       </Link>
                     </div>

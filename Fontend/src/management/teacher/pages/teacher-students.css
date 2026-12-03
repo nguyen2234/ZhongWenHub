@@ -1,0 +1,16 @@
+.teacher-students { min-width:0; }
+.teacher-students .teacher-students-table th { white-space:nowrap; }
+.teacher-students .teacher-student-cards { display:none; }
+.teacher-students .teacher-student-card { min-width:0; padding:15px; border:1px solid var(--border); border-radius:11px; background:var(--surface); }
+.teacher-students .teacher-student-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.teacher-students .teacher-student-card-head > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.teacher-students .teacher-student-card-head strong { color:var(--foreground); font-size:15px; overflow-wrap:anywhere; }
+.teacher-students .teacher-student-card-head span { color:var(--muted); font-size:11px; }
+.teacher-students .teacher-student-classes { display:flex; flex-wrap:wrap; gap:5px; margin-top:12px; }
+.teacher-students .teacher-student-classes span { padding:4px 7px; border:1px solid var(--border); border-radius:6px; color:var(--foreground); font-size:11px; }
+.teacher-students .teacher-student-card dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0 0; padding-top:12px; border-top:1px solid var(--border); }
+.teacher-students .teacher-student-card dl div { min-width:0; }
+.teacher-students .teacher-student-card dt { color:var(--muted); font-size:10px; }
+.teacher-students .teacher-student-card dd { margin:4px 0 0; color:var(--foreground); font-size:13px; font-weight:700; }
+.teacher-students .teacher-student-hint { margin:12px 0 0; color:#76562a; font-size:12px; }
+@media(max-width:700px) { .teacher-students .teacher-students-table { display:none; } .teacher-students .teacher-student-cards { display:grid; gap:9px; padding:12px; } }

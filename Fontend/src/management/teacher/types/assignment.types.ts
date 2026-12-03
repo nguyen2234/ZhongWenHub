@@ -133,6 +133,8 @@ export interface AssignmentTargetViewItem {
   classId: string;
   className: string;
   classCode: string;
+  studentId?: string | null;
+  studentName?: string | null;
   hskLevelName: string;
   dueDate?: string;
   closeDate?: string;
@@ -191,6 +193,7 @@ export interface CreateAssignmentDTO {
     dueDate?: string;
     closeDate?: string;
   }>;
+  individualTargets?: Array<{ classId: string; studentId: string; dueDate?: string }>;
 }
 
 export interface UpdateDraftAssignmentDTO {
@@ -220,6 +223,7 @@ export interface UpdateDraftAssignmentDTO {
     dueDate?: string;
     closeDate?: string;
   }>;
+  individualTargets?: Array<{ classId: string; studentId: string; dueDate?: string }>;
 }
 
 /* ==========================================================================
