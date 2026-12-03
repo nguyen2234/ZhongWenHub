@@ -14,7 +14,7 @@ All **8 findings** (3 P1, 5 P2) identified in Codex Local's Independent Backend 
 
 - **Build (`dotnet build Backend/ZhongWenHub.sln --no-restore`):** PASS (0 errors, 10 pre-existing warnings).
 - **Unit Tests (`ZhongWenHub.UnitTests.csproj`):** PASS — **507 / 507** passed, 0 failed, 0 skipped (baseline 468 + 39 new remediation tests).
-- **SQL Server Integration (`ContentManagerSqlServerTests`):** **BLOCKED** at runtime (`ZHONGWENHUB_TEST_SQLSERVER_CS` not set; 6 tests compiled and skipped safely; `ZhongWenHub_Dev` and Production untouched per Zero-Write policy).
+- **SQL Server Integration (`ContentManagerSqlServerTests`):** **PASS — 6 / 6 passed**, 0 failed, 0 skipped on isolated `ZhongWenHub_Test` (`20261203032701_RF02ExcelImportIntegrityAndPreviewStore` and `20261203033108_RF03CourseHardDeleteRestrictAndAtomicity` applied cleanly; `ZhongWenHub_Dev` and Production untouched per Zero-Write policy).
 
 ---
 

@@ -1,6 +1,6 @@
 # SQL RUNTIME VERIFICATION
 
-- **Status:** **BLOCKED** (`ZHONGWENHUB_TEST_SQLSERVER_CS` is not set in the current environment).
+- **Status:** **PASS (6 / 6)** on isolated `ZhongWenHub_Test` (`DESKTOP-CFII6FK\SQLEXPRESS`).
 - **Safety Policy:** `ZhongWenHub_Dev` and Production were **never** targeted, migrated, seeded, or written to.
 - **Fail-Closed Guard:** `ContentManagerSqlServerTests.CreateSqlServerContext()` parses `SqlConnectionStringBuilder.InitialCatalog` and throws `InvalidOperationException` unless the target database is `ZhongWenHub_Test`.
 
@@ -30,7 +30,8 @@ dotnet ef database update --project Backend/src/Data/ZhongWenHub.Data.csproj --s
 dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --no-restore --filter "FullyQualifiedName~ContentManagerSqlServerTests" --logger "console;verbosity=normal"
 ```
 
-## Current Execution Output (without `ZHONGWENHUB_TEST_SQLSERVER_CS`)
+## Current Execution Output (`ZhongWenHub_Test`)
 
-- `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --no-restore --filter "FullyQualifiedName~ContentManagerSqlServerTests"`
-- Result: **6 skipped, 0 failed, 0 passed** (29 ms).
+- Migrations applied: `20261203032701_RF02ExcelImportIntegrityAndPreviewStore`, `20261203033108_RF03CourseHardDeleteRestrictAndAtomicity` (exit code 0).
+- Command: `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --filter "FullyQualifiedName~ContentManagerSqlServerTests" --logger "console;verbosity=normal"`
+- Result: **6 passed, 0 failed, 0 skipped** (11.4 s).

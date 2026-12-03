@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using Xunit;
 using ZhongWenHub.Business.Content;
 using ZhongWenHub.Business.Content.Excel;
+using ZhongWenHub.Data.Constants;
+using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Entities.Learning;
 using ZhongWenHub.Data.Entities.Teacher;
@@ -32,6 +34,28 @@ public class ContentManagerSqlServerTests
             .UseSqlServer(cs)
             .Options;
         return new ApplicationDbContext(options);
+    }
+
+    private static async Task<Guid> SeedUserAsync(ApplicationDbContext db, string prefix)
+    {
+        var id = Guid.NewGuid();
+        var suffix = id.ToString("N")[..12];
+        var userName = $"{prefix}_{suffix}";
+        var email = $"{userName}@zhongwenhub.test";
+        db.Users.Add(new ApplicationUser
+        {
+            Id = id,
+            UserName = userName,
+            NormalizedUserName = userName.ToUpperInvariant(),
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            EmailConfirmed = true,
+            DisplayName = userName,
+            Status = UserStatus.ACTIVE,
+            CreatedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        return id;
     }
 
     [SqlServerFact]
@@ -169,19 +193,26 @@ public class ContentManagerSqlServerTests
         await setupDb.SaveChangesAsync();
 
         // Direct SQL/EF delete without removing child lessons must be blocked by Restrict FK
+        setupDb.ChangeTracker.Clear();
         setupDb.Courses.Remove(new CourseEntity { Id = courseId });
         await Assert.ThrowsAsync<DbUpdateException>(() => setupDb.SaveChangesAsync());
         setupDb.ChangeTracker.Clear();
 
         // Concurrent dependency creation vs DeleteCourseAsync
+        var teacherId = await SeedUserAsync(setupDb, "rf05_t");
         await using var db1 = CreateSqlServerContext();
         await using var db2 = CreateSqlServerContext();
-
-        var teacherId = Guid.NewGuid();
         var pkgTask = Task.Run(async () =>
         {
-            db1.TeachingPackages.Add(new TeachingPackage { Id = Guid.NewGuid(), TeacherId = teacherId, CourseId = courseId, Title = "Concurrent Pkg" });
-            await db1.SaveChangesAsync();
+            try
+            {
+                db1.TeachingPackages.Add(new TeachingPackage { Id = Guid.NewGuid(), TeacherId = teacherId, CourseId = courseId, Title = "Concurrent Pkg" });
+                await db1.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                // Expected when DeleteCourseAsync wins the race and deletes the draft course first
+            }
         });
 
         var delTask = Task.Run(async () =>
@@ -218,10 +249,13 @@ public class ContentManagerSqlServerTests
         var progressId = Guid.NewGuid();
         const string snapshot = "{\"lessons\":[{\"lessonNumber\":1}]}";
 
+        var teacherId = await SeedUserAsync(db, "rf05_arc_t");
+        var studentId = await SeedUserAsync(db, "rf05_arc_s");
+
         db.Courses.Add(new CourseEntity { Id = courseId, Code = $"ARC-{Guid.NewGuid():N}"[..12], Title = "Archive SQL", HskLevel = 1, Status = "PUBLISHED" });
         db.Lessons.Add(new LessonEntity { Id = lessonId, CourseId = courseId, LessonNumber = 1, TitleZh = "L1", TitleVi = "L1", Status = "PUBLISHED" });
-        db.TeachingClasses.Add(new TeachingClass { Id = classId, TeacherId = Guid.NewGuid(), CourseId = courseId, Code = $"CLS-{Guid.NewGuid():N}"[..12], Name = "SQL Class", CurriculumSnapshotJson = snapshot });
-        db.StudentLessonProgresses.Add(new StudentLessonProgress { Id = progressId, UserId = Guid.NewGuid(), LessonId = lessonId.ToString() });
+        db.TeachingClasses.Add(new TeachingClass { Id = classId, TeacherId = teacherId, CourseId = courseId, Code = $"CLS-{Guid.NewGuid():N}"[..12], Name = "SQL Class", CurriculumSnapshotJson = snapshot });
+        db.StudentLessonProgresses.Add(new StudentLessonProgress { Id = progressId, UserId = studentId, LessonId = lessonId.ToString() });
         await db.SaveChangesAsync();
 
         var svc = new ContentService(db);

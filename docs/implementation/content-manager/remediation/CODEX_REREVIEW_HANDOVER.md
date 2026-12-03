@@ -23,5 +23,5 @@
 ## Verification Gate for Codex Local
 
 1. Re-review commits `c9e8b1e..HEAD` on `feature/content-manager-backend-v2`.
-2. Provision `ZhongWenHub_Test`, set `ZHONGWENHUB_TEST_SQLSERVER_CS`, apply migrations, and execute `ContentManagerSqlServerTests`.
+2. Verify `ZhongWenHub.UnitTests` (507/507 PASS) and `ContentManagerSqlServerTests` (6/6 PASS on `ZhongWenHub_Test`, already executed).
 3. Confirm all 8 findings before clearing Frontend handover (`CM08–CM12`).
