@@ -27,13 +27,9 @@
   - Plan: `Index Scan(idx_exercises_hsk_skill_diff_status)` -> `Hash Match(Aggregate)`
   - Stats: `84 logical reads`, `CPU time = 0 ms`, `elapsed time = 6 ms`
 
-## 5. Finding Verification: `TokenLocks` Memory Growth (UNFIXED)
-- **Status:** **STILL PRESENT (P2)** — **not** fixed at `e424411`.
-- **Evidence:**
-  - `Backend/src/Business/Content/Excel/ContentExcelService.cs:20`: `private static readonly ConcurrentDictionary<string, SemaphoreSlim> TokenLocks = new(StringComparer.Ordinal);`
-  - `Backend/src/Business/Content/Excel/ContentExcelService.cs:193`: `var tokenLock = TokenLocks.GetOrAdd(dto.PreviewToken, _ => new SemaphoreSlim(1, 1));`
-  - `Backend/src/Business/Content/Excel/ContentExcelService.cs:225`: `finally { tokenLock.Release(); }`
-- No `TryRemove`, reference counting, or bounded cache eviction exists; every `PreviewToken` (including invalid/arbitrary tokens) remains in static memory for the process lifetime. Per QA instructions, application source was not modified; a separate fix is recommended before release sign-off.
+## 5. Finding Verification: `TokenLocks` Memory Growth & Migration Preflight (FIXED)
+- **RF07 Status:** **FIXED & VERIFIED** (`dd81baf`) — inline T-SQL preflight in `20261203032701_RF02ExcelImportIntegrityAndPreviewStore.Up()`, `Backend/scripts/preflight-rf02-duplicates.sql`, `Backend/scripts/apply-migrations-with-preflight.ps1`, and `MigrationPreflightSqlServerTests` (**3/3 PASS**).
+- **RF08 Status:** **FIXED & VERIFIED** (`20f80f9`) — removed `TokenLocks` from `ContentExcelService.cs`; relational DB uses atomic `ExecuteUpdateAsync` token claim inside `IsolationLevel.ReadCommitted`, InMemory uses fixed 64-stripe `InMemoryTokenStripes`. `ContentManagerSqlServerTests` (**8/8 PASS**).
 
 ## 6. Reproducible Commands for Codex Local
 ```powershell
