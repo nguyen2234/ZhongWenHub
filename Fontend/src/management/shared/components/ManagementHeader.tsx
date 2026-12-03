@@ -299,7 +299,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           }}
         >
           <LifeBuoy size={14} />
-          <span className="management-header-report-label">Báo cáo sự cố</span>
+          <span className="hidden md:inline management-header-report-label">Báo cáo sự cố</span>
         </button>
 
         {/* Real-time Notifications Bell */}
