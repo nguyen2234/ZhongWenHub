@@ -9,6 +9,7 @@ import {
   type TeacherStudentListItem,
 } from '../services/teacher-student.service';
 import type { ClassSummaryDTO } from '../types';
+import './teacher-students.css';
 
 export const TeacherStudentsPage: React.FC = () => {
   const [filters, setFilters] = useState<TeacherStudentFilter>({
@@ -56,7 +57,7 @@ export const TeacherStudentsPage: React.FC = () => {
   }, [loadData]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+    <div className="teacher-students" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       <PageHeader
         title="Quản lý học sinh"
         subtitle="Theo dõi danh sách học sinh thuộc các lớp bạn phụ trách, tiến độ bài tập và chuyên cần."
@@ -157,23 +158,21 @@ export const TeacherStudentsPage: React.FC = () => {
         </div>
       </div>
 
-      {error && (
-        <div style={{ padding: '12px 16px', backgroundColor: '#fef2f2', color: '#b91c1c', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <AlertCircle size={16} /> {error}
-        </div>
-      )}
+      {error && <div role="alert" style={{ padding: '12px 16px', backgroundColor: '#fcf0f1', color: '#8f2638', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}><AlertCircle size={16} /> {error}<button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => void loadData()}>Thử lại</button></div>}
 
       {/* Table */}
       <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: 'var(--space-10)', textAlign: 'center', color: 'var(--muted)' }}>Đang tải danh sách học sinh...</div>
+        ) : error ? (
+          <div style={{ padding: 'var(--space-10)', textAlign: 'center', color: 'var(--muted)' }}>Không thể hiển thị dữ liệu cho đến khi tải thành công.</div>
         ) : students.length === 0 ? (
           <div style={{ padding: 'var(--space-10)', textAlign: 'center', color: 'var(--muted)' }}>
             <Users size={28} style={{ marginBottom: '8px', opacity: 0.5 }} />
             <div>Không tìm thấy học sinh nào phù hợp với bộ lọc.</div>
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
+          <table className="teacher-students-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--muted)', fontSize: 'var(--text-xs)' }}>
                 <th style={{ padding: '12px 16px' }}>Học sinh</th>
@@ -225,6 +224,13 @@ export const TeacherStudentsPage: React.FC = () => {
           </table>
         )}
       </div>
+
+      {!loading && !error && students.length > 0 && <div className="teacher-student-cards">{students.map((stu) => <article className="teacher-student-card" key={stu.studentId}>
+        <div className="teacher-student-card-head"><div><strong>{stu.fullName}</strong><span>Tham gia {new Date(stu.joinedAt).toLocaleDateString('vi-VN')}</span></div><Link to={`/management/teacher/students/${stu.studentId}`} className="ds-btn ds-btn-outline ds-btn-sm">Hồ sơ <ArrowRight size={12}/></Link></div>
+        <div className="teacher-student-classes">{stu.classes.map((item) => <span key={item.classId}>{item.className}</span>)}</div>
+        <dl><div><dt>Bài tập</dt><dd>{stu.completedCount}/{stu.assignedCount}</dd></div><div><dt>Điểm TB</dt><dd>{stu.averageScore != null ? `${stu.averageScore}%` : 'Chưa có'}</dd></div><div><dt>Chuyên cần</dt><dd>{stu.attendanceRate != null ? `${stu.attendanceRate}%` : 'Chưa có'}</dd></div></dl>
+        {stu.weakFocusHint && <p className="teacher-student-hint">Cần củng cố · {stu.weakFocusHint}</p>}
+      </article>)}</div>}
 
       <Pagination
         currentPage={filters.page}
