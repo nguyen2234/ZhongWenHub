@@ -54,9 +54,9 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       expect(typeof StudentSidebar).toBe('function');
     });
 
-    it('provides all 4 active student navigation groups without retired skills group', () => {
+    it('provides all 5 active student navigation groups without retired skills group', () => {
       const groupIds = HANBEEGO_STUDENT_NAV_GROUPS.map((g) => g.id);
-      expect(groupIds).toEqual(['overview', 'courses', 'practice-zone', 'learn-with-teacher']);
+      expect(groupIds).toEqual(['overview', 'courses', 'practice-zone', 'learn-with-teacher', 'learning-results']);
     });
 
     it('validates student nav items have valid paths, icons, and non-empty labels', () => {
@@ -84,8 +84,8 @@ describe('FE-13.2: Sticky Sidebars & Independent Scrolling Architecture', () => 
       expect(paths).not.toContain('/skills/writing');
       expect(paths).not.toContain('/letter-writing');
       expect(paths).not.toContain('/srs-review');
-      expect(paths).toContain('/ai-live');
-      expect(paths).toContain('/ai-tutor');
+      expect(paths).toContain('/conversation');
+      expect(paths).toContain('/ai-tutor?mode=practice');
       expect(paths).toContain('/packages');
       expect(paths).toContain('/classes');
     });

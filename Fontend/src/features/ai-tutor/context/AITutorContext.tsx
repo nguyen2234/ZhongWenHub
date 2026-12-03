@@ -1,8 +1,10 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { AITutorContext } from '../types';
 import { AITutorDrawer } from '../components/AITutorDrawer';
 import { AITutorFloatingButton } from '../components/AITutorFloatingButton';
+import { isStudentChatbotVisible } from '../services/student-chatbot-policy';
+import { useAuthContext } from '../../auth/context/AuthContext';
 
 interface AITutorContextValue {
   isDrawerOpen: boolean;
@@ -15,35 +17,23 @@ interface AITutorContextValue {
 
 const AITutorContextState = createContext<AITutorContextValue | null>(null);
 
-const AITutorFloatingButtonPortalGuard: React.FC<{
-  onClick: () => void;
-  hasContext: boolean;
-}> = ({ onClick, hasContext }) => {
-  let isManagementOrAuth = false;
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const location = useLocation();
-    const path = location?.pathname ? location.pathname.toLowerCase() : '';
-    isManagementOrAuth =
-      path.startsWith('/management') ||
-      path.startsWith('/ai-tutor') ||
-      path.startsWith('/login') ||
-      path.startsWith('/register');
-  } catch {
-    isManagementOrAuth = false;
-  }
-
-  if (isManagementOrAuth) {
-    return null;
-  }
-
-  return <AITutorFloatingButton onClick={onClick} hasContext={hasContext} />;
-};
-
 export const AITutorProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeContext, setActiveContext] = useState<AITutorContext | null>(null);
   const [initialPrompt, setInitialPrompt] = useState<string | undefined>(undefined);
+  const location = useLocation();
+  const { user, isAuthenticated } = useAuthContext();
+  const chatbotVisible = isStudentChatbotVisible(location.pathname, isAuthenticated, user?.role, user?.roles);
+
+  // Route transitions close the overlay and discard stale page context, while
+  // the mounted drawer retains its conversation history. Its request is aborted
+  // by the drawer's own location listener.
+  useEffect(() => {
+    setIsOpen(false);
+    setActiveContext(null);
+    setInitialPrompt(undefined);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }, [location.pathname]);
 
   const openAITutor = (context?: AITutorContext, prompt?: string) => {
     if (context) {
@@ -79,14 +69,14 @@ export const AITutorProvider: React.FC<{ children: React.ReactNode }> = ({ child
       {children}
 
       {/* Floating Action Button - Chỉ hiển thị trên cổng học viên, ẩn hoàn toàn trên /management/* */}
-      <AITutorFloatingButtonPortalGuard
+      {chatbotVisible && <AITutorFloatingButton
         onClick={() => openAITutor()}
         hasContext={Boolean(activeContext && activeContext.source !== 'general')}
-      />
+      />}
 
       {/* Slide-out Drawer */}
       <AITutorDrawer
-        isOpen={isOpen}
+        isOpen={isOpen && chatbotVisible}
         context={activeContext}
         onClose={closeAITutor}
         onClearContext={clearContext}

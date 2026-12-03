@@ -135,6 +135,7 @@ export const StudentLayout: React.FC = () => {
     if (pathname.startsWith('/leaderboard')) return 'Bảng xếp hạng Học viên';
     if (pathname.startsWith('/achievements')) return 'Thành tựu & Huy hiệu';
     if (pathname.startsWith('/profile')) return 'Hồ sơ Học viên';
+    if (pathname.startsWith('/wallet')) return 'Ví tài khoản';
     if (pathname.startsWith('/settings')) return 'Mục tiêu học tập';
     if (pathname.startsWith('/learning-path')) return 'Lộ trình HSK';
     if (pathname.startsWith('/practice')) return 'Bài tập luyện tiếng Trung';
@@ -675,6 +676,7 @@ export const StudentLayout: React.FC = () => {
                     {/* Primary Account Items: filtered by role business rules */}
                     {ACCOUNT_MENU_ITEMS.filter((item) => {
                       const isStudentRole = !user?.role || user.role === 'STUDENT' || user.roles?.includes('STUDENT');
+                      if (item.id === 'wallet') return isStudentRole;
                       if (item.id === 'classes') return isStudentRole;
                       if (item.id === 'packages' || item.id === 'subscription') {
                         return isStudentRole || !isAdmin;

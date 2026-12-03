@@ -17,10 +17,10 @@ import { StudentLayout } from '../layouts/StudentLayout';
 
 describe('Phase FE-5.6: Centered Layout, Better Spacing & Invisible Sidebar Scrollbar', () => {
   describe('1. Sidebar Navigation Structure & Badges Integrity', () => {
-    it('contains all 4 active navigation groups in required order without retired skills', () => {
-      expect(HANBEEGO_STUDENT_NAV_GROUPS.length).toBe(4);
+    it('contains all 5 active navigation groups in required order without retired skills', () => {
+      expect(HANBEEGO_STUDENT_NAV_GROUPS.length).toBe(5);
       const groupIds = HANBEEGO_STUDENT_NAV_GROUPS.map((g) => g.id);
-      expect(groupIds).toEqual(['overview', 'courses', 'practice-zone', 'learn-with-teacher']);
+      expect(groupIds).toEqual(['overview', 'courses', 'practice-zone', 'learn-with-teacher', 'learning-results']);
     });
 
     it('keeps useful links and omits retired decorative navigation badges', () => {

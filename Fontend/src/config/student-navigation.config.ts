@@ -21,6 +21,7 @@ import {
   ClipboardList,
   Gamepad2,
   MessageSquare,
+  Wallet,
 } from 'lucide-react';
 
 export interface SecondaryFeatureItem {
@@ -108,14 +109,14 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
       {
         id: 'vocabulary',
         path: '/vocabulary',
-        label: 'Từ vựng HSK 1–6',
+        label: 'Từ vựng HSK',
         icon: Languages,
         matchPrefixes: ['/vocabulary'],
       },
       {
         id: 'grammar',
         path: '/grammar',
-        label: 'Ngữ pháp HSK 1–6',
+        label: 'Ngữ pháp HSK',
         icon: BookText,
         matchPrefixes: ['/grammar'],
       },
@@ -136,18 +137,32 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
     defaultOpen: true,
     items: [
       {
+        id: 'practice',
+        path: '/practice',
+        label: 'Làm bài tập',
+        icon: Dumbbell,
+        matchPrefixes: ['/practice'],
+      },
+      {
+        id: 'mock-exams',
+        path: '/mock-exams',
+        label: 'Thi thử HSK',
+        icon: Award,
+        matchPrefixes: ['/mock-exams'],
+      },
+      {
         id: 'conversation',
-        path: '/ai-live',
-        label: 'Hội thoại',
+        path: '/conversation',
+        label: 'Hội thoại AI',
         icon: MessageSquare,
-        matchPrefixes: ['/ai-live', '/conversation'],
+        matchPrefixes: ['/conversation', '/ai-live'],
       },
       {
         id: 'ai-tutor',
-        path: '/ai-tutor',
-        label: 'Phòng luyện nói AI',
+        path: '/ai-tutor?mode=practice',
+        label: 'Luyện nói với AI',
         icon: Sparkles,
-        matchPrefixes: ['/ai-tutor', '/ai-analytics', '/ai-learning'],
+        matchPrefixes: ['/ai-tutor'],
       },
     ],
   },
@@ -170,7 +185,35 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
         path: '/classes',
         label: 'Lớp học của tôi',
         icon: Users,
-        matchPrefixes: ['/classes', '/homework'],
+        matchPrefixes: ['/classes'],
+      },
+      {
+        id: 'homework',
+        path: '/homework',
+        label: 'Bài tập được giao',
+        icon: ClipboardList,
+        matchPrefixes: ['/homework'],
+      },
+    ],
+  },
+  {
+    id: 'learning-results',
+    groupTitle: 'KẾT QUẢ HỌC TẬP',
+    defaultOpen: true,
+    items: [
+      {
+        id: 'learning-progress',
+        path: '/progress',
+        label: 'Tiến độ học tập',
+        icon: TrendingUp,
+        matchPrefixes: ['/progress'],
+      },
+      {
+        id: 'learning-results-page',
+        path: '/learning-results',
+        label: 'Kết quả học tập',
+        icon: CheckCircle2,
+        matchPrefixes: ['/learning-results'],
       },
     ],
   },
@@ -265,6 +308,13 @@ export const STUDENT_MAIN_NAV_ITEMS: StudentNavItem[] = [
  * Account Menu Items
  */
 export const ACCOUNT_MENU_ITEMS = [
+  {
+    id: 'wallet',
+    path: '/wallet',
+    label: 'Ví của tôi',
+    icon: Wallet,
+    description: 'Số dư và giao dịch tài khoản',
+  },
   {
     id: 'profile',
     path: '/profile',

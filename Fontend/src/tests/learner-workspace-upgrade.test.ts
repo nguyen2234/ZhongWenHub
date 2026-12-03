@@ -127,6 +127,6 @@ describe('Learner Workspace Behavioral & Security Tests (REVIEW-L09)', () => {
 
   it('L08: Navigation exposes Learn With Teacher group with /packages and /classes', () => {
     const teacherGroup = HANBEEGO_STUDENT_NAV_GROUPS.find((g) => g.id === 'learn-with-teacher');
-    expect(teacherGroup?.items.map((i) => i.path)).toEqual(['/packages', '/classes']);
+    expect(teacherGroup?.items.map((i) => i.path)).toEqual(['/packages', '/classes', '/homework']);
   });
 });

@@ -32,6 +32,7 @@ import { AchievementsPage } from '../../features/achievements/pages/Achievements
 import { ProfilePage } from '../../features/profile/pages/ProfilePage';
 import { SettingsPage } from '../../features/settings/pages/SettingsPage';
 import { SubscriptionPage } from '../../features/subscription/pages/SubscriptionPage';
+import { WalletPage } from '../../features/wallet/pages/WalletPage';
 import { StudentSupportPage } from '../../features/support/pages/StudentSupportPage';
 import { VideoLibraryPage, VideoDetailPage } from '../../features/videos';
 
@@ -146,6 +147,10 @@ export const studentRoutes: RouteObject[] = [
       {
         path: 'subscription',
         element: <SubscriptionPage />,
+      },
+      {
+        path: 'wallet',
+        element: <WalletPage />,
       },
       {
         path: 'support',

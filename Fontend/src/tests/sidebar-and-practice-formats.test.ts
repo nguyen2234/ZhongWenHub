@@ -11,12 +11,13 @@ import {
 import type { AdaptiveRecommendationsResponse } from '../features/practice/services/practice-question-bank.service';
 
 describe('Student Sidebar & Practice Formats Architecture', () => {
-  test('sidebar matches exact 4-group hierarchy with HỌC CÙNG GIÁO VIÊN and retired skills/letter-writing removed', () => {
+  test('sidebar matches the five-group learning hierarchy with HỌC CÙNG GIÁO VIÊN and retired skills removed', () => {
     expect(HANBEEGO_STUDENT_NAV_GROUPS.map((g) => g.groupTitle)).toEqual([
       'TỔNG QUAN',
       'KHÓA HỌC',
       'LUYỆN TẬP',
       'HỌC CÙNG GIÁO VIÊN',
+      'KẾT QUẢ HỌC TẬP',
     ]);
 
     const overview = HANBEEGO_STUDENT_NAV_GROUPS[0].items.map((i) => i.label);
@@ -28,12 +29,13 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
     expect(courses).toEqual([
       'Lộ trình cá nhân',
       'Giáo trình HSK',
-      'Từ vựng HSK 1–6',
-      'Ngữ pháp HSK 1–6',
+      'Từ vựng HSK',
+      'Ngữ pháp HSK',
       'Học qua video',
     ]);
-    expect(practiceZone).toEqual(['Hội thoại', 'Phòng luyện nói AI']);
-    expect(learnWithTeacher).toEqual(['Đăng ký lớp học', 'Lớp học của tôi']);
+    expect(practiceZone).toEqual(['Làm bài tập', 'Thi thử HSK', 'Hội thoại AI', 'Luyện nói với AI']);
+    expect(learnWithTeacher).toEqual(['Đăng ký lớp học', 'Lớp học của tôi', 'Bài tập được giao']);
+    expect(HANBEEGO_STUDENT_NAV_GROUPS[4].items.map((i) => i.label)).toEqual(['Tiến độ học tập', 'Kết quả học tập']);
   });
 
   test('resolves available HSK levels dynamically from backend metadata without hardcoding', () => {

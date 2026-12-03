@@ -12,6 +12,7 @@ import {
   Volume2,
   CheckCircle2,
   Bookmark,
+  Sparkles,
 } from 'lucide-react';
 import { useLearningState, HSK_CURRICULUM } from '../../learning';
 import { learningApiService } from '../../learning/services/learning-api.service';
@@ -19,6 +20,7 @@ import { HSKLevel, ProgressBar } from '../../../design-system';
 import { useCurrentStudent } from '../../auth/services/student-identity.adapter';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { getDashboardDecorationUrls } from '../dashboard-assets';
+import { selectLearningCompanionRecommendations } from '../learning-companion';
 import '../dashboard.css';
 
 export interface DashboardProps {
@@ -45,6 +47,7 @@ export const DashboardPage: React.FC<DashboardProps> = ({
     streakDays,
     dueVocabCount,
     dailyGoal,
+    recommendations,
     startLesson,
     state: learningState,
   } = useLearningState();
@@ -214,6 +217,7 @@ export const DashboardPage: React.FC<DashboardProps> = ({
   }, [learningState.hskProgress, learningState.lessonProgress, learningState.completedLessonIds]);
 
   const activeVocabSlide = dailyVocabSlides[vocabSlideIndex] ?? null;
+  const companionRecommendations = selectLearningCompanionRecommendations(recommendations);
   const decorationUrls = getDashboardDecorationUrls(import.meta.env.BASE_URL || '/');
 
   return (
@@ -241,6 +245,35 @@ export const DashboardPage: React.FC<DashboardProps> = ({
         <article className="dashboard-summary-item"><span className="dashboard-summary-icon"><Bookmark size={18} /></span><div><span className="dashboard-summary-label">Từ cần ôn</span><strong>{dueVocabCount}</strong></div><button type="button" className="dashboard-text-action" onClick={handleStartReview}>Ôn tập <ArrowRight size={14} /></button></article>
         <article className="dashboard-summary-item"><span className="dashboard-summary-icon"><Clock size={18} /></span><div><span className="dashboard-summary-label">Mục tiêu hôm nay</span><strong>{dailyGoal.currentMinutes}/{dailyGoal.targetMinutes} phút</strong></div></article>
         <article className="dashboard-summary-item"><span className="dashboard-summary-icon"><Languages size={18} /></span><div><span className="dashboard-summary-label">Kinh nghiệm</span><strong>{xpTotal} XP</strong></div></article>
+      </section>
+      <section className="dashboard-companion" aria-labelledby="dashboard-companion-title">
+        <div className="dashboard-companion-heading">
+          <span className="dashboard-companion-mark" aria-hidden="true"><Sparkles size={17} /></span>
+          <div>
+            <p className="dashboard-eyebrow">GỢI Ý THEO TIẾN ĐỘ CỦA BẠN</p>
+            <h2 id="dashboard-companion-title">Bước học tiếp theo</h2>
+          </div>
+          <button type="button" className="dashboard-text-action" onClick={() => navigate('/ai-tutor')}>
+            Hỏi trợ giảng <ArrowRight size={14} />
+          </button>
+        </div>
+        {companionRecommendations.length ? (
+          <ol className="dashboard-companion-list">
+            {companionRecommendations.map((item) => (
+              <li key={item.id}>
+                <button type="button" onClick={() => navigate(item.destinationRoute)}>
+                  <span className="dashboard-companion-copy">
+                    <strong>{item.title}</strong>
+                    <span>{item.reason}</span>
+                  </span>
+                  <span className="dashboard-companion-action">{item.actionLabel}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="dashboard-companion-empty">Chưa có hoạt động cần ưu tiên. Tiếp tục học theo lộ trình của bạn.</p>
+        )}
       </section>
       <div className="dashboard-content-grid">
         <div className="dashboard-main-column">
