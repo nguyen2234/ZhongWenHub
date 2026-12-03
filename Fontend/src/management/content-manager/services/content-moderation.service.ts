@@ -258,57 +258,7 @@ class ContentModerationService {
     return updated;
   }
 
-  async restoreItem(id: string): Promise<ModerationItem> {
-    return this.approveAndPublish(id, 'Khôi phục xuất bản');
-  }
 
-  async selfPublish(payload: {
-    contentId: string;
-    contentType: ModerationContentType;
-    title: string;
-    hskLevel: number;
-    previewData: ModerationItem['previewData'];
-    changesSummary: string;
-  }): Promise<ModerationItem> {
-    if (payload.contentType === 'HSK_CHARACTER') {
-      const created = await httpClient.post<{ id: string }>('/content/vocabularies', {
-        hanzi: payload.previewData.hanzi || payload.title,
-        pinyin: payload.previewData.pinyin || 'hànzì',
-        meaningVi: payload.previewData.meaning || payload.title,
-        hskLevel: payload.hskLevel,
-        status: 'PUBLISHED',
-      });
-      await this.fetchModerationItems();
-      const found = this.items.find((i) => i.contentId === created.id);
-      if (!found) {
-        throw new Error('Không thể tải lại học liệu từ vựng vừa tạo.');
-      }
-      return found;
-    }
-
-    if (payload.contentType === 'GRAMMAR_POINT') {
-      const created = await httpClient.post<{ id: string }>('/content/grammar', {
-        code: payload.contentId || `GR-HSK${payload.hskLevel}-${Date.now().toString().slice(-4)}`,
-        title: payload.title,
-        pinyinTitle: payload.previewData.pinyin || payload.title,
-        category: 'Ngữ pháp',
-        structureFormula: payload.previewData.structure || payload.title,
-        explanation: payload.previewData.explanation || payload.changesSummary,
-        hskLevel: payload.hskLevel,
-        status: 'PUBLISHED',
-      });
-      await this.fetchModerationItems();
-      const found = this.items.find((i) => i.contentId === created.id);
-      if (!found) {
-        throw new Error('Không thể tải lại điểm ngữ pháp vừa tạo.');
-      }
-      return found;
-    }
-
-    throw new Error(
-      `Loại học liệu '${payload.contentType}' chưa hỗ trợ tự xuất bản nhanh. Vui lòng tạo từ mục quản lý chuyên biệt.`
-    );
-  }
 }
 
 export const contentModerationService = new ContentModerationService();

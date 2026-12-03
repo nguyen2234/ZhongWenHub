@@ -381,7 +381,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
           ) : (
             <div>
               <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: '6px' }}>
-                Ghi chú kiểm duyệt (Lưu vào Audit Log):
+                Ghi chú biên tập (tùy chọn):
               </label>
               <input
                 type="text"
@@ -423,7 +423,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
                   onClick={() => setShowRejectInput(true)}
                 >
                   <AlertTriangle size={16} />
-                  Từ chối duyệt
+                  Chuyển về bản nháp
                 </button>
               )}
 
@@ -433,7 +433,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
                 onClick={() => onApprovePublish(item, reviewNotes)}
               >
                 <CheckCircle2 size={16} />
-                Phê duyệt & Xuất bản ngay
+                Xuất bản học liệu
               </button>
             </>
           )}

@@ -81,7 +81,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     if (path.includes('/content-manager/videos')) return { group: 'Học liệu & Biên tập', title: 'Học liệu video', link: '/management/content-manager/videos' };
     if (path.includes('/content-manager/moderation')) return { group: 'Kiểm duyệt & Vận hành', title: 'Kiểm duyệt & Xuất bản', link: '/management/content-manager/moderation' };
     if (path.includes('/content-manager/issues')) return { group: 'Kiểm duyệt & Vận hành', title: 'Báo cáo lỗi học liệu', link: '/management/content-manager/issues' };
-    if (path.includes('/content-manager/audit-history')) return { group: 'Kiểm duyệt & Vận hành', title: 'Lịch sử phiên bản', link: '/management/content-manager/audit-history' };
     if (path.includes('/content-manager/quality-metrics')) return { group: 'Kiểm duyệt & Vận hành', title: 'Thống kê chất lượng', link: '/management/content-manager/quality-metrics' };
 
     // Group: Người dùng & Tổ chức (Admin)

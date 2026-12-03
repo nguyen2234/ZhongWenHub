@@ -12,7 +12,6 @@ import {
   Bot,
   Video,
   ShieldAlert,
-  History,
   Calendar,
   Package,
   ClipboardCheck,
@@ -293,7 +292,6 @@ export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Kiểm duyệt & Xuất bản',
         path: '/management/content-manager/moderation',
         icon: <ShieldCheck size={17} />,
-        badge: 7,
         roles: ['CONTENT_MANAGER'],
       },
       {
@@ -301,14 +299,6 @@ export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Báo cáo lỗi học liệu (Support)',
         path: '/management/content-manager/issues',
         icon: <ShieldAlert size={17} />,
-        badge: 5,
-        roles: ['CONTENT_MANAGER'],
-      },
-      {
-        id: 'cm-audit',
-        label: 'Lịch sử phiên bản',
-        path: '/management/content-manager/audit-history',
-        icon: <History size={17} />,
         roles: ['CONTENT_MANAGER'],
       },
       {

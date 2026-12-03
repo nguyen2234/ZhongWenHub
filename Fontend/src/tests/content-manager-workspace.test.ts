@@ -160,18 +160,6 @@ describe('Phase FE-12: Content Manager Workspace & Real API Architecture', () =>
       expect(draft.status).toBe('DRAFT');
     });
 
-    it('rejects unsupported selfPublish types instead of returning fake success', async () => {
-      await expect(
-        contentModerationService.selfPublish({
-          contentId: 'les-new',
-          contentType: 'CURRICULUM_LESSON',
-          title: 'Unsupported quick publish',
-          hskLevel: 1,
-          previewData: { title: 'Unsupported quick publish' },
-          changesSummary: 'Test',
-        })
-      ).rejects.toThrow();
-    });
   });
 
   describe('3. Real-API Content Issue Escalation Workflow', () => {

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Activity, AlertCircle, AlertTriangle, ArrowRight, BookOpen, CheckCircle2,
-  Clock3, FileCheck2, Plus, RefreshCw, ShieldCheck, Sparkles, TrendingUp,
+  Clock3, FileCheck2, RefreshCw, ShieldCheck, Sparkles, TrendingUp,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { contentModerationService } from '../services/content-moderation.service';
@@ -11,7 +11,6 @@ import { ModerationBadge } from '../components/ModerationBadge';
 import { IssueStatusBadge } from '../components/IssueStatusBadge';
 import { ContentPreviewDrawer } from '../components/ContentPreviewDrawer';
 import { IssueDetailDrawer } from '../components/IssueDetailDrawer';
-import { SelfPublishModal } from '../components/SelfPublishModal';
 import type { ModerationItem, ContentIssue } from '../types/content-manager.types';
 import '../components/content-manager.css';
 
@@ -23,7 +22,6 @@ export const ContentManagerDashboardPage: React.FC = () => {
   const [successMessage, setSuccessMessage] = useState('');
   const [selectedModItem, setSelectedModItem] = useState<ModerationItem | null>(null);
   const [selectedIssue, setSelectedIssue] = useState<ContentIssue | null>(null);
-  const [isSelfPublishOpen, setIsSelfPublishOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -107,9 +105,9 @@ export const ContentManagerDashboardPage: React.FC = () => {
           <button type="button" className="cm-btn cm-btn-outline" onClick={refresh} disabled={isLoading}>
             <RefreshCw size={15} className={isLoading ? 'cm-spin' : ''} /> Làm mới dữ liệu
           </button>
-          <button type="button" className="cm-btn cm-btn-primary" onClick={() => setIsSelfPublishOpen(true)}>
-            <Plus size={16} /> Tạo học liệu
-          </button>
+          <Link to="/management/content-manager/curriculum" className="cm-btn cm-btn-primary">
+            Mở kho biên tập
+          </Link>
         </div>
         <div className="cm-hero-seal" aria-hidden="true"><BookOpen size={27} /><span>中文</span></div>
       </header>
@@ -141,7 +139,7 @@ export const ContentManagerDashboardPage: React.FC = () => {
 
       <section className="cm-workspace-grid" aria-label="Công việc cần theo dõi">
         <article className="cm-card cm-queue-card">
-          <div className="cm-card-header"><div><span className="cm-section-kicker">BIÊN TẬP & KIỂM DUYỆT</span><h2 className="cm-card-title">Hàng chờ học liệu</h2><p className="cm-card-description">Thẩm định nội dung trước khi đưa đến người học.</p></div><Link to="/management/content-manager/moderation" className="cm-view-all">Tất cả <ArrowRight size={15} /></Link></div>
+          <div className="cm-card-header"><div><span className="cm-section-kicker">BIÊN TẬP & KIỂM DUYỆT</span><h2 className="cm-card-title">Học liệu cần xử lý</h2><p className="cm-card-description">Kiểm tra nội dung và xuất bản khi đã sẵn sàng.</p></div><Link to="/management/content-manager/moderation" className="cm-view-all">Tất cả <ArrowRight size={15} /></Link></div>
           <div className="cm-item-list">
             {isLoading ? <LoadingRows /> : pendingModerationItems.length === 0 ? <EmptyState title="Hàng chờ đã thông thoáng" description="Không có học liệu nào cần kiểm duyệt lúc này." /> : pendingModerationItems.map((item) => (
               <div className="cm-moderation-row" key={item.id}>
@@ -178,7 +176,6 @@ export const ContentManagerDashboardPage: React.FC = () => {
       <IssueDetailDrawer issue={selectedIssue} onClose={() => setSelectedIssue(null)} onAssignToMe={handleAssignIssue} onResolve={handleResolveIssue}
         onReopen={async (issueId, reason) => { await contentIssuesService.reopenIssue(issueId, reason); setSelectedIssue(null); announceSuccess('Báo cáo đã được mở lại.'); }}
         onCloseIssue={async (issueId) => { await contentIssuesService.closeIssue(issueId); setSelectedIssue(null); announceSuccess('Báo cáo đã được đóng.'); }} />
-      <SelfPublishModal isOpen={isSelfPublishOpen} onClose={() => setIsSelfPublishOpen(false)} onPublish={async (payload) => { await contentModerationService.selfPublish(payload); setIsSelfPublishOpen(false); announceSuccess('Học liệu đã được tạo và xuất bản.'); }} />
     </div>
   );
 };

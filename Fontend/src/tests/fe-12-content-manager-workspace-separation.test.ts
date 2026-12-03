@@ -126,26 +126,25 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       // 7. Kiểm duyệt & Xuất bản
       expect(itemMap.has('cm-moderation')).toBe(true);
       expect(itemMap.get('cm-moderation')?.path).toBe('/management/content-manager/moderation');
-      expect(itemMap.get('cm-moderation')?.badge).toBe(7);
+      expect(itemMap.get('cm-moderation')?.badge).toBeUndefined();
 
       // 8. Báo cáo lỗi học liệu do Support chuyển đến
       expect(itemMap.has('cm-issues')).toBe(true);
       expect(itemMap.get('cm-issues')?.path).toBe('/management/content-manager/issues');
       expect(itemMap.get('cm-issues')?.label).toContain('Báo cáo lỗi');
-      expect(itemMap.get('cm-issues')?.badge).toBe(5);
+      expect(itemMap.get('cm-issues')?.badge).toBeUndefined();
 
-      // 9. Lịch sử phiên bản
-      expect(itemMap.has('cm-audit')).toBe(true);
-      expect(itemMap.get('cm-audit')?.path).toBe('/management/content-manager/audit-history');
+      // Fake version history is not exposed. Quality metrics use the real API.
+      expect(itemMap.has('cm-audit')).toBe(false);
 
-      // 10. Thống kê chất lượng
+      // 9. Thống kê chất lượng
       expect(itemMap.has('cm-quality')).toBe(true);
       expect(itemMap.get('cm-quality')?.path).toBe('/management/content-manager/quality-metrics');
     });
 
     it('ensures getNavItemsForRole("CONTENT_MANAGER") yields exactly CM items', () => {
       const cmItems = getNavItemsForRole('CONTENT_MANAGER');
-      expect(cmItems.length).toBe(11); // 1 dashboard + 10 content features
+      expect(cmItems.length).toBe(10); // 1 dashboard + 9 real content modules
       expect(cmItems.every((i) => i.roles.includes('CONTENT_MANAGER'))).toBe(true);
       expect(cmItems.every((i) => i.path.startsWith('/management/content-manager/'))).toBe(true);
     });
@@ -169,8 +168,16 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       expect(registeredPaths).toContain('videos');
       expect(registeredPaths).toContain('moderation');
       expect(registeredPaths).toContain('issues');
-      expect(registeredPaths).toContain('audit-history');
+      expect(registeredPaths).not.toContain('audit-history');
       expect(registeredPaths).toContain('quality-metrics');
+
+      const guardedRoutes = cmRoute!.children!.filter((route) => (route.element as any)?.type?.name === 'ManagementRouteGuard');
+      expect(guardedRoutes).toHaveLength(11);
+      for (const route of guardedRoutes) {
+        const guard = route.element as any;
+        expect(guard.props.requiredRole).toBe('CONTENT_MANAGER');
+        expect(guard.props.strictRole).toBe(true);
+      }
     });
 
     it('verifies legacy admin content routes exist as safe redirect elements', () => {

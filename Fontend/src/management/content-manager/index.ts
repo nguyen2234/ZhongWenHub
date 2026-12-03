@@ -7,7 +7,6 @@ export * from './components/IssueStatusBadge';
 export * from './components/ContentPreviewDrawer';
 export * from './components/IssueDetailDrawer';
 export * from './components/VersionDiffDrawer';
-export * from './components/SelfPublishModal';
 export * from './pages/ContentManagerDashboardPage';
 export * from './pages/ContentModerationPage';
 export * from './pages/ContentIssuesPage';

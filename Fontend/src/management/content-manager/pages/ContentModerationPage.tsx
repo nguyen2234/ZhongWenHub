@@ -2,14 +2,11 @@ import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
-  Plus,
   Eye,
-  RotateCcw,
 } from 'lucide-react';
 import { contentModerationService } from '../services/content-moderation.service';
 import { ModerationBadge } from '../components/ModerationBadge';
 import { ContentPreviewDrawer } from '../components/ContentPreviewDrawer';
-import { SelfPublishModal } from '../components/SelfPublishModal';
 import type {
   ModerationItem,
   ModerationStatus,
@@ -25,7 +22,6 @@ export const ContentModerationPage: React.FC = () => {
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [selectedHsk, setSelectedHsk] = useState<string>('ALL');
   const [selectedItem, setSelectedItem] = useState<ModerationItem | null>(null);
-  const [isSelfPublishOpen, setIsSelfPublishOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [dataTick, setDataTick] = useState(0);
 
@@ -89,15 +85,10 @@ export const ContentModerationPage: React.FC = () => {
     setRefreshKey((k) => k + 1);
   };
 
-  const handleRestore = async (item: ModerationItem) => {
-    await contentModerationService.restoreItem(item.id);
-    setRefreshKey((k) => k + 1);
-  };
-
   return (
     <div className="lcm-moderation-page">
     <div className="cm-container">
-      <ContentOperationsHeader section="KIỂM DUYỆT" title="Kiểm duyệt học liệu" description="Thẩm định nội dung, quản lý hàng chờ và xuất bản học liệu." status={<span className="cm-badge">{tabCounts.PENDING_REVIEW} chờ duyệt</span>} action={<button type="button" className="cm-btn cm-btn-primary" onClick={() => setIsSelfPublishOpen(true)}><Plus size={16}/> Tự xuất bản học liệu</button>}/>
+      <ContentOperationsHeader section="KIỂM DUYỆT" title="Kiểm duyệt học liệu" description="Rà soát trạng thái học liệu và tự xuất bản nội dung đã sẵn sàng." status={<span className="cm-badge">{tabCounts.PENDING_REVIEW} chờ duyệt</span>} />
 
       {/* 2. Tabs Bar */}
       <div className="cm-tab-bar">
@@ -106,7 +97,7 @@ export const ContentModerationPage: React.FC = () => {
           className={`cm-tab-item ${activeTab === 'PENDING_REVIEW' ? 'is-active' : ''}`}
           onClick={() => setActiveTab('PENDING_REVIEW')}
         >
-          <span>Chờ kiểm duyệt</span>
+          <span>Chờ xử lý</span>
           <span className="cm-tab-badge">{tabCounts.PENDING_REVIEW}</span>
         </button>
         <button
@@ -273,16 +264,6 @@ export const ContentModerationPage: React.FC = () => {
                         <Eye size={14} />
                         Xem trước
                       </button>
-                      {item.status === 'ARCHIVED' && (
-                        <button
-                          type="button"
-                          className="cm-btn cm-btn-secondary cm-btn-sm"
-                          onClick={() => handleRestore(item)}
-                          title="Khôi phục về bản nháp"
-                        >
-                          <RotateCcw size={14} />
-                        </button>
-                      )}
                     </div>
                   </td>
                 </tr>
@@ -372,14 +353,6 @@ export const ContentModerationPage: React.FC = () => {
         onUnpublish={handleUnpublish}
       />
 
-      <SelfPublishModal
-        isOpen={isSelfPublishOpen}
-        onClose={() => setIsSelfPublishOpen(false)}
-        onPublish={async (payload) => {
-          await contentModerationService.selfPublish(payload);
-          setRefreshKey((k) => k + 1);
-        }}
-      />
     </div>
     </div>
   );

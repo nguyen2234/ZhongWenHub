@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuthContext } from '../../../../features/auth/context/AuthContext';
 import { Search, Eye, Edit3, ExternalLink, CheckCircle, CheckSquare, Square } from 'lucide-react';
 import { ContentStatusBadge } from './ContentStatusBadge';
 import type { ContentStatus, GrammarPoint, HskLevel } from '../types';
@@ -22,6 +23,8 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
   onBatchReview,
 }) => {
   const navigate = useNavigate();
+  const { user } = useAuthContext();
+  const isContentManager = user?.role === 'CONTENT_MANAGER' || user?.roles?.includes('CONTENT_MANAGER') === true;
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | ContentStatus>('ALL');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -152,7 +155,7 @@ export const GrammarTab: React.FC<GrammarTabProps> = ({
           className="ds-btn ds-btn-secondary"
           onClick={() => {
             const hskParam = selectedLevelId === 'ALL' ? '' : `?hsk=${selectedLevelId.replace('level-hsk-', '')}`;
-            navigate(`/management/admin/grammar${hskParam}`);
+            navigate(`${isContentManager ? '/management/content-manager/grammar' : '/management/admin/grammar'}${hskParam}`);
           }}
           style={{
             height: '36px',

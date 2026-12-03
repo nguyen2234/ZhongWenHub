@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useAuthContext } from '../../../../features/auth/context/AuthContext';
 import {
   ArrowLeft,
   Save,
@@ -34,6 +35,8 @@ import { ConfirmLeaveDialog } from '../components/editor/ConfirmLeaveDialog';
 export const AdminLessonEditorPage: React.FC = () => {
   const { lessonId = '' } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
+  const { user } = useAuthContext();
+  const isContentManager = user?.role === 'CONTENT_MANAGER' || user?.roles?.includes('CONTENT_MANAGER') === true;
 
   // Draft State Management initialized asynchronously from API
   const [isLoading, setIsLoading] = useState(true);
@@ -395,7 +398,7 @@ export const AdminLessonEditorPage: React.FC = () => {
           <button
             type="button"
             className="ds-btn ds-btn-outline ds-btn-sm"
-            onClick={() => navigate('/management/admin/grammar')}
+            onClick={() => navigate(isContentManager ? '/management/content-manager/grammar' : '/management/admin/grammar')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             title="Mở bảng Quản lý Ngữ pháp"
           >
@@ -405,7 +408,7 @@ export const AdminLessonEditorPage: React.FC = () => {
           <button
             type="button"
             className="ds-btn ds-btn-outline ds-btn-sm"
-            onClick={() => navigate(`/management/admin/exercises?lessonId=${draftLesson.lessonId}`)}
+            onClick={() => navigate(`${isContentManager ? '/management/content-manager/question-bank' : '/management/admin/exercises'}?lessonId=${draftLesson.lessonId}`)}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             title="Xem bài tập của bài học trong Ngân hàng bài tập"
           >
