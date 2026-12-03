@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
@@ -17,9 +16,27 @@ namespace ZhongWenHub.Business.Content.Excel;
 
 public sealed class ContentExcelService : IContentExcelService
 {
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> TokenLocks = new(StringComparer.Ordinal);
+    private const int InMemoryLockStripeCount = 64;
+    private static readonly SemaphoreSlim[] InMemoryTokenStripes = CreateTokenStripes(InMemoryLockStripeCount);
     private readonly ApplicationDbContext _dbContext;
     private readonly IContentService _contentService;
+
+    private static SemaphoreSlim[] CreateTokenStripes(int count)
+    {
+        var stripes = new SemaphoreSlim[count];
+        for (int i = 0; i < count; i++)
+        {
+            stripes[i] = new SemaphoreSlim(1, 1);
+        }
+
+        return stripes;
+    }
+
+    private static SemaphoreSlim GetInMemoryTokenStripe(string token)
+    {
+        var index = (uint)StringComparer.Ordinal.GetHashCode(token) % (uint)InMemoryTokenStripes.Length;
+        return InMemoryTokenStripes[index];
+    }
 
     public ContentExcelService(ApplicationDbContext dbContext, IContentService contentService)
     {
@@ -190,43 +207,78 @@ public sealed class ContentExcelService : IContentExcelService
             throw new InvalidOperationException("PreviewToken không hợp lệ hoặc đã được sử dụng.");
         }
 
-        var tokenLock = TokenLocks.GetOrAdd(dto.PreviewToken, _ => new SemaphoreSlim(1, 1));
-        await tokenLock.WaitAsync(cancellationToken);
+        if (_dbContext.Database.IsRelational())
+        {
+            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+            try
+            {
+                var result = await ExecuteRelationalConfirmAsync(mod, dto, actorUserId, cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+                return result;
+            }
+            catch (DbUpdateException ex)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                _dbContext.ChangeTracker.Clear();
+                throw new InvalidOperationException("Xung đột dữ liệu hoặc vi phạm ràng buộc duy nhất khi xác nhận import. Vui lòng xem trước lại và thử lại.", ex);
+            }
+            catch
+            {
+                await tx.RollbackAsync(cancellationToken);
+                _dbContext.ChangeTracker.Clear();
+                throw;
+            }
+        }
+
+        var stripeLock = GetInMemoryTokenStripe(dto.PreviewToken);
+        await stripeLock.WaitAsync(cancellationToken);
         try
         {
-            if (_dbContext.Database.IsRelational())
-            {
-                await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-                try
-                {
-                    var result = await ExecuteConfirmInsideScopeAsync(mod, dto, actorUserId, cancellationToken);
-                    await tx.CommitAsync(cancellationToken);
-                    return result;
-                }
-                catch (DbUpdateException ex)
-                {
-                    await tx.RollbackAsync(cancellationToken);
-                    _dbContext.ChangeTracker.Clear();
-                    throw new InvalidOperationException("Xung đột dữ liệu hoặc vi phạm ràng buộc duy nhất khi xác nhận import. Vui lòng xem trước lại và thử lại.", ex);
-                }
-                catch
-                {
-                    await tx.RollbackAsync(cancellationToken);
-                    throw;
-                }
-            }
-            else
-            {
-                return await ExecuteConfirmInsideScopeAsync(mod, dto, actorUserId, cancellationToken);
-            }
+            return await ExecuteInMemoryConfirmAsync(mod, dto, actorUserId, cancellationToken);
         }
         finally
         {
-            tokenLock.Release();
+            stripeLock.Release();
         }
     }
 
-    private async Task<ExcelImportCommitResultDto> ExecuteConfirmInsideScopeAsync(
+    private async Task<ExcelImportCommitResultDto> ExecuteRelationalConfirmAsync(
+        string mod,
+        ConfirmExcelImportDto dto,
+        Guid actorUserId,
+        CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var claimed = await _dbContext.ExcelImportPreviews
+            .Where(p => p.Token == dto.PreviewToken
+                     && p.ConsumedAtUtc == null
+                     && p.ExpiresAtUtc >= now
+                     && p.ActorUserId == actorUserId
+                     && p.Module == mod)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.ConsumedAtUtc, now), cancellationToken);
+
+        if (claimed == 0)
+        {
+            var existing = await _dbContext.ExcelImportPreviews
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Token == dto.PreviewToken, cancellationToken);
+
+            if (existing == null || existing.ConsumedAtUtc.HasValue)
+            {
+                throw new InvalidOperationException("PreviewToken không hợp lệ hoặc đã được sử dụng.");
+            }
+
+            throw new InvalidOperationException("PreviewToken đã hết hạn hoặc không khớp người dùng/module.");
+        }
+
+        var preview = await _dbContext.ExcelImportPreviews
+            .AsNoTracking()
+            .FirstAsync(p => p.Token == dto.PreviewToken, cancellationToken);
+
+        return await ValidateAndApplyPreviewAsync(mod, dto, actorUserId, preview, markConsumedInTracker: false, cancellationToken);
+    }
+
+    private async Task<ExcelImportCommitResultDto> ExecuteInMemoryConfirmAsync(
         string mod,
         ConfirmExcelImportDto dto,
         Guid actorUserId,
@@ -247,6 +299,17 @@ public sealed class ContentExcelService : IContentExcelService
             throw new InvalidOperationException("PreviewToken đã hết hạn hoặc không khớp người dùng/module.");
         }
 
+        return await ValidateAndApplyPreviewAsync(mod, dto, actorUserId, preview, markConsumedInTracker: true, cancellationToken);
+    }
+
+    private async Task<ExcelImportCommitResultDto> ValidateAndApplyPreviewAsync(
+        string mod,
+        ConfirmExcelImportDto dto,
+        Guid actorUserId,
+        ExcelImportPreviewEntity preview,
+        bool markConsumedInTracker,
+        CancellationToken cancellationToken)
+    {
         if (!string.IsNullOrWhiteSpace(dto.DuplicateStrategy))
         {
             var requestedStrategy = NormalizeDuplicateStrategy(dto.DuplicateStrategy);
@@ -271,15 +334,22 @@ public sealed class ContentExcelService : IContentExcelService
             actorUserId,
             cancellationToken);
 
-        preview.ConsumedAtUtc = DateTime.UtcNow;
-        try
+        if (markConsumedInTracker)
+        {
+            preview.ConsumedAtUtc = DateTime.UtcNow;
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch
+            {
+                preview.ConsumedAtUtc = null;
+                throw;
+            }
+        }
+        else
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch
-        {
-            preview.ConsumedAtUtc = null;
-            throw;
         }
 
         return new ExcelImportCommitResultDto

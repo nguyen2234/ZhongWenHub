@@ -146,6 +146,9 @@ public class ContentManagerSqlServerTests
             t1.ContinueWith(_ => { }),
             t2.ContinueWith(_ => { }));
 
+        Assert.True(t1.IsCompletedSuccessfully || t2.IsCompletedSuccessfully,
+            $"Both failed. t1={t1.Exception?.GetBaseException()}, t2={t2.Exception?.GetBaseException()}");
+
         await using var verifyDb = CreateSqlServerContext();
         var count = await verifyDb.Vocabularies.CountAsync(v => v.Hanzi == hanzi && v.Status != "ARCHIVED");
         Assert.Equal(1, count);
@@ -266,5 +269,73 @@ public class ContentManagerSqlServerTests
         var cls = await db.TeachingClasses.AsNoTracking().FirstAsync(c => c.Id == classId);
         Assert.Equal(snapshot, cls.CurriculumSnapshotJson);
         Assert.NotNull(await db.StudentLessonProgresses.AsNoTracking().FirstOrDefaultAsync(p => p.Id == progressId));
+    }
+
+    [SqlServerFact]
+    public async Task RF08_ConcurrentConfirmDifferentTokens_OnSqlServer_BothSucceed()
+    {
+        var hanzi1 = $"独A{Guid.NewGuid():N}"[..8];
+        var hanzi2 = $"独B{Guid.NewGuid():N}"[..8];
+        var b1 = ExcelWorkbookSecurity.BuildWorkbookBytes(
+            "Vocabularies",
+            ["Hanzi", "Traditional", "Pinyin", "MeaningVi", "MeaningEn", "HskLevel", "PartOfSpeech"],
+            [[hanzi1, hanzi1, "dú a", "Độc A", "Indep A", "1", "Danh từ"]]);
+        var b2 = ExcelWorkbookSecurity.BuildWorkbookBytes(
+            "Vocabularies",
+            ["Hanzi", "Traditional", "Pinyin", "MeaningVi", "MeaningEn", "HskLevel", "PartOfSpeech"],
+            [[hanzi2, hanzi2, "dú b", "Độc B", "Indep B", "1", "Danh từ"]]);
+
+        var actorId = Guid.NewGuid();
+        await using var db1 = CreateSqlServerContext();
+        await using var db2 = CreateSqlServerContext();
+        var svc1 = new ContentExcelService(db1, new ContentService(db1));
+        var svc2 = new ContentExcelService(db2, new ContentService(db2));
+
+        using var ms1 = new MemoryStream(b1);
+        using var ms2 = new MemoryStream(b2);
+        var p1 = await svc1.PreviewImportAsync("vocabularies", ms1, "a.xlsx", null, b1.Length, "SKIP", actorId);
+        var p2 = await svc2.PreviewImportAsync("vocabularies", ms2, "b.xlsx", null, b2.Length, "SKIP", actorId);
+
+        var results = await Task.WhenAll(
+            svc1.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = p1.PreviewToken }, actorId),
+            svc2.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = p2.PreviewToken }, actorId));
+
+        Assert.All(results, r => Assert.Equal(1, r.CreatedCount));
+
+        // Replay must be rejected
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            svc1.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = p1.PreviewToken }, actorId));
+    }
+
+    [SqlServerFact]
+    public async Task RF08_InvalidAndExpiredTokens_OnSqlServer_RejectedWithoutSideEffects()
+    {
+        await using var db = CreateSqlServerContext();
+        var svc = new ContentExcelService(db, new ContentService(db));
+        var actorId = Guid.NewGuid();
+
+        for (int i = 0; i < 20; i++)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                svc.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = $"bad-sql-{i}-{Guid.NewGuid():N}" }, actorId));
+        }
+
+        var expiredToken = $"exp-{Guid.NewGuid():N}";
+        db.ExcelImportPreviews.Add(new ExcelImportPreviewEntity
+        {
+            Id = Guid.NewGuid(),
+            Token = expiredToken,
+            Module = "vocabularies",
+            ActorUserId = actorId,
+            DuplicateStrategy = "SKIP",
+            PayloadHash = "abc",
+            PayloadJson = "[]",
+            ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-5)
+        });
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            svc.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = expiredToken }, actorId));
+        Assert.Contains("hết hạn", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -252,4 +252,101 @@ public class ContentExcelImportIntegrityTests
         var cls = await db.TeachingClasses.SingleAsync();
         Assert.Equal(frozenSnapshot, cls.CurriculumSnapshotJson);
     }
+
+    [Fact]
+    public async Task RF08_NoUnboundedTokenLockDictionary_AndManyInvalidTokensDoNotGrowResources()
+    {
+        var dictFields = typeof(ContentExcelService)
+            .GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+            .Where(f => f.FieldType.IsGenericType && f.FieldType.GetGenericTypeDefinition() == typeof(System.Collections.Concurrent.ConcurrentDictionary<,>))
+            .ToList();
+        Assert.Empty(dictFields);
+
+        var stripeField = typeof(ContentExcelService)
+            .GetField("InMemoryTokenStripes", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(stripeField);
+        var stripes = Assert.IsType<System.Threading.SemaphoreSlim[]>(stripeField!.GetValue(null));
+        Assert.Equal(64, stripes.Length);
+
+        await using var db = CreateDb();
+        var svc = new ContentExcelService(db, new ContentService(db));
+        var actorId = Guid.NewGuid();
+
+        for (int i = 0; i < 300; i++)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                svc.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = $"invalid-{i}-{Guid.NewGuid():N}" }, actorId));
+        }
+
+        Assert.Equal(64, stripes.Length);
+        Assert.All(stripes, s => Assert.Equal(1, s.CurrentCount));
+    }
+
+    [Fact]
+    public async Task RF08_ManyCompletedValidTokens_ReleaseAllResourcesAndBlockReplay()
+    {
+        var dbName = $"RF08_Valid_{Guid.NewGuid()}";
+        var actorId = Guid.NewGuid();
+
+        for (int i = 0; i < 80; i++)
+        {
+            await using var db = CreateDb(dbName);
+            var svc = new ContentExcelService(db, new ContentService(db));
+            var bytes = ExcelWorkbookSecurity.BuildWorkbookBytes(
+                "Vocabularies",
+                ["Hanzi", "Traditional", "Pinyin", "MeaningVi", "MeaningEn", "HskLevel", "PartOfSpeech"],
+                [[$"词{i}", $"词{i}", $"ci{i}", $"Nghĩa {i}", $"Meaning {i}", "1", "Danh từ"]]);
+            using var ms = new MemoryStream(bytes);
+            var preview = await svc.PreviewImportAsync("vocabularies", ms, $"v{i}.xlsx", null, bytes.Length, "SKIP", actorId);
+            var commit = await svc.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = preview.PreviewToken }, actorId);
+            Assert.Equal(1, commit.CreatedCount);
+
+            // Replay must fail
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                svc.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = preview.PreviewToken }, actorId));
+        }
+
+        var stripeField = typeof(ContentExcelService)
+            .GetField("InMemoryTokenStripes", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        var stripes = Assert.IsType<System.Threading.SemaphoreSlim[]>(stripeField!.GetValue(null));
+        Assert.All(stripes, s => Assert.Equal(1, s.CurrentCount));
+    }
+
+    [Fact]
+    public async Task RF08_ConcurrentConfirmDifferentTokens_SucceedsIndependently()
+    {
+        var dbName = $"RF08_Conc_{Guid.NewGuid()}";
+        var actorId = Guid.NewGuid();
+        string token1;
+        string token2;
+
+        await using (var setupDb = CreateDb(dbName))
+        {
+            var svc = new ContentExcelService(setupDb, new ContentService(setupDb));
+            var b1 = ExcelWorkbookSecurity.BuildWorkbookBytes(
+                "Vocabularies",
+                ["Hanzi", "Traditional", "Pinyin", "MeaningVi", "MeaningEn", "HskLevel", "PartOfSpeech"],
+                [["独立一", "独立一", "dú lì yī", "Độc lập 1", "Indep 1", "1", "Danh từ"]]);
+            var b2 = ExcelWorkbookSecurity.BuildWorkbookBytes(
+                "Vocabularies",
+                ["Hanzi", "Traditional", "Pinyin", "MeaningVi", "MeaningEn", "HskLevel", "PartOfSpeech"],
+                [["独立二", "独立二", "dú lì èr", "Độc lập 2", "Indep 2", "1", "Danh từ"]]);
+
+            using var ms1 = new MemoryStream(b1);
+            using var ms2 = new MemoryStream(b2);
+            token1 = (await svc.PreviewImportAsync("vocabularies", ms1, "1.xlsx", null, b1.Length, "SKIP", actorId)).PreviewToken;
+            token2 = (await svc.PreviewImportAsync("vocabularies", ms2, "2.xlsx", null, b2.Length, "SKIP", actorId)).PreviewToken;
+        }
+
+        await using var db1 = CreateDb(dbName);
+        await using var db2 = CreateDb(dbName);
+        var svc1 = new ContentExcelService(db1, new ContentService(db1));
+        var svc2 = new ContentExcelService(db2, new ContentService(db2));
+
+        var results = await Task.WhenAll(
+            svc1.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = token1 }, actorId),
+            svc2.ConfirmImportAsync("vocabularies", new ConfirmExcelImportDto { PreviewToken = token2 }, actorId));
+
+        Assert.All(results, r => Assert.Equal(1, r.CreatedCount));
+    }
 }
