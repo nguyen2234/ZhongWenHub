@@ -4415,6 +4415,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasColumnType("nvarchar(10)")
                         .HasDefaultValue("VND");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -4445,16 +4450,48 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<decimal>("BalanceBefore")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("MetadataJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PaymentProvider")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<Guid?>("PerformedByAdminId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProviderTransactionId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReferenceCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("COMPLETED");
 
                     b.Property<string>("TransactionType")
                         .IsRequired()
@@ -4472,11 +4509,26 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProviderTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("idx_wallet_transactions_provider_tx_unique")
+                        .HasFilter("[ProviderTransactionId] IS NOT NULL");
+
+                    b.HasIndex("ReferenceCode")
+                        .IsUnique()
+                        .HasDatabaseName("idx_wallet_transactions_reference_code_unique")
+                        .HasFilter("[ReferenceCode] IS NOT NULL");
+
                     b.HasIndex("UserId")
                         .HasDatabaseName("idx_wallet_transactions_user_id");
 
                     b.HasIndex("WalletId")
                         .HasDatabaseName("idx_wallet_transactions_wallet_id");
+
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("idx_wallet_transactions_user_idempotency_unique")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
 
                     b.ToTable("wallet_transactions", (string)null);
                 });

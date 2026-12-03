@@ -8,6 +8,14 @@ public class WalletTransaction : BaseEntity
     public decimal BalanceBefore { get; set; }
     public decimal BalanceAfter { get; set; }
     public string TransactionType { get; set; } = "ADMIN_ADJUST";
+    public string Status { get; set; } = "COMPLETED";
+    public string? ReferenceCode { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public string? PaymentProvider { get; set; }
+    public string? ProviderTransactionId { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+    public string? MetadataJson { get; set; }
     public string Reason { get; set; } = string.Empty;
     public Guid? PerformedByAdminId { get; set; }
 
