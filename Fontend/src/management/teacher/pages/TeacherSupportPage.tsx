@@ -72,7 +72,7 @@ export const TeacherSupportPage: React.FC = () => {
     finally { setSendingReply(false); }
   };
 
-  return <main className="teacher-support">
+  return <div className="teacher-support">
     <PageHeader title="Trung tâm hỗ trợ" subtitle="Gửi yêu cầu đến đội ngũ hỗ trợ và theo dõi trao đổi trong cùng một nơi."
       actions={<div className="ts-header-actions"><button type="button" className="ds-btn ds-btn-outline" onClick={() => void loadTickets()} disabled={loading}><RefreshCw size={15}/>Làm mới</button><button type="button" className="ds-btn ds-btn-primary" onClick={() => { setShowCreate((value) => !value); setError(''); }}><Plus size={15}/>{showCreate ? 'Ẩn biểu mẫu' : 'Tạo yêu cầu'}</button></div>} />
     {error && <div className="ts-alert" role="alert"><AlertCircle size={17}/><span>{error}</span><button type="button" onClick={() => void loadTickets()}>Thử tải lại</button></div>}
@@ -94,6 +94,6 @@ export const TeacherSupportPage: React.FC = () => {
         <form className="ts-reply" onSubmit={sendReply}><label className="ts-control"><span>Gửi phản hồi cho đội ngũ hỗ trợ</span><textarea value={replyText} maxLength={3000} rows={3} onChange={(e) => setReplyText(e.target.value)} placeholder="Viết nội dung phản hồi…" required/></label><div className="ts-form-footer"><span>Tin nhắn chỉ hiển thị trong cuộc trao đổi hỗ trợ.</span><button type="submit" className="ds-btn ds-btn-primary" disabled={sendingReply || !replyText.trim()}><Send size={15}/>{sendingReply ? 'Đang gửi…' : 'Gửi phản hồi'}</button></div></form>
       </>}</article>
     </section>
-  </main>;
+  </div>;
 };
 export default TeacherSupportPage;

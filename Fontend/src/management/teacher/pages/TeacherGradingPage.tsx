@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
-import { PageHeader, Pagination } from '../../shared/components';
+import { ConfirmDialog, PageHeader, Pagination } from '../../shared/components';
 import { teacherPortalService } from '../services';
 import type { ClassSummaryDTO } from '../types';
 import './teacher-grading.css';
@@ -103,6 +103,7 @@ export const TeacherGradingPage: React.FC = () => {
   const [feedbackInput, setFeedbackInput] = useState<string>('');
   const [questionPoints, setQuestionPoints] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
+  const [publishConfirmationOpen, setPublishConfirmationOpen] = useState(false);
 
   // AI Assist
   const [aiAssist, setAiAssist] = useState<AIGradingAssist | null>(null);
@@ -167,7 +168,7 @@ export const TeacherGradingPage: React.FC = () => {
 
   const handleSaveGrade = async (publishImmediately: boolean, requestRetake = false) => {
     if (!selectedDetail || saving) return;
-    if (publishImmediately && !window.confirm(`Công bố kết quả cho ${selectedDetail.studentName}? Sau khi xác nhận, học viên sẽ nhận được thông báo và được xem điểm cùng nhận xét.`)) return;
+
     const numericScore = Number(scoreInput);
     if (Number.isNaN(numericScore) || numericScore < 0 || numericScore > selectedDetail.maxScore) {
       setError(`Điểm phải nằm trong khoảng 0 đến ${selectedDetail.maxScore}.`);
@@ -426,7 +427,7 @@ export const TeacherGradingPage: React.FC = () => {
               <button type="button" disabled={saving} onClick={() => handleSaveGrade(false, false)} className="ds-btn ds-btn-outline ds-btn-sm" style={{ gap: '4px' }}>
                 <Save size={13} /> Lưu nháp
               </button>
-              <button type="button" disabled={saving} onClick={() => handleSaveGrade(true, false)} className="ds-btn ds-btn-primary ds-btn-sm" style={{ gap: '4px' }}>
+              <button type="button" disabled={saving} onClick={() => setPublishConfirmationOpen(true)} className="ds-btn ds-btn-primary ds-btn-sm" style={{ gap: '4px' }}>
                 <Send size={13} /> <CheckCircle2 size={13} /> Công bố & Trả bài
               </button>
             </div>
@@ -435,8 +436,10 @@ export const TeacherGradingPage: React.FC = () => {
       </div>
 
       <Pagination currentPage={page} totalPages={totalPages} totalItems={totalItems} pageSize={15} onPageChange={setPage} />
+      <ConfirmDialog isOpen={publishConfirmationOpen} title="Công bố kết quả cho học viên?" message="Xác nhận công bố kết quả và gửi thông báo cho học viên." confirmLabel="Công bố & trả bài" cancelLabel="Hủy" isLoading={saving} errorMessage={publishConfirmationOpen ? error : null} onCancel={() => { if (!saving) setPublishConfirmationOpen(false); }} onConfirm={() => { void handleSaveGrade(true, false).then(() => setPublishConfirmationOpen(false)); }} />
     </div>
   );
 };
 
 export default TeacherGradingPage;
+

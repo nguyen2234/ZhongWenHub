@@ -89,7 +89,7 @@ export const TeacherAIAnalyticsPage: React.FC = () => {
   const currentError = dataKey === requestKey ? error : '';
   const requestPending = Boolean(scope === 'class' ? classId : studentId) && dataKey !== requestKey;
 
-  return <main className="teacher-analytics">
+  return <div className="teacher-analytics">
     <PageHeader title="Tiến độ học tập" subtitle="Theo dõi bài tập, kết quả đã công bố và chuyên cần trong các lớp của bạn." />
     <section className="ta-toolbar" aria-label="Bộ lọc phân tích">
       <div className="ta-switch" role="group" aria-label="Phạm vi phân tích">
@@ -130,7 +130,7 @@ export const TeacherAIAnalyticsPage: React.FC = () => {
       {analyticsData.interpretationStatus === 'UNAVAILABLE' && <div className="ta-notice ta-notice-warn"><strong>AI hiện không khả dụng</strong><span>Các chỉ số từ hệ thống vẫn được giữ nguyên. Bạn có thể thử lại sau.</span><button className="ds-btn ds-btn-outline" onClick={() => void load(true)} disabled={analyzing}><RefreshCw size={14}/>Thử lại</button></div>}
       {interpretation && <section className="ta-panel ta-ai-panel"><div className="ta-panel-head"><div><span className="ta-eyebrow">DIỄN GIẢI THAM KHẢO</span><h3>Gợi ý từ AI</h3></div><Bot size={19}/></div><p>{interpretation.summary}</p><div className="ta-ai-columns"><TokenList title="Đã nắm vững" values={interpretation.masteredAreas}/><TokenList title="Nên củng cố" values={interpretation.weakAreas}/><TokenList title="Gợi ý giảng dạy" values={interpretation.recommendations}/></div><div className="ta-actions">{interpretation.recommendedLessonTopic && <button className="ds-btn ds-btn-primary" onClick={() => navigate(`/management/teacher/lessons?mode=ai&topic=${encodeURIComponent(interpretation.recommendedLessonTopic!)}&objectives=${encodeURIComponent(interpretation.summary)}`)}><BookOpen size={15}/>Soạn bài từ gợi ý</button>}{interpretation.recommendedAssignmentTopic && <button className="ds-btn ds-btn-outline" onClick={() => navigate(`/management/teacher/assignments?topic=${encodeURIComponent(interpretation.recommendedAssignmentTopic!)}`)}><FileCheck2 size={15}/>Tạo bài tập từ gợi ý</button>}</div></section>}
     </>}
-  </main>;
+  </div>;
 };
 
 function Metric({ label, value, note }: { label: string; value: string; note: string }) { return <article className="ta-metric"><span>{label}</span><strong>{value}</strong><small>{note}</small></article>; }
