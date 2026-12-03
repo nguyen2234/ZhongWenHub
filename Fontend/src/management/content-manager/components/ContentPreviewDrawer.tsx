@@ -85,7 +85,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--muted)' }}>
-                  HSK {item.hskLevel} • Phiên bản v{item.version}
+                  HSK {item.hskLevel} • Cập nhật {new Date(item.updatedAt).toLocaleDateString('vi-VN')}
                 </span>
                 <ModerationBadge status={item.status} />
               </div>

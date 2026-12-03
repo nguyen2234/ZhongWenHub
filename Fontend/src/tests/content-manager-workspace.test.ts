@@ -6,7 +6,7 @@ import { adminRolePermissionService } from '../management/admin/roles/services/r
 import { managementAuthService } from '../management/shared/services/management-auth.service';
 import { contentModerationService } from '../management/content-manager/services/content-moderation.service';
 import { contentIssuesService } from '../management/content-manager/services/content-issues.service';
-import { contentAuditService } from '../management/content-manager/services/content-audit.service';
+import { qualityMetricsService } from '../management/content-manager/services/quality-metrics.service';
 
 const originalFetch = globalThis.fetch;
 
@@ -16,6 +16,18 @@ describe('Phase FE-12: Content Manager Workspace & Real API Architecture', () =>
       const u = String(url);
       const method = (init?.method || 'GET').toUpperCase();
 
+      if (u.includes('/content/quality-metrics') && method === 'GET') {
+        return new Response(JSON.stringify({
+          totalCourses: 1, totalLessons: 2, totalVocabularies: 1, totalGrammarPoints: 1,
+          totalExercises: 2, totalExams: 1, totalContentItems: 8,
+          publishedCount: 4, draftCount: 2, pendingReviewCount: 1, archivedCount: 1,
+          incompleteCount: 2, missingRequiredFieldsCount: 2, invalidAnswerExercisesCount: 1,
+          qualityPassRate: 75, qualityStatus: 'READY', formulaDescription: 'valid / total',
+          escalatedIssuesOpenCount: 3, escalatedIssuesOverdueCount: 1, escalatedIssuesResolvedCount: 5,
+          avgIssueResolutionHours: 3.5,
+          hskDistribution: [{ hskLevel: 1, totalCount: 4, publishedCount: 3, verifiedPercent: 75 }],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
       if (u.includes('/content/lessons') && method === 'GET') {
         return new Response(
           JSON.stringify({
@@ -176,46 +188,16 @@ describe('Phase FE-12: Content Manager Workspace & Real API Architecture', () =>
     });
   });
 
-  describe('4. Real-API Audit & Quality Metrics', () => {
-    it('computes quality metrics and snapshots from real backend endpoints', async () => {
-      const { snapshots, metrics } = await contentAuditService.fetchAuditData();
-      expect(snapshots.length).toBe(3);
-      expect(metrics.totalItems).toBe(4);
-      expect(metrics.newIssuesCount).toBe(1);
-    });
-
-    it('restores matching contentId+version payload via PUT before publishing and rejects missing version', async () => {
-      const putCalls: Array<{ url: string; body: string }> = [];
-      globalThis.fetch = async (url: string | URL | Request, init?: RequestInit) => {
-        const u = String(url);
-        const method = (init?.method || 'GET').toUpperCase();
-        if (method === 'PUT') {
-          putCalls.push({ url: u, body: String(init?.body || '') });
-        }
-        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      };
-
-      contentAuditService.createSnapshot({
-        contentId: 'voc-restore-1',
-        contentType: 'HSK_CHARACTER',
-        contentTitle: '好 (hǎo)',
-        version: 1,
-        status: 'PUBLISHED',
-        changedBy: 'CM',
-        changedByRole: 'Quản lý học liệu',
-        changeType: 'PUBLISH',
-        summary: 'v1',
-        snapshotPayload: { hanzi: '好', pinyin: 'hǎo', meaning: 'tốt (v1)' },
-      });
-
-      const restored = await contentAuditService.restoreVersion('voc-restore-1', 1);
-      expect(restored.changeType).toBe('RESTORE');
-      expect(putCalls.length).toBe(2);
-      expect(putCalls[0].url).toContain('/content/vocabularies/voc-restore-1');
-      expect(putCalls[0].body).toContain('tốt (v1)');
-      expect(putCalls[1].url).toContain('/content/vocabularies/voc-restore-1/review');
-
-      await expect(contentAuditService.restoreVersion('voc-restore-1', 999)).rejects.toThrow();
+  describe('4. Real Quality Metrics API contract', () => {
+    it('maps Backend totals, statuses, quality result, support issues, and HSK distribution without sampling', async () => {
+      const metrics = await qualityMetricsService.fetch();
+      expect(metrics.totalContentItems).toBe(8);
+      expect(metrics.qualityPassRate).toBe(75);
+      expect(metrics.qualityStatus).toBe('READY');
+      expect(metrics.missingRequiredFieldsCount).toBe(2);
+      expect(metrics.invalidAnswerExercisesCount).toBe(1);
+      expect(metrics.escalatedIssuesOverdueCount).toBe(1);
+      expect(metrics.hskDistribution[0]).toEqual({ hskLevel: 1, totalCount: 4, publishedCount: 3, verifiedPercent: 75 });
     });
   });
 });

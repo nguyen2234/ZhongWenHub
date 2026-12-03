@@ -41,7 +41,6 @@ export interface ModerationItem {
   authorRole: 'TEACHER' | 'CONTENT_MANAGER';
   status: ModerationStatus;
   priority: ContentPriority;
-  version: number;
   submittedAt: string;
   updatedAt: string;
   publishedAt?: string;
@@ -104,37 +103,4 @@ export interface ContentIssue {
   feedbackToSupport?: string;
   isOverdue?: boolean;
   history: ContentIssueActivity[];
-}
-
-export interface VersionSnapshot {
-  id: string;
-  contentId: string;
-  contentType: ModerationContentType;
-  contentTitle: string;
-  version: number;
-  status: ModerationStatus;
-  changedBy: string;
-  changedByRole: string;
-  changeType: 'CREATE' | 'UPDATE' | 'PUBLISH' | 'UNPUBLISH' | 'RESTORE' | 'ISSUE_FIX';
-  summary: string;
-  timestamp: string;
-  snapshotPayload: Record<string, any>;
-}
-
-export interface QualityMetrics {
-  totalItems: number;
-  pendingReviewCount: number;
-  publishedCount: number;
-  archivedCount: number;
-  newIssuesCount: number;
-  inProgressIssuesCount: number;
-  overdueIssuesCount: number;
-  resolvedIssuesCount: number;
-  accuracyRate: number; // e.g. 98.4%
-  avgResolutionHours: number; // e.g. 3.2 hours
-  hskDistribution: {
-    level: number;
-    count: number;
-    verifiedPercent: number;
-  }[];
 }

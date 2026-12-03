@@ -199,7 +199,7 @@ export const ContentModerationPage: React.FC = () => {
               <th>Tiêu đề học liệu</th>
               <th style={{ width: '160px' }}>Loại phân hệ</th>
               <th style={{ width: '180px' }}>Tác giả</th>
-              <th style={{ width: '90px', textAlign: 'center' }}>Phiên bản</th>
+              <th style={{ width: '130px' }}>Cập nhật</th>
               <th style={{ width: '130px' }}>Trạng thái</th>
               <th style={{ width: '140px', textAlign: 'right' }}>Thao tác</th>
             </tr>
@@ -245,11 +245,7 @@ export const ContentModerationPage: React.FC = () => {
                       {item.authorRole === 'TEACHER' ? 'Giáo viên' : 'Quản lý học liệu'}
                     </div>
                   </td>
-                  <td style={{ textAlign: 'center' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--foreground)' }}>
-                      v{item.version}
-                    </span>
-                  </td>
+                  <td><time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleDateString('vi-VN')}</time></td>
                   <td>
                     <ModerationBadge status={item.status} />
                   </td>
@@ -294,9 +290,7 @@ export const ContentModerationPage: React.FC = () => {
                     {item.title}
                   </div>
                 </div>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--muted)' }}>
-                  v{item.version}
-                </span>
+                <time dateTime={item.updatedAt} style={{ fontSize: '11px', color: 'var(--muted)' }}>{new Date(item.updatedAt).toLocaleDateString('vi-VN')}</time>
               </div>
 
               <div className="cm-mobile-card-meta">
