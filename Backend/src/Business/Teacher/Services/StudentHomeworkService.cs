@@ -44,6 +44,16 @@ public class StudentHomeworkService : IStudentHomeworkService
         return id.Value;
     }
 
+    private async Task EnsureActiveClassMembershipAsync(Guid studentId, Guid classId, CancellationToken cancellationToken)
+    {
+        var isActive = await _context.TeachingClassMembers
+            .AnyAsync(m => m.StudentId == studentId && m.ClassId == classId && m.Status == "ACTIVE", cancellationToken);
+        if (!isActive)
+        {
+            throw new UnauthorizedAccessException("Bạn không còn quyền truy cập bài tập của lớp học này.");
+        }
+    }
+
     public async Task<IReadOnlyList<StudentHomeworkSummaryDto>> GetMyHomeworkListAsync(
         string? status = null,
         CancellationToken cancellationToken = default)
@@ -181,7 +191,7 @@ public class StudentHomeworkService : IStudentHomeworkService
         var effectiveTarget = eligibleTargets.FirstOrDefault(t => t.ClassId == classId && t.StudentId == studentId)
             ?? eligibleTargets.FirstOrDefault(t => t.ClassId == classId && t.StudentId == null);
 
-        if (effectiveTarget?.DueDate.HasValue == true && DateTime.UtcNow > effectiveTarget.DueDate.Value)
+        if (effectiveTarget?.DueDate.HasValue == true && DateTime.UtcNow >= effectiveTarget.DueDate.Value)
         {
             throw new InvalidOperationException("Bài tập đã quá hạn nộp, không thể bắt đầu hoặc tiếp tục làm bài.");
         }
@@ -252,6 +262,8 @@ public class StudentHomeworkService : IStudentHomeworkService
             throw new UnauthorizedAccessException("Bạn không có quyền nộp bài này.");
         }
 
+        await EnsureActiveClassMembershipAsync(studentId, submission.ClassId, cancellationToken);
+
         if (submission.Status != "IN_PROGRESS")
         {
             throw new InvalidOperationException("Bài tập này đã được nộp trước đó.");
@@ -262,7 +274,7 @@ public class StudentHomeworkService : IStudentHomeworkService
             ?? assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == null);
         var nowUtc = DateTime.UtcNow;
 
-        if (effectiveTarget?.DueDate.HasValue == true && nowUtc > effectiveTarget.DueDate.Value)
+        if (effectiveTarget?.DueDate.HasValue == true && nowUtc >= effectiveTarget.DueDate.Value)
         {
             throw new InvalidOperationException("Bài tập đã quá hạn nộp, hệ thống không chấp nhận nộp bài sau thời hạn.");
         }
@@ -354,6 +366,8 @@ public class StudentHomeworkService : IStudentHomeworkService
         {
             throw new UnauthorizedAccessException("Bạn không có quyền xem kết quả bài làm này.");
         }
+
+        await EnsureActiveClassMembershipAsync(studentId, submission.ClassId, cancellationToken);
 
         var assignment = submission.Assignment;
         var isPublished = submission.IsResultPublished;

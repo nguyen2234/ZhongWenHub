@@ -207,4 +207,41 @@ public class StudentHomeworkServiceTests
         Assert.False(q2Review.IsCorrect);
         Assert.Equal(0.0, q2Review.PointsEarned);
     }
+
+    [Fact]
+    public async Task SubmitAndViewHomeworkAsync_RejectsSuspendedClassMember()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var studentId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var classId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var submissionId = Guid.NewGuid();
+
+        dbContext.TeachingClasses.Add(new TeachingClass { Id = classId, Name = "Lớp", Code = "SCOPE", TeacherId = teacherId });
+        dbContext.TeachingClassMembers.Add(new TeachingClassMember
+        {
+            Id = Guid.NewGuid(), ClassId = classId, StudentId = studentId, Status = "SUSPENDED"
+        });
+        dbContext.TeachingAssignments.Add(new TeachingAssignment
+        {
+            Id = assignmentId, TeacherId = teacherId, Title = "Bài tập", HskLevelId = "level-hsk-1", Status = "PUBLISHED",
+            Questions = new List<AssignmentQuestion>(),
+            Targets = new List<AssignmentTarget> { new() { Id = Guid.NewGuid(), ClassId = classId, DueDate = DateTime.UtcNow.AddDays(1) } }
+        });
+        dbContext.StudentAssignmentSubmissions.Add(new StudentAssignmentSubmission
+        {
+            Id = submissionId, AssignmentId = assignmentId, StudentId = studentId, ClassId = classId,
+            Status = "IN_PROGRESS", StartedAt = DateTime.UtcNow.AddMinutes(-1), StudentAnswersJson = "[]"
+        });
+        await dbContext.SaveChangesAsync();
+
+        var service = new StudentHomeworkService(
+            dbContext,
+            new FakeCurrentUserService { UserId = studentId },
+            NullLogger<StudentHomeworkService>.Instance);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.SubmitHomeworkAsync(submissionId, new SubmitHomeworkDto()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetHomeworkResultAsync(submissionId));
+    }
 }
