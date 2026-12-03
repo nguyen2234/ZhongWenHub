@@ -18,6 +18,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   LifeBuoy,
+  Wallet,
 } from 'lucide-react';
 import type { ManagementNavGroup } from '../types';
 
@@ -44,6 +45,13 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Quản lý người dùng',
         path: '/management/admin/users',
         icon: <Users size={17} />,
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'admin-wallet',
+        label: 'Giao dịch ví',
+        path: '/management/admin/wallet',
+        icon: <Wallet size={17} />,
         roles: ['ADMIN'],
       },
       {

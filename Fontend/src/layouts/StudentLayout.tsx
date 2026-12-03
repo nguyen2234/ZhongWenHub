@@ -14,6 +14,7 @@ import { NotificationBell } from '../features/notifications/components/Notificat
 import { StudentBottomNav } from './components/StudentBottomNav';
 import { ACCOUNT_MENU_ITEMS } from '../config/student-navigation.config';
 import { useAuthContext } from '../features/auth/context/AuthContext';
+import { resolveSafeAvatarUrl } from '../features/auth/services/avatar-url';
 import { PortalSwitcher, getActivePortalLabel } from '../management/shared/components/PortalSwitcher';
 import './student-shell.css';
 
@@ -556,9 +557,9 @@ export const StudentLayout: React.FC = () => {
                   }}
                   title="Tài khoản, Hồ sơ & Chuyển cổng"
                 >
-                  {user?.avatarUrl ? (
+                  {resolveSafeAvatarUrl(user?.avatarUrl) ? (
                     <img
-                      src={user.avatarUrl}
+                      src={resolveSafeAvatarUrl(user?.avatarUrl) || undefined}
                       alt={displayName}
                       style={{
                         width: '30px',

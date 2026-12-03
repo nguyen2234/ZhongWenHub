@@ -415,6 +415,28 @@ export const authService = {
     return updatedUser;
   },
 
+  async uploadAvatar(file: File): Promise<AuthUser> {
+    const accepted = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (!accepted.has(file.type)) throw new Error('Chỉ chấp nhận ảnh JPG, PNG hoặc WebP.');
+    if (file.size <= 0 || file.size > 2 * 1024 * 1024) throw new Error('Ảnh đại diện phải có kích thước từ 1 byte đến 2 MB.');
+
+    const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const isJpeg = file.type === 'image/jpeg' && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+    const isPng = file.type === 'image/png' && header.length >= 8 && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47 && header[4] === 0x0d && header[5] === 0x0a && header[6] === 0x1a && header[7] === 0x0a;
+    const isWebp = file.type === 'image/webp' && header.length >= 12 && String.fromCharCode(...header.slice(0, 4)) === 'RIFF' && String.fromCharCode(...header.slice(8, 12)) === 'WEBP';
+    if (!isJpeg && !isPng && !isWebp) throw new Error('Nội dung tệp không khớp định dạng ảnh được hỗ trợ.');
+
+    const form = new FormData();
+    form.append('file', file, file.name);
+    // HttpClient detects FormData and deliberately leaves Content-Type unset so
+    // the browser supplies the multipart boundary.
+    const data = await httpClient.post<BackendUserPayload>('/auth/me/avatar', form);
+    const updatedUser = mapBackendUserToAuthUser(data);
+    const session = managementAuthService.getSession();
+    if (session) managementAuthService.setSession({ ...session, name: updatedUser.fullName, avatarUrl: updatedUser.avatarUrl });
+    return updatedUser;
+  },
+
   /**
    * Real ASP.NET Core Registration with SQL Server
    */

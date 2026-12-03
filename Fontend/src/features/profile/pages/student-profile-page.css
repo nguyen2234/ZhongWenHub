@@ -7,6 +7,12 @@
 .profile-identity-copy h2 { margin:5px 0 3px; overflow-wrap:anywhere; font-size:17px; }
 .profile-identity-copy p { margin:0; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
 .profile-identity-mark { margin-left:auto; color:var(--primary); }
+.profile-avatar-tools { display:grid; justify-items:start; gap:5px; margin-left:0; }
+.profile-avatar-tools .account-page-link { position:relative; display:inline-flex; min-height:34px; align-items:center; padding:0 10px; border:1px solid var(--border); border-radius:8px; color:var(--foreground); font-size:11px; cursor:pointer; }
+.profile-avatar-tools input[type=file] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.profile-avatar-tools > span, .profile-avatar-tools > small { color:var(--muted); font-size:9px; }
+.profile-avatar-tools > small[role=alert] { color:var(--danger); }
+.profile-avatar-tools .account-primary-button { min-height:32px; padding:0 9px; font-size:10px; }
 .profile-edit-panel { padding:23px; }
 .profile-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:19px; }
 .profile-joined-date { margin:15px 0 0; color:var(--muted); font-size:11px; }
@@ -24,4 +30,4 @@
 .profile-security-footer > span { margin-right:auto; color:var(--foreground); font-weight:650; }
 .profile-security-footer > a, .profile-security-footer > button { padding:7px 9px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--foreground); font:inherit; text-decoration:none; cursor:pointer; }
 .profile-security-footer > a:hover, .profile-security-footer > button:hover { border-color:var(--primary); color:var(--primary); }
-@media(max-width:640px){.profile-identity-panel{padding:16px}.profile-edit-panel{padding:17px 15px}.profile-form-grid{grid-template-columns:1fr;gap:15px}.profile-identity-mark{display:none}.profile-membership-panel{grid-template-columns:1fr;padding:16px}.profile-membership-panel nav{justify-content:flex-start}.profile-security-footer{flex-wrap:wrap;gap:8px}.profile-security-footer > span{flex-basis:100%;margin-bottom:4px}}
+@media(max-width:640px){.profile-identity-panel{padding:16px;flex-wrap:wrap}.profile-identity-copy{flex:1}.profile-avatar-tools{flex-basis:100%;margin-left:73px}.profile-edit-panel{padding:17px 15px}.profile-form-grid{grid-template-columns:1fr;gap:15px}.profile-identity-mark{display:none}.profile-membership-panel{grid-template-columns:1fr;padding:16px}.profile-membership-panel nav{justify-content:flex-start}.profile-security-footer{flex-wrap:wrap;gap:8px}.profile-security-footer > span{flex-basis:100%;margin-bottom:4px}}

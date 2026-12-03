@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CircleUserRound, Crown, KeyRound, LoaderCircle, LogOut, RefreshCw, Save, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
 import { authService } from '../../auth/services/authService';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import { resolveSafeAvatarUrl } from '../../auth/services/avatar-url';
 import type { AuthUser } from '../../auth/types/auth.types';
 import { subscriptionService, type UserSubscriptionSummaryDto } from '../../subscription/services/subscription.service';
 import '../../student-account-pages.css';
@@ -18,7 +19,8 @@ const joinedDate = (date?: string) => {
 
 export const ProfilePage = () => {
   const navigate = useNavigate();
-  const { logout } = useAuthContext();
+  const { logout, updateUser, user: sessionUser } = useAuthContext();
+  const profileRequest = useRef(0);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [subscription, setSubscription] = useState<UserSubscriptionSummaryDto | null>(null);
   const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
@@ -28,12 +30,19 @@ export const ProfilePage = () => {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const savingRef = useRef(false);
 
   const loadProfile = useCallback(async () => {
-    setLoading(true);
+    const requestId = ++profileRequest.current;
+    const expectedUserId = sessionUser?.id;
+    setLoading(true); setUser(null); setSubscription(null);
     setLoadError(null);
     setSubscriptionError(null);
+    if (!expectedUserId) { setLoading(false); return; }
     try {
       const [currentUser, currentSubscription] = await Promise.all([
         authService.getCurrentUser(),
@@ -42,18 +51,38 @@ export const ProfilePage = () => {
           return null;
         }),
       ]);
-      if (!currentUser) throw new Error('Không thể xác minh hồ sơ tài khoản. Vui lòng đăng nhập lại hoặc thử tải lại.');
+      if (!currentUser || currentUser.id !== expectedUserId || requestId !== profileRequest.current) return;
       setUser(currentUser);
       setName(currentUser.fullName);
       setSubscription(currentSubscription);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Không thể tải hồ sơ tài khoản.');
+      if (requestId === profileRequest.current) setLoadError(error instanceof Error ? error.message : 'Không thể tải hồ sơ tài khoản.');
     } finally {
-      setLoading(false);
+      if (requestId === profileRequest.current) setLoading(false);
     }
-  }, []);
+  }, [sessionUser?.id]);
 
   useEffect(() => { void loadProfile(); }, [loadProfile]);
+
+  useEffect(() => {
+    if (!avatarFile) { setAvatarPreview(null); return; }
+    const url = URL.createObjectURL(avatarFile);
+    setAvatarPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [avatarFile]);
+
+  const uploadAvatar = async () => {
+    if (!avatarFile || avatarUploading) return;
+    setAvatarUploading(true); setAvatarError(null);
+    try {
+      const expectedUserId = sessionUser?.id;
+      const updated = await authService.uploadAvatar(avatarFile);
+      if (!user || !expectedUserId || updated.id !== expectedUserId || updated.id !== user.id) throw new Error('Máy chủ trả về hồ sơ không khớp tài khoản hiện tại.');
+      setUser(updated); updateUser({ avatarUrl: updated.avatarUrl }); setAvatarFile(null);
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : 'Không thể tải ảnh đại diện lên.');
+    } finally { setAvatarUploading(false); }
+  };
 
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -69,7 +98,9 @@ export const ProfilePage = () => {
     setSaveError(null);
     setSaved(false);
     try {
+      const expectedUserId = sessionUser?.id;
       const updated = await authService.updateProfile({ displayName });
+      if (!expectedUserId || updated.id !== expectedUserId) throw new Error('Hồ sơ đã đổi tài khoản trong lúc lưu. Tải lại trang để tiếp tục.');
       setUser(updated);
       setName(updated.fullName);
       setSaved(true);
@@ -88,9 +119,10 @@ export const ProfilePage = () => {
     <main className="student-content-container student-profile-page">
       <header className="student-account-heading"><div><p className="student-account-eyebrow">TÀI KHOẢN CỦA BẠN</p><h1>Hồ sơ cá nhân</h1><p>Quản lý thông tin, bảo mật và gói đang dùng.</p></div><nav className="student-account-actions" aria-label="Tác vụ tài khoản"><Link className="account-page-link" to="/wallet"><WalletIcon size={15} />Ví của tôi</Link><Link className="account-page-link" to="/change-password"><KeyRound size={15} />Đổi mật khẩu</Link><Link className="account-page-link" to="/settings">Cài đặt <ArrowRight size={16} /></Link></nav></header>
       <section className="profile-identity-panel" aria-label="Thông tin tài khoản">
-        {user.avatarUrl ? <img className="profile-avatar-image" src={user.avatarUrl} alt={`Ảnh đại diện ${user.fullName || name}`} /> : <div className="profile-avatar">{initialsFrom(user.fullName || name)}</div>}
+        {(avatarPreview || resolveSafeAvatarUrl(user.avatarUrl)) ? <img className="profile-avatar-image" src={avatarPreview || resolveSafeAvatarUrl(user.avatarUrl) || undefined} alt={`Ảnh đại diện ${user.fullName || name}`} /> : <div className="profile-avatar">{initialsFrom(user.fullName || name)}</div>}
         <div className="profile-identity-copy"><span><ShieldCheck size={14} />Tài khoản đã đăng nhập</span><h2>{user.fullName || 'Học viên'}</h2><p>{user.email}</p></div>
         <CircleUserRound className="profile-identity-mark" size={22} aria-hidden="true" />
+        <div className="profile-avatar-tools"><label className="account-page-link">Chọn ảnh<input type="file" accept="image/jpeg,image/png,image/webp" disabled={avatarUploading} onChange={event => { setAvatarError(null); setAvatarFile(event.currentTarget.files?.[0] || null); event.currentTarget.value = ''; }} /></label><span>JPG, PNG hoặc WebP · tối đa 2 MB</span>{avatarFile && <button type="button" className="account-primary-button" disabled={avatarUploading} onClick={() => void uploadAvatar()}>{avatarUploading ? <><LoaderCircle size={15} className="account-spin" />Đang tải…</> : 'Lưu ảnh đại diện'}</button>}{avatarError && <small role="alert">{avatarError}</small>}</div>
       </section>
 
       <section className="profile-membership-panel" aria-labelledby="profile-membership-title">

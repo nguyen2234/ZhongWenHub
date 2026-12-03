@@ -1,93 +1,71 @@
-# Student Wallet & Account — API gap requirements
+# Wallet, Account & Companion API integration notes
 
-**Purpose:** document the minimum data and business behavior the Frontend needs where the current Backend does not expose it. This is a gap specification for Backend review, not an implemented API contract. Endpoint names, routes, payment providers, and storage details are intentionally left for Backend design.
+Updated against `feature/wallet-account-backend` SHA `0c5b30c0d8447d07d299909dcbeb3bd7606eb069`. This records the current API contract and known gaps for Frontend/Backend handoff. It does not enable a real payment provider.
 
-## Current support verified
+## Student wallet
 
-- `GET /subscriptions/me` returns the authenticated user's current `walletBalanceVnd`, `walletCurrency`, and current subscription summary. The Student wallet uses this as its authoritative available balance.
-- The Admin user detail data includes that user's wallet transaction ledger. Admin can adjust a wallet with a reason through the existing audited adjustment flow.
-- `GET /auth/me` returns `avatarUrl`. `PUT /auth/me` accepts `displayName` and optional `avatarUrl`; this supports updating a URL, but does not upload or validate an image file.
-- The Student API does not currently expose an owned transaction-history query, deposit request/payment instructions, payment status, or subscription/payment history.
+Authenticated routes derive the user from the current principal; the client must not send a user ID for Student-owned reads.
 
-## Common rules
+| Route | Response / behavior |
+|---|---|
+| `GET /api/v1/wallet/me` | `StudentWalletSummaryDto`: `walletId`, `balanceVnd`, `currency`, `totalDepositedVnd`, `totalSpentVnd`, `pendingDepositsCount`, `hasConfiguredPaymentProvider`, `configuredPaymentProvider`. Totals are based on completed ledger entries; only VND is surfaced by the current implementation. |
+| `GET /api/v1/wallet/me/transactions` | `PagedResponse<WalletTransactionItemDto>`; filters `page`, `pageSize`, `transactionType`, `status`, `from`, `to`. Items include `id`, type/status, signed `amount`, `balanceBefore/After`, reference/provider, reason, `createdAt`, `expiresAt`, `completedAt`. |
+| `GET /api/v1/wallet/me/transactions/{transactionId}` | `WalletTransactionDetailDto`; query is scoped by both transaction ID and current user ID. |
+| `GET /api/v1/wallet/me/subscriptions` | `StudentVipHistoryDto`: current plan/status/start/end plus up to 50 payment-related ledger rows. It is a bounded transaction-derived history, not a complete immutable subscription event history. |
+| `POST /api/v1/wallet/me/deposits` | Accepts `amountVnd`, optional `idempotencyKey`, optional `note`; returns transaction/reference, amount/currency, status, creation/expiry, provider flag, optional QR/payment URL and integration message. |
 
-- Resolve ownership from the authenticated principal on the server. Student requests must never select another user's wallet, deposit, subscription, or payment records by supplying a user ID.
-- The server is authoritative for balances, ledger entries, payment state, subscription entitlement, and completion time. The Frontend must not calculate a new balance from a pending deposit or claim a payment succeeded before server confirmation.
-- Amounts must include an explicit currency and use one documented canonical unit. Current wallet values are VND. Reject unsupported currencies and out-of-range amounts server-side.
-- Mutating payment requests need idempotency protection so a retry or repeated click cannot create duplicate deposits or ledger credits.
-- Return timestamps with an explicit timezone/UTC convention and stable pagination cursors or page metadata for history lists.
+Frontend displays the API balance/totals/status and server-paged history. Pending deposits are not included in available balance. Filters/page values are sent to the Backend; empty and request-error states remain distinct.
 
-## 1. Student transaction history
+### Deposit/payment readiness
 
-The Student needs a paginated, authenticated view of the current account's ledger. A row should provide:
+The current Backend implementation does **not** produce a QR payload or payment URL: `BuildDepositResult` returns both as `null`. `hasConfiguredPaymentProvider`/`providerConfigured` currently mean only that `PaymentProvider:Name` is non-empty; they do not verify an adapter, merchant credentials, a supported payment method, or callback verification. `POST /deposits` creates a `PENDING` transaction even when the provider name is absent. The Frontend therefore keeps deposit creation disabled and does not call POST while the API cannot provide usable payment instructions. Existing pending counts are shown as Backend data.
 
-- Stable transaction ID and optional payment/deposit reference.
-- Transaction type and direction.
-- Amount and currency.
-- Balance before and after the transaction, when stored by the ledger.
-- Human-readable reason/description.
-- Server-authoritative transaction status, only if the underlying transaction model has a real status.
-- Creation/confirmation timestamp with timezone semantics.
+Before enabling deposits, Backend must expose a trustworthy readiness signal and create intents only when a working provider flow is available, validate key reuse against the original request payload, and return real payment instructions. Client retries must reuse the same idempotency key and must never cause a second wallet credit.
 
-The read capability should support server-side filtering by transaction type, status where available, and time range, plus stable sorting. A transaction-detail read should return the same owned record and any safe payment reference needed for support. Empty history must be distinguishable from a failed request. Do not synthesize status values for existing ledger entries that have no status field.
+`POST /api/v1/wallet/payments/webhook` is anonymous and currently authenticates with a shared static `X-Webhook-Secret`. This is not a production payment-provider integration or signed callback verification. No real payment flow should be enabled until provider-specific signature verification, timestamp/replay policy, amount/currency/reference checks, and operational credentials are reviewed against the provider's official documentation.
 
-## 2. Wallet balance summary
+There is no separate Student payment-status endpoint; owned transaction list/detail can be refreshed for current persisted state. Backend currently lacks an explicit, scheduled expiry transition for pending deposits, and confirmation does not reject an already-expired pending transaction. Do not present expiry as an enforced server transition until that behavior exists.
 
-The current available balance and currency are already supplied by `GET /subscriptions/me`; a second balance endpoint is not required solely to duplicate those fields. If the wallet UI is to show historical totals, the Backend must provide ledger-derived aggregates (or enough complete ledger data for an explicitly bounded calculation):
+## Admin wallet
 
-- Available balance and currency, with an `asOf` timestamp or equivalent snapshot meaning.
-- Total confirmed credits and total confirmed debits for a clearly stated period or lifetime window.
-- Optional count of pending deposits, kept separate from available balance.
+The new Admin controller is protected by `PolicyConstants.AdminAccess`.
 
-Aggregates must be based on persisted, confirmed ledger entries and must use the same inclusion rules as transaction history. Pending deposits must never be included in available balance or confirmed totals.
+| Route | Response / behavior |
+|---|---|
+| `GET /api/v1/admin/wallet/transactions` | Paged ledger rows with `page`, `pageSize`, `search`, `transactionType`, `status`, `userId`, `from`, `to`. |
+| `GET /api/v1/admin/wallet/transactions/{id}` | One ledger row with account, provider reference, balance snapshots, reason and admin actor ID. |
+| `GET /api/v1/admin/wallet/reconciliation` | All wallet/ledger sums, optionally filtered by `userId`; returns counts, check time and discrepancies. This response is not paginated. |
+| `GET /api/v1/admin/wallet/audit-logs` | **Contract mismatch:** currently delegates to the transaction query and returns `AdminWalletTransactionListItemDto`, not audit records. |
 
-## 3. Deposit request
+Balance adjustments continue through the existing audited Admin user operation (`POST /api/v1/admin/users/{id}/wallet/adjust`); the new Admin wallet controller does not add another adjustment route. Do not build a second direct balance mutation path.
 
-The Backend needs a capability to create a deposit intent from an amount selected by the authenticated user. The server should validate amount limits, currency, eligibility, and payment method availability, then return a stable deposit/request ID, accepted amount/currency, creation time, expiry time, and initial state. Repeated requests with the same idempotency key must return the same intent or a safe conflict result.
+`GET .../audit-logs` must be changed to return actual audit entries (actor, action, target, reason, timestamp, result) or renamed before the UI can claim a complete audit history. The current UI labels it as an API ledger view and warns that it is not a standalone audit log.
 
-The request must not itself credit the wallet. Wallet credit occurs only after the configured payment provider or trusted reconciliation process confirms the deposit and the server records the corresponding ledger transaction.
+## Avatar upload
 
-## 4. Payment instructions and QR
+`POST /api/v1/auth/me/avatar` accepts multipart field `file`, derives ownership from the current principal, accepts JPG/JPEG/PNG/WebP up to 2 MiB, checks declared MIME/extension and leading file signature, saves under a per-user avatar directory, updates the current profile, and returns `UserDto` including `avatarUrl`. Frontend performs the same type/size/signature checks, sends `FormData` through `httpClient` without setting `Content-Type`, previews locally, and only displays same-origin/configured-API avatar URLs or the allowlisted `/uploads/avatars/` path.
 
-For a pending deposit, the Backend may provide payment instructions only when a configured provider supports them. The response needs a provider/method identifier, deposit reference, exact transfer amount and memo/reference, expiry, and a QR payload or short-lived image URL when available. The Backend must be the source of the payload and must define whether it is one-time and how long it remains valid.
+Backend security review notes: upload checks only leading signatures; it does not decode/re-encode image pixels or bound image dimensions, and replacing an avatar does not delete the previous stored file. Add image decoder validation/dimension limits and a cleanup/retention policy. Verify static file serving and storage permissions in deployment. These are storage/security hardening items; the Frontend does not accept arbitrary remote image origins.
 
-Do not hardcode bank account details, provider credentials, QR contents, or transfer memos in Frontend code. Do not build a QR locally from invented payment information.
+## Account and VIP data
 
-## 5. Payment status
+`GET /api/v1/auth/me` and `PUT /api/v1/auth/me` remain the profile read/update contract. Update accepts supported profile properties (display name and avatar URL); uploaded avatar values are persisted by the upload route. The UI updates AuthContext after upload so the profile and Student shell refresh together. Existing password/change settings remain on their existing routes.
 
-The Backend needs an authenticated read capability for an owned deposit's current state and update time. The state model should distinguish at least pending, confirmed/succeeded, failed, expired, and cancelled where those transitions are supported. Document valid transitions and the server event that authorizes each one.
+`GET /api/v1/wallet/me/subscriptions` supports current VIP state and recent related ledger rows. It does not provide a complete subscription lifecycle/payment history, and its current query includes deposits alongside subscription transaction types. Treat it as the API-provided history view and do not infer extra subscription events or payments.
 
-- Only a verified provider callback or trusted server-side reconciliation may transition a deposit to confirmed.
-- A client refresh/poll must read status; it must not submit a “success” transition.
-- Expiration and cancellation must not create wallet credits.
-- A confirmed deposit must map to exactly one persisted wallet credit, with the transaction ID/reference available to the history view.
+## AI Learning Companion
 
-## 6. VIP subscription and payment history
+`GET /api/v1/ai-companion/recommendations` is authenticated and derives the learner ID from claims. `LearningCompanionResponseDto` fields: `source`, `aiEnhanced`, `aiUnavailableReason`, `greeting`, `adviceSummary`, `generatedAtUtc`, and up to three recommendation items (`id`, `priority`, `category`, `title`, `reason`, `targetRoute`). Rules-based recommendations use persisted learner/activity data; the optional AI provider only rephrases the rules result. Frontend labels `RULE_BASED` clearly, validates each target against an internal route allowlist, maps `/my-classes` to the existing `/classes`, aborts requests on account changes, and never navigates to an arbitrary URL.
 
-`GET /subscriptions/me` supplies current subscription state but not the Student's historical subscription/payment records. The history capability should return owned records with:
+The endpoint may call the configured backend AI provider. Frontend must not call Gemini directly or issue duplicate requests on component rerenders.
 
-- Stable subscription and payment/ledger references.
-- Plan code/name as purchased, event type (purchase, renewal, change, cancellation, or refund where supported), and server status.
-- Amount, currency, and payment method/reference when applicable.
-- Start/end/effective timestamps and cancellation timing where applicable.
-- A clear distinction between a subscription lifecycle event and a settled payment.
+## Ledger integrity review findings for Backend follow-up
 
-History must reflect server-confirmed state and be consistent with the wallet ledger. No payment record should be inferred from the currently active plan alone.
+- Deposit idempotency lookup scopes by user/key but does not compare a reused key's amount/note with the original request; a reused key returns the first intent regardless of changed amount.
+- Deposit confirmation is wrapped in a serializable transaction and provider transaction/reference columns are unique. However, confirmation does not reject `ExpiresAt <= now`, does not validate callback provider against an enabled provider adapter, and marks any non-`COMPLETED` callback status as `FAILED`.
+- Shared-secret webhook validation is not a signed provider webhook and has no timestamp/HMAC replay window. Unique provider transaction ID gives duplicate-ID protection only; it does not verify provider origin.
+- VIP purchase uses a serializable transaction for wallet debit, ledger insert and subscription update. Its idempotency marker is embedded in `Reason`; the same key reused with a different plan/duration is treated as already processed without payload comparison, and has no dedicated unique idempotency constraint.
+- Existing Admin wallet adjustment writes balance and ledger together through `SaveChanges`, and checks student/teacher role plus non-negative result. It does not wrap the subsequent audit record write in the same transaction. `UserWallet.RowVersion` is configured, so concurrent saves can conflict, but the Admin adjustment path does not explicitly retry/report optimistic concurrency in a bounded manner.
+- Existing subscription purchase and Admin user subscription grant/update are separate balance/subscription mutation paths. Current source scan found wallet balance writes in `WalletService` (deposit), `SubscriptionService` (VIP debit), and `AdminUserService` (admin adjustment); `DbInitializer` only seeds initial wallets. Continue auditing any newly added writer against ledger and audit atomicity.
 
-## 7. Avatar upload/update
-
-The profile update operation already accepts an optional `avatarUrl`; no new URL-update capability is needed. What is missing is a safe upload capability for an image selected by the user. If implemented, it should specify:
-
-- Accepted image MIME types, maximum file size/dimensions, and validation behavior.
-- Authenticated ownership and safe storage/serving policy.
-- Upload result metadata and the persisted avatar URL/reference returned by `GET /auth/me` and profile update responses.
-- Replacement/removal behavior and cleanup policy for old assets.
-
-Do not accept arbitrary remote URLs as proof of an uploaded image, expose storage credentials to the browser, or claim an upload succeeded before the Backend confirms the stored asset.
-
-## Frontend behavior until these gaps are implemented
-
-- Show current balance and subscription using the existing summary API.
-- Keep deposit actions unavailable and explain that payment creation/instructions/status are not supported yet.
-- Do not show fabricated transaction lists, totals, payment states, or subscription history.
-- Continue displaying an existing avatar URL and editing the supported profile fields; do not present file upload as available.
+These integrity issues require Backend remediation and SQL Server concurrency/integration tests before payment or full merge readiness. No Dev/Production database was accessed or modified during this integration.

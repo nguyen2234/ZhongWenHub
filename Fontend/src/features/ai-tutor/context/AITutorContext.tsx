@@ -76,6 +76,7 @@ export const AITutorProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       {/* Slide-out Drawer */}
       <AITutorDrawer
+        key={user?.id || 'anonymous'}
         isOpen={isOpen && chatbotVisible}
         context={activeContext}
         onClose={closeAITutor}

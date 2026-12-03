@@ -99,6 +99,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     if (path.includes('/teacher/settings')) return { group: 'Tài khoản', title: 'Cài đặt cá nhân', link: '/management/teacher/settings' };
 
     // Group: Người dùng & Tổ chức (Admin)
+    if (path.includes('/admin/wallet')) return { group: 'Người dùng & Tổ chức', title: 'Giao dịch ví', link: '/management/admin/wallet' };
     if (path.includes('/users')) return { group: 'Người dùng & Tổ chức', title: 'Quản lý người dùng', link: '/management/admin/users' };
     if (path.includes('/teachers')) return { group: 'Người dùng & Tổ chức', title: 'Đội ngũ Giáo viên', link: '/management/admin/teachers' };
     if (path.includes('/roles')) return { group: 'Người dùng & Tổ chức', title: 'Vai trò & Phân quyền', link: '/management/admin/roles' };

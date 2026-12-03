@@ -25,6 +25,7 @@ import {
   AdminUserDetailPage,
   AdminUserEditPage,
 } from '../../management/admin/users';
+import { AdminWalletPage } from '../../management/admin/users/pages/AdminWalletPage';
 import { AdminTeachersPage } from '../../management/admin/teachers/pages/AdminTeachersPage';
 import { AdminRolesPage } from '../../management/admin/roles/pages/AdminRolesPage';
 import { AdminHskRepositoryPage } from '../../management/admin/content/pages/AdminHskRepositoryPage';
@@ -82,6 +83,14 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole="ADMIN">
                 <AdminUsersPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'wallet',
+            element: (
+              <ManagementRouteGuard requiredRole="ADMIN">
+                <AdminWalletPage />
               </ManagementRouteGuard>
             ),
           },

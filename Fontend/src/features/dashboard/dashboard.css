@@ -66,6 +66,12 @@
 .dashboard-companion-copy > span { font-size: 12px; line-height: 1.4; color: var(--muted); }
 .dashboard-companion-action { color: var(--student-primary); font-size: 12px; font-weight: 700; }
 .dashboard-companion-empty { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.dashboard-companion-summary { padding: 12px 0 6px; }
+.dashboard-companion-summary > strong { font-size: 13px; }
+.dashboard-companion-summary p { margin: 5px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.dashboard-companion-summary small { color: var(--muted); font-size: 9px; }
+.dashboard-companion-error { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0 2px; color:var(--danger); font-size:11px; }
+.dashboard-companion-error button { min-height:32px; padding:0 10px; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:var(--foreground); cursor:pointer; }
 
 @media (max-width: 760px) {
   .dashboard-companion { padding: 15px; }

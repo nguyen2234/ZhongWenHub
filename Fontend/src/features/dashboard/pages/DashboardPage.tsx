@@ -20,7 +20,7 @@ import { HSKLevel, ProgressBar } from '../../../design-system';
 import { useCurrentStudent } from '../../auth/services/student-identity.adapter';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { getDashboardDecorationUrls } from '../dashboard-assets';
-import { selectLearningCompanionRecommendations } from '../learning-companion';
+import { learningCompanionService, safeCompanionRoute, type LearningCompanionResponse } from '../learning-companion.service';
 import '../dashboard.css';
 
 export interface DashboardProps {
@@ -47,7 +47,6 @@ export const DashboardPage: React.FC<DashboardProps> = ({
     streakDays,
     dueVocabCount,
     dailyGoal,
-    recommendations,
     startLesson,
     state: learningState,
   } = useLearningState();
@@ -70,6 +69,35 @@ export const DashboardPage: React.FC<DashboardProps> = ({
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [checkInMessage, setCheckInMessage] = useState<string | null>(null);
   const [checkedInOverride, setCheckedInOverride] = useState(false);
+  const [companion, setCompanion] = useState<LearningCompanionResponse | null>(null);
+  const [companionLoading, setCompanionLoading] = useState(true);
+  const [companionError, setCompanionError] = useState<string | null>(null);
+  const [companionRetry, setCompanionRetry] = useState(0);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) {
+      setCompanion(null); setCompanionLoading(false); setCompanionError(null);
+      return;
+    }
+    const controller = new AbortController();
+    setCompanion(null); setCompanionLoading(true); setCompanionError(null);
+    learningCompanionService.getRecommendations(controller.signal)
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        const recommendations = (Array.isArray(response.recommendations) ? response.recommendations : [])
+          .filter((item) => item && typeof item.title === 'string' && typeof item.reason === 'string')
+          .map((item) => ({ ...item, targetRoute: safeCompanionRoute(item.targetRoute) }))
+          .filter((item): item is typeof item & { targetRoute: string } => Boolean(item.targetRoute))
+          .sort((a, b) => a.priority - b.priority)
+          .slice(0, 3);
+        setCompanion({ ...response, recommendations });
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setCompanionError(error instanceof Error ? error.message : 'Không tải được gợi ý học tập.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setCompanionLoading(false); });
+    return () => controller.abort();
+  }, [companionRetry, isAuthenticated, user?.id]);
 
   useEffect(() => {
     let active = true;
@@ -217,7 +245,6 @@ export const DashboardPage: React.FC<DashboardProps> = ({
   }, [learningState.hskProgress, learningState.lessonProgress, learningState.completedLessonIds]);
 
   const activeVocabSlide = dailyVocabSlides[vocabSlideIndex] ?? null;
-  const companionRecommendations = selectLearningCompanionRecommendations(recommendations);
   const decorationUrls = getDashboardDecorationUrls(import.meta.env.BASE_URL || '/');
 
   return (
@@ -257,23 +284,24 @@ export const DashboardPage: React.FC<DashboardProps> = ({
             Hỏi trợ giảng <ArrowRight size={14} />
           </button>
         </div>
-        {companionRecommendations.length ? (
+        {companionLoading ? <p className="dashboard-companion-empty" role="status">Đang tải gợi ý từ tiến độ học tập…</p> : companionError ? <div className="dashboard-companion-error" role="alert"><span>{companionError}</span><button type="button" onClick={() => setCompanionRetry(value => value + 1)}>Thử lại</button></div> : companion?.recommendations.length ? (
+          <>
+          <div className="dashboard-companion-summary"><strong>{companion.greeting}</strong><p>{companion.adviceSummary}</p><small>{companion.source === 'RULE_BASED' ? 'Gợi ý dựa trên tiến độ học tập của bạn.' : companion.aiEnhanced ? 'Trợ lý đã diễn đạt gợi ý từ dữ liệu học tập của bạn.' : 'Gợi ý dựa trên dữ liệu học tập.'}</small></div>
           <ol className="dashboard-companion-list">
-            {companionRecommendations.map((item) => (
+            {companion.recommendations.map((item) => (
               <li key={item.id}>
-                <button type="button" onClick={() => navigate(item.destinationRoute)}>
+                <button type="button" onClick={() => navigate(item.targetRoute)}>
                   <span className="dashboard-companion-copy">
                     <strong>{item.title}</strong>
                     <span>{item.reason}</span>
                   </span>
-                  <span className="dashboard-companion-action">{item.actionLabel}</span>
+                  <span className="dashboard-companion-action">Mở <ArrowRight size={13} /></span>
                 </button>
               </li>
             ))}
           </ol>
-        ) : (
-          <p className="dashboard-companion-empty">Chưa có hoạt động cần ưu tiên. Tiếp tục học theo lộ trình của bạn.</p>
-        )}
+          </>
+        ) : <div className="dashboard-companion-summary"><strong>{companion?.greeting || 'Chưa có gợi ý học tập'}</strong><p>{companion?.adviceSummary || 'Tiếp tục học theo lộ trình của bạn.'}</p><small>{companion?.source === 'RULE_BASED' ? 'Gợi ý dựa trên tiến độ học tập của bạn.' : ''}</small></div>}
       </section>
       <div className="dashboard-content-grid">
         <div className="dashboard-main-column">
