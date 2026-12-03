@@ -204,10 +204,57 @@ public class ContentService : IContentService
         };
     }
 
+    public async Task<CourseDto?> ArchiveCourseAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var course = await _dbContext.Courses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (course == null) return null;
+
+        course.Status = "ARCHIVED";
+        course.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return await GetCourseByIdAsync(id, publishedOnly: false, cancellationToken);
+    }
+
     public async Task<bool> DeleteCourseAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var course = await _dbContext.Courses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (course == null) return false;
+
+        if (!string.Equals(course.Status, "DRAFT", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Chỉ được xóa cứng giáo trình ở trạng thái nháp (DRAFT). Giáo trình đã xuất bản hoặc đã lưu trữ chỉ có thể chuyển sang ARCHIVED.");
+        }
+
+        var usedByClass = await _dbContext.TeachingClasses.AnyAsync(c => c.CourseId == id, cancellationToken);
+        var usedByPackage = await _dbContext.TeachingPackages.AnyAsync(p => p.CourseId == id, cancellationToken);
+        var copiedByTeacher = await _dbContext.TeacherCurricula.AnyAsync(tc => tc.SourceSystemCourseId == id, cancellationToken);
+
+        if (usedByClass || usedByPackage || copiedByTeacher)
+        {
+            throw new InvalidOperationException("Không thể xóa cứng giáo trình đang được lớp học, gói giảng dạy hoặc bản sao giáo viên sử dụng. Vui lòng chuyển sang trạng thái ARCHIVED.");
+        }
+
+        var lessonIds = await _dbContext.Lessons
+            .Where(l => l.CourseId == id)
+            .Select(l => new { l.Id, l.Status })
+            .ToListAsync(cancellationToken);
+
+        if (lessonIds.Any(l => string.Equals(l.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("Không thể xóa cứng giáo trình có bài học đã xuất bản. Vui lòng chuyển sang trạng thái ARCHIVED.");
+        }
+
+        var lessonIdStrings = lessonIds.Select(l => l.Id.ToString().ToLowerInvariant()).ToHashSet();
+        if (lessonIdStrings.Count > 0)
+        {
+            var hasProgress = await _dbContext.StudentLessonProgresses
+                .AnyAsync(p => lessonIdStrings.Contains(p.LessonId.ToLower()), cancellationToken);
+            if (hasProgress)
+            {
+                throw new InvalidOperationException("Không thể xóa cứng giáo trình đã có tiến độ học tập của học viên. Vui lòng chuyển sang trạng thái ARCHIVED.");
+            }
+        }
 
         _dbContext.Courses.Remove(course);
         await _dbContext.SaveChangesAsync(cancellationToken);
