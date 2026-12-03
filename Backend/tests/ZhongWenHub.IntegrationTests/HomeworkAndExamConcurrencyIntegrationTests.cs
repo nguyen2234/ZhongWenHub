@@ -159,6 +159,43 @@ public class HomeworkAndExamConcurrencyIntegrationTests : IClassFixture<CustomWe
         Assert.Equal(2, resumed!.DraftVersion);
         Assert.Single(resumed.DraftAnswers);
         Assert.Equal("Xin chào", resumed.DraftAnswers[0].SelectedOption);
+
+        // Fire 6 concurrent submit requests for the same submissionId
+        var submitDto = new SubmitHomeworkDto
+        {
+            TimeSpentSeconds = 60,
+            Answers = new List<StudentAnswerItemDto> { new() { QuestionId = questionId, SelectedOption = "Xin chào" } },
+        };
+        var submitTasks = Enumerable.Range(0, 6)
+            .Select(_ => client.PostAsJsonAsync($"/api/v1/student/homework/submissions/{submissionId}/submit", submitDto))
+            .ToArray();
+        var submitResponses = await Task.WhenAll(submitTasks);
+        Assert.All(submitResponses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        var submitResults = await Task.WhenAll(submitResponses.Select(r => r.Content.ReadFromJsonAsync<StudentHomeworkResultDto>()));
+        Assert.All(submitResults, res =>
+        {
+            Assert.NotNull(res);
+            Assert.Equal("GRADED", res!.Status);
+            // Unpublished score must remain hidden from Student
+            Assert.Equal(0, res.Score);
+            Assert.False(res.ShowReview);
+        });
+
+        // Verify CompletedAssignmentsCount is 1 (not 6) and teacher notification is not duplicated
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var sub = await db.StudentAssignmentSubmissions.AsNoTracking().FirstAsync(s => s.Id == submissionId);
+            Assert.Equal(100.0, sub.Score);
+            Assert.False(sub.IsResultPublished);
+
+            var member = await db.TeachingClassMembers.AsNoTracking().FirstAsync(m => m.ClassId == sub.ClassId && m.StudentId == studentId);
+            Assert.Equal(1, member.CompletedAssignmentsCount);
+
+            var notifCount = await db.UserNotifications.AsNoTracking()
+                .CountAsync(n => n.EventKey == $"homework-submitted:{submissionId}");
+            Assert.Equal(1, notifCount);
+        }
     }
 
     [Fact]

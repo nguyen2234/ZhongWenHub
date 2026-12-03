@@ -346,106 +346,144 @@ public class StudentHomeworkService : IStudentHomeworkService
         CancellationToken cancellationToken = default)
     {
         var studentId = GetCurrentStudentIdOrThrow();
+        var strategy = _context.Database.CreateExecutionStrategy();
 
-        var submission = await _context.StudentAssignmentSubmissions
-            .Include(s => s.Assignment)
-                .ThenInclude(a => a.Questions)
-            .Include(s => s.Assignment)
-                .ThenInclude(a => a.Targets)
-            .FirstOrDefaultAsync(s => s.Id == submissionId, cancellationToken);
-
-        if (submission == null)
+        var submittedSubmissionId = await strategy.ExecuteAsync(async () =>
         {
-            throw new KeyNotFoundException($"Không tìm thấy phiên làm bài {submissionId}");
-        }
+            await using var transaction = _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
 
-        if (submission.StudentId != studentId)
-        {
-            throw new UnauthorizedAccessException("Bạn không có quyền nộp bài này.");
-        }
+            var submission = await _context.StudentAssignmentSubmissions
+                .Include(s => s.Assignment)
+                    .ThenInclude(a => a.Questions)
+                .Include(s => s.Assignment)
+                    .ThenInclude(a => a.Targets)
+                .FirstOrDefaultAsync(s => s.Id == submissionId, cancellationToken);
 
-        await EnsureActiveClassMembershipAsync(studentId, submission.ClassId, cancellationToken);
-
-        if (submission.Status != "IN_PROGRESS")
-        {
-            throw new InvalidOperationException("Bài tập này đã được nộp trước đó.");
-        }
-
-        var assignment = submission.Assignment;
-        var effectiveTarget = assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == studentId)
-            ?? assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == null);
-        var nowUtc = DateTime.UtcNow;
-
-        if (effectiveTarget?.DueDate.HasValue == true && nowUtc >= effectiveTarget.DueDate.Value)
-        {
-            throw new InvalidOperationException("Bài tập đã quá hạn nộp, hệ thống không chấp nhận nộp bài sau thời hạn.");
-        }
-
-        submission.SubmittedAt = nowUtc;
-        submission.TimeSpentSeconds = Math.Max(0, dto.TimeSpentSeconds);
-        submission.StudentAnswersJson = JsonSerializer.Serialize(dto.Answers ?? new List<StudentAnswerItemDto>());
-
-        // Auto-grade objective questions
-        double totalEarned = 0;
-        double maxScore = 0;
-        bool hasEssay = false;
-
-        var answerMap = (dto.Answers ?? new List<StudentAnswerItemDto>())
-            .ToDictionary(a => a.QuestionId, a => a);
-
-        foreach (var q in assignment.Questions)
-        {
-            maxScore += q.Points;
-            answerMap.TryGetValue(q.Id, out var ans);
-            var studentAns = ans?.SelectedOption ?? ans?.TextAnswer;
-
-            if (q.QuestionType.Equals("ESSAY", StringComparison.OrdinalIgnoreCase))
+            if (submission == null)
             {
-                hasEssay = true;
+                throw new KeyNotFoundException($"Không tìm thấy phiên làm bài {submissionId}");
             }
-            else
+
+            if (submission.StudentId != studentId)
             {
-                // Auto-grading for objective questions (case-insensitive trim)
-                if (!string.IsNullOrWhiteSpace(studentAns) &&
-                    string.Equals(studentAns.Trim(), q.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedAccessException("Bạn không có quyền nộp bài này.");
+            }
+
+            await EnsureActiveClassMembershipAsync(studentId, submission.ClassId, cancellationToken);
+
+            // Idempotent retry: already submitted/graded -> return existing result without re-grading, double-counting, or re-notifying
+            if (submission.Status != "IN_PROGRESS")
+            {
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return (SubmissionId: submission.Id, NewlySubmitted: false, Assignment: submission.Assignment);
+            }
+
+            var assignment = submission.Assignment;
+            var effectiveTarget = assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == studentId)
+                ?? assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == null);
+            var nowUtc = DateTime.UtcNow;
+
+            if (effectiveTarget?.DueDate.HasValue == true && nowUtc >= effectiveTarget.DueDate.Value)
+            {
+                throw new InvalidOperationException("Bài tập đã quá hạn nộp, hệ thống không chấp nhận nộp bài sau thời hạn.");
+            }
+
+            var validQuestionIds = assignment.Questions.Select(q => q.Id).ToHashSet();
+            var sanitizedAnswers = (dto.Answers ?? new List<StudentAnswerItemDto>())
+                .Where(a => validQuestionIds.Contains(a.QuestionId))
+                .GroupBy(a => a.QuestionId)
+                .Select(g => g.Last())
+                .ToList();
+
+            submission.SubmittedAt = nowUtc;
+            submission.TimeSpentSeconds = Math.Max(submission.TimeSpentSeconds, Math.Max(0, dto.TimeSpentSeconds));
+            submission.StudentAnswersJson = JsonSerializer.Serialize(sanitizedAnswers);
+            submission.UpdatedAt = nowUtc;
+
+            // Auto-grade objective questions (teacher confirmation still required before publishing)
+            double totalEarned = 0;
+            double maxScore = 0;
+            bool hasEssay = false;
+
+            var answerMap = sanitizedAnswers.ToDictionary(a => a.QuestionId, a => a);
+
+            foreach (var q in assignment.Questions)
+            {
+                maxScore += q.Points;
+                answerMap.TryGetValue(q.Id, out var ans);
+                var studentAns = ans?.SelectedOption ?? ans?.TextAnswer;
+
+                if (q.QuestionType.Equals("ESSAY", StringComparison.OrdinalIgnoreCase))
                 {
-                    totalEarned += q.Points;
+                    hasEssay = true;
+                }
+                else
+                {
+                    if (!string.IsNullOrWhiteSpace(studentAns) &&
+                        string.Equals(studentAns.Trim(), q.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        totalEarned += q.Points;
+                    }
                 }
             }
-        }
 
-        double finalScore = maxScore > 0 ? (totalEarned / maxScore) * 100.0 : 0.0;
-        submission.Status = hasEssay ? "GRADING" : "GRADED";
+            double finalScore = maxScore > 0 ? (totalEarned / maxScore) * 100.0 : 0.0;
+            submission.Status = hasEssay ? "GRADING" : "GRADED";
+            submission.Score = Math.Round(finalScore, 1);
+            submission.MaxScore = 100.0;
+            submission.IsPassed = submission.Score >= assignment.PassingPoints;
 
-        submission.Score = Math.Round(finalScore, 1);
-        submission.MaxScore = 100.0;
-        submission.IsPassed = submission.Score >= assignment.PassingPoints;
+            // Update student's completed assignments count in class
+            var member = await _context.TeachingClassMembers
+                .FirstOrDefaultAsync(m => m.ClassId == submission.ClassId && m.StudentId == studentId, cancellationToken);
 
-        // Update student's completed assignments count in class
-        var member = await _context.TeachingClassMembers
-            .FirstOrDefaultAsync(m => m.ClassId == submission.ClassId && m.StudentId == studentId, cancellationToken);
+            if (member != null)
+            {
+                var priorCount = await _context.StudentAssignmentSubmissions
+                    .CountAsync(s => s.ClassId == submission.ClassId
+                        && s.StudentId == studentId
+                        && s.Id != submission.Id
+                        && (s.Status == "SUBMITTED" || s.Status == "GRADED" || s.Status == "GRADING"), cancellationToken);
+                member.CompletedAssignmentsCount = priorCount + 1;
+            }
 
-        if (member != null)
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return (SubmissionId: submission.Id, NewlySubmitted: true, Assignment: assignment);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                _context.ChangeTracker.Clear();
+
+                var winner = await _context.StudentAssignmentSubmissions
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.Id == submissionId && s.StudentId == studentId, cancellationToken);
+                if (winner != null && winner.Status != "IN_PROGRESS")
+                {
+                    return (SubmissionId: winner.Id, NewlySubmitted: false, Assignment: assignment);
+                }
+                throw;
+            }
+        });
+
+        if (submittedSubmissionId.NewlySubmitted && _notificationService != null)
         {
-            var count = await _context.StudentAssignmentSubmissions
-                .CountAsync(s => s.ClassId == submission.ClassId && s.StudentId == studentId && (s.Status == "SUBMITTED" || s.Status == "GRADED"), cancellationToken);
-            member.CompletedAssignmentsCount = count + 1;
-        }
-
-        await _context.SaveChangesAsync(cancellationToken);
-
-        if (_notificationService != null)
-        {
-            await _notificationService.CreateNotificationAsync(
-                assignment.TeacherId,
+            await _notificationService.CreateIdempotentNotificationAsync(
+                submittedSubmissionId.Assignment.TeacherId,
+                $"homework-submitted:{submittedSubmissionId.SubmissionId}",
                 "Học viên nộp bài tập",
-                $"Học viên vừa nộp bài tập \"{assignment.Title}\".",
+                $"Học viên vừa nộp bài tập \"{submittedSubmissionId.Assignment.Title}\".",
                 "INFO",
                 "/management/teacher/assignments",
                 cancellationToken);
         }
 
-        return await GetHomeworkResultAsync(submissionId, cancellationToken);
+        return await GetHomeworkResultAsync(submittedSubmissionId.SubmissionId, cancellationToken);
     }
 
     public async Task<StudentHomeworkResultDto> GetHomeworkResultAsync(
