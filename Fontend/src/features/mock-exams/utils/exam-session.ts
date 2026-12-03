@@ -37,18 +37,18 @@ export function getExamQuestionMode(question: ExamQuestionItem): ExamQuestionMod
     type === 'listening' ||
     question.exerciseSkill.toLowerCase().includes('listen') ||
     question.sectionName.toLowerCase().includes('nghe');
-  if (isListeningQuestion) return 'unsupported';
-  if (type === 'multiple-choice') {
-    const options = parseExamOptions(question.optionsJson);
-    return options.length > 1 && Number.isInteger(question.correctOptionIndex) &&
-      Number(question.correctOptionIndex) >= 0 && Number(question.correctOptionIndex) < options.length
-      ? 'choice'
-      : 'unsupported';
+  const options = parseExamOptions(question.optionsJson);
+  if (isListeningQuestion && !question.audioUrl?.trim()) {
+    return 'unsupported';
+  }
+  if (type === 'multiple-choice' || (isListeningQuestion && options.length > 1)) {
+    return options.length > 1 ? 'choice' : 'unsupported';
   }
   if (
-    ['fill-blank', 'fill-in-the-blank', 'chinese-to-vietnamese', 'vietnamese-to-chinese', 'sentence-order'].includes(type) &&
-    Boolean(question.correctAnswer?.trim())
-  ) return 'text';
+    ['fill-blank', 'fill-in-the-blank', 'chinese-to-vietnamese', 'vietnamese-to-chinese', 'sentence-order'].includes(type)
+  ) {
+    return 'text';
+  }
   return 'unsupported';
 }
 

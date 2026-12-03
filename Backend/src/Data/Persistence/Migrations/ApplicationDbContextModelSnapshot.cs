@@ -2249,11 +2249,30 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<string>("AnswersJson")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("CorrectCount")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("CurrentQuestionIndex")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ExamContentVersion")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<Guid>("ExamId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FlaggedQuestionIdsJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("IncorrectCount")
+                        .HasColumnType("int");
 
                     b.Property<bool>("IsPassed")
                         .HasColumnType("bit");
@@ -2261,16 +2280,34 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<int>("MaxScore")
                         .HasColumnType("int");
 
+                    b.Property<string>("ResultSnapshotJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<int>("Score")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("IN_PROGRESS");
+
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("TimeSpentSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnansweredCount")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -2279,12 +2316,18 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.HasKey("Id");
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
 
-                    b.HasIndex("UserId");
+                    b.HasKey("Id");
 
                     b.HasIndex("ExamId", "UserId")
                         .HasDatabaseName("idx_student_exam_attempts_exam_user");
+
+                    b.HasIndex("UserId", "ExamId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_student_exam_attempts_user_exam_in_progress")
+                        .HasFilter("[Status] = 'IN_PROGRESS'");
 
                     b.ToTable("student_exam_attempts", (string)null);
                 });

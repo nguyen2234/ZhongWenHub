@@ -812,7 +812,13 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.ToTable("student_exam_attempts");
             b.HasKey(a => a.Id);
             b.Property(a => a.AnswersJson).HasColumnType("nvarchar(max)");
+            b.Property(a => a.FlaggedQuestionIdsJson).HasColumnType("nvarchar(max)");
+            b.Property(a => a.ResultSnapshotJson).HasColumnType("nvarchar(max)");
+            b.Property(a => a.Status).HasMaxLength(32).IsRequired().HasDefaultValue("IN_PROGRESS");
+            b.Property(a => a.ExamContentVersion).HasMaxLength(128);
+            b.Property(a => a.RowVersion).IsRowVersion();
             b.Property(a => a.StartedAt).HasColumnType("datetime2").IsRequired();
+            b.Property(a => a.ExpiresAt).HasColumnType("datetime2").IsRequired();
             b.Property(a => a.SubmittedAt).HasColumnType("datetime2");
             b.Property(a => a.CreatedAt).HasColumnType("datetime2").IsRequired();
             b.Property(a => a.UpdatedAt).HasColumnType("datetime2");
@@ -829,6 +835,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(a => new { a.ExamId, a.UserId }).HasDatabaseName("idx_student_exam_attempts_exam_user");
+            b.HasIndex(a => new { a.UserId, a.ExamId })
+                .IsUnique()
+                .HasFilter("[Status] = 'IN_PROGRESS'")
+                .HasDatabaseName("ux_student_exam_attempts_user_exam_in_progress");
         });
 
         // AI Learning Engine Configuration

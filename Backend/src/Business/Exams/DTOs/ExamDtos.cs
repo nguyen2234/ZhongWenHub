@@ -17,6 +17,7 @@ public class ExamQuestionItemDto
     public string? PromptHanzi { get; set; }
     public string? PromptPinyin { get; set; }
     public string? PromptVietnamese { get; set; }
+    public string? AudioUrl { get; set; }
     public string? OptionsJson { get; set; }
     public int? CorrectOptionIndex { get; set; }
     public string? CorrectAnswer { get; set; }
@@ -150,5 +151,150 @@ public class ReviewExamDto
 
     [StringLength(1000)]
     public string? ReviewNotes { get; set; }
+}
+
+public class ExamRunnerQuestionDto
+{
+    public Guid Id { get; set; }
+    public Guid ExamId { get; set; }
+    public Guid ExerciseId { get; set; }
+    public string SectionName { get; set; } = "Đọc hiểu";
+    public int OrderIndex { get; set; }
+    public int Points { get; set; }
+    public string ExerciseTitle { get; set; } = string.Empty;
+    public string ExerciseType { get; set; } = string.Empty;
+    public string ExerciseSkill { get; set; } = string.Empty;
+    public int HskLevel { get; set; }
+    public string? PromptHanzi { get; set; }
+    public string? PromptPinyin { get; set; }
+    public string? PromptVietnamese { get; set; }
+    public string? AudioUrl { get; set; }
+    public string? OptionsJson { get; set; }
+}
+
+public class StudentExamAnswerDto
+{
+    public string Kind { get; set; } = "option"; // "option" | "text"
+    public int? OptionIndex { get; set; }
+    public string? TextValue { get; set; }
+}
+
+public class StudentExamAttemptDto
+{
+    public Guid AttemptId { get; set; }
+    public Guid ExamId { get; set; }
+    public string ExamCode { get; set; } = string.Empty;
+    public string ExamTitle { get; set; } = string.Empty;
+    public int HskLevel { get; set; }
+    public string ExamType { get; set; } = "MOCK";
+    public string? Description { get; set; }
+    public string? Instructions { get; set; }
+    public int DurationMinutes { get; set; }
+    public int PassingScore { get; set; }
+    public int TotalPoints { get; set; }
+    public string Status { get; set; } = "IN_PROGRESS";
+    public string? ExamContentVersion { get; set; }
+    public int Version { get; set; }
+    public DateTime StartedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime ServerNow { get; set; }
+    public int RemainingSeconds { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public int CurrentQuestionIndex { get; set; }
+    public List<Guid> FlaggedQuestionIds { get; set; } = new();
+    public Dictionary<string, StudentExamAnswerDto> Answers { get; set; } = new();
+    public List<ExamRunnerQuestionDto> Questions { get; set; } = new();
+}
+
+public class SaveExamAnswersRequestDto
+{
+    public int ClientSequence { get; set; }
+    public int CurrentQuestionIndex { get; set; }
+    public List<Guid>? FlaggedQuestionIds { get; set; }
+    public Dictionary<string, StudentExamAnswerDto> Answers { get; set; } = new();
+}
+
+public class SaveExamAnswersResponseDto
+{
+    public Guid AttemptId { get; set; }
+    public int Version { get; set; }
+    public string Status { get; set; } = "IN_PROGRESS";
+    public DateTime ExpiresAt { get; set; }
+    public DateTime ServerNow { get; set; }
+    public int RemainingSeconds { get; set; }
+    public bool StaleIgnored { get; set; }
+}
+
+public class SubmitExamAttemptRequestDto
+{
+    public int? CurrentQuestionIndex { get; set; }
+    public List<Guid>? FlaggedQuestionIds { get; set; }
+    public Dictionary<string, StudentExamAnswerDto>? Answers { get; set; }
+}
+
+public class StudentExamQuestionResultDto
+{
+    public Guid QuestionId { get; set; }
+    public string SectionName { get; set; } = "Đọc hiểu";
+    public int OrderIndex { get; set; }
+    public int Points { get; set; }
+    public int EarnedPoints { get; set; }
+    public string Status { get; set; } = "unanswered"; // "correct" | "incorrect" | "unanswered"
+    public string ExerciseTitle { get; set; } = string.Empty;
+    public string ExerciseType { get; set; } = string.Empty;
+    public string? PromptHanzi { get; set; }
+    public string? PromptPinyin { get; set; }
+    public string? PromptVietnamese { get; set; }
+    public string? AudioUrl { get; set; }
+    public string StudentAnswerLabel { get; set; } = string.Empty;
+    public int? CorrectOptionIndex { get; set; }
+    public string? CorrectAnswer { get; set; }
+    public string CorrectAnswerLabel { get; set; } = string.Empty;
+    public string? Explanation { get; set; }
+}
+
+public class StudentExamResultDto
+{
+    public Guid AttemptId { get; set; }
+    public Guid ExamId { get; set; }
+    public string ExamCode { get; set; } = string.Empty;
+    public string ExamTitle { get; set; } = string.Empty;
+    public int HskLevel { get; set; }
+    public string Status { get; set; } = "SUBMITTED";
+    public int Score { get; set; }
+    public int MaxScore { get; set; }
+    public int PassingScore { get; set; }
+    public bool IsPassed { get; set; }
+    public int TimeSpentSeconds { get; set; }
+    public int CorrectCount { get; set; }
+    public int IncorrectCount { get; set; }
+    public int UnansweredCount { get; set; }
+    public DateTime StartedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime SubmittedAt { get; set; }
+    public int XpAwarded { get; set; }
+    public List<StudentExamQuestionResultDto> Questions { get; set; } = new();
+}
+
+public class StudentExamHistoryItemDto
+{
+    public Guid AttemptId { get; set; }
+    public Guid ExamId { get; set; }
+    public string ExamCode { get; set; } = string.Empty;
+    public string ExamTitle { get; set; } = string.Empty;
+    public int HskLevel { get; set; }
+    public string ExamType { get; set; } = "MOCK";
+    public string Status { get; set; } = "SUBMITTED";
+    public int Score { get; set; }
+    public int MaxScore { get; set; }
+    public int PassingScore { get; set; }
+    public bool IsPassed { get; set; }
+    public int TimeSpentSeconds { get; set; }
+    public int CorrectCount { get; set; }
+    public int IncorrectCount { get; set; }
+    public int UnansweredCount { get; set; }
+    public DateTime StartedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? SubmittedAt { get; set; }
 }
 
