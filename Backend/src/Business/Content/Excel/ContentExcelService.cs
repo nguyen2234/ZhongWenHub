@@ -70,8 +70,8 @@ public sealed class ContentExcelService : IContentExcelService
         var strategy = NormalizeDuplicateStrategy(duplicateStrategy);
 
         ExcelWorkbookSecurity.ValidateFileMetadata(fileName, contentType, fileLength);
-        using var buffered = ExcelWorkbookSecurity.ValidateAndBufferXlsxStream(fileStream);
-        using var wb = ExcelWorkbookSecurity.OpenValidatedWorkbook(buffered);
+        using var buffered = ExcelWorkbookSecurity.ValidateAndBufferXlsxStream(fileStream, cancellationToken: cancellationToken);
+        using var wb = ExcelWorkbookSecurity.OpenValidatedWorkbook(buffered, cancellationToken: cancellationToken);
 
         var ws = wb.Worksheets.First();
         var used = ws.RangeUsed()!;

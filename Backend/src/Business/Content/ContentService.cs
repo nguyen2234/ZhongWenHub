@@ -8,6 +8,7 @@ using CsvHelper.Configuration;
 using Microsoft.EntityFrameworkCore;
 using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Content.DTOs;
+using ZhongWenHub.Business.Content.Excel;
 using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Persistence;
 
@@ -2574,17 +2575,9 @@ public class ContentService : IContentService
 
     public async Task<VocabularyImportResultDto> ImportVocabulariesFromExcelAsync(Stream excelStream, bool dryRun = false, CancellationToken cancellationToken = default)
     {
-        XLWorkbook workbook;
-        try
-        {
-            workbook = new XLWorkbook(excelStream);
-        }
-        catch (Exception ex)
-        {
-            throw new ArgumentException($"Tệp tin không phải định dạng Excel (.xlsx) hợp lệ hoặc bị hỏng: {ex.Message}");
-        }
-
-        using (workbook)
+        var legacyOptions = ExcelWorkbookSecurity.DefaultOptions with { MaxRows = 15000 };
+        using var buffered = ExcelWorkbookSecurity.ValidateAndBufferXlsxStream(excelStream, legacyOptions, cancellationToken);
+        using var workbook = ExcelWorkbookSecurity.OpenValidatedWorkbook(buffered, legacyOptions, cancellationToken);
         {
             // Find data worksheet
             var sheet = workbook.Worksheets.FirstOrDefault(w =>
