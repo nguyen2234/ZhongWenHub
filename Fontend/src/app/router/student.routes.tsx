@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router-dom';
 import { Navigate } from 'react-router-dom';
 import { StudentLayout } from '../../layouts/StudentLayout';
+import { StudentRouteGuard } from './StudentRouteGuard';
 import { DashboardPage } from '../../features/dashboard';
 import { LearningPathPage } from '../../features/learning-path';
 import { PracticePage } from '../../features/practice';
@@ -36,25 +37,32 @@ import { StudentSupportPage } from '../../features/support/pages/StudentSupportP
 import { VideoLibraryPage, VideoDetailPage } from '../../features/videos';
 
 export const studentRoutes: RouteObject[] = [
-  // Focus Mode 1: Pure Standalone Learning Mode for Lesson (no dashboard header/footer distraction)
+  // Focus Modes (protected by StudentRouteGuard + scoped Student theme)
   {
-    path: '/lesson/focus',
-    element: <LessonPage />,
-  },
-  {
-    path: '/lesson/:lessonId/focus',
-    element: <LessonPage />,
-  },
-  // Focus Mode 2: Student Homework / Assignment Runner (zero distraction, no navbar, no footer)
-  {
-    path: '/homework/:assignmentId/run',
-    element: <StudentAssignmentRunnerPage />,
+    element: <StudentRouteGuard applyThemeScope />,
+    children: [
+      {
+        path: '/lesson/focus',
+        element: <LessonPage />,
+      },
+      {
+        path: '/lesson/:lessonId/focus',
+        element: <LessonPage />,
+      },
+      {
+        path: '/homework/:assignmentId/run',
+        element: <StudentAssignmentRunnerPage />,
+      },
+    ],
   },
   // Standard Student Shell Routes (Header + Collapsible Sidebar + Content + Footer)
   {
     path: '/',
-    element: <StudentLayout />,
+    element: <StudentRouteGuard />,
     children: [
+      {
+        element: <StudentLayout />,
+        children: [
       {
         index: true,
         element: <Navigate to="/dashboard" replace />,
@@ -214,6 +222,8 @@ export const studentRoutes: RouteObject[] = [
       {
         path: 'design-system',
         element: <DesignSystemShowcasePage />,
+      },
+    ],
       },
     ],
   },

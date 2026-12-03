@@ -1,4 +1,5 @@
-.student-app-shell {
+.student-app-shell,
+.student-theme-scope {
   --primary: var(--student-primary);
   --primary-hover: var(--student-primary-hover);
   --primary-light: var(--student-primary-light);
