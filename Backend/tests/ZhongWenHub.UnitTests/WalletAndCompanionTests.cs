@@ -17,6 +17,13 @@ namespace ZhongWenHub.UnitTests;
 
 public class WalletAndCompanionTests
 {
+    private sealed class FakeReadyAdapter : IPaymentProviderAdapter
+    {
+        public string ProviderName => "TestPay";
+        public bool IsReady() => true;
+        public bool VerifyWebhook(string rawBody, IReadOnlyDictionary<string, string> headers, PaymentWebhookConfirmationDto payload) => true;
+    }
+
     private static ApplicationDbContext CreateInMemoryDb(string? dbName = null)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -29,12 +36,22 @@ public class WalletAndCompanionTests
         new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
 
     [Fact]
+    public async Task DepositRequest_FailsClosed_WhenNoProviderAdapterReady()
+    {
+        await using var db = CreateInMemoryDb();
+        var service = new WalletService(db);
+
+        await Assert.ThrowsAsync<PaymentProviderUnavailableException>(() =>
+            service.CreateDepositRequestAsync(Guid.NewGuid(), new CreateDepositRequestDto(100_000m, "idem-no-prov")));
+    }
+
+    [Fact]
     public async Task WalletOwnership_BlocksReadingAnotherUsersTransaction()
     {
         await using var db = CreateInMemoryDb();
         var userA = Guid.NewGuid();
         var userB = Guid.NewGuid();
-        var service = new WalletService(db, EmptyConfig());
+        var service = new WalletService(db, [new FakeReadyAdapter()]);
 
         var dep = await service.CreateDepositRequestAsync(userA, new CreateDepositRequestDto(100_000m, "idem-1"));
 
@@ -53,39 +70,40 @@ public class WalletAndCompanionTests
     public async Task InvalidDepositAmount_ThrowsArgumentException(double amount)
     {
         await using var db = CreateInMemoryDb();
-        var service = new WalletService(db, EmptyConfig());
+        var service = new WalletService(db, [new FakeReadyAdapter()]);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.CreateDepositRequestAsync(Guid.NewGuid(), new CreateDepositRequestDto((decimal)amount)));
     }
 
     [Fact]
-    public async Task DuplicateDepositAndConcurrentConfirmation_CreditsWalletOnce()
+    public async Task DuplicateDepositAndIdempotencyConflict_AndConcurrentConfirmation_WorkCorrectly()
     {
         var dbName = $"ConcurrentWallet_{Guid.NewGuid()}";
         var userId = Guid.NewGuid();
 
-        Guid txId;
         string refCode;
         await using (var db = CreateInMemoryDb(dbName))
         {
             db.Users.Add(new ApplicationUser { Id = userId, UserName = "u1", Email = "u1@test.local", DisplayName = "U1" });
             await db.SaveChangesAsync();
 
-            var svc = new WalletService(db, EmptyConfig());
+            var svc = new WalletService(db, [new FakeReadyAdapter()]);
             var d1 = await svc.CreateDepositRequestAsync(userId, new CreateDepositRequestDto(250_000m, "idem-dup"));
             var d2 = await svc.CreateDepositRequestAsync(userId, new CreateDepositRequestDto(250_000m, "idem-dup"));
             Assert.Equal(d1.TransactionId, d2.TransactionId);
-            Assert.False(d1.ProviderConfigured);
+            Assert.True(d1.ProviderConfigured);
             Assert.Null(d1.QrPayload);
-            txId = d1.TransactionId;
             refCode = d1.ReferenceCode;
+
+            // Same key, different amount -> IdempotencyConflictException (409)
+            await Assert.ThrowsAsync<IdempotencyConflictException>(() =>
+                svc.CreateDepositRequestAsync(userId, new CreateDepositRequestDto(300_000m, "idem-dup")));
         }
 
-        // Confirm twice (idempotent by ProviderTransactionId & Status)
         await using (var db1 = CreateInMemoryDb(dbName))
         {
-            var svc1 = new WalletService(db1, EmptyConfig());
+            var svc1 = new WalletService(db1, [new FakeReadyAdapter()]);
             var r1 = await svc1.ConfirmDepositPaymentAsync(new PaymentWebhookConfirmationDto(refCode, "PROV-TX-1", 250_000m, "TestPay", "COMPLETED"));
             var r2 = await svc1.ConfirmDepositPaymentAsync(new PaymentWebhookConfirmationDto(refCode, "PROV-TX-1", 250_000m, "TestPay", "COMPLETED"));
             Assert.Equal("COMPLETED", r1.Status);
@@ -95,7 +113,7 @@ public class WalletAndCompanionTests
 
         await using (var verifyDb = CreateInMemoryDb(dbName))
         {
-            var svc = new WalletService(verifyDb, EmptyConfig());
+            var svc = new WalletService(verifyDb, [new FakeReadyAdapter()]);
             var summary = await svc.GetMyWalletSummaryAsync(userId);
             Assert.Equal(250_000m, summary.BalanceVnd);
             Assert.Equal(250_000m, summary.TotalDepositedVnd);

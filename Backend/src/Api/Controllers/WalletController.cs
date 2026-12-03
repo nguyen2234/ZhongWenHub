@@ -1,6 +1,4 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZhongWenHub.Business.Common.DTOs;
@@ -14,12 +12,14 @@ namespace ZhongWenHub.Api.Controllers;
 public class WalletController : BaseApiController
 {
     private readonly IWalletService _walletService;
-    private readonly IConfiguration _configuration;
+    private readonly IReadOnlyList<IPaymentProviderAdapter> _adapters;
 
-    public WalletController(IWalletService walletService, IConfiguration configuration)
+    public WalletController(
+        IWalletService walletService,
+        IEnumerable<IPaymentProviderAdapter>? adapters = null)
     {
         _walletService = walletService;
-        _configuration = configuration;
+        _adapters = adapters?.ToList() ?? [];
     }
 
     private Guid? GetCurrentUserId()
@@ -77,14 +77,35 @@ public class WalletController : BaseApiController
     [HttpPost("me/deposits")]
     [ProducesResponseType(typeof(DepositRequestResultDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> CreateDepositRequest(
         [FromBody] CreateDepositRequestDto dto,
         CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
         if (userId == null) return Unauthorized();
-        var result = await _walletService.CreateDepositRequestAsync(userId.Value, dto, cancellationToken);
-        return StatusCode(StatusCodes.Status201Created, result);
+        try
+        {
+            var result = await _walletService.CreateDepositRequestAsync(userId.Value, dto, cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, result);
+        }
+        catch (PaymentProviderUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = ex.Message,
+                code = "PAYMENT_PROVIDER_NOT_CONFIGURED"
+            });
+        }
+        catch (IdempotencyConflictException ex)
+        {
+            return Conflict(new { message = ex.Message, code = "IDEMPOTENCY_CONFLICT" });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPost("payments/webhook")]
@@ -96,25 +117,29 @@ public class WalletController : BaseApiController
         [FromBody] PaymentWebhookConfirmationDto dto,
         CancellationToken cancellationToken)
     {
-        var expectedSecret = _configuration["PaymentProvider:WebhookSecret"] ?? _configuration["PaymentProvider__WebhookSecret"];
-        if (string.IsNullOrWhiteSpace(expectedSecret))
+        var adapter = _adapters.FirstOrDefault(a =>
+            a.IsReady() && string.Equals(a.ProviderName, dto.PaymentProvider, StringComparison.OrdinalIgnoreCase));
+
+        if (adapter == null)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new
             {
-                message = "Payment provider webhook chưa được cấu hình trên máy chủ.",
+                message = "Payment provider adapter chưa được cấu hình hoặc chưa sẵn sàng.",
                 code = "PAYMENT_PROVIDER_NOT_CONFIGURED"
             });
         }
 
-        var provided = Request.Headers["X-Webhook-Secret"].FirstOrDefault() ?? string.Empty;
-        var a = Encoding.UTF8.GetBytes(expectedSecret);
-        var b = Encoding.UTF8.GetBytes(provided);
-        if (a.Length != b.Length || !CryptographicOperations.FixedTimeEquals(a, b))
+        var headers = Request.Headers.ToDictionary(
+            k => k.Key,
+            v => v.Value.ToString(),
+            StringComparer.OrdinalIgnoreCase);
+
+        if (!adapter.VerifyWebhook(dto.RawPayloadJson ?? string.Empty, headers, dto))
         {
             return Unauthorized(new { message = "Webhook signature không hợp lệ." });
         }
 
-        var updated = await _walletService.ConfirmDepositPaymentAsync(dto, cancellationToken);
+        var updated = await _walletService.ConfirmDepositPaymentAsync(dto, HttpContext.TraceIdentifier, cancellationToken);
         return Ok(updated);
     }
 }

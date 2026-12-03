@@ -138,6 +138,12 @@ public sealed class ConfigurableAIProvider : IAIProvider
 
         if (string.Equals(providerName, "Mock", StringComparison.OrdinalIgnoreCase))
         {
+            var envName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? string.Empty;
+            if (string.Equals(envName, "Production", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(envName, "Staging", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("MockAIProvider bị cấm trong môi trường Production/Staging.");
+            }
             return await _mockProvider.GenerateContentAsync(request, cancellationToken);
         }
 

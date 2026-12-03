@@ -32,6 +32,7 @@ public interface IWalletService
 
     Task<WalletTransactionDetailDto> ConfirmDepositPaymentAsync(
         PaymentWebhookConfirmationDto dto,
+        string? correlationId = null,
         CancellationToken cancellationToken = default);
 
     Task<PagedResponse<AdminWalletTransactionListItemDto>> GetAdminTransactionsAsync(
@@ -47,6 +48,22 @@ public interface IWalletService
 
     Task<AdminWalletTransactionListItemDto?> GetAdminTransactionByIdAsync(
         Guid transactionId,
+        CancellationToken cancellationToken = default);
+
+    Task<PagedResponse<AdminWalletAuditLogDto>> GetAdminAuditLogsAsync(
+        int page = 1,
+        int pageSize = 20,
+        string? search = null,
+        string? action = null,
+        Guid? targetUserId = null,
+        DateTime? from = null,
+        DateTime? to = null,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminWalletTransactionListItemDto> AdminAdjustBalanceAsync(
+        Guid actorAdminId,
+        AdminWalletAdjustRequestDto dto,
+        string? correlationId = null,
         CancellationToken cancellationToken = default);
 
     Task<WalletReconciliationReportDto> GetReconciliationReportAsync(

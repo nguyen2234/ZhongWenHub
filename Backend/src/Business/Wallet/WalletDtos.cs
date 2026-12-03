@@ -6,7 +6,12 @@ public sealed record StudentWalletSummaryDto(
     string Currency,
     decimal TotalDepositedVnd,
     decimal TotalSpentVnd,
+    decimal TotalRefundedVnd,
+    decimal TotalAdjustedUpVnd,
+    decimal TotalAdjustedDownVnd,
     int PendingDepositsCount,
+    int FailedDepositsCount,
+    int ExpiredDepositsCount,
     bool HasConfiguredPaymentProvider,
     string? ConfiguredPaymentProvider
 );
@@ -76,6 +81,7 @@ public sealed record PaymentWebhookConfirmationDto(
     decimal AmountVnd,
     string PaymentProvider,
     string Status,
+    string Currency = "VND",
     string? RawPayloadJson = null
 );
 
@@ -107,6 +113,26 @@ public sealed record AdminWalletTransactionListItemDto(
     DateTime? CompletedAt
 );
 
+public sealed record AdminWalletAuditLogDto(
+    Guid Id,
+    Guid? ActorId,
+    Guid? TargetUserId,
+    string TargetUserEmail,
+    Guid? TransactionId,
+    string Action,
+    string Reason,
+    decimal? BeforeBalance,
+    decimal? AfterBalance,
+    DateTime TimestampUtc,
+    string CorrelationId
+);
+
+public sealed record AdminWalletAdjustRequestDto(
+    Guid UserId,
+    decimal AmountVnd,
+    string Reason
+);
+
 public sealed record WalletReconciliationItemDto(
     Guid WalletId,
     Guid UserId,
@@ -124,3 +150,13 @@ public sealed record WalletReconciliationReportDto(
     DateTime CheckedAtUtc,
     IReadOnlyList<WalletReconciliationItemDto> Items
 );
+
+public sealed class PaymentProviderUnavailableException : InvalidOperationException
+{
+    public PaymentProviderUnavailableException(string message) : base(message) { }
+}
+
+public sealed class IdempotencyConflictException : InvalidOperationException
+{
+    public IdempotencyConflictException(string message) : base(message) { }
+}

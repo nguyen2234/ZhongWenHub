@@ -5,6 +5,7 @@ using System.Text.Json;
 using Xunit;
 using ZhongWenHub.Business.AILearning.Services.Companion;
 using ZhongWenHub.Business.Authentication.DTOs;
+using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Wallet;
 
 namespace ZhongWenHub.IntegrationTests;
@@ -32,7 +33,7 @@ public class WalletAccountCompanionIntegrationTests : IClassFixture<CustomWebApp
     }
 
     [Fact]
-    public async Task WalletAndAdminEndpoints_EnforceAuthAndRbac_AndWebhookFailsClosed()
+    public async Task WalletAndAdminEndpoints_EnforceAuthAndRbac_AndDepositAndWebhookFailClosed()
     {
         var unauth = await _client.GetAsync("/api/v1/wallet/me");
         Assert.Equal(HttpStatusCode.Unauthorized, unauth.StatusCode);
@@ -43,29 +44,24 @@ public class WalletAccountCompanionIntegrationTests : IClassFixture<CustomWebApp
         var adminRes = await _client.SendAsync(adminReq);
         Assert.Equal(HttpStatusCode.Forbidden, adminRes.StatusCode);
 
-        var webhookRes = await _client.PostAsJsonAsync("/api/v1/wallet/payments/webhook",
-            new PaymentWebhookConfirmationDto("ZWH-DEP-TEST", "TX-1", 50_000m, "Test", "COMPLETED"));
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, webhookRes.StatusCode);
-    }
-
-    [Fact]
-    public async Task StudentWallet_DepositAndAdminReconciliation_WorkEndToEnd()
-    {
-        var studentToken = await LoginAsync("student@zhongwenhub.edu.vn", "StudentPassword123!");
-        var adminToken = await LoginAsync("admin@gmail.com", "admin");
-
+        // Deposit fails closed with 503 when no provider adapter is configured
         using var depReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/wallet/me/deposits")
         {
             Content = JsonContent.Create(new CreateDepositRequestDto(100_000m, $"idem-{Guid.NewGuid():N}"))
         };
         depReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
         var depRes = await _client.SendAsync(depReq);
-        Assert.Equal(HttpStatusCode.Created, depRes.StatusCode);
-        var dep = await depRes.Content.ReadFromJsonAsync<DepositRequestResultDto>(_json);
-        Assert.NotNull(dep);
-        Assert.Equal("PENDING", dep!.Status);
-        Assert.False(dep.ProviderConfigured);
-        Assert.Null(dep.QrPayload);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, depRes.StatusCode);
+
+        var webhookRes = await _client.PostAsJsonAsync("/api/v1/wallet/payments/webhook",
+            new PaymentWebhookConfirmationDto("ZWH-DEP-TEST", "TX-1", 50_000m, "Test", "COMPLETED"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, webhookRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminWallet_AuditLogsAndReconciliation_WorkEndToEnd()
+    {
+        var adminToken = await LoginAsync("admin@gmail.com", "admin");
 
         using var reconReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/wallet/reconciliation");
         reconReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
@@ -74,6 +70,13 @@ public class WalletAccountCompanionIntegrationTests : IClassFixture<CustomWebApp
         var recon = await reconRes.Content.ReadFromJsonAsync<WalletReconciliationReportDto>(_json);
         Assert.NotNull(recon);
         Assert.Equal(0, recon!.MismatchedCount);
+
+        using var auditReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/wallet/audit-logs?page=1&pageSize=10");
+        auditReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var auditRes = await _client.SendAsync(auditReq);
+        Assert.Equal(HttpStatusCode.OK, auditRes.StatusCode);
+        var audits = await auditRes.Content.ReadFromJsonAsync<PagedResponse<AdminWalletAuditLogDto>>(_json);
+        Assert.NotNull(audits);
     }
 
     [Fact]
