@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Plus, BookOpen, AlertCircle, RefreshCw, ShieldCheck, CheckCircle2, AlertTriangle, Send } from 'lucide-react';
+import { Plus, BookOpen, AlertCircle, RefreshCw, ShieldCheck, CheckCircle2, AlertTriangle, Archive, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../shared/components';
+import { ApiClientError } from '../../../../core/api/client/api-error';
 import {
   CurriculumUnitCard,
   LessonDetailDrawer,
@@ -34,11 +35,13 @@ export const AdminCurriculumPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
     setActionError(null);
+    setActionSuccess(null);
     try {
       await curriculumService.syncFromApi();
       setDataVersion((v) => v + 1);
@@ -342,35 +345,58 @@ export const AdminCurriculumPage: React.FC = () => {
     [isContentManager, navigate]
   );
 
-  const handleBatchSubmitReady = async () => {
+  const handlePublishReadyLessons = async () => {
     if (!readinessData || readinessError) return;
-    const readyDraftIds = readinessData.lessons
-      .filter((l) => l.isReadyForPublish && l.currentStatus === 'DRAFT')
-      .map((l) => l.lessonId);
-    if (readyDraftIds.length === 0) {
-      setReadinessMessage('Không có bài học DRAFT nào đạt đủ 5 điều kiện xuất bản để gửi kiểm duyệt.');
+    const readyIds = readinessData.lessons
+      .filter((lesson) => lesson.isReadyForPublish && ['DRAFT', 'PENDING_REVIEW'].includes(lesson.currentStatus))
+      .map((lesson) => lesson.lessonId);
+    if (readyIds.length === 0) {
+      setReadinessMessage('Không có bài học nào đạt đủ điều kiện xuất bản.');
       return;
     }
-    const res = await curriculumService.batchReviewLessons(readyDraftIds, 'PENDING_REVIEW', 'Gửi kiểm duyệt hàng loạt từ màn hình Giáo trình');
-    setReadinessMessage(`Đã gửi duyệt ${res.processedCount} bài (bỏ qua ${res.skippedCount}).`);
+    const results = await Promise.allSettled(readyIds.map((id) => curriculumService.publishLesson(id)));
+    const publishedCount = results.filter((result) => result.status === 'fulfilled').length;
+    const failedCount = results.length - publishedCount;
+    setReadinessMessage(failedCount === 0
+      ? `Đã xuất bản ${publishedCount} bài học.`
+      : `Đã xuất bản ${publishedCount} bài; ${failedCount} bài chưa thể xuất bản, vui lòng kiểm tra lại.`);
     await loadReadiness(true);
     await loadData();
   };
 
-  const handleBatchPublishPending = async () => {
-    if (!readinessData || readinessError) return;
-    const pendingReadyIds = readinessData.lessons
-      .filter((l) => l.isReadyForPublish && l.currentStatus === 'PENDING_REVIEW')
-      .map((l) => l.lessonId);
-    if (pendingReadyIds.length === 0) {
-      setReadinessMessage('Chưa có bài học PENDING_REVIEW nào đạt đủ 5 điều kiện sẵn sàng xuất bản.');
-      return;
+  const handleArchiveCourse = async () => {
+    if (!activeCourse || activeCourse.status === 'ARCHIVED') return;
+    if (!window.confirm(`Lưu trữ “${activeCourse.name}”? Giáo trình sẽ không còn được phát hành mới; dữ liệu lớp học và tiến độ học viên được giữ nguyên.`)) return;
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await curriculumService.archiveCourse(activeCourse.id);
+      await loadData();
+      setActionSuccess('Giáo trình đã được lưu trữ. Dữ liệu lớp học và tiến độ vẫn được giữ nguyên.');
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Không thể lưu trữ giáo trình.');
     }
-    const res = await curriculumService.batchReviewLessons(pendingReadyIds, 'PUBLISHED', 'Phê duyệt xuất bản hàng loạt sau kiểm tra release gate');
-    const note = res.skippedReasons.length > 0 ? ` — Lý do bỏ qua: ${res.skippedReasons[0]}` : '';
-    setReadinessMessage(`Đã xuất bản ${res.processedCount} bài, bỏ qua ${res.skippedCount} bài${note}`);
-    await loadReadiness(true);
-    await loadData();
+  };
+
+  const handleDeleteCourse = async () => {
+    if (!activeCourse || activeCourse.status !== 'DRAFT') return;
+    if (!window.confirm(`Xóa vĩnh viễn giáo trình nháp “${activeCourse.name}”? Máy chủ sẽ từ chối nếu giáo trình đã được sử dụng hoặc có bài đã xuất bản.`)) return;
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await curriculumService.deleteCourse(activeCourse.id);
+      setSelectedCourseId('');
+      await loadData();
+      setActionSuccess('Đã xóa giáo trình nháp.');
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 409 && (error.problemDetails as any)?.code === 'COURSE_DELETE_BLOCKED') {
+        setActionError('Không thể xóa giáo trình đã xuất bản hoặc đang được sử dụng. Hãy lưu trữ giáo trình để bảo toàn dữ liệu liên quan.');
+      } else if (error instanceof ApiClientError && error.status === 409) {
+        setActionError('Máy chủ từ chối xóa do xung đột dữ liệu. Hãy tải lại hoặc lưu trữ giáo trình.');
+      } else {
+        setActionError(error instanceof Error ? error.message : 'Không thể xóa giáo trình.');
+      }
+    }
   };
 
   return (
@@ -486,8 +512,23 @@ export const AdminCurriculumPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+              {isContentManager && activeCourse && (
+                <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                  {activeCourse.status !== 'ARCHIVED' && (
+                    <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => void handleArchiveCourse()} disabled={isLoading}>
+                      <Archive size={14} /> Lưu trữ
+                    </button>
+                  )}
+                  {activeCourse.status === 'DRAFT' && (
+                    <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => void handleDeleteCourse()} disabled={isLoading}>
+                      <Trash2 size={14} /> Xóa nháp
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
+          {actionSuccess && <div role="status" style={{ marginBottom: 'var(--space-3)', color: 'var(--success)', fontSize: 'var(--text-sm)' }}>{actionSuccess}</div>}
 
           {/* Course Level / HSK Selector */}
           <LevelFilterBar
@@ -571,7 +612,7 @@ export const AdminCurriculumPage: React.FC = () => {
                   </h4>
                   {readinessData && !readinessError && (
                     <span style={{ fontSize: 'var(--text-xs)', color: 'var(--muted)' }}>
-                      Đã xuất bản: <strong>{readinessData.publishedCount}</strong> · Sẵn sàng duyệt:{' '}
+                      Đã xuất bản: <strong>{readinessData.publishedCount}</strong> · Sẵn sàng xuất bản:{' '}
                       <strong>{readinessData.readyToPublishCount}</strong> · Chờ duyệt:{' '}
                       <strong>{readinessData.pendingReviewCount}</strong> · Bị chặn:{' '}
                       <strong style={{ color: readinessData.blockedCount > 0 ? 'var(--danger, #ef4444)' : 'inherit' }}>
@@ -586,19 +627,11 @@ export const AdminCurriculumPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    className="ds-btn ds-btn-outline ds-btn-sm"
-                    onClick={handleBatchSubmitReady}
-                    disabled={readinessLoading || Boolean(readinessError) || !readinessData}
-                  >
-                    <Send size={13} /> Gửi duyệt bài đủ điều kiện
-                  </button>
-                  <button
-                    type="button"
                     className="ds-btn ds-btn-primary ds-btn-sm"
-                    onClick={handleBatchPublishPending}
+                    onClick={handlePublishReadyLessons}
                     disabled={readinessLoading || Boolean(readinessError) || !readinessData}
                   >
-                    <CheckCircle2 size={13} /> Xuất bản bài đã duyệt
+                    <CheckCircle2 size={13} /> Xuất bản bài đủ điều kiện
                   </button>
                 </div>
               </div>
