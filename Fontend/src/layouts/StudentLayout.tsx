@@ -228,7 +228,7 @@ export const StudentLayout: React.FC = () => {
               width: 'min(300px, 85vw)',
               height: '100dvh',
               maxHeight: '100dvh',
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--student-surface)',
               boxShadow: '4px 0 24px rgba(0,0,0,0.15)',
               display: 'flex',
               flexDirection: 'column',
@@ -242,7 +242,7 @@ export const StudentLayout: React.FC = () => {
             <div
               style={{
                 padding: '14px 16px',
-                borderBottom: '1.5px solid #f1f5f9',
+                borderBottom: '1.5px solid var(--student-border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -272,7 +272,7 @@ export const StudentLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0 }}
+                style={{ background: 'none', border: 'none', color: 'var(--student-muted)', cursor: 'pointer', padding: 0 }}
                 aria-label="Đóng thanh điều hướng"
               >
                 <X size={20} />
@@ -335,7 +335,7 @@ export const StudentLayout: React.FC = () => {
               borderRadius: 'var(--radius-md)',
               border: 'none',
               backgroundColor: 'transparent',
-              color: '#334155',
+              color: 'var(--student-text)',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
@@ -371,7 +371,7 @@ export const StudentLayout: React.FC = () => {
               华
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }} className="header-brand-title">
-              <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.3px', lineHeight: 1.1 }}>
+              <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--student-text)', letterSpacing: '-0.3px', lineHeight: 1.1 }}>
                 ZhongWen<span style={{ color: 'var(--primary)' }}>Hub</span>
               </span>
             </div>
@@ -395,9 +395,9 @@ export const StudentLayout: React.FC = () => {
               maxWidth: '320px',
               padding: '0 14px',
               borderRadius: 'var(--radius-full)',
-              backgroundColor: '#f1f5f9',
-              border: '1px solid #e2e8f0',
-              color: '#64748b',
+              backgroundColor: 'var(--student-accent)',
+              border: '1px solid var(--student-border)',
+              color: 'var(--student-muted)',
               fontSize: 'var(--text-xs)',
               fontWeight: 600,
               cursor: 'pointer',
@@ -406,7 +406,7 @@ export const StudentLayout: React.FC = () => {
             }}
             title="Tìm kiếm tính năng (⌘K)"
           >
-            <Search size={15} style={{ color: '#94a3b8', flexShrink: 0 }} />
+            <Search size={15} style={{ color: 'var(--student-muted)', flexShrink: 0 }} />
             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               Tìm kiếm...
             </span>
@@ -416,11 +416,11 @@ export const StudentLayout: React.FC = () => {
                 alignItems: 'center',
                 padding: '2px 6px',
                 borderRadius: '4px',
-                backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
+                backgroundColor: 'var(--student-surface)',
+                border: '1px solid var(--student-border)',
                 fontSize: '10px',
                 fontWeight: 700,
-                color: '#64748b',
+                color: 'var(--student-muted)',
               }}
             >
               ⌘K
@@ -440,15 +440,15 @@ export const StudentLayout: React.FC = () => {
               width: '36px',
               height: '36px',
               borderRadius: '50%',
-              backgroundColor: '#f1f5f9',
-              border: '1px solid #e2e8f0',
-              color: '#64748b',
+              backgroundColor: 'var(--student-accent)',
+              border: '1px solid var(--student-border)',
+              color: 'var(--student-muted)',
               cursor: 'pointer',
               flexShrink: 0,
             }}
             title="Tìm kiếm (⌘K)"
           >
-            <Search size={16} style={{ color: '#64748b' }} />
+            <Search size={16} style={{ color: 'var(--student-muted)' }} />
           </button>
         </div>
 
@@ -472,9 +472,9 @@ export const StudentLayout: React.FC = () => {
               height: '32px',
               padding: '0 8px',
               borderRadius: 'var(--radius-full)',
-              border: isPinyinActive ? '1.5px solid var(--primary)' : '1px solid #e2e8f0',
+              border: isPinyinActive ? '1.5px solid var(--primary)' : '1px solid var(--student-border)',
               backgroundColor: isPinyinActive ? 'var(--primary-light)' : 'transparent',
-              color: isPinyinActive ? 'var(--primary)' : '#64748b',
+              color: isPinyinActive ? 'var(--primary)' : 'var(--student-muted)',
               fontSize: '11px',
               fontWeight: 700,
               cursor: 'pointer',
@@ -502,10 +502,10 @@ export const StudentLayout: React.FC = () => {
                   padding: '6px 14px',
                   fontSize: '13px',
                   fontWeight: 700,
-                  color: '#334155',
+                  color: 'var(--student-text)',
                   borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#ffffff',
+                  border: '1px solid var(--student-border)',
+                  backgroundColor: 'var(--student-surface)',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
                 }}
@@ -548,8 +548,8 @@ export const StudentLayout: React.FC = () => {
                     gap: '6px',
                     padding: '2px 8px 2px 2px',
                     borderRadius: '9999px',
-                    border: isAccountMenuOpen ? '1.5px solid var(--primary)' : '1.5px solid #cbd5e1',
-                    backgroundColor: isAccountMenuOpen ? '#eef2ff' : '#ffffff',
+                    border: isAccountMenuOpen ? '1.5px solid var(--primary)' : '1.5px solid var(--student-border)',
+                    backgroundColor: isAccountMenuOpen ? 'var(--student-accent)' : 'var(--student-surface)',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
                   }}
@@ -591,7 +591,7 @@ export const StudentLayout: React.FC = () => {
                     style={{
                       fontSize: '12px',
                       fontWeight: 700,
-                      color: '#0f172a',
+                      color: 'var(--student-text)',
                       maxWidth: '120px',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -603,7 +603,7 @@ export const StudentLayout: React.FC = () => {
                   <ChevronDown
                     size={14}
                     style={{
-                      color: '#64748b',
+                      color: 'var(--student-muted)',
                       transform: isAccountMenuOpen ? 'rotate(180deg)' : 'none',
                       transition: 'transform 0.15s ease',
                       flexShrink: 0,
@@ -623,9 +623,9 @@ export const StudentLayout: React.FC = () => {
                       width: 'min(276px, calc(100vw - 24px))',
                       maxHeight: 'calc(100dvh - 80px)',
                       overflowY: 'auto',
-                      backgroundColor: '#ffffff',
+                      backgroundColor: 'var(--student-surface)',
                       borderRadius: '14px',
-                      border: '1px solid #e2e8f0',
+                      border: '1px solid var(--student-border)',
                       boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
                       zIndex: 70,
                       padding: '6px',
@@ -635,10 +635,10 @@ export const StudentLayout: React.FC = () => {
                     }}
                   >
                     {/* User Identity Header */}
-                    <div style={{ padding: '10px 12px 8px 12px', borderBottom: '1px solid #f1f5f9', marginBottom: '4px' }}>
-                      <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>{displayName}</div>
+                    <div style={{ padding: '10px 12px 8px 12px', borderBottom: '1px solid var(--student-border)', marginBottom: '4px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--student-text)' }}>{displayName}</div>
                       {displayEmail && (
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--student-muted)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {displayEmail}
                         </div>
                       )}
@@ -648,8 +648,8 @@ export const StudentLayout: React.FC = () => {
                             display: 'inline-block',
                             padding: '2px 6px',
                             borderRadius: '4px',
-                            backgroundColor: isAdmin ? 'var(--primary-light)' : '#e0e7ff',
-                            color: isAdmin ? 'var(--primary)' : '#4338ca',
+                            backgroundColor: 'var(--student-accent)',
+                            color: 'var(--student-primary)',
                             fontSize: '10px',
                             fontWeight: 700,
                           }}
@@ -661,8 +661,8 @@ export const StudentLayout: React.FC = () => {
                             display: 'inline-block',
                             padding: '2px 6px',
                             borderRadius: '4px',
-                            backgroundColor: '#ecfdf5',
-                            color: '#047857',
+                            backgroundColor: 'var(--student-accent)',
+                            color: 'var(--student-primary)',
                             fontSize: '10px',
                             fontWeight: 700,
                           }}
@@ -699,17 +699,17 @@ export const StudentLayout: React.FC = () => {
                             borderRadius: '8px',
                             border: 'none',
                             backgroundColor: 'transparent',
-                            color: '#334155',
+                            color: 'var(--student-text)',
                             fontSize: '12px',
                             fontWeight: 600,
                             cursor: 'pointer',
                             textAlign: 'left',
                             transition: 'background-color 0.1s ease',
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
+                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--student-accent)')}
                           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                         >
-                          <ItemIcon size={16} style={{ color: '#64748b' }} />
+                          <ItemIcon size={16} style={{ color: 'var(--student-muted)' }} />
                           <span>{item.label}</span>
                         </button>
                       );
@@ -718,10 +718,11 @@ export const StudentLayout: React.FC = () => {
                     {/* RBAC Portal Switcher integrated inside Profile Menu */}
                     <PortalSwitcher
                       variant="menu"
+                      className="student-portal-switcher"
                       onPortalChange={() => setIsAccountMenuOpen(false)}
                     />
 
-                    <div style={{ height: '1px', backgroundColor: '#f1f5f9', margin: '4px 0' }} />
+                    <div style={{ height: '1px', backgroundColor: 'var(--student-accent)', margin: '4px 0' }} />
 
                     {/* Logout Action */}
                     <button
@@ -788,8 +789,8 @@ export const StudentLayout: React.FC = () => {
         <footer
           className="student-footer"
           style={{
-            borderTop: '1px solid #e2e8f0',
-            backgroundColor: '#ffffff',
+            borderTop: '1px solid var(--student-border)',
+            backgroundColor: 'var(--student-surface)',
             padding: '16px 20px',
             marginTop: 'auto',
           }}
@@ -801,7 +802,7 @@ export const StudentLayout: React.FC = () => {
               justifyContent: 'space-between',
               alignItems: 'center',
               fontSize: '11px',
-              color: '#64748b',
+              color: 'var(--student-muted)',
               gap: '12px',
             }}
           >
@@ -813,7 +814,7 @@ export const StudentLayout: React.FC = () => {
                 Đang xem: <strong>{getPageTitle()}</strong>
               </span>
               <span>•</span>
-              <Link to="/learning-path" style={{ color: '#64748b', textDecoration: 'none' }}>
+              <Link to="/learning-path" style={{ color: 'var(--student-muted)', textDecoration: 'none' }}>
                 Lộ trình HSK 1–9
               </Link>
               <span>•</span>

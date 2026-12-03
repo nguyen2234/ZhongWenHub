@@ -19,7 +19,7 @@
 .path-action-error span { flex: 1; }
 .path-action-error button { border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .path-empty { display: flex; align-items: center; gap: 14px; padding: 22px; border: 1px solid var(--path-line); border-radius: 8px; background: #fffdfb; }
-.path-empty-icon { display: grid; flex: 0 0 38px; height: 38px; place-items: center; border-radius: 8px; background: #f1e8e9; color: var(--path-wine); }
+.path-empty-icon { display: grid; flex: 0 0 38px; height: 38px; place-items: center; border-radius: 8px; background: var(--student-accent); color: var(--path-wine); }
 .path-empty > div:nth-child(2) { flex: 1; min-width: 0; }
 .path-empty h2 { margin: 0; font-size: 15px; font-weight: 650; }
 .path-empty p:not(.path-eyebrow) { margin: 5px 0 0; color: var(--path-muted); font-size: 12px; line-height: 1.5; }
@@ -104,7 +104,7 @@
 
 .goal-setup { padding: 19px; }
 .goal-setup-heading { display: flex; align-items: flex-start; gap: 11px; padding-bottom: 16px; border-bottom: 1px solid var(--path-line); }
-.goal-setup-heading > span { display: grid; flex: 0 0 34px; height: 34px; place-items: center; border-radius: 7px; background: #f1e8e9; color: var(--path-wine); }
+.goal-setup-heading > span { display: grid; flex: 0 0 34px; height: 34px; place-items: center; border-radius: 7px; background: var(--student-accent); color: var(--path-wine); }
 .goal-setup-heading h2 { margin: 0; font-size: 16px; font-weight: 650; }
 .goal-setup-heading p:not(.path-eyebrow) { margin: 4px 0 0; color: var(--path-muted); font-size: 11px; }
 .goal-feedback { display: flex; align-items: center; gap: 8px; margin-top: 13px; padding: 10px 12px; border: 1px solid var(--path-line); border-radius: 6px; font-size: 11px; }

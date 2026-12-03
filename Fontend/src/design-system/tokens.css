@@ -38,14 +38,24 @@
   --primary-foreground: #ffffff;
   --primary-light: #FFF0F1;      /* Existing non-Student tint */
 
-  /* Approved Admin burgundy for Student only; other roles are not affected. */
-  --student-primary: #642638;
-  --student-primary-hover: #4f1e2c;
-  --student-primary-light: #f1e8e9;
-  --student-primary-rgb: 100, 38, 56;
-  --student-primary-border: #dec9cf;
-  --student-border-focus: #642638;
-  --student-ring-focus: rgba(100, 38, 56, 0.18);
+  /* Official Student/Auth brand palette. Keep these aliases scoped so the
+     legacy global primary used by management portals is not changed. */
+  --student-primary: #641c2b;
+  --student-primary-dark: #48121e;
+  --student-primary-hover: var(--student-primary-dark);
+  --student-secondary: #863447;
+  --student-accent: #f7edf0;
+  --student-background: #faf9f7;
+  --student-surface: #ffffff;
+  --student-text: #292527;
+  --student-muted: #777176;
+  --student-border: #e8e2e4;
+  --student-primary-light: var(--student-accent);
+  --student-primary-foreground: #ffffff;
+  --student-primary-rgb: 100, 28, 43;
+  --student-primary-border: var(--student-border);
+  --student-border-focus: var(--student-primary);
+  --student-ring-focus: rgba(100, 28, 43, 0.1);
 
   /* Sắc đỏ Chu Sa (Crimson Seal) - bản sắc Hán tự tinh tế, không lạm dụng */
   --seal: #be123c;               /* Rose 700 - Con dấu, điểm nhấn văn hóa tinh tế */
