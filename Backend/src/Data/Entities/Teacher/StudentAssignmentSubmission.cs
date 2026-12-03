@@ -63,4 +63,8 @@ public class StudentAssignmentSubmission : BaseEntity
     public bool RetakeRequested { get; set; } = false;
 
     public string? QuestionGradesJson { get; set; }
+
+    public int DraftVersion { get; set; } = 0;
+
+    public byte[]? RowVersion { get; set; }
 }

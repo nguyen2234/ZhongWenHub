@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Data;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -8,6 +10,7 @@ using CsvHelper.Configuration;
 using Microsoft.EntityFrameworkCore;
 using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Content.DTOs;
+using ZhongWenHub.Business.Content.Excel;
 using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Persistence;
 
@@ -16,6 +19,7 @@ namespace ZhongWenHub.Business.Content;
 public class ContentService : IContentService
 {
     private static readonly JsonSerializerOptions LessonPresentationJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> CourseDeleteLocks = new();
     private readonly ApplicationDbContext _dbContext;
 
     public ContentService(ApplicationDbContext dbContext)
@@ -24,6 +28,238 @@ public class ContentService : IContentService
     }
 
     #region Courses
+
+    private static readonly HashSet<string> AllowedQualityContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "COURSE", "LESSON", "VOCABULARY", "GRAMMAR", "EXERCISE", "EXAM"
+    };
+
+    private static readonly HashSet<string> AllowedQualityStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "DRAFT", "PUBLISHED", "PENDING_REVIEW", "ARCHIVED"
+    };
+
+    public async Task<ContentQualityMetricsDto> GetQualityMetricsAsync(
+        int? hskLevel = null,
+        string? contentType = null,
+        string? status = null,
+        DateTime? from = null,
+        DateTime? to = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (hskLevel.HasValue && (hskLevel.Value < 1 || hskLevel.Value > 6))
+        {
+            throw new ArgumentException("hskLevel phải nằm trong khoảng từ 1 đến 6.");
+        }
+
+        var normType = string.IsNullOrWhiteSpace(contentType) || contentType.Equals("ALL", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : contentType.Trim().ToUpperInvariant();
+        if (normType != null && !AllowedQualityContentTypes.Contains(normType))
+        {
+            throw new ArgumentException($"contentType '{contentType}' không hợp lệ. Chỉ chấp nhận: ALL, COURSE, LESSON, VOCABULARY, GRAMMAR, EXERCISE, EXAM.");
+        }
+
+        var normStatus = string.IsNullOrWhiteSpace(status) || status.Equals("ALL", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : status.Trim().ToUpperInvariant();
+        if (normStatus != null && !AllowedQualityStatuses.Contains(normStatus))
+        {
+            throw new ArgumentException($"status '{status}' không hợp lệ. Chỉ chấp nhận: ALL, DRAFT, PUBLISHED, PENDING_REVIEW, ARCHIVED.");
+        }
+
+        DateTime? fromUtc = from?.ToUniversalTime();
+        DateTime? toUtc = to?.ToUniversalTime();
+        if (fromUtc.HasValue && toUtc.HasValue && fromUtc.Value > toUtc.Value)
+        {
+            throw new ArgumentException("Khoảng thời gian không hợp lệ (from phải nhỏ hơn hoặc bằng to).");
+        }
+
+        bool Include(string type) => normType == null || normType == type;
+
+        var coursesQ = _dbContext.Courses.AsNoTracking().AsQueryable();
+        var lessonsQ = _dbContext.Lessons.AsNoTracking().AsQueryable();
+        var vocabsQ = _dbContext.Vocabularies.AsNoTracking().AsQueryable();
+        var grammarQ = _dbContext.GrammarPoints.AsNoTracking().AsQueryable();
+        var exercisesQ = _dbContext.Exercises.AsNoTracking().AsQueryable();
+        var examsQ = _dbContext.Exams.AsNoTracking().AsQueryable();
+
+        if (hskLevel.HasValue)
+        {
+            var lvl = hskLevel.Value;
+            coursesQ = coursesQ.Where(x => x.HskLevel == lvl);
+            lessonsQ = lessonsQ.Where(x => x.Course != null && x.Course.HskLevel == lvl);
+            vocabsQ = vocabsQ.Where(x => x.HskLevel == lvl);
+            grammarQ = grammarQ.Where(x => x.HskLevel == lvl);
+            exercisesQ = exercisesQ.Where(x => x.HskLevel == lvl);
+            examsQ = examsQ.Where(x => x.HskLevel == lvl);
+        }
+
+        if (normStatus != null)
+        {
+            coursesQ = coursesQ.Where(x => x.Status == normStatus);
+            lessonsQ = lessonsQ.Where(x => x.Status == normStatus);
+            vocabsQ = vocabsQ.Where(x => x.Status == normStatus);
+            grammarQ = grammarQ.Where(x => x.Status == normStatus);
+            exercisesQ = exercisesQ.Where(x => x.Status == normStatus);
+            examsQ = examsQ.Where(x => x.Status == normStatus);
+        }
+
+        if (fromUtc.HasValue)
+        {
+            var f = fromUtc.Value;
+            coursesQ = coursesQ.Where(x => x.CreatedAt >= f);
+            lessonsQ = lessonsQ.Where(x => x.CreatedAt >= f);
+            vocabsQ = vocabsQ.Where(x => x.CreatedAt >= f);
+            grammarQ = grammarQ.Where(x => x.CreatedAt >= f);
+            exercisesQ = exercisesQ.Where(x => x.CreatedAt >= f);
+            examsQ = examsQ.Where(x => x.CreatedAt >= f);
+        }
+
+        if (toUtc.HasValue)
+        {
+            var t = toUtc.Value;
+            coursesQ = coursesQ.Where(x => x.CreatedAt <= t);
+            lessonsQ = lessonsQ.Where(x => x.CreatedAt <= t);
+            vocabsQ = vocabsQ.Where(x => x.CreatedAt <= t);
+            grammarQ = grammarQ.Where(x => x.CreatedAt <= t);
+            exercisesQ = exercisesQ.Where(x => x.CreatedAt <= t);
+            examsQ = examsQ.Where(x => x.CreatedAt <= t);
+        }
+
+        var courseBuckets = Include("COURSE")
+            ? await coursesQ
+                .GroupBy(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Title) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var lessonBuckets = Include("LESSON")
+            ? await lessonsQ
+                .GroupBy(x => new { HskLevel = x.Course != null ? x.Course.HskLevel : 1, x.Status, Missing = string.IsNullOrWhiteSpace(x.TitleZh) || string.IsNullOrWhiteSpace(x.TitleVi) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var vocabBuckets = Include("VOCABULARY")
+            ? await vocabsQ
+                .GroupBy(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Hanzi) || string.IsNullOrWhiteSpace(x.Pinyin) || string.IsNullOrWhiteSpace(x.MeaningVi) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var grammarBuckets = Include("GRAMMAR")
+            ? await grammarQ
+                .GroupBy(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Title) || string.IsNullOrWhiteSpace(x.StructureFormula) || string.IsNullOrWhiteSpace(x.Explanation) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var exerciseBuckets = Include("EXERCISE")
+            ? await exercisesQ
+                .GroupBy(x => new
+                {
+                    x.HskLevel,
+                    x.Status,
+                    MissingText = string.IsNullOrWhiteSpace(x.Title) && string.IsNullOrWhiteSpace(x.PromptHanzi),
+                    InvalidAnswer = string.IsNullOrWhiteSpace(x.CorrectAnswer) && !x.CorrectOptionIndex.HasValue
+                })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.MissingText, g.Key.InvalidAnswer, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var examBuckets = Include("EXAM")
+            ? await examsQ
+                .GroupBy(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Title) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var statusBuckets = courseBuckets.Select(b => (b.HskLevel, b.Status, b.Count))
+            .Concat(lessonBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .Concat(vocabBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .Concat(grammarBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .Concat(exerciseBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .Concat(examBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .ToList();
+
+        var totalCourses = courseBuckets.Sum(b => b.Count);
+        var totalLessons = lessonBuckets.Sum(b => b.Count);
+        var totalVocabs = vocabBuckets.Sum(b => b.Count);
+        var totalGrammars = grammarBuckets.Sum(b => b.Count);
+        var totalExercises = exerciseBuckets.Sum(b => b.Count);
+        var totalExams = examBuckets.Sum(b => b.Count);
+        var totalItems = totalCourses + totalLessons + totalVocabs + totalGrammars + totalExercises + totalExams;
+
+        var missingRequired = courseBuckets.Where(b => b.Missing).Sum(b => b.Count)
+            + lessonBuckets.Where(b => b.Missing).Sum(b => b.Count)
+            + vocabBuckets.Where(b => b.Missing).Sum(b => b.Count)
+            + grammarBuckets.Where(b => b.Missing).Sum(b => b.Count)
+            + exerciseBuckets.Where(b => b.MissingText).Sum(b => b.Count)
+            + examBuckets.Where(b => b.Missing).Sum(b => b.Count);
+
+        var invalidAnswers = exerciseBuckets.Where(b => b.InvalidAnswer).Sum(b => b.Count);
+        var incomplete = missingRequired + exerciseBuckets.Where(b => !b.MissingText && b.InvalidAnswer).Sum(b => b.Count);
+
+        // Escalated support tickets are operational issues for CONTENT_MANAGER; date filters (from/to) apply when supplied.
+        var ticketsQ = _dbContext.SupportTickets
+            .AsNoTracking()
+            .Where(t => t.EscalatedToRole == "CONTENT_MANAGER");
+        if (fromUtc.HasValue) ticketsQ = ticketsQ.Where(t => t.CreatedAt >= fromUtc.Value);
+        if (toUtc.HasValue) ticketsQ = ticketsQ.Where(t => t.CreatedAt <= toUtc.Value);
+
+        var now = DateTime.UtcNow;
+        var openIssues = await ticketsQ.CountAsync(t => t.Status != "RESOLVED" && t.Status != "CLOSED", cancellationToken);
+        var overdueIssues = await ticketsQ.CountAsync(t => t.Status != "RESOLVED" && t.Status != "CLOSED" && t.SlaDeadline < now, cancellationToken);
+        var resolvedTicketsCount = await ticketsQ.CountAsync(t => t.Status == "RESOLVED" || t.Status == "CLOSED", cancellationToken);
+        var resolvedTimestamps = await ticketsQ
+            .Where(t => (t.Status == "RESOLVED" || t.Status == "CLOSED") && t.ResolvedAt.HasValue)
+            .Select(t => new { t.CreatedAt, ResolvedAt = t.ResolvedAt!.Value })
+            .ToListAsync(cancellationToken);
+        var avgResolution = resolvedTimestamps.Count > 0
+            ? Math.Round(resolvedTimestamps.Average(t => Math.Max(0.0, (t.ResolvedAt - t.CreatedAt).TotalHours)), 1)
+            : 0.0;
+
+        var hskDistribution = Enumerable.Range(1, 6).Select(lvl =>
+        {
+            var totalForLevel = statusBuckets.Where(x => x.HskLevel == lvl).Sum(x => x.Count);
+            var pubForLevel = statusBuckets
+                .Where(x => x.HskLevel == lvl && string.Equals(x.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase))
+                .Sum(x => x.Count);
+            return new HskQualityDistributionDto
+            {
+                HskLevel = lvl,
+                TotalCount = totalForLevel,
+                PublishedCount = pubForLevel,
+                VerifiedPercent = totalForLevel > 0 ? Math.Round((double)pubForLevel / totalForLevel * 100.0, 1) : null
+            };
+        }).ToList();
+
+        return new ContentQualityMetricsDto
+        {
+            TotalCourses = totalCourses,
+            TotalLessons = totalLessons,
+            TotalVocabularies = totalVocabs,
+            TotalGrammarPoints = totalGrammars,
+            TotalExercises = totalExercises,
+            TotalExams = totalExams,
+            TotalContentItems = totalItems,
+            PublishedCount = statusBuckets.Where(x => string.Equals(x.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Count),
+            DraftCount = statusBuckets.Where(x => string.Equals(x.Status, "DRAFT", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Count),
+            PendingReviewCount = statusBuckets.Where(x => string.Equals(x.Status, "PENDING_REVIEW", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Count),
+            ArchivedCount = statusBuckets.Where(x => string.Equals(x.Status, "ARCHIVED", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Count),
+            IncompleteCount = incomplete,
+            MissingRequiredFieldsCount = missingRequired,
+            InvalidAnswerExercisesCount = invalidAnswers,
+            QualityPassRate = totalItems > 0 ? Math.Round((double)(totalItems - incomplete) / totalItems * 100.0, 1) : null,
+            QualityStatus = totalItems > 0 ? "READY" : "NO_DATA",
+            EscalatedIssuesOpenCount = openIssues,
+            EscalatedIssuesOverdueCount = overdueIssues,
+            EscalatedIssuesResolvedCount = resolvedTicketsCount,
+            AvgIssueResolutionHours = avgResolution,
+            HskDistribution = hskDistribution
+        };
+    }
 
     public async Task<List<CourseDto>> GetCoursesAsync(int? hskLevel = null, string? status = null, bool publishedOnly = false, CancellationToken cancellationToken = default)
     {
@@ -204,10 +440,132 @@ public class ContentService : IContentService
         };
     }
 
+    public async Task<CourseDto?> ArchiveCourseAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var course = await _dbContext.Courses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (course == null) return null;
+
+        course.Status = "ARCHIVED";
+        course.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return await GetCourseByIdAsync(id, publishedOnly: false, cancellationToken);
+    }
+
     public async Task<bool> DeleteCourseAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var courseLock = CourseDeleteLocks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
+        await courseLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_dbContext.Database.IsRelational())
+            {
+                async Task<bool> ExecuteRelationalDeleteAsync()
+                {
+                    await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                    try
+                    {
+                        var deleted = await ExecuteDeleteCourseInsideScopeAsync(id, cancellationToken);
+                        if (!deleted)
+                        {
+                            await tx.RollbackAsync(cancellationToken);
+                            return false;
+                        }
+
+                        await tx.CommitAsync(cancellationToken);
+                        return true;
+                    }
+                    catch (DbUpdateException ex)
+                    {
+                        await tx.RollbackAsync(cancellationToken);
+                        _dbContext.ChangeTracker.Clear();
+                        throw new InvalidOperationException("Không thể xóa cứng giáo trình do có dữ liệu phụ thuộc hoặc xung đột đồng thời. Vui lòng chuyển sang trạng thái ARCHIVED.", ex);
+                    }
+                    catch
+                    {
+                        await tx.RollbackAsync(cancellationToken);
+                        _dbContext.ChangeTracker.Clear();
+                        throw;
+                    }
+                }
+
+                if (_dbContext.Database.CurrentTransaction != null)
+                {
+                    return await ExecuteRelationalDeleteAsync();
+                }
+
+                var strategy = _dbContext.Database.CreateExecutionStrategy();
+                return await strategy.ExecuteAsync(ExecuteRelationalDeleteAsync);
+            }
+
+            return await ExecuteDeleteCourseInsideScopeAsync(id, cancellationToken);
+        }
+        finally
+        {
+            courseLock.Release();
+        }
+    }
+
+    private async Task<bool> ExecuteDeleteCourseInsideScopeAsync(Guid id, CancellationToken cancellationToken)
     {
         var course = await _dbContext.Courses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (course == null) return false;
+
+        if (!string.Equals(course.Status, "DRAFT", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Chỉ được xóa cứng giáo trình ở trạng thái nháp (DRAFT). Giáo trình đã xuất bản hoặc đã lưu trữ chỉ có thể chuyển sang ARCHIVED.");
+        }
+
+        var usedByClass = await _dbContext.TeachingClasses.AnyAsync(c => c.CourseId == id, cancellationToken);
+        var usedByPackage = await _dbContext.TeachingPackages.AnyAsync(p => p.CourseId == id, cancellationToken);
+        var copiedByTeacher = await _dbContext.TeacherCurricula.AnyAsync(tc => tc.SourceSystemCourseId == id, cancellationToken);
+
+        if (usedByClass || usedByPackage || copiedByTeacher)
+        {
+            throw new InvalidOperationException("Không thể xóa cứng giáo trình đang được lớp học, gói giảng dạy hoặc bản sao giáo viên sử dụng. Vui lòng chuyển sang trạng thái ARCHIVED.");
+        }
+
+        var lessons = await _dbContext.Lessons
+            .Where(l => l.CourseId == id)
+            .ToListAsync(cancellationToken);
+
+        if (lessons.Any(l => !string.Equals(l.Status, "DRAFT", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("Không thể xóa cứng giáo trình có bài học đã xuất bản hoặc không còn ở trạng thái nháp. Vui lòng chuyển sang trạng thái ARCHIVED.");
+        }
+
+        var lessonGuids = lessons.Select(l => l.Id).ToList();
+        if (lessonGuids.Count > 0)
+        {
+            var usedByAssignment = await _dbContext.TeachingAssignments
+                .AnyAsync(a => a.LessonId.HasValue && lessonGuids.Contains(a.LessonId.Value), cancellationToken);
+            if (usedByAssignment)
+            {
+                throw new InvalidOperationException("Không thể xóa cứng giáo trình có bài học đang gắn với bài tập giáo viên. Vui lòng chuyển sang trạng thái ARCHIVED.");
+            }
+
+            var lessonIdStrings = lessonGuids.Select(g => g.ToString().ToLowerInvariant()).ToHashSet();
+            var hasProgress = await _dbContext.StudentLessonProgresses
+                .AnyAsync(p => lessonIdStrings.Contains(p.LessonId.ToLower()), cancellationToken);
+            if (hasProgress)
+            {
+                throw new InvalidOperationException("Không thể xóa cứng giáo trình đã có tiến độ học tập của học viên. Vui lòng chuyển sang trạng thái ARCHIVED.");
+            }
+        }
+
+        var units = await _dbContext.Units
+            .Where(u => u.CourseId == id)
+            .ToListAsync(cancellationToken);
+
+        if (lessons.Count > 0)
+        {
+            _dbContext.Lessons.RemoveRange(lessons);
+        }
+
+        if (units.Count > 0)
+        {
+            _dbContext.Units.RemoveRange(units);
+        }
 
         _dbContext.Courses.Remove(course);
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -1258,19 +1616,19 @@ public class ContentService : IContentService
         Guid? reviewerUserId,
         LessonReleaseReadinessDto readiness)
     {
-        if (!lesson.Status.Equals("PENDING_REVIEW", StringComparison.OrdinalIgnoreCase))
+        var allowedSources = lesson.Status.Equals("DRAFT", StringComparison.OrdinalIgnoreCase)
+            || lesson.Status.Equals("PENDING_REVIEW", StringComparison.OrdinalIgnoreCase)
+            || lesson.Status.Equals("PUBLISHED", StringComparison.OrdinalIgnoreCase)
+            || lesson.Status.Equals("ARCHIVED", StringComparison.OrdinalIgnoreCase);
+
+        if (!allowedSources)
         {
-            throw new InvalidOperationException("Quy trình xuất bản yêu cầu bài học phải trải qua bước kiểm duyệt (PENDING_REVIEW) và có sự phê duyệt của người có thẩm quyền trước khi xuất bản (PUBLISHED). Không thể chuyển thẳng từ DRAFT sang PUBLISHED.");
+            throw new InvalidOperationException($"Trạng thái hiện tại '{lesson.Status}' không hợp lệ để xuất bản.");
         }
 
         if (!reviewerUserId.HasValue || reviewerUserId.Value == Guid.Empty)
         {
-            throw new InvalidOperationException("Yêu cầu thông tin định danh của người thẩm định (ReviewedByUserId) để hoàn tất phê duyệt xuất bản.");
-        }
-
-        if (lesson.UpdatedByUserId.HasValue && lesson.UpdatedByUserId.Value == reviewerUserId.Value)
-        {
-            throw new InvalidOperationException("Vi phạm nguyên tắc phân tách nhiệm vụ (Segregation of Duties): Người tạo hoặc gửi yêu cầu kiểm duyệt bài học không được phép tự phê duyệt xuất bản bài học của chính mình.");
+            throw new InvalidOperationException("Yêu cầu thông tin định danh của người xuất bản (ReviewedByUserId) để hoàn tất xuất bản.");
         }
 
         if (!readiness.IsReadyForPublish)
@@ -2382,17 +2740,9 @@ public class ContentService : IContentService
 
     public async Task<VocabularyImportResultDto> ImportVocabulariesFromExcelAsync(Stream excelStream, bool dryRun = false, CancellationToken cancellationToken = default)
     {
-        XLWorkbook workbook;
-        try
-        {
-            workbook = new XLWorkbook(excelStream);
-        }
-        catch (Exception ex)
-        {
-            throw new ArgumentException($"Tệp tin không phải định dạng Excel (.xlsx) hợp lệ hoặc bị hỏng: {ex.Message}");
-        }
-
-        using (workbook)
+        var legacyOptions = ExcelWorkbookSecurity.DefaultOptions with { MaxRows = 15000 };
+        using var buffered = ExcelWorkbookSecurity.ValidateAndBufferXlsxStream(excelStream, legacyOptions, cancellationToken);
+        using var workbook = ExcelWorkbookSecurity.OpenValidatedWorkbook(buffered, legacyOptions, cancellationToken);
         {
             // Find data worksheet
             var sheet = workbook.Worksheets.FirstOrDefault(w =>

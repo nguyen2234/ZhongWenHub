@@ -75,7 +75,7 @@ public class LessonPublicationWorkflowTests
     }
 
     [Fact]
-    public void ValidateLessonPublishTransition_EnforcesWorkflowSegregationAndReadiness()
+    public void ValidateLessonPublishTransition_AllowsSelfPublishFromDraftAndBlocksIncompleteContent()
     {
         var editorId = Guid.NewGuid();
         var reviewerId = Guid.NewGuid();
@@ -83,16 +83,14 @@ public class LessonPublicationWorkflowTests
         var readyLesson = BuildCompleteLesson(status: "PENDING_REVIEW", updatedBy: editorId);
         var readyDto = ContentService.EvaluateLessonReleaseReadiness(readyLesson, vocabCount: 18, grammarCount: 5, exerciseCount: 3);
 
-        // 1. Cannot skip PENDING_REVIEW (DRAFT -> PUBLISHED blocked)
+        // 1. Self-publish directly from DRAFT succeeds when content is ready (N02)
         var draftLesson = BuildCompleteLesson(status: "DRAFT", updatedBy: editorId);
-        Assert.Throws<InvalidOperationException>(() =>
-            ContentService.ValidateLessonPublishTransition(draftLesson, reviewerId, readyDto));
+        ContentService.ValidateLessonPublishTransition(draftLesson, editorId, readyDto);
 
-        // 2. Cannot self-approve (Segregation of Duties)
-        Assert.Throws<InvalidOperationException>(() =>
-            ContentService.ValidateLessonPublishTransition(readyLesson, editorId, readyDto));
+        // 2. Self-publish from PENDING_REVIEW by same author succeeds (N02)
+        ContentService.ValidateLessonPublishTransition(readyLesson, editorId, readyDto);
 
-        // 3. Cannot publish without reviewer identity
+        // 3. Cannot publish without publisher identity
         Assert.Throws<InvalidOperationException>(() =>
             ContentService.ValidateLessonPublishTransition(readyLesson, null, readyDto));
 
@@ -100,9 +98,6 @@ public class LessonPublicationWorkflowTests
         var blockedDto = ContentService.EvaluateLessonReleaseReadiness(readyLesson, vocabCount: 0, grammarCount: 5, exerciseCount: 3);
         Assert.Throws<InvalidOperationException>(() =>
             ContentService.ValidateLessonPublishTransition(readyLesson, reviewerId, blockedDto));
-
-        // 5. Separate reviewer + PENDING_REVIEW + READY succeeds
-        ContentService.ValidateLessonPublishTransition(readyLesson, reviewerId, readyDto);
     }
 }
 

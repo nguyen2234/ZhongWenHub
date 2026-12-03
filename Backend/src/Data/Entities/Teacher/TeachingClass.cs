@@ -59,6 +59,22 @@ public class TeachingClass : BaseEntity
 
     public DateTime? ArchivedAt { get; set; }
 
+    public bool IsScheduleConfirmed { get; set; } = false;
+
+    public DateTime? ScheduleConfirmedAt { get; set; }
+
+    public Guid? TeacherCurriculumId { get; set; }
+
+    [MaxLength(20)]
+    public string? CurriculumSourceType { get; set; } // SYSTEM, PERSONAL
+
+    public int? CurriculumVersion { get; set; }
+
+    public string? CurriculumSnapshotJson { get; set; }
+
+    [Timestamp]
+    public byte[]? RowVersion { get; set; }
+
     // Navigation collections
     public ICollection<TeachingClassMember> Members { get; set; } = new List<TeachingClassMember>();
     public ICollection<TeachingClassSchedule> Schedules { get; set; } = new List<TeachingClassSchedule>();

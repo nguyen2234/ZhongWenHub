@@ -186,13 +186,11 @@ async function toQuestionViewItems(
 // Assignment Service (Authoritative Production Service)
 // ============================================================
 class AssignmentService {
+  private runnerStartInFlight = new Map<string, Promise<StudentAssignmentRunnerDTO | undefined>>();
+
   /**
    * Returns current teacher ID.
    */
-  getCurrentTeacherId(): string {
-    return CURRENT_TEACHER_ID;
-  }
-
   /**
    * Returns the IDs of all classes owned by current teacher.
    */
@@ -404,6 +402,8 @@ class AssignmentService {
           classId: t.classId,
           className: t.className,
           classCode: t.classCode,
+          studentId: t.studentId,
+          studentName: t.studentName,
           hskLevelName: level?.name || 'HSK',
           dueDate: t.dueDate,
           closeDate: t.dueDate,
@@ -487,6 +487,7 @@ class AssignmentService {
           shuffleQuestions: dto.shuffleQuestions || false,
           showCorrectAnswers: dto.showCorrectAnswers ?? true,
           classIds: (dto.targets || []).map((t: any) => t.classId),
+          individualTargets: dto.individualTargets || [],
           dueDate: (dto.targets || []).find((t: any) => t.dueDate)?.dueDate,
           questions: dto.questions.map((q, idx) => ({
             questionBankItemId:
@@ -585,6 +586,7 @@ class AssignmentService {
           shuffleQuestions: dto.shuffleQuestions || false,
           showCorrectAnswers: dto.showCorrectAnswers ?? true,
           classIds: (dto.targets || []).map((t: any) => t.classId),
+          individualTargets: dto.individualTargets || [],
           dueDate: (dto.targets || []).find((t: any) => t.dueDate)?.dueDate,
           questions: dto.questions.map((q, idx) => ({
             questionBankItemId:
@@ -806,11 +808,12 @@ class AssignmentService {
         prompt: q.promptHanzi || q.title,
         questionType: (q.exerciseType || 'single-choice').toUpperCase().replace('-', '_'),
       })),
-      targets: existing.targets.map((t) => ({
+      targets: existing.targets.filter((target) => !target.studentId).map((t) => ({
         classId: t.classId,
         dueDate: t.dueDate,
         closeDate: t.closeDate,
       })),
+      individualTargets: existing.targets.filter((target) => Boolean(target.studentId)).map((target) => ({ classId: target.classId, studentId: target.studentId!, dueDate: target.dueDate })),
     };
 
     return this.createAssignment(createDto);
@@ -1034,12 +1037,43 @@ class AssignmentService {
 
   /**
    * Retrieves sanitized questions for Student Assignment Runner (Zero Answer Leaks).
+   * Coalesces concurrent/StrictMode mount calls so POST /start is sent once.
    */
   async getStudentAssignmentRunner(
     assignmentId: string,
     studentId: string
   ): Promise<StudentAssignmentRunnerDTO | undefined> {
     const token = authTokenService.getAccessToken();
+    const requestKey = `${token ? 'auth' : 'anon'}:${studentId}:${assignmentId}`;
+    const existing = this.runnerStartInFlight.get(requestKey);
+    if (existing) {
+      return existing;
+    }
+
+    const promise = this.fetchStudentAssignmentRunnerInternal(assignmentId, studentId, token);
+    this.runnerStartInFlight.set(requestKey, promise);
+    promise.then(
+      () => {
+        setTimeout(() => {
+          if (this.runnerStartInFlight.get(requestKey) === promise) {
+            this.runnerStartInFlight.delete(requestKey);
+          }
+        }, 300);
+      },
+      () => {
+        if (this.runnerStartInFlight.get(requestKey) === promise) {
+          this.runnerStartInFlight.delete(requestKey);
+        }
+      }
+    );
+    return promise;
+  }
+
+  private async fetchStudentAssignmentRunnerInternal(
+    assignmentId: string,
+    studentId: string,
+    token: string | null
+  ): Promise<StudentAssignmentRunnerDTO | undefined> {
     if (token) {
       const res = await fetch(getApiUrl(`/student/homework/${assignmentId}/start`), {
         method: 'POST',
@@ -1175,6 +1209,26 @@ class AssignmentService {
     });
     if (!res.ok) {
       const detail = await extractErrorDetail(res, 'Không thể bắt đầu làm bài.');
+      throw new Error(detail);
+    }
+    return res.json();
+  }
+
+  /**
+   * Saves student homework draft answers (real API).
+   */
+  async saveStudentHomeworkDraft(
+    submissionId: string,
+    payload: { clientSequence: number; timeSpentSeconds: number; answers: Array<{ questionId: string; selectedOption?: string | null; textAnswer?: string | null }> }
+  ): Promise<{ submissionId: string; draftVersion: number; savedAt: string; staleIgnored: boolean }> {
+    const res = await fetch(getApiUrl(`/student/homework/submissions/${submissionId}/draft`), {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res, 'Không thể lưu bản nháp bài tập.');
       throw new Error(detail);
     }
     return res.json();

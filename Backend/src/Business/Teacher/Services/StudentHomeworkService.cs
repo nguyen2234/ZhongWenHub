@@ -44,6 +44,16 @@ public class StudentHomeworkService : IStudentHomeworkService
         return id.Value;
     }
 
+    private async Task EnsureActiveClassMembershipAsync(Guid studentId, Guid classId, CancellationToken cancellationToken)
+    {
+        var isActive = await _context.TeachingClassMembers
+            .AnyAsync(m => m.StudentId == studentId && m.ClassId == classId && m.Status == "ACTIVE", cancellationToken);
+        if (!isActive)
+        {
+            throw new UnauthorizedAccessException("Bạn không còn quyền truy cập bài tập của lớp học này.");
+        }
+    }
+
     public async Task<IReadOnlyList<StudentHomeworkSummaryDto>> GetMyHomeworkListAsync(
         string? status = null,
         CancellationToken cancellationToken = default)
@@ -61,24 +71,31 @@ public class StudentHomeworkService : IStudentHomeworkService
             return Array.Empty<StudentHomeworkSummaryDto>();
         }
 
-        // Find assignment targets for these classes
+        // Find assignment targets for these classes (class-wide or specifically targeted to this student)
         var targets = await _context.AssignmentTargets
             .Include(t => t.TeachingClass)
             .Include(t => t.Assignment)
                 .ThenInclude(a => a.Questions)
             .Where(t => enrolledClassIds.Contains(t.ClassId) &&
+                        (t.StudentId == null || t.StudentId == studentId) &&
                         (t.Assignment.Status == "PUBLISHED" || t.Assignment.Status == "CLOSED"))
             .ToListAsync(cancellationToken);
 
+        // Deduplicate per assignment: prefer individual target (StudentId == studentId) over class-wide target
+        var effectiveTargets = targets
+            .GroupBy(t => t.AssignmentId)
+            .Select(g => g.FirstOrDefault(t => t.StudentId == studentId) ?? g.First())
+            .ToList();
+
         // Fetch student's submissions for these assignments
-        var assignmentIds = targets.Select(t => t.AssignmentId).Distinct().ToList();
+        var assignmentIds = effectiveTargets.Select(t => t.AssignmentId).Distinct().ToList();
         var submissions = await _context.StudentAssignmentSubmissions
             .Where(s => s.StudentId == studentId && assignmentIds.Contains(s.AssignmentId))
             .ToListAsync(cancellationToken);
 
         var list = new List<StudentHomeworkSummaryDto>();
 
-        foreach (var target in targets)
+        foreach (var target in effectiveTargets)
         {
             var assignment = target.Assignment;
             var asgnSubmissions = submissions.Where(s => s.AssignmentId == assignment.Id).ToList();
@@ -96,10 +113,10 @@ public class StudentHomeworkService : IStudentHomeworkService
                 lastSubId = latest.Id;
                 st = latest.Status;
 
-                var gradedOrSubmitted = asgnSubmissions.Where(s => s.Status == "GRADED" || s.Status == "SUBMITTED").ToList();
-                if (gradedOrSubmitted.Count > 0)
+                var publishedSubmissions = asgnSubmissions.Where(s => s.IsResultPublished).ToList();
+                if (publishedSubmissions.Count > 0)
                 {
-                    bestScore = gradedOrSubmitted.Max(s => s.Score);
+                    bestScore = publishedSubmissions.Max(s => s.Score);
                     isPassed = bestScore >= assignment.PassingPoints;
                 }
             }
@@ -157,8 +174,11 @@ public class StudentHomeworkService : IStudentHomeworkService
             throw new InvalidOperationException("Bài tập này hiện không mở để làm.");
         }
 
-        // 2. Check student enrollment in target classes
-        var targetClassIds = assignment.Targets.Select(t => t.ClassId).ToList();
+        // 2. Check student enrollment & target eligibility (class-wide or individual)
+        var eligibleTargets = assignment.Targets
+            .Where(t => t.StudentId == null || t.StudentId == studentId)
+            .ToList();
+        var targetClassIds = eligibleTargets.Select(t => t.ClassId).Distinct().ToList();
         var enrolledClassMember = await _context.TeachingClassMembers
             .FirstOrDefaultAsync(m => m.StudentId == studentId && m.Status == "ACTIVE" && targetClassIds.Contains(m.ClassId), cancellationToken);
 
@@ -168,52 +188,86 @@ public class StudentHomeworkService : IStudentHomeworkService
         }
 
         var classId = enrolledClassMember.ClassId;
+        var effectiveTarget = eligibleTargets.FirstOrDefault(t => t.ClassId == classId && t.StudentId == studentId)
+            ?? eligibleTargets.FirstOrDefault(t => t.ClassId == classId && t.StudentId == null);
 
-        // 3. Check existing in-progress submission
-        var inProgress = await _context.StudentAssignmentSubmissions
-            .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status == "IN_PROGRESS", cancellationToken);
-
-        if (inProgress != null)
+        if (effectiveTarget?.DueDate.HasValue == true && DateTime.UtcNow >= effectiveTarget.DueDate.Value)
         {
-            return MapToTakingDto(assignment, inProgress);
+            throw new InvalidOperationException("Bài tập đã quá hạn nộp, không thể bắt đầu hoặc tiếp tục làm bài.");
         }
 
-        // 4. Check attempts (including any teacher-granted retake bonus)
-        var completedAttempts = await _context.StudentAssignmentSubmissions
-            .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status != "IN_PROGRESS", cancellationToken);
-
-        var retakeBonus = await _context.StudentAssignmentSubmissions
-            .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.RetakeRequested, cancellationToken);
-
-        var effectiveMaxAttempts = assignment.MaxAttempts + retakeBonus;
-        if (completedAttempts >= effectiveMaxAttempts)
+        // 3. Wrap active lookup + attempt creation in execution strategy & transaction
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            throw new InvalidOperationException($"Bạn đã hoàn thành tối đa {effectiveMaxAttempts} lượt làm bài cho phép.");
-        }
+            await using var transaction = _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
 
-        // 5. Create new submission
-        var submission = new StudentAssignmentSubmission
-        {
-            AssignmentId = assignmentId,
-            StudentId = studentId,
-            ClassId = classId,
-            AttemptNumber = completedAttempts + 1,
-            StartedAt = DateTime.UtcNow,
-            Status = "IN_PROGRESS",
-            Score = 0,
-            MaxScore = assignment.Questions.Sum(q => q.Points),
-            StudentAnswersJson = "[]",
-        };
+            var inProgress = await _context.StudentAssignmentSubmissions
+                .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status == "IN_PROGRESS", cancellationToken);
 
-        _context.StudentAssignmentSubmissions.Add(submission);
-        await _context.SaveChangesAsync(cancellationToken);
+            if (inProgress != null)
+            {
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return MapToTakingDto(assignment, inProgress);
+            }
 
-        return MapToTakingDto(assignment, submission);
+            // 4. Check attempts (including any teacher-granted retake bonus)
+            var completedAttempts = await _context.StudentAssignmentSubmissions
+                .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status != "IN_PROGRESS", cancellationToken);
+
+            var retakeBonus = await _context.StudentAssignmentSubmissions
+                .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.RetakeRequested, cancellationToken);
+
+            var effectiveMaxAttempts = assignment.MaxAttempts + retakeBonus;
+            if (completedAttempts >= effectiveMaxAttempts)
+            {
+                throw new InvalidOperationException($"Bạn đã hoàn thành tối đa {effectiveMaxAttempts} lượt làm bài cho phép.");
+            }
+
+            // 5. Create new submission
+            var submission = new StudentAssignmentSubmission
+            {
+                AssignmentId = assignmentId,
+                StudentId = studentId,
+                ClassId = classId,
+                AttemptNumber = completedAttempts + 1,
+                StartedAt = DateTime.UtcNow,
+                Status = "IN_PROGRESS",
+                Score = 0,
+                MaxScore = assignment.Questions.Sum(q => q.Points),
+                StudentAnswersJson = "[]",
+                DraftVersion = 0,
+            };
+
+            _context.StudentAssignmentSubmissions.Add(submission);
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return MapToTakingDto(assignment, submission);
+            }
+            catch (DbUpdateException)
+            {
+                // Concurrent start race condition caught by filtered unique index
+                _context.Entry(submission).State = EntityState.Detached;
+                var existing = await _context.StudentAssignmentSubmissions
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status == "IN_PROGRESS", cancellationToken);
+                if (existing != null)
+                {
+                    if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                    return MapToTakingDto(assignment, existing);
+                }
+                throw;
+            }
+        });
     }
 
-    public async Task<StudentHomeworkResultDto> SubmitHomeworkAsync(
+    public async Task<SaveHomeworkDraftResponseDto> SaveHomeworkDraftAsync(
         Guid submissionId,
-        SubmitHomeworkDto dto,
+        SaveHomeworkDraftDto dto,
         CancellationToken cancellationToken = default)
     {
         var studentId = GetCurrentStudentIdOrThrow();
@@ -232,105 +286,237 @@ public class StudentHomeworkService : IStudentHomeworkService
 
         if (submission.StudentId != studentId)
         {
-            throw new UnauthorizedAccessException("Bạn không có quyền nộp bài này.");
+            throw new UnauthorizedAccessException("Bạn không có quyền lưu bản nháp cho bài làm này.");
         }
+
+        await EnsureActiveClassMembershipAsync(studentId, submission.ClassId, cancellationToken);
 
         if (submission.Status != "IN_PROGRESS")
         {
-            throw new InvalidOperationException("Bài tập này đã được nộp trước đó.");
+            throw new InvalidOperationException("Bài tập này đã được nộp trước đó, không thể lưu bản nháp.");
         }
 
         var assignment = submission.Assignment;
-        submission.SubmittedAt = DateTime.UtcNow;
-        submission.TimeSpentSeconds = Math.Max(0, dto.TimeSpentSeconds);
-        submission.StudentAnswersJson = JsonSerializer.Serialize(dto.Answers ?? new List<StudentAnswerItemDto>());
+        var effectiveTarget = assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == studentId)
+            ?? assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == null);
+        var nowUtc = DateTime.UtcNow;
 
-        // Auto-grade objective questions
-        double totalEarned = 0;
-        double maxScore = 0;
-        bool hasEssay = false;
-
-        var answerMap = (dto.Answers ?? new List<StudentAnswerItemDto>())
-            .ToDictionary(a => a.QuestionId, a => a);
-
-        foreach (var q in assignment.Questions)
+        if (effectiveTarget?.DueDate.HasValue == true && nowUtc >= effectiveTarget.DueDate.Value)
         {
-            maxScore += q.Points;
-            answerMap.TryGetValue(q.Id, out var ans);
-            var studentAns = ans?.SelectedOption ?? ans?.TextAnswer;
+            throw new InvalidOperationException("Bài tập đã quá hạn nộp, không thể lưu bản nháp.");
+        }
 
-            if (q.QuestionType.Equals("ESSAY", StringComparison.OrdinalIgnoreCase))
+        if (dto.ClientSequence < submission.DraftVersion || (dto.ClientSequence == submission.DraftVersion && submission.DraftVersion > 0))
+        {
+            return new SaveHomeworkDraftResponseDto
             {
-                hasEssay = true;
+                SubmissionId = submission.Id,
+                DraftVersion = submission.DraftVersion,
+                SavedAt = submission.UpdatedAt ?? submission.StartedAt,
+                StaleIgnored = true,
+            };
+        }
+
+        var validQuestionIds = assignment.Questions.Select(q => q.Id).ToHashSet();
+        var sanitizedAnswers = (dto.Answers ?? new List<StudentAnswerItemDto>())
+            .Where(a => validQuestionIds.Contains(a.QuestionId))
+            .GroupBy(a => a.QuestionId)
+            .Select(g => g.Last())
+            .ToList();
+
+        submission.StudentAnswersJson = JsonSerializer.Serialize(sanitizedAnswers);
+        submission.TimeSpentSeconds = Math.Max(submission.TimeSpentSeconds, Math.Max(0, dto.TimeSpentSeconds));
+        submission.DraftVersion = Math.Max(submission.DraftVersion + 1, dto.ClientSequence);
+        submission.UpdatedAt = nowUtc;
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _context.ChangeTracker.Clear();
+            var latest = await _context.StudentAssignmentSubmissions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == submissionId && s.StudentId == studentId, cancellationToken);
+
+            if (latest == null)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy phiên làm bài {submissionId}");
             }
-            else
+
+            if (latest.Status != "IN_PROGRESS")
             {
-                // Auto-grading for objective questions (case-insensitive trim)
-                if (!string.IsNullOrWhiteSpace(studentAns) &&
-                    string.Equals(studentAns.Trim(), q.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase))
+                throw new DbUpdateConcurrencyException("Bài tập đã được nộp ở một phiên khác, không thể lưu thêm bản nháp.");
+            }
+
+            if (dto.ClientSequence <= latest.DraftVersion)
+            {
+                return new SaveHomeworkDraftResponseDto
                 {
-                    totalEarned += q.Points;
+                    SubmissionId = latest.Id,
+                    DraftVersion = latest.DraftVersion,
+                    SavedAt = latest.UpdatedAt ?? latest.StartedAt,
+                    StaleIgnored = true,
+                };
+            }
+
+            throw new DbUpdateConcurrencyException("Bản nháp vừa được cập nhật từ một tab hoặc thiết bị khác. Vui lòng thử lại.");
+        }
+
+        return new SaveHomeworkDraftResponseDto
+        {
+            SubmissionId = submission.Id,
+            DraftVersion = submission.DraftVersion,
+            SavedAt = nowUtc,
+            StaleIgnored = false,
+        };
+    }
+
+    public async Task<StudentHomeworkResultDto> SubmitHomeworkAsync(
+        Guid submissionId,
+        SubmitHomeworkDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var studentId = GetCurrentStudentIdOrThrow();
+        var strategy = _context.Database.CreateExecutionStrategy();
+
+        var submittedSubmissionId = await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
+
+            var submission = await _context.StudentAssignmentSubmissions
+                .Include(s => s.Assignment)
+                    .ThenInclude(a => a.Questions)
+                .Include(s => s.Assignment)
+                    .ThenInclude(a => a.Targets)
+                .FirstOrDefaultAsync(s => s.Id == submissionId, cancellationToken);
+
+            if (submission == null)
+            {
+                throw new KeyNotFoundException($"Không tìm thấy phiên làm bài {submissionId}");
+            }
+
+            if (submission.StudentId != studentId)
+            {
+                throw new UnauthorizedAccessException("Bạn không có quyền nộp bài này.");
+            }
+
+            await EnsureActiveClassMembershipAsync(studentId, submission.ClassId, cancellationToken);
+
+            // Idempotent retry: already submitted/graded -> return existing result without re-grading, double-counting, or re-notifying
+            if (submission.Status != "IN_PROGRESS")
+            {
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return (SubmissionId: submission.Id, NewlySubmitted: false, Assignment: submission.Assignment);
+            }
+
+            var assignment = submission.Assignment;
+            var effectiveTarget = assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == studentId)
+                ?? assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == null);
+            var nowUtc = DateTime.UtcNow;
+
+            if (effectiveTarget?.DueDate.HasValue == true && nowUtc >= effectiveTarget.DueDate.Value)
+            {
+                throw new InvalidOperationException("Bài tập đã quá hạn nộp, hệ thống không chấp nhận nộp bài sau thời hạn.");
+            }
+
+            var validQuestionIds = assignment.Questions.Select(q => q.Id).ToHashSet();
+            var sanitizedAnswers = (dto.Answers ?? new List<StudentAnswerItemDto>())
+                .Where(a => validQuestionIds.Contains(a.QuestionId))
+                .GroupBy(a => a.QuestionId)
+                .Select(g => g.Last())
+                .ToList();
+
+            submission.SubmittedAt = nowUtc;
+            submission.TimeSpentSeconds = Math.Max(submission.TimeSpentSeconds, Math.Max(0, dto.TimeSpentSeconds));
+            submission.StudentAnswersJson = JsonSerializer.Serialize(sanitizedAnswers);
+            submission.UpdatedAt = nowUtc;
+
+            // Auto-grade objective questions (teacher confirmation still required before publishing)
+            double totalEarned = 0;
+            double maxScore = 0;
+            bool hasEssay = false;
+
+            var answerMap = sanitizedAnswers.ToDictionary(a => a.QuestionId, a => a);
+
+            foreach (var q in assignment.Questions)
+            {
+                maxScore += q.Points;
+                answerMap.TryGetValue(q.Id, out var ans);
+                var studentAns = ans?.SelectedOption ?? ans?.TextAnswer;
+
+                if (q.QuestionType.Equals("ESSAY", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasEssay = true;
+                }
+                else
+                {
+                    if (!string.IsNullOrWhiteSpace(studentAns) &&
+                        string.Equals(studentAns.Trim(), q.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        totalEarned += q.Points;
+                    }
                 }
             }
-        }
 
-        // Check late penalty
-        var target = assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId);
-        bool isLate = target?.DueDate.HasValue == true && submission.SubmittedAt.Value > target.DueDate.Value;
-
-        double finalScore = maxScore > 0 ? (totalEarned / maxScore) * 100.0 : 0.0;
-
-        if (isLate)
-        {
-            if (!assignment.AllowLateSubmission)
-            {
-                submission.Status = "LATE";
-                finalScore = 0;
-            }
-            else if (assignment.LatePenaltyPercent > 0)
-            {
-                finalScore = Math.Max(0, finalScore * (100 - assignment.LatePenaltyPercent) / 100.0);
-                submission.Status = hasEssay ? "GRADING" : "GRADED";
-            }
-            else
-            {
-                submission.Status = hasEssay ? "GRADING" : "GRADED";
-            }
-        }
-        else
-        {
+            double finalScore = maxScore > 0 ? (totalEarned / maxScore) * 100.0 : 0.0;
             submission.Status = hasEssay ? "GRADING" : "GRADED";
-        }
+            submission.Score = Math.Round(finalScore, 1);
+            submission.MaxScore = 100.0;
+            submission.IsPassed = submission.Score >= assignment.PassingPoints;
 
-        submission.Score = Math.Round(finalScore, 1);
-        submission.MaxScore = 100.0;
-        submission.IsPassed = submission.Score >= assignment.PassingPoints;
+            // Update student's completed assignments count in class
+            var member = await _context.TeachingClassMembers
+                .FirstOrDefaultAsync(m => m.ClassId == submission.ClassId && m.StudentId == studentId, cancellationToken);
 
-        // Update student's completed assignments count in class
-        var member = await _context.TeachingClassMembers
-            .FirstOrDefaultAsync(m => m.ClassId == submission.ClassId && m.StudentId == studentId, cancellationToken);
+            if (member != null)
+            {
+                var priorCount = await _context.StudentAssignmentSubmissions
+                    .CountAsync(s => s.ClassId == submission.ClassId
+                        && s.StudentId == studentId
+                        && s.Id != submission.Id
+                        && (s.Status == "SUBMITTED" || s.Status == "GRADED" || s.Status == "GRADING"), cancellationToken);
+                member.CompletedAssignmentsCount = priorCount + 1;
+            }
 
-        if (member != null)
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return (SubmissionId: submission.Id, NewlySubmitted: true, Assignment: assignment);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                _context.ChangeTracker.Clear();
+
+                var winner = await _context.StudentAssignmentSubmissions
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.Id == submissionId && s.StudentId == studentId, cancellationToken);
+                if (winner != null && winner.Status != "IN_PROGRESS")
+                {
+                    return (SubmissionId: winner.Id, NewlySubmitted: false, Assignment: assignment);
+                }
+                throw;
+            }
+        });
+
+        if (submittedSubmissionId.NewlySubmitted && _notificationService != null)
         {
-            var count = await _context.StudentAssignmentSubmissions
-                .CountAsync(s => s.ClassId == submission.ClassId && s.StudentId == studentId && (s.Status == "SUBMITTED" || s.Status == "GRADED"), cancellationToken);
-            member.CompletedAssignmentsCount = count + 1;
-        }
-
-        await _context.SaveChangesAsync(cancellationToken);
-
-        if (_notificationService != null)
-        {
-            await _notificationService.CreateNotificationAsync(
-                assignment.TeacherId,
+            await _notificationService.CreateIdempotentNotificationAsync(
+                submittedSubmissionId.Assignment.TeacherId,
+                $"homework-submitted:{submittedSubmissionId.SubmissionId}",
                 "Học viên nộp bài tập",
-                $"Học viên vừa nộp bài tập \"{assignment.Title}\".",
+                $"Học viên vừa nộp bài tập \"{submittedSubmissionId.Assignment.Title}\".",
                 "INFO",
                 "/management/teacher/assignments",
                 cancellationToken);
         }
 
-        return await GetHomeworkResultAsync(submissionId, cancellationToken);
+        return await GetHomeworkResultAsync(submittedSubmissionId.SubmissionId, cancellationToken);
     }
 
     public async Task<StudentHomeworkResultDto> GetHomeworkResultAsync(
@@ -354,8 +540,11 @@ public class StudentHomeworkService : IStudentHomeworkService
             throw new UnauthorizedAccessException("Bạn không có quyền xem kết quả bài làm này.");
         }
 
+        await EnsureActiveClassMembershipAsync(studentId, submission.ClassId, cancellationToken);
+
         var assignment = submission.Assignment;
-        var showReview = assignment.ShowCorrectAnswers && (submission.Status == "GRADED" || submission.Status == "SUBMITTED");
+        var isPublished = submission.IsResultPublished;
+        var showReview = isPublished && assignment.ShowCorrectAnswers && (submission.Status == "GRADED" || submission.Status == "SUBMITTED");
 
         List<QuestionReviewItemDto>? reviewQuestions = null;
 
@@ -421,22 +610,20 @@ public class StudentHomeworkService : IStudentHomeworkService
             }
         }
 
-        var isDraftOrAwaitingGrading = submission.Status == "GRADING" && !submission.IsResultPublished;
-
         return new StudentHomeworkResultDto
         {
             SubmissionId = submission.Id,
             AssignmentId = assignment.Id,
             AssignmentTitle = assignment.Title,
-            Score = isDraftOrAwaitingGrading ? 0 : submission.Score,
+            Score = isPublished ? submission.Score : 0,
             MaxScore = submission.MaxScore,
-            IsPassed = !isDraftOrAwaitingGrading && submission.IsPassed,
+            IsPassed = isPublished && submission.IsPassed,
             Status = submission.Status,
             TimeSpentSeconds = submission.TimeSpentSeconds,
             SubmittedAt = submission.SubmittedAt ?? submission.StartedAt,
-            FeedbackNote = isDraftOrAwaitingGrading ? null : submission.FeedbackNote,
-            ShowReview = !isDraftOrAwaitingGrading && showReview,
-            ReviewQuestions = isDraftOrAwaitingGrading ? null : reviewQuestions,
+            FeedbackNote = isPublished ? submission.FeedbackNote : null,
+            ShowReview = showReview,
+            ReviewQuestions = isPublished ? reviewQuestions : null,
         };
     }
 
@@ -467,6 +654,16 @@ public class StudentHomeworkService : IStudentHomeworkService
             questions = questions.OrderBy(_ => rng.Next()).ToList();
         }
 
+        List<StudentAnswerItemDto> draftAnswers = new();
+        if (!string.IsNullOrWhiteSpace(submission.StudentAnswersJson))
+        {
+            try
+            {
+                draftAnswers = JsonSerializer.Deserialize<List<StudentAnswerItemDto>>(submission.StudentAnswersJson) ?? new();
+            }
+            catch { }
+        }
+
         return new StudentAssignmentTakingDto
         {
             SubmissionId = submission.Id,
@@ -478,6 +675,9 @@ public class StudentHomeworkService : IStudentHomeworkService
             AttemptNumber = submission.AttemptNumber,
             StartedAt = submission.StartedAt,
             TotalPoints = assignment.Questions.Sum(q => q.Points),
+            DraftVersion = submission.DraftVersion,
+            TimeSpentSeconds = submission.TimeSpentSeconds,
+            DraftAnswers = draftAnswers,
             Questions = questions,
         };
     }

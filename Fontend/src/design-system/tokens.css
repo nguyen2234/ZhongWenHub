@@ -31,26 +31,36 @@
   --hanzi-display-lg: 4rem;     /* 64px - chữ Hán lớn trong Flashcard lật */
 
   /* ===== 2. APPLICATION BRAND BASE =====
-     Non-Student portals retain their existing primary token. Student routes
-     map the approved Admin burgundy through scoped tokens in student-shell.css. */
-  --primary: #E60012;            /* Existing default for non-Student portals */
-  --primary-hover: #B80010;      /* Existing non-Student hover */
+     Official Light & Friendly Burgundy palette across all ZhongWenHub roles. */
+  --primary: #641c2b;
+  --primary-dark: #48121e;
+  --primary-hover: #48121e;
+  --brand-secondary: #863447;
   --primary-foreground: #ffffff;
-  --primary-light: #FFF0F1;      /* Existing non-Student tint */
+  --primary-light: #f7edf0;
 
-  /* Approved Admin burgundy for Student only; other roles are not affected. */
-  --student-primary: #642638;
-  --student-primary-hover: #4f1e2c;
-  --student-primary-light: #f1e8e9;
-  --student-primary-rgb: 100, 38, 56;
-  --student-primary-border: #dec9cf;
-  --student-border-focus: #642638;
-  --student-ring-focus: rgba(100, 38, 56, 0.18);
+  /* Official Student/Auth brand palette aliases. */
+  --student-primary: #641c2b;
+  --student-primary-dark: #48121e;
+  --student-primary-hover: var(--student-primary-dark);
+  --student-secondary: #863447;
+  --student-accent: #f7edf0;
+  --student-background: #faf9f7;
+  --student-surface: #ffffff;
+  --student-text: #292527;
+  --student-muted: #777176;
+  --student-border: #e8e2e4;
+  --student-primary-light: var(--student-accent);
+  --student-primary-foreground: #ffffff;
+  --student-primary-rgb: 100, 28, 43;
+  --student-primary-border: var(--student-border);
+  --student-border-focus: var(--student-primary);
+  --student-ring-focus: rgba(100, 28, 43, 0.14);
 
   /* Sắc đỏ Chu Sa (Crimson Seal) - bản sắc Hán tự tinh tế, không lạm dụng */
-  --seal: #be123c;               /* Rose 700 - Con dấu, điểm nhấn văn hóa tinh tế */
-  --seal-bg: #fff1f2;            /* Rose 50 */
-  --seal-border: #fecdd3;        /* Rose 200 */
+  --seal: #641c2b;
+  --seal-bg: #f7edf0;
+  --seal-border: #e8e2e4;
 
   /* Màu nhấn phụ trợ */
   --color-indigo: #4338ca;
@@ -65,32 +75,32 @@
   --color-teal-hover: #115e59;
   --color-teal-light: #f0fdfa;
 
-  /* Nền trang & bề mặt (FE-5: Background #F8FAFC, Surface #FFFFFF) */
-  --background: #f8fafc;        /* Xám nhạt dịu mắt */
-  --surface: #ffffff;           /* Nền card, input, container */
-  --surface-hover: #f1f5f9;     /* Hover trên bảng/danh sách (I10) */
-  --surface-overlay: #ffffff;   /* Nền dropdown, modal, popover */
-  --item-hover: #f1f5f9;        /* Nền hover mục danh sách, menu */
+  /* Nền trang & bề mặt */
+  --background: #faf9f7;
+  --surface: #ffffff;
+  --surface-hover: #f7edf0;
+  --surface-overlay: #ffffff;
+  --item-hover: #f7edf0;
 
-  /* Chữ & biểu tượng (FE-5: Text #172033) */
-  --foreground: #172033;        /* Chữ chính */
-  --muted: #64748b;             /* Chữ phụ, placeholder, Pinyin phụ */
-  --pinyin: #475569;            /* Màu riêng cho phiên âm Pinyin rõ nét */
+  /* Chữ & biểu tượng */
+  --foreground: #292527;
+  --muted: #777176;
+  --pinyin: #475569;
 
-  /* Đường viền chuẩn (FE-5: Border #E2E8F0) */
-  --border: #f1f5f9;            /* Đường viền 1px cho card, divider */
-  --border-strong: #e2e8f0;     /* Viền input, viền nút outline, viền control */
-  --grid-hanzi: #e2e8f0;        /* Viền ô lưới kẻ chữ Hán điền tự (Tian Zi Ge) */
+  /* Đường viền chuẩn */
+  --border: #e8e2e4;
+  --border-strong: #d8cdd1;
+  --grid-hanzi: #e8e2e4;
 
-  /* Focus rings (I13) */
+  /* Focus rings */
   --border-focus: var(--primary);
-  --ring-focus: rgba(230, 0, 18, 0.18);
+  --ring-focus: rgba(100, 28, 43, 0.14);
 
   /* Nút phụ & outline */
-  --secondary: #f1f5f9;
-  --secondary-hover: #e2e8f0;
-  --button-hover: #f1f5f9;
-  --button-hover-page: #e2e8f0;
+  --secondary: #f7edf0;
+  --secondary-hover: #efe1e5;
+  --button-hover: #f7edf0;
+  --button-hover-page: #efe1e5;
 
   /* ===== 3. HSK LEVEL PALETTE (HSK 1 → HSK 6) ===== */
   --hsk1: #0284c7;

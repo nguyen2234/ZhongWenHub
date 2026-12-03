@@ -17,10 +17,10 @@ import { IssueStatusBadge } from './IssueStatusBadge';
 export interface IssueDetailDrawerProps {
   issue: ContentIssue | null;
   onClose: () => void;
-  onAssignToMe: (issueId: string) => void;
-  onResolve: (issueId: string, resolutionNotes: string, feedbackToSupport: string) => void;
-  onReopen: (issueId: string, reason: string) => void;
-  onCloseIssue: (issueId: string) => void;
+  onAssignToMe: (issueId: string) => void | Promise<void>;
+  onResolve: (issueId: string, resolutionNotes: string, feedbackToSupport: string) => void | Promise<void>;
+  onReopen: (issueId: string, reason: string) => void | Promise<void>;
+  onCloseIssue: (issueId: string) => void | Promise<void>;
 }
 
 export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
@@ -37,6 +37,17 @@ export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
   const [showResolveForm, setShowResolveForm] = useState(false);
   const [reopenReason, setReopenReason] = useState('');
   const [showReopenForm, setShowReopenForm] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+
+  const runAction = async (action: () => void | Promise<void>) => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    setActionError('');
+    try { await action(); }
+    catch (error) { setActionError(error instanceof Error ? error.message : 'Không thể cập nhật báo cáo. Vui lòng thử lại.'); }
+    finally { setActionBusy(false); }
+  };
 
   useEffect(() => {
     setResolutionNotes('');
@@ -44,6 +55,7 @@ export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
     setShowResolveForm(false);
     setReopenReason('');
     setShowReopenForm(false);
+    setActionError('');
   }, [issue?.id]);
 
   useEffect(() => {
@@ -120,6 +132,7 @@ export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
 
         {/* Drawer Body */}
         <div className="cm-drawer-body">
+          {actionError && <div className="cm-feedback cm-feedback-error" role="alert"><AlertCircle size={16} />{actionError}</div>}
           {/* Target Content Banner & Deep Link */}
           <div
             style={{
@@ -195,28 +208,13 @@ export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
               <button
                 type="button"
                 className="cm-btn cm-btn-secondary cm-btn-sm"
-                onClick={() => onAssignToMe(issue.id)}
+                onClick={() => void runAction(() => onAssignToMe(issue.id))}
+                disabled={actionBusy}
               >
                 Nhận xử lý báo cáo này
               </button>
             )}
           </div>
-
-          {/* Resolution Result if Resolved */}
-          {issue.status === 'RESOLVED' && (
-            <div className="cm-card" style={{ borderLeft: '4px solid #10b981', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#047857', fontWeight: 700, fontSize: '13px' }}>
-                <CheckCircle2 size={16} />
-                Đã xử lý & Xuất bản phiên bản vá v{issue.resolutionVersion}
-              </div>
-              <div style={{ fontSize: '13px', color: 'var(--foreground)' }}>
-                <strong>Ghi chú kỹ thuật:</strong> {issue.resolutionNotes}
-              </div>
-              <div style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '4px', padding: '8px 10px', backgroundColor: 'var(--background)', borderRadius: '6px' }}>
-                <strong>Phản hồi gửi về Support:</strong> "{issue.feedbackToSupport}"
-              </div>
-            </div>
-          )}
 
           {/* Resolve Form */}
           {showResolveForm && (
@@ -259,8 +257,8 @@ export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
                 <button
                   type="button"
                   className="cm-btn cm-btn-primary cm-btn-sm"
-                  disabled={!resolutionNotes.trim() || !feedbackToSupport.trim()}
-                  onClick={() => onResolve(issue.id, resolutionNotes, feedbackToSupport)}
+                  onClick={() => void runAction(() => onResolve(issue.id, resolutionNotes, feedbackToSupport))}
+                  disabled={!resolutionNotes.trim() || !feedbackToSupport.trim() || actionBusy}
                 >
                   <Send size={14} />
                   Hoàn tất & Phản hồi cho Support
@@ -293,8 +291,8 @@ export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
                 <button
                   type="button"
                   className="cm-btn cm-btn-danger cm-btn-sm"
-                  disabled={!reopenReason.trim()}
-                  onClick={() => onReopen(issue.id, reopenReason)}
+                  onClick={() => void runAction(() => onReopen(issue.id, reopenReason))}
+                  disabled={!reopenReason.trim() || actionBusy}
                 >
                   Mở lại Issue
                 </button>
@@ -365,7 +363,8 @@ export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
               <button
                 type="button"
                 className="cm-btn cm-btn-primary"
-                onClick={() => onCloseIssue(issue.id)}
+                onClick={() => void runAction(() => onCloseIssue(issue.id))}
+                disabled={actionBusy}
               >
                 <CheckCircle2 size={16} />
                 Đóng Issue (Học viên hài lòng)

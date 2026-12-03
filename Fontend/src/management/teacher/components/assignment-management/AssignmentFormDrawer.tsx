@@ -24,11 +24,14 @@ import type {
   UpdateDraftAssignmentDTO,
 } from '../../types';
 import { AssignmentQuestionPickerModal } from './AssignmentQuestionPickerModal';
+import type { ClassMemberViewDTO } from '../../types/class.types';
+import './assignment-individual.css';
 
 interface AssignmentFormDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   assignmentId?: string | null;
+  initialTargetClassId?: string | null;
   readOnly?: boolean;
   onSuccess: (saved: AssignmentDetailDTO, isPublish?: boolean) => void;
 }
@@ -55,13 +58,15 @@ interface TargetClassFormItem {
   classCode: string;
   selected: boolean;
   dueDate: string;
-  closeDate: string;
 }
+
+const getLocalDateInput = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
   isOpen,
   onClose,
   assignmentId,
+  initialTargetClassId,
   readOnly = false,
   onSuccess,
 }) => {
@@ -88,6 +93,10 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
 
   // Form Fields - Section C: Target Classes
   const [targetClasses, setTargetClasses] = useState<TargetClassFormItem[]>([]);
+  const [audienceMode, setAudienceMode] = useState<'CLASS' | 'INDIVIDUAL'>('CLASS');
+  const [membersByClass, setMembersByClass] = useState<Record<string, ClassMemberViewDTO[]>>({});
+  const [loadingMembers, setLoadingMembers] = useState<Record<string, boolean>>({});
+  const [individualTargets, setIndividualTargets] = useState<Array<{ classId: string; studentId: string; dueDate?: string }>>([]);
 
   // Form Fields - Section D: Settings
   const [passingPoints, setPassingPoints] = useState<number>(10);
@@ -156,20 +165,30 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
               );
 
               // Targets
-              const targetMap = new Map(detail.targets.map((t) => [t.classId, t]));
-              setTargetClasses(
-                owned.map((c) => {
-                  const matched = targetMap.get(c.id);
+              const individualRows = detail.targets.filter((target) => Boolean(target.studentId));
+              setAudienceMode(individualRows.length ? 'INDIVIDUAL' : 'CLASS');
+              setIndividualTargets(individualRows.map((target) => ({ classId: target.classId, studentId: target.studentId!, dueDate: target.dueDate })));
+              const targetClassRows = owned.map((c) => {
+                  const matched = detail.targets.find((target) => target.classId === c.id && !target.studentId);
+                  const individualClassRows = individualRows.filter((target) => target.classId === c.id);
                   return {
                     classId: c.id,
                     className: c.name,
                     classCode: c.code,
-                    selected: !!matched,
-                    dueDate: matched?.dueDate ?? '',
-                    closeDate: matched?.closeDate ?? '',
+                    selected: !!matched || individualClassRows.length > 0,
+                    dueDate: matched?.dueDate ?? individualClassRows[0]?.dueDate ?? '',
                   };
-                })
-              );
+                });
+              setTargetClasses(targetClassRows);
+              if (individualRows.length) {
+                for (const classId of [...new Set(individualRows.map((target) => target.classId))]) {
+                  setLoadingMembers((prev) => ({ ...prev, [classId]: true }));
+                  teacherPortalService.getClassMembers(classId, undefined, 'ACTIVE')
+                    .then((members) => setMembersByClass((prev) => ({ ...prev, [classId]: members.filter((member) => member.status === 'ACTIVE') })))
+                    .catch((reason) => setErrorMsg(reason instanceof Error ? reason.message : 'Không thể tải học viên đang hoạt động.'))
+                    .finally(() => setLoadingMembers((prev) => ({ ...prev, [classId]: false })));
+                }
+              }
 
               // Settings
               setPassingPoints(detail.passingPoints);
@@ -197,15 +216,15 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
           setIsSnapshotted(false);
 
           // Default target classes (unselected)
-          const defaultDueDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+          const defaultDueDate = getLocalDateInput(new Date(Date.now() + 7 * 86400000));
+          setAudienceMode('CLASS'); setIndividualTargets([]); setMembersByClass({});
           setTargetClasses(
             owned.map((c) => ({
               classId: c.id,
               className: c.name,
               classCode: c.code,
-              selected: false,
+              selected: c.id === initialTargetClassId,
               dueDate: defaultDueDate,
-              closeDate: '',
             }))
           );
 
@@ -222,7 +241,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
       .catch(() => {
         setTargetClasses([]);
       });
-  }, [isOpen, assignmentId]);
+  }, [isOpen, assignmentId, initialTargetClassId]);
 
   // Adjust passingPoints automatically if total points decrease
   useEffect(() => {
@@ -298,14 +317,25 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
 
   // Target class selection toggle
   const handleToggleClass = (classId: string) => {
-    setTargetClasses((prev) =>
-      prev.map((c) => (c.classId === classId ? { ...c, selected: !c.selected } : c))
-    );
+    const target = targetClasses.find((item) => item.classId === classId);
+    if (!target) return;
+    setTargetClasses((prev) => prev.map((c) => (c.classId === classId ? { ...c, selected: !c.selected } : c)));
+    if (target.selected) {
+      setIndividualTargets((prev) => prev.filter((item) => item.classId !== classId));
+      return;
+    }
+    if (audienceMode === 'INDIVIDUAL' && !membersByClass[classId] && !loadingMembers[classId]) {
+      setLoadingMembers((prev) => ({ ...prev, [classId]: true }));
+      teacherPortalService.getClassMembers(classId, undefined, 'ACTIVE')
+        .then((members) => setMembersByClass((prev) => ({ ...prev, [classId]: members.filter((member) => member.status === 'ACTIVE') })))
+        .catch((reason) => setErrorMsg(reason instanceof Error ? reason.message : 'Không thể tải danh sách học viên của lớp.'))
+        .finally(() => setLoadingMembers((prev) => ({ ...prev, [classId]: false })));
+    }
   };
 
   const handleTargetDateChange = (
     classId: string,
-    field: 'dueDate' | 'closeDate',
+    field: 'dueDate',
     val: string
   ) => {
     setTargetClasses((prev) =>
@@ -313,8 +343,34 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
     );
   };
 
+  const changeAudienceMode = (next: 'CLASS' | 'INDIVIDUAL') => {
+    if (next === audienceMode) return;
+    if (next === 'CLASS' && (individualTargets.length > 0 || targetClasses.some((item) => item.selected))) {
+      if (!window.confirm('Chuyển sang giao cả lớp sẽ bỏ lựa chọn hiện tại. Các lớp sẽ được bỏ chọn để tránh vô tình giao rộng hơn. Tiếp tục?')) return;
+      setIndividualTargets([]);
+      setTargetClasses((prev) => prev.map((item) => ({ ...item, selected: false })));
+    }
+    setAudienceMode(next);
+  };
+
   // Lock status (cannot modify questions/scoring if not DRAFT)
   const isLocked = readOnly || (currentStatus !== 'DRAFT' && Boolean(assignmentId));
+  const hasAssignmentTargets = audienceMode === 'CLASS' ? targetClasses.some((item) => item.selected) : individualTargets.length > 0;
+  const selectedTargetClassIds = targetClasses.filter((item) => item.selected).map((item) => item.classId).join(',');
+
+  useEffect(() => {
+    if (!isOpen || audienceMode !== 'INDIVIDUAL') return;
+    const missingIds = targetClasses.filter((item) => item.selected && !membersByClass[item.classId] && !loadingMembers[item.classId]).map((item) => item.classId);
+    for (const classId of missingIds) {
+      setLoadingMembers((prev) => ({ ...prev, [classId]: true }));
+      teacherPortalService.getClassMembers(classId, undefined, 'ACTIVE')
+        .then((members) => setMembersByClass((prev) => ({ ...prev, [classId]: members.filter((member) => member.status === 'ACTIVE') })))
+        .catch((reason) => setErrorMsg(reason instanceof Error ? reason.message : 'Không thể tải danh sách học viên của lớp.'))
+        .finally(() => setLoadingMembers((prev) => ({ ...prev, [classId]: false })));
+    }
+  // The class id signature avoids a new request when unrelated class form fields change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, audienceMode, selectedTargetClassIds]);
 
   // Client-side validation
   const validateForm = (isPublish: boolean = false): boolean => {
@@ -339,18 +395,20 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
       }
 
       const activeTargets = targetClasses.filter((c) => c.selected);
-      if (activeTargets.length === 0) {
+      if (audienceMode === 'CLASS' && activeTargets.length === 0) {
         errors.targets = 'Phải chọn ít nhất một lớp học để giao bài tập.';
+      } else if (audienceMode === 'INDIVIDUAL' && individualTargets.length === 0) {
+        errors.targets = 'Chọn ít nhất một học viên đang hoạt động để giao bài tập cá nhân.';
       }
 
-      for (const t of activeTargets) {
-        if (!t.dueDate) {
-          errors.targets = `Vui lòng đặt hạn nộp bài cho lớp "${t.className}".`;
-          break;
+      if (audienceMode === 'CLASS') {
+        for (const target of activeTargets) {
+          if (!target.dueDate) { errors.targets = `Vui lòng đặt hạn nộp bài cho lớp "${target.className}".`; break; }
         }
-        if (t.closeDate && t.closeDate < t.dueDate) {
-          errors.targets = `Ngày đóng nộp lớp "${t.className}" phải sau hoặc bằng hạn nộp.`;
-          break;
+      } else {
+        for (const target of individualTargets) {
+          const dueDate = target.dueDate || targetClasses.find((item) => item.classId === target.classId)?.dueDate;
+          if (!dueDate) { errors.targets = 'Đặt hạn nộp chung cho lớp hoặc nhập hạn riêng cho từng học viên.'; break; }
         }
       }
     }
@@ -393,12 +451,16 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
     setSaving(true);
     try {
       const selectedTargets = targetClasses
-        .filter((c) => c.selected)
+        .filter((c) => audienceMode === 'CLASS' && c.selected)
         .map((c) => ({
           classId: c.classId,
           dueDate: c.dueDate || undefined,
-          closeDate: c.closeDate || undefined,
         }));
+      const selectedIndividualTargets = audienceMode === 'INDIVIDUAL' ? individualTargets.map((target) => ({
+        classId: target.classId,
+        studentId: target.studentId,
+        dueDate: targetClasses.find((item) => item.classId === target.classId)?.dueDate || target.dueDate,
+      })) : [];
 
       const payloadQuestions = selectedQuestions.map((q, idx) => ({
         questionBankId: q.questionBankId,
@@ -431,6 +493,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
           showCorrectAnswers,
           questions: payloadQuestions,
           targets: selectedTargets,
+          individualTargets: selectedIndividualTargets,
         };
 
         const created = await assignmentService.createAssignment(createDto);
@@ -455,6 +518,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
           showCorrectAnswers,
           questions: payloadQuestions,
           targets: selectedTargets,
+          individualTargets: selectedIndividualTargets,
         };
 
         const updated = await assignmentService.updateDraftAssignment(assignmentId, updateDto);
@@ -554,7 +618,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
             onClick={() => setActiveSection('CLASSES')}
           >
             <span className="tp-section-badge">C</span>
-            <span>Giao cho lớp ({targetClasses.filter((c) => c.selected).length})</span>
+            <span>{audienceMode === 'CLASS' ? `Giao cho lớp (${targetClasses.filter((c) => c.selected).length})` : `Giao cá nhân (${individualTargets.length})`}</span>
           </button>
 
           <button
@@ -844,11 +908,16 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
                   <div>
                     <h4 style={{ margin: 0, fontSize: 'var(--text-sm)', fontWeight: 600 }}>
-                      Phân bổ lớp học phụ trách
+                      Đối tượng nhận bài
                     </h4>
                     <p style={{ margin: '2px 0 0 0', fontSize: 'var(--text-xs)', color: 'var(--muted-foreground)' }}>
-                      Chọn một hoặc nhiều lớp học mà bạn đang phụ trách để giao bài tập và thiết lập thời hạn.
+                      Chọn giao cho cả lớp hoặc một nhóm học viên đang hoạt động trong các lớp bạn phụ trách.
                     </p>
+                  </div>
+
+                  <div className="tp-audience-toggle" role="group" aria-label="Phạm vi giao bài">
+                    <button type="button" className={audienceMode === 'CLASS' ? 'active' : ''} disabled={isLocked} onClick={() => changeAudienceMode('CLASS')}>Cả lớp</button>
+                    <button type="button" className={audienceMode === 'INDIVIDUAL' ? 'active' : ''} disabled={isLocked} onClick={() => changeAudienceMode('INDIVIDUAL')}>Học viên cụ thể</button>
                   </div>
 
                   {validationErrors.targets && (
@@ -926,20 +995,16 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                               />
                             </div>
 
-                            <div className="tp-form-group" style={{ margin: 0 }}>
-                              <label className="tp-form-label" style={{ fontSize: '11px' }}>
-                                Ngày đóng nộp (Close Date - Tùy chọn)
-                              </label>
-                              <input
-                                type="date"
-                                className="tp-input"
-                                value={cls.closeDate}
-                                disabled={isLocked}
-                                onChange={(e) =>
-                                  handleTargetDateChange(cls.classId, 'closeDate', e.target.value)
-                                }
-                              />
-                            </div>
+                          </div>
+                        )}
+                        {cls.selected && audienceMode === 'INDIVIDUAL' && (
+                          <div className="tp-individual-roster">
+                            <strong>Chọn học viên đang hoạt động</strong>
+                            {loadingMembers[cls.classId] ? <span>Đang tải danh sách…</span> : membersByClass[cls.classId]?.length ? membersByClass[cls.classId].map((member) => {
+                              const checked = individualTargets.some((item) => item.classId === cls.classId && item.studentId === member.studentId);
+                              const individualTarget = individualTargets.find((item) => item.classId === cls.classId && item.studentId === member.studentId);
+                              return <div className="tp-individual-student" key={member.studentId}><label><input type="checkbox" disabled={isLocked} checked={checked} onChange={(event) => setIndividualTargets((prev) => event.target.checked ? [...prev, { classId: cls.classId, studentId: member.studentId }] : prev.filter((item) => !(item.classId === cls.classId && item.studentId === member.studentId)))} /><span>{member.studentName}<small>{member.studentEmail}</small></span></label>{checked && <label className="tp-individual-due">Hạn riêng<input type="date" value={individualTarget?.dueDate || ''} disabled={isLocked} aria-label={`Hạn nộp riêng cho ${member.studentName}`} onChange={(event) => setIndividualTargets((prev) => prev.map((item) => item.classId === cls.classId && item.studentId === member.studentId ? { ...item, dueDate: event.target.value || undefined } : item))} /></label>}</div>;
+                            }) : <span>{membersByClass[cls.classId] ? 'Lớp chưa có học viên đang hoạt động.' : 'Không tải được danh sách học viên. Bỏ chọn rồi chọn lại lớp để thử lại.'}</span>}
                           </div>
                         )}
                       </div>
@@ -1192,9 +1257,9 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                     <div style={{ borderTop: '1px solid var(--border)', paddingTop: 'var(--space-2)' }}>
                       <span className="tp-summary-item-label">Lớp học được giao:</span>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
-                        {targetClasses.filter((c) => c.selected).length > 0 ? (
+                        {hasAssignmentTargets ? (
                           targetClasses
-                            .filter((c) => c.selected)
+                            .filter((c) => audienceMode === 'CLASS' ? c.selected : individualTargets.some((target) => target.classId === c.classId))
                             .map((c) => (
                               <span
                                 key={c.classId}
@@ -1223,11 +1288,11 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                       padding: 'var(--space-3) var(--space-4)',
                       borderRadius: 'var(--radius-md)',
                       backgroundColor:
-                        selectedQuestions.length > 0 && targetClasses.filter((c) => c.selected).length > 0
+                        selectedQuestions.length > 0 && hasAssignmentTargets
                           ? '#f0fdf4'
                           : '#fffbeb',
                       border: `1px solid ${
-                        selectedQuestions.length > 0 && targetClasses.filter((c) => c.selected).length > 0
+                        selectedQuestions.length > 0 && hasAssignmentTargets
                           ? '#bbf7d0'
                           : '#fef08a'
                       }`,
@@ -1237,7 +1302,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                       fontSize: 'var(--text-xs)',
                     }}
                   >
-                    {selectedQuestions.length > 0 && targetClasses.filter((c) => c.selected).length > 0 ? (
+                    {selectedQuestions.length > 0 && hasAssignmentTargets ? (
                       <>
                         <CheckCircle2 size={16} style={{ color: '#16a34a', flexShrink: 0 }} />
                         <span style={{ color: '#166534' }}>
@@ -1248,7 +1313,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                       <>
                         <AlertCircle size={16} style={{ color: '#d97706', flexShrink: 0 }} />
                         <span style={{ color: '#92400e' }}>
-                          Cần chọn ít nhất 1 câu hỏi và 1 lớp học để đủ điều kiện phát hành bài tập.
+                          Cần chọn ít nhất một câu hỏi và {audienceMode === 'CLASS' ? 'một lớp' : 'một học viên'} để đủ điều kiện phát hành bài tập.
                         </span>
                       </>
                     )}
@@ -1295,7 +1360,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                   disabled={
                     saving ||
                     selectedQuestions.length === 0 ||
-                    targetClasses.filter((c) => c.selected).length === 0
+                    !hasAssignmentTargets
                   }
                   onClick={() => handleSubmit(true)}
                 >

@@ -353,8 +353,8 @@ public class TeacherWorkspaceUpgradesTests
         var aId = Guid.NewGuid();
         db.TeachingAssignments.Add(new TeachingAssignment { Id = aId, TeacherId = teacherId, Title = "Test", HskLevelId = "level-hsk-1", Status = "PUBLISHED" });
         db.StudentAssignmentSubmissions.AddRange(
-            new StudentAssignmentSubmission { Id = Guid.NewGuid(), AssignmentId = aId, StudentId = studentId, ClassId = clsId, Status = "GRADED", Score = 70, MaxScore = 100, IsPassed = true, SubmittedAt = DateTime.UtcNow.AddDays(-2) },
-            new StudentAssignmentSubmission { Id = Guid.NewGuid(), AssignmentId = aId, StudentId = studentId, ClassId = clsId, Status = "GRADED", Score = 80, MaxScore = 100, IsPassed = true, SubmittedAt = DateTime.UtcNow.AddDays(-1) }
+            new StudentAssignmentSubmission { Id = Guid.NewGuid(), AssignmentId = aId, StudentId = studentId, ClassId = clsId, Status = "GRADED", IsResultPublished = true, Score = 70, MaxScore = 100, IsPassed = true, SubmittedAt = DateTime.UtcNow.AddDays(-2) },
+            new StudentAssignmentSubmission { Id = Guid.NewGuid(), AssignmentId = aId, StudentId = studentId, ClassId = clsId, Status = "GRADED", IsResultPublished = true, Score = 80, MaxScore = 100, IsPassed = true, SubmittedAt = DateTime.UtcNow.AddDays(-1) }
         );
         await db.SaveChangesAsync();
 

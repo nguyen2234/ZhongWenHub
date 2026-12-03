@@ -6,10 +6,12 @@ namespace ZhongWenHub.Business.Content;
 public interface IContentService
 {
     // Courses
+    Task<ContentQualityMetricsDto> GetQualityMetricsAsync(int? hskLevel = null, string? contentType = null, string? status = null, DateTime? from = null, DateTime? to = null, CancellationToken cancellationToken = default);
     Task<List<CourseDto>> GetCoursesAsync(int? hskLevel = null, string? status = null, bool publishedOnly = false, CancellationToken cancellationToken = default);
     Task<CourseDto?> GetCourseByIdAsync(Guid id, bool publishedOnly = false, CancellationToken cancellationToken = default);
     Task<CourseDto> CreateCourseAsync(CreateCourseDto dto, CancellationToken cancellationToken = default);
     Task<CourseDto?> UpdateCourseAsync(Guid id, UpdateCourseDto dto, CancellationToken cancellationToken = default);
+    Task<CourseDto?> ArchiveCourseAsync(Guid id, CancellationToken cancellationToken = default);
     Task<bool> DeleteCourseAsync(Guid id, CancellationToken cancellationToken = default);
 
     // Units

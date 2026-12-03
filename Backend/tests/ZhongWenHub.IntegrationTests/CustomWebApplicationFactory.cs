@@ -87,7 +87,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             var userManager = sp.GetRequiredService<UserManager<ApplicationUser>>();
             var roleManager = sp.GetRequiredService<RoleManager<ApplicationRole>>();
 
-            await dbContext.Database.EnsureCreatedAsync();
+            await dbContext.Database.MigrateAsync();
             await DbInitializer.SeedAsync(dbContext, userManager, roleManager, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
 
             await EnsureFixtureUserAsync(userManager, "admin@gmail.com", "admin@gmail.com", "admin", "Integration Admin", RoleConstants.Admin);
@@ -126,7 +126,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
                 existing.PasswordHash = userManager.PasswordHasher.HashPassword(existing, password);
                 await userManager.UpdateAsync(existing);
             }
-            if (!await userManager.IsInRoleAsync(existing, role))
+            if (role != RoleConstants.Support && !await userManager.IsInRoleAsync(existing, role))
             {
                 await userManager.AddToRoleAsync(existing, role);
             }
@@ -151,10 +151,13 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             throw new InvalidOperationException($"Failed to seed integration fixture user '{email}': {string.Join(", ", createResult.Errors.Select(e => e.Description))}");
         }
 
-        var roleResult = await userManager.AddToRoleAsync(user, role);
-        if (!roleResult.Succeeded)
+        if (role != RoleConstants.Support)
         {
-            throw new InvalidOperationException($"Failed to assign role '{role}' to '{email}': {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
+            var roleResult = await userManager.AddToRoleAsync(user, role);
+            if (!roleResult.Succeeded)
+            {
+                throw new InvalidOperationException($"Failed to assign role '{role}' to '{email}': {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
+            }
         }
     }
 

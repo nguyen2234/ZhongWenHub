@@ -68,9 +68,11 @@ export const RoleDetailHeader: React.FC<RoleDetailHeaderProps> = ({
           <Users size={14} />
           <span>Thành viên: <strong>{role.userCount.toLocaleString('vi-VN')}</strong></span>
         </div>
-        <div className="rpm-role-stat-item">
-          <span>Quyền hạn kích hoạt: <strong>{assignedCount} / {totalSystemPermissions}</strong></span>
-        </div>
+        {totalSystemPermissions > 0 && (
+          <div className="rpm-role-stat-item">
+            <span>Quyền hạn kích hoạt: <strong>{assignedCount} / {totalSystemPermissions}</strong></span>
+          </div>
+        )}
       </div>
 
       {/* Description Section */}

@@ -1,12 +1,14 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { Package, Plus, CheckCircle2, Archive, Send, Loader2, AlertCircle, UserCheck, UserX } from 'lucide-react';
-import {
-  teachingPackageService,
-  type TeachingPackageDto,
-  type TeachingPackageEnrollmentDto,
-} from '../services/teaching-package.service';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Archive, Check, Clock3, Loader2, Package, Plus, RefreshCw, Send, UserCheck, UserX } from 'lucide-react';
+import { ConfirmDialog, PageHeader } from '../../shared/components';
+import { teachingPackageService, type TeachingPackageDto, type TeachingPackageEnrollmentDto } from '../services/teaching-package.service';
 import { teacherPortalService } from '../services/teacher-portal.service';
 import type { ClassSummaryDTO } from '../types/class.types';
+import './teacher-packages.css';
+
+const statusLabels: Record<TeachingPackageDto['status'], string> = {
+  DRAFT: 'Bản nháp', PENDING_APPROVAL: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Cần chỉnh sửa', PUBLISHED: 'Đang mở đăng ký', ARCHIVED: 'Đã lưu trữ',
+};
 
 export const TeacherPackagesPage: React.FC = () => {
   const [packages, setPackages] = useState<TeachingPackageDto[]>([]);
@@ -15,306 +17,104 @@ export const TeacherPackagesPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [hskLevelId, setHskLevelId] = useState('level-hsk-1');
-  const [feeVnd, setFeeVnd] = useState<number>(500000);
-  const [totalSessions, setTotalSessions] = useState<number>(12);
+  const [hskLevelId, setHskLevelId] = useState('');
+  const [feeVnd, setFeeVnd] = useState('');
+  const [totalSessions, setTotalSessions] = useState('');
   const [scheduleSummary, setScheduleSummary] = useState('');
-  const [linkedClassId, setLinkedClassId] = useState<string>('');
+  const [linkedClassId, setLinkedClassId] = useState('');
   const [selectedClassByPkg, setSelectedClassByPkg] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
+  const [targetClassByEnrollment, setTargetClassByEnrollment] = useState<Record<string, string>>({});
+  const [teacherNoteByEnrollment, setTeacherNoteByEnrollment] = useState<Record<string, string>>({});
+  const [rejectConfirmation, setRejectConfirmation] = useState<{ id: string; note?: string } | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setLoading(true); setError(null);
     try {
       const [pkgs, clsPage, enrs] = await Promise.all([
         teachingPackageService.getMyPackages(),
-        teacherPortalService.getClasses({ search: '', hskLevelId: 'ALL', status: 'ALL', locationType: 'ALL' }, { page: 1, pageSize: 50 }),
+        teacherPortalService.getClasses({ search: '', hskLevelId: 'ALL', status: 'ALL', locationType: 'ALL' }, { page: 1, pageSize: 100 }),
         teachingPackageService.getTeacherEnrollments(),
       ]);
-      setPackages(pkgs);
-      setClasses(clsPage.items || []);
-      setEnrollments(enrs || []);
-    } catch (err: any) {
-      setError(err?.message || 'Không thể tải danh sách gói giảng dạy.');
-    } finally {
-      setLoading(false);
-    }
+      setPackages(pkgs); setClasses(clsPage.items); setEnrollments(enrs);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không thể tải gói học tập và yêu cầu đăng ký.'); }
+    finally { setLoading(false); }
   }, []);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  useEffect(() => { void loadData(); }, [loadData]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || submitting) return;
-    setSubmitting(true);
-    setError(null);
-    setMessage(null);
-    try {
-      await teachingPackageService.createPackage({
-        title: title.trim(),
-        description: description.trim(),
-        hskLevelId,
-        feeVnd,
-        totalSessions,
-        scheduleSummary: scheduleSummary.trim(),
-        linkedClassId: linkedClassId || null,
-        assignmentTemplates: [],
-      });
-      setTitle('');
-      setDescription('');
-      setScheduleSummary('');
-      setMessage('Đã tạo gói giảng dạy mới.');
-      await loadData();
-    } catch (err: any) {
-      setError(err?.message || 'Không thể tạo gói giảng dạy.');
-    } finally {
-      setSubmitting(false);
-    }
+  const runAction = async (id: string, action: () => Promise<unknown>, success: string) => {
+    if (busyId) return;
+    setBusyId(id); setError(null); setMessage(null);
+    try { await action(); setMessage(success); await loadData(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Thao tác chưa hoàn tất. Vui lòng thử lại.'); }
+    finally { setBusyId(null); }
   };
 
-  const handlePublish = async (id: string) => {
-    setError(null);
-    try {
-      await teachingPackageService.publishPackage(id);
-      setMessage('Đã xuất bản gói giảng dạy.');
-      await loadData();
-    } catch (err: any) {
-      setError(err?.message || 'Không thể xuất bản gói.');
+  const handleCreate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!title.trim() || !hskLevelId || feeVnd === '' || totalSessions === '') return;
+    const fee = Number(feeVnd); const sessions = Number(totalSessions);
+    if (!Number.isFinite(fee) || fee < 0 || !Number.isInteger(sessions) || sessions < 1 || sessions > 500) {
+      setError('Kiểm tra học phí và số buổi trước khi tạo gói.'); return;
     }
+    await runAction('create', async () => {
+      await teachingPackageService.createPackage({ title: title.trim(), description: description.trim(), hskLevelId, feeVnd: fee, totalSessions: sessions, scheduleSummary: scheduleSummary.trim(), linkedClassId: linkedClassId || null, assignmentTemplates: [] });
+      setTitle(''); setDescription(''); setHskLevelId(''); setFeeVnd(''); setTotalSessions(''); setScheduleSummary(''); setLinkedClassId('');
+    }, 'Đã tạo bản nháp gói học tập.');
   };
 
-  const handleArchive = async (id: string) => {
-    setError(null);
-    try {
-      await teachingPackageService.archivePackage(id);
-      setMessage('Đã lưu trữ gói giảng dạy.');
-      await loadData();
-    } catch (err: any) {
-      setError(err?.message || 'Không thể lưu trữ gói.');
-    }
-  };
+  const pendingEnrollments = enrollments.filter((enrollment) => enrollment.status === 'PENDING');
+  const formatMoney = (amount: number) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫';
 
-  const handleApply = async (packageId: string) => {
-    const classId = selectedClassByPkg[packageId];
-    if (!classId) {
-      setError('Vui lòng chọn lớp học để áp dụng gói.');
-      return;
-    }
-    setError(null);
-    try {
-      const res = await teachingPackageService.applyToClass(packageId, classId, true);
-      setMessage(`Đã áp dụng phiên bản v${res.appliedVersion} vào lớp (tạo ${res.createdDraftAssignmentsCount} bài tập nháp).`);
-    } catch (err: any) {
-      setError(err?.message || 'Không thể áp dụng gói vào lớp.');
-    }
-  };
+  return <div className="teacher-packages">
+    <PageHeader title="Gói học tập" subtitle="Chuẩn bị chương trình, gửi phê duyệt và xử lý yêu cầu đăng ký của học viên." actions={<button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => void loadData()} disabled={loading}><RefreshCw size={15}/> Làm mới</button>} />
+    {error && <div className="tpkg-alert tpkg-alert-error" role="alert"><AlertCircle size={17}/><span>{error}</span></div>}
+    {message && <div className="tpkg-alert tpkg-alert-success" role="status"><Check size={17}/><span>{message}</span></div>}
 
-  const handleApproveEnrollment = async (enrollmentId: string) => {
-    setError(null);
-    try {
-      await teachingPackageService.approveEnrollment(enrollmentId);
-      setMessage('Đã xác nhận đăng ký và liên kết học viên vào lớp học.');
-      await loadData();
-    } catch (err: any) {
-      setError(err?.message || 'Không thể duyệt đăng ký.');
-    }
-  };
-
-  const handleRejectEnrollment = async (enrollmentId: string) => {
-    setError(null);
-    try {
-      await teachingPackageService.rejectEnrollment(enrollmentId, 'Không phù hợp lịch học hiện tại.');
-      setMessage('Đã từ chối yêu cầu đăng ký.');
-      await loadData();
-    } catch (err: any) {
-      setError(err?.message || 'Không thể từ chối đăng ký.');
-    }
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '24px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <Package size={24} style={{ color: '#4338ca' }} />
-        <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700 }}>Gói dạy học &amp; Đăng ký học viên</h1>
-          <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#64748b' }}>
-            Quản lý học phí, số buổi, lịch học, lớp liên kết và duyệt yêu cầu đăng ký từ học viên.
-          </p>
-        </div>
-      </div>
-
-      {error && (
-        <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: '#FFF0F1', border: '1px solid #fed7da', color: '#c92a2a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <AlertCircle size={16} />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {message && (
-        <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46' }}>
-          {message}
-        </div>
-      )}
-
-      <form onSubmit={handleCreate} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', padding: '16px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}>
-        <input
-          type="text"
-          placeholder="Tên gói dạy học..."
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-        />
-        <input
-          type="text"
-          placeholder="Mô tả ngắn..."
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-        />
-        <input
-          type="number"
-          min={0}
-          placeholder="Học phí (VND)"
-          value={feeVnd}
-          onChange={(e) => setFeeVnd(Number(e.target.value) || 0)}
-          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-        />
-        <input
-          type="number"
-          min={1}
-          max={500}
-          placeholder="Số buổi"
-          value={totalSessions}
-          onChange={(e) => setTotalSessions(Number(e.target.value) || 1)}
-          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-        />
-        <input
-          type="text"
-          placeholder="Lịch học (vd: T3-T5 19:30)"
-          value={scheduleSummary}
-          onChange={(e) => setScheduleSummary(e.target.value)}
-          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-        />
-        <select value={hskLevelId} onChange={(e) => setHskLevelId(e.target.value)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <option key={n} value={`level-hsk-${n}`}>HSK {n}</option>
-          ))}
-        </select>
-        <select value={linkedClassId} onChange={(e) => setLinkedClassId(e.target.value)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-          <option value="">Lớp liên kết (tùy chọn)</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-        <button
-          type="submit"
-          disabled={submitting || !title.trim()}
-          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#4338ca', color: '#ffffff', fontWeight: 600, cursor: 'pointer' }}
-        >
-          <Plus size={16} />
-          <span>Tạo gói</span>
-        </button>
+    <section className="tpkg-create-section" aria-labelledby="tpkg-create-title">
+      <div className="tpkg-section-heading"><div><span className="tpkg-eyebrow">THIẾT KẾ CHƯƠNG TRÌNH</span><h2 id="tpkg-create-title">Tạo gói học tập</h2><p>Gói mới được lưu dưới dạng bản nháp. Gửi phê duyệt trước khi xuất bản.</p></div><Package size={22}/></div>
+      <form className="tpkg-form" onSubmit={(event) => void handleCreate(event)}>
+        <label className="tpkg-field tpkg-field-wide">Tên gói<input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ví dụ: HSK 3 — nền tảng và ứng dụng" /></label>
+        <label className="tpkg-field tpkg-field-wide">Mô tả<textarea rows={3} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Mục tiêu và nội dung chương trình" /></label>
+        <label className="tpkg-field">Cấp độ HSK<select required value={hskLevelId} onChange={(e) => setHskLevelId(e.target.value)}><option value="">Chọn cấp độ</option>{[1,2,3,4,5,6].map((n) => <option key={n} value={`level-hsk-${n}`}>HSK {n}</option>)}</select></label>
+        <label className="tpkg-field">Học phí (VND)<input required type="number" min="0" step="1000" value={feeVnd} onChange={(e) => setFeeVnd(e.target.value)} placeholder="Nhập học phí" /></label>
+        <label className="tpkg-field">Số buổi<input required type="number" min="1" max="500" step="1" value={totalSessions} onChange={(e) => setTotalSessions(e.target.value)} placeholder="Nhập số buổi" /></label>
+        <label className="tpkg-field">Lịch dự kiến<input maxLength={500} value={scheduleSummary} onChange={(e) => setScheduleSummary(e.target.value)} placeholder="Ví dụ: T3, T5 · 19:00" /></label>
+        <label className="tpkg-field tpkg-field-wide">Lớp liên kết <span className="tpkg-optional">Tùy chọn</span><select value={linkedClassId} onChange={(e) => setLinkedClassId(e.target.value)}><option value="">Chưa liên kết lớp</option>{classes.filter((c) => !['ARCHIVED','COMPLETED'].includes(c.status)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <div className="tpkg-form-footer"><span>Thông tin cần thiết có thể được cập nhật trước khi gửi duyệt.</span><button type="submit" className="ds-btn ds-btn-primary" disabled={busyId === 'create'}>{busyId === 'create' ? <Loader2 className="tpkg-spin" size={16}/> : <Plus size={16}/>} Tạo bản nháp</button></div>
       </form>
+    </section>
 
-      {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '32px' }}>
-          <Loader2 size={24} className="animate-spin" />
+    <section className="tpkg-section" aria-labelledby="tpkg-list-title">
+      <div className="tpkg-section-title"><div><h2 id="tpkg-list-title">Gói của tôi</h2><p>{loading ? 'Đang tải dữ liệu…' : `${packages.length} gói học tập`}</p></div></div>
+      {loading ? <div className="tpkg-state"><Loader2 className="tpkg-spin"/>Đang tải danh sách gói…</div> : packages.length === 0 ? <div className="tpkg-state"><Package size={24}/><strong>Chưa có gói học tập</strong><span>Tạo bản nháp đầu tiên để bắt đầu chuẩn bị chương trình.</span></div> : <div className="tpkg-package-grid">{packages.map((pkg) => <article className="tpkg-package" key={pkg.id}>
+        <div className="tpkg-package-top"><span className={`tpkg-status tpkg-status-${pkg.status.toLowerCase()}`}><i/> {statusLabels[pkg.status]}</span><span className="tpkg-version">Phiên bản {pkg.version}</span></div>
+        <h3>{pkg.title}</h3><p className="tpkg-description">{pkg.description || 'Chưa có mô tả.'}</p>
+        <div className="tpkg-facts"><div><span>Cấp độ</span><strong>HSK {pkg.hskLevelId.replace('level-hsk-', '')}</strong></div><div><span>Học phí</span><strong>{formatMoney(pkg.feeVnd)}</strong></div><div><span>Thời lượng</span><strong>{pkg.totalSessions} buổi</strong></div></div>
+        {(pkg.scheduleSummary || pkg.linkedClassName) && <div className="tpkg-meta">{pkg.scheduleSummary && <span>{pkg.scheduleSummary}</span>}{pkg.linkedClassName && <span>Lớp: {pkg.linkedClassName}</span>}</div>}
+        {pkg.status === 'REJECTED' && pkg.rejectionReason && <p className="tpkg-rejection"><strong>Phản hồi phê duyệt:</strong> {pkg.rejectionReason}</p>}
+        {pkg.status === 'PENDING_APPROVAL' && <p className="tpkg-note"><Clock3 size={14}/> Gói đang chờ Admin xem xét.</p>}
+        <div className="tpkg-actions">
+          {(pkg.status === 'DRAFT' || pkg.status === 'REJECTED') && <button className="ds-btn ds-btn-primary ds-btn-sm" type="button" disabled={busyId === pkg.id} onClick={() => void runAction(pkg.id, () => teachingPackageService.submitForApproval(pkg.id), 'Đã gửi gói để phê duyệt.')}><Send size={14}/> Gửi phê duyệt</button>}
+          {pkg.status === 'APPROVED' && <button className="ds-btn ds-btn-primary ds-btn-sm" type="button" disabled={busyId === pkg.id} onClick={() => void runAction(pkg.id, () => teachingPackageService.publishPackage(pkg.id), 'Gói đã được xuất bản.')}><Check size={14}/> Xuất bản</button>}
+          {pkg.status === 'PUBLISHED' && classes.length > 0 && <div className="tpkg-apply"><label className="sr-only" htmlFor={`tpkg-class-${pkg.id}`}>Chọn lớp áp dụng {pkg.title}</label><select id={`tpkg-class-${pkg.id}`} value={selectedClassByPkg[pkg.id] || ''} onChange={(e) => setSelectedClassByPkg((v) => ({...v, [pkg.id]: e.target.value}))}><option value="">Chọn lớp</option>{classes.filter((c) => !['ARCHIVED','COMPLETED'].includes(c.status)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="ds-btn ds-btn-outline ds-btn-sm" type="button" disabled={busyId === pkg.id || !selectedClassByPkg[pkg.id]} onClick={() => void runAction(pkg.id, () => teachingPackageService.applyToClass(pkg.id, selectedClassByPkg[pkg.id], false), 'Đã áp dụng gói vào lớp.')}><Send size={14}/> Áp dụng</button></div>}
+          {pkg.status !== 'ARCHIVED' && <button className="ds-btn ds-btn-ghost ds-btn-sm" type="button" disabled={busyId === pkg.id} onClick={() => void runAction(pkg.id, () => teachingPackageService.archivePackage(pkg.id), 'Đã lưu trữ gói học tập.')}><Archive size={14}/> Lưu trữ</button>}
         </div>
-      ) : (
-        <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
-            {packages.map((pkg) => (
-              <div key={pkg.id} style={{ padding: '18px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong>{pkg.title}</strong>
-                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', backgroundColor: '#eef2ff', color: '#4338ca' }}>
-                    {pkg.status} · v{pkg.version}
-                  </span>
-                </div>
-                <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>{pkg.description || 'Không có mô tả'}</p>
-                <div style={{ fontSize: '12px', color: '#334155', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span>Học phí: <strong>{new Intl.NumberFormat('vi-VN').format(pkg.feeVnd)} đ</strong> · {pkg.totalSessions} buổi</span>
-                  {pkg.scheduleSummary && <span>Lịch học: {pkg.scheduleSummary}</span>}
-                  {pkg.linkedClassName && <span>Lớp liên kết: <strong>{pkg.linkedClassName}</strong></span>}
-                </div>
+      </article>)}</div>}
+    </section>
 
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  {pkg.status === 'DRAFT' && (
-                    <button type="button" onClick={() => void handlePublish(pkg.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #10b981', backgroundColor: '#ecfdf5', color: '#065f46', fontSize: '12px', cursor: 'pointer' }}>
-                      <CheckCircle2 size={14} /> Xuất bản
-                    </button>
-                  )}
-                  {pkg.status !== 'ARCHIVED' && (
-                    <button type="button" onClick={() => void handleArchive(pkg.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#475569', fontSize: '12px', cursor: 'pointer' }}>
-                      <Archive size={14} /> Lưu trữ
-                    </button>
-                  )}
-                </div>
-
-                {pkg.status === 'PUBLISHED' && classes.length > 0 && (
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                    <select
-                      value={selectedClassByPkg[pkg.id] || ''}
-                      onChange={(e) => setSelectedClassByPkg((prev) => ({ ...prev, [pkg.id]: e.target.value }))}
-                      style={{ flex: 1, padding: '6px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                    >
-                      <option value="">Chọn lớp để áp dụng...</option>
-                      {classes.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => void handleApply(pkg.id)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '8px', border: 'none', backgroundColor: '#4338ca', color: '#ffffff', fontSize: '12px', cursor: 'pointer' }}
-                    >
-                      <Send size={13} /> Áp dụng
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700 }}>Yêu cầu đăng ký từ học viên ({enrollments.length})</h2>
-            {enrollments.length === 0 ? (
-              <div style={{ padding: '16px', borderRadius: '12px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', color: '#64748b', fontSize: '13px' }}>
-                Chưa có yêu cầu đăng ký nào.
-              </div>
-            ) : (
-              enrollments.map((enr) => (
-                <div key={enr.id} style={{ padding: '14px 16px', borderRadius: '12px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '14px' }}>{enr.studentName} ({enr.studentEmail}) → {enr.packageTitle}</div>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>
-                      Trạng thái: <strong>{enr.status}</strong> {enr.studentNote ? `· Ghi chú: "${enr.studentNote}"` : ''}
-                    </div>
-                  </div>
-                  {enr.status === 'PENDING' && (
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <button type="button" onClick={() => void handleApproveEnrollment(enr.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '8px', border: 'none', backgroundColor: '#10b981', color: '#ffffff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
-                        <UserCheck size={14} /> Xác nhận
-                      </button>
-                      <button type="button" onClick={() => void handleRejectEnrollment(enr.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '8px', border: '1px solid #ef4444', backgroundColor: '#ffffff', color: '#ef4444', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
-                        <UserX size={14} /> Từ chối
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </section>
-        </>
-      )}
-    </div>
-  );
+    <section className="tpkg-section" aria-labelledby="tpkg-enrollment-title"><div className="tpkg-section-title"><div><h2 id="tpkg-enrollment-title">Yêu cầu đăng ký</h2><p>{pendingEnrollments.length} yêu cầu đang chờ xử lý</p></div></div>
+      {loading ? <div className="tpkg-state">Đang tải yêu cầu…</div> : enrollments.length === 0 ? <div className="tpkg-state">Chưa có yêu cầu đăng ký.</div> : <div className="tpkg-enrollment-list">{enrollments.map((enrollment) => <article className="tpkg-enrollment" key={enrollment.id}>
+        <div className="tpkg-enrollment-info"><div><strong>{enrollment.studentName}</strong><span>{enrollment.studentEmail}</span></div><div className="tpkg-enrollment-package"><strong>{enrollment.packageTitle}</strong><span>{formatMoney(enrollment.feeVnd)} · {enrollment.totalSessions} buổi</span></div><div className="tpkg-status-line"><span className={`tpkg-status tpkg-status-${enrollment.status.toLowerCase()}`}><i/> {enrollment.status === 'PENDING' ? 'Chờ xác nhận' : enrollment.status === 'APPROVED' ? 'Đã xác nhận' : 'Đã từ chối'}</span>{enrollment.targetClassName && <span>Lớp yêu cầu: {enrollment.targetClassName}</span>}</div></div>
+        {enrollment.studentNote && <blockquote>“{enrollment.studentNote}”</blockquote>}
+        {enrollment.status === 'PENDING' && <div className="tpkg-enrollment-actions"><label className="tpkg-field">Lớp tiếp nhận<select value={targetClassByEnrollment[enrollment.id] ?? enrollment.targetClassId ?? packages.find((pkg) => pkg.id === enrollment.packageId)?.linkedClassId ?? ''} onChange={(e) => setTargetClassByEnrollment((v) => ({...v, [enrollment.id]: e.target.value}))}><option value="">Chọn lớp phù hợp</option>{classes.filter((c) => !['ARCHIVED','COMPLETED'].includes(c.status) && (!enrollment.targetClassId || c.id === enrollment.targetClassId) && (!packages.find((pkg) => pkg.id === enrollment.packageId)?.linkedClassId || c.id === packages.find((pkg) => pkg.id === enrollment.packageId)?.linkedClassId)).map((c) => <option key={c.id} value={c.id}>{c.name} · {c.derivedEnrollmentCount}/{c.capacity}</option>)}</select></label><label className="tpkg-field">Ghi chú <span className="tpkg-optional">Tùy chọn</span><input maxLength={500} value={teacherNoteByEnrollment[enrollment.id] || ''} onChange={(e) => setTeacherNoteByEnrollment((v) => ({...v, [enrollment.id]: e.target.value}))} placeholder="Thông tin dành cho học viên"/></label><div className="tpkg-enrollment-buttons"><button className="ds-btn ds-btn-primary ds-btn-sm" type="button" disabled={busyId === enrollment.id || !(targetClassByEnrollment[enrollment.id] || enrollment.targetClassId || packages.find((pkg) => pkg.id === enrollment.packageId)?.linkedClassId)} onClick={() => { const target = targetClassByEnrollment[enrollment.id] || enrollment.targetClassId || packages.find((pkg) => pkg.id === enrollment.packageId)?.linkedClassId || null; if (!target) return; void runAction(enrollment.id, () => teachingPackageService.approveEnrollment(enrollment.id, target, teacherNoteByEnrollment[enrollment.id]), 'Đã xác nhận đăng ký và chuyển yêu cầu sang lớp.'); }}><UserCheck size={14}/> Xác nhận</button><button className="ds-btn ds-btn-outline ds-btn-sm" type="button" disabled={busyId === enrollment.id} onClick={() => setRejectConfirmation({ id: enrollment.id, note: teacherNoteByEnrollment[enrollment.id]?.trim() })}><UserX size={14}/> Từ chối</button></div></div>}
+      </article>)}</div>}
+    </section>
+    <ConfirmDialog isOpen={Boolean(rejectConfirmation)} title="Từ chối yêu cầu đăng ký?" message="Yêu cầu đăng ký này sẽ bị từ chối và học viên sẽ nhận được trạng thái cập nhật." confirmLabel="Từ chối yêu cầu" cancelLabel="Hủy" isDestructive isLoading={Boolean(rejectConfirmation && busyId === rejectConfirmation.id)} errorMessage={rejectConfirmation ? error : null} onCancel={() => { if (!busyId) setRejectConfirmation(null); }} onConfirm={() => { if (rejectConfirmation) void runAction(rejectConfirmation.id, () => teachingPackageService.rejectEnrollment(rejectConfirmation.id, rejectConfirmation.note), 'Đã từ chối yêu cầu đăng ký.').then(() => setRejectConfirmation(null)); }} />
+  </div>;
 };
 
 export default TeacherPackagesPage;

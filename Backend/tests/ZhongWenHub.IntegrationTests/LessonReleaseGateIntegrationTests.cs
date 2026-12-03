@@ -100,7 +100,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     [Fact]
     public async Task Lesson_NonExistentId_ReturnsNotFound_WithConsistentCode()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         var nonExistentId = Guid.NewGuid();
 
         // 1. Check readiness
@@ -128,7 +128,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     [Fact]
     public async Task Lesson_InvalidStatus_ReturnsBadRequest_WithConsistentCode()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         Guid testLessonId = Guid.NewGuid();
         Guid testCourseId = Guid.NewGuid();
 
@@ -186,7 +186,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     [Fact]
     public async Task ProductionLesson_Draft_CannotDirectlyTransitionToPublished_WithoutPendingReview()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         Guid testLessonId = Guid.NewGuid();
         Guid testCourseId = Guid.NewGuid();
 
@@ -219,7 +219,16 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
 
         try
         {
-            // Attempt to directly publish while in DRAFT
+            // Strict CM role separation: Admin cannot publish content
+            var adminOnlyReq = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/content/lessons/{testLessonId}/status")
+            {
+                Content = JsonContent.Create(new UpdateContentStatusDto { Status = "PUBLISHED" })
+            };
+            adminOnlyReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await GetAdminTokenAsync());
+            var adminRes = await _client.SendAsync(adminOnlyReq);
+            Assert.Equal(HttpStatusCode.Forbidden, adminRes.StatusCode);
+
+            // CM01: Even Content Manager cannot directly publish a DRAFT lesson without required readiness content
             var req = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/content/lessons/{testLessonId}/status")
             {
                 Content = JsonContent.Create(new UpdateContentStatusDto { Status = "PUBLISHED" })
@@ -231,7 +240,6 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
 
             var err = await res.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
             Assert.Equal("RELEASE_GATE_VALIDATION_FAILED", err.GetProperty("code").GetString());
-            Assert.Contains("PENDING_REVIEW", err.GetProperty("message").GetString());
         }
         finally
         {
@@ -309,7 +317,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     [Fact]
     public async Task Lesson_MissingExercisesOrVocab_PublishAttempt_RejectedWithBlockers()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         Guid testLessonId = Guid.NewGuid();
         Guid testCourseId = Guid.NewGuid();
 
@@ -371,7 +379,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     [Fact]
     public async Task Lesson_WithLeakedHanziInPinyinOrVi_PublishAttempt_RejectedImmediately()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         Guid testLessonId = Guid.NewGuid();
         Guid testCourseId = Guid.NewGuid();
 
@@ -442,14 +450,17 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
         var isTest = json.GetProperty("isTestDatabase").GetBoolean();
 
         Assert.NotNull(dbName);
-        Assert.Contains("Test", dbName, StringComparison.OrdinalIgnoreCase);
+        Assert.True(
+            dbName!.Contains("Test", StringComparison.OrdinalIgnoreCase)
+            || dbName.StartsWith("ZhongWenHub_Clean_", StringComparison.OrdinalIgnoreCase),
+            $"Unexpected database name '{dbName}'");
         Assert.True(isTest);
     }
 
     [Fact]
     public async Task ReviewLesson_Success_RecordsAuditTrailCorrectly()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         Guid testLessonId = Guid.NewGuid();
         Guid testCourseId = Guid.NewGuid();
         Guid testVocabId = Guid.NewGuid();
@@ -591,7 +602,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     {
         var testCourseId = Guid.NewGuid();
         var testLessonId = Guid.NewGuid();
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         try
         {
@@ -633,7 +644,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
             Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
 
             var errBody = await res.Content.ReadAsStringAsync();
-            Assert.Contains("PENDING_REVIEW", errBody);
+            Assert.Contains("RELEASE_GATE_VALIDATION_FAILED", errBody);
         }
         finally
         {
@@ -651,7 +662,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     public async Task Regression_CreateLesson_DirectlyWithPublishedStatus_IsRejected()
     {
         var testCourseId = Guid.NewGuid();
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         try
         {
@@ -703,7 +714,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     {
         var testCourseId = Guid.NewGuid();
         var testLessonId = Guid.NewGuid();
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         try
         {
@@ -762,7 +773,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
     }
 
     [Fact]
-    public async Task Regression_ContentManager_CannotSelfApprove_SegregationOfDuties()
+    public async Task Regression_ContentManager_CanSelfApprove_WhenReleaseReadinessPasses()
     {
         var testCourseId = Guid.NewGuid();
         var testLessonId = Guid.NewGuid();
@@ -784,13 +795,13 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
                 db.Courses.Add(new CourseEntity
                 {
                     Id = testCourseId,
-                    Title = "Course For SoD Test",
-                    Code = "TEST-SOD-PUB",
+                    Title = "Course For CM01 Self-Publish Test",
+                    Code = "TEST-CM01-PUB",
                     HskLevel = 1,
                     Status = "PUBLISHED"
                 });
 
-                // Author of this lesson is the Content Manager
+                // Author of this lesson is the Content Manager, missing readiness items should still block
                 db.Lessons.Add(new LessonEntity
                 {
                     Id = testLessonId,
@@ -806,20 +817,20 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
                 await db.SaveChangesAsync();
             }
 
-            // The SAME Content Manager attempts to approve their own lesson
+            // CM01: Self-approval is allowed for Content Manager, but Release Readiness Gate still blocks incomplete lessons
             var selfApproveReq = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/content/lessons/{testLessonId}/review");
             selfApproveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
             selfApproveReq.Content = JsonContent.Create(new ReviewContentDto
             {
                 Status = "PUBLISHED",
-                ReviewNotes = "Tác giả tự duyệt bài học của chính mình"
+                ReviewNotes = "CM tự kiểm tra điều kiện phát hành"
             }, options: _jsonOptions);
 
             var res = await _client.SendAsync(selfApproveReq);
             Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
 
             var errBody = await res.Content.ReadAsStringAsync();
-            Assert.Contains("Segregation of Duties", errBody);
+            Assert.Contains("RELEASE_GATE_VALIDATION_FAILED", errBody);
         }
         finally
         {

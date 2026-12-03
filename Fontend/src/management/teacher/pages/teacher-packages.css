@@ -1,0 +1,56 @@
+.teacher-packages { display:flex; flex-direction:column; gap:24px; min-width:0; }
+.teacher-packages .tpkg-alert { display:flex; align-items:flex-start; gap:10px; padding:12px 14px; border:1px solid; border-radius:10px; font-size:14px; }
+.teacher-packages .tpkg-alert-error { border-color:#efc3c8; color:#8f2638; background:#fcf0f1; }
+.teacher-packages .tpkg-alert-success { border-color:#b9d8c6; color:#286144; background:#eff8f1; }
+.teacher-packages .tpkg-create-section,.teacher-packages .tpkg-section { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:22px; min-width:0; }
+.teacher-packages .tpkg-section-heading,.teacher-packages .tpkg-section-title { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; }
+.teacher-packages .tpkg-section-heading { color:var(--primary); border-bottom:1px solid var(--border); padding-bottom:18px; }
+.teacher-packages .tpkg-section-heading h2,.teacher-packages .tpkg-section-title h2 { color:var(--foreground); margin:5px 0 4px; font-size:20px; letter-spacing:-.02em; }
+.teacher-packages .tpkg-section-heading p,.teacher-packages .tpkg-section-title p { margin:0; color:var(--muted); font-size:13px; }
+.teacher-packages .tpkg-eyebrow { color:var(--primary); font-size:10px; font-weight:750; letter-spacing:.1em; }
+.teacher-packages .tpkg-form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; padding-top:18px; }
+.teacher-packages .tpkg-field { display:flex; min-width:0; flex-direction:column; gap:6px; color:var(--foreground); font-size:12px; font-weight:650; }
+.teacher-packages .tpkg-field-wide { grid-column:span 3; }
+.teacher-packages .tpkg-field input,.teacher-packages .tpkg-field select,.teacher-packages .tpkg-field textarea,.teacher-packages .tpkg-apply select { box-sizing:border-box; width:100%; min-width:0; padding:10px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--foreground); font:inherit; font-size:13px; }
+.teacher-packages .tpkg-field textarea { resize:vertical; }
+.teacher-packages .tpkg-field :focus-visible,.teacher-packages .tpkg-apply select:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.teacher-packages .tpkg-optional { color:var(--muted); font-weight:400; }
+.teacher-packages .tpkg-form-footer { grid-column:span 3; display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--border); padding-top:14px; color:var(--muted); font-size:12px; }
+.teacher-packages .tpkg-form-footer button,.teacher-packages .tpkg-actions button,.teacher-packages .tpkg-enrollment-buttons button { display:inline-flex; align-items:center; gap:7px; }
+.teacher-packages .tpkg-package-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:18px; }
+.teacher-packages .tpkg-package { min-width:0; border:1px solid var(--border); border-radius:11px; padding:17px; display:flex; flex-direction:column; gap:11px; }
+.teacher-packages .tpkg-package-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.teacher-packages .tpkg-status { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; font-weight:700; }
+.teacher-packages .tpkg-status i { width:7px; height:7px; border-radius:50%; background:currentColor; }
+.teacher-packages .tpkg-status-draft,.teacher-packages .tpkg-status-pending_approval { color:#76562a; }
+.teacher-packages .tpkg-status-approved,.teacher-packages .tpkg-status-published { color:#34664d; }
+.teacher-packages .tpkg-status-rejected { color:#963b49; }
+.teacher-packages .tpkg-status-archived { color:#747078; }
+.teacher-packages .tpkg-version { color:var(--muted); font-size:11px; }
+.teacher-packages .tpkg-package h3 { margin:0; color:var(--foreground); font-size:16px; }
+.teacher-packages .tpkg-description { margin:0; color:var(--muted); font-size:13px; line-height:1.55; white-space:pre-wrap; }
+.teacher-packages .tpkg-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:11px 0; }
+.teacher-packages .tpkg-facts div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.teacher-packages .tpkg-facts span,.teacher-packages .tpkg-meta,.teacher-packages .tpkg-enrollment-info span { color:var(--muted); font-size:11px; }
+.teacher-packages .tpkg-facts strong { font-size:12px; overflow-wrap:anywhere; }
+.teacher-packages .tpkg-meta { display:flex; flex-wrap:wrap; gap:6px 14px; }
+.teacher-packages .tpkg-rejection { margin:0; border-left:3px solid #963b49; padding:8px 10px; color:#77323d; background:#fcf4f4; font-size:12px; }
+.teacher-packages .tpkg-note { margin:0; display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; }
+.teacher-packages .tpkg-actions { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:auto; }
+.teacher-packages .tpkg-apply { display:flex; flex:1 1 100%; gap:8px; align-items:center; }
+.teacher-packages .tpkg-apply select { flex:1; }
+.teacher-packages .tpkg-state { min-height:116px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; margin-top:16px; padding:20px; border:1px dashed var(--border); border-radius:10px; color:var(--muted); text-align:center; font-size:13px; }
+.teacher-packages .tpkg-state strong { color:var(--foreground); }
+.teacher-packages .tpkg-enrollment-list { display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+.teacher-packages .tpkg-enrollment { border:1px solid var(--border); border-radius:10px; padding:15px; min-width:0; }
+.teacher-packages .tpkg-enrollment-info { display:grid; grid-template-columns:minmax(160px,1fr) minmax(160px,1fr) minmax(130px,auto); gap:12px; align-items:center; }
+.teacher-packages .tpkg-enrollment-info > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.teacher-packages .tpkg-enrollment-info strong { overflow-wrap:anywhere; font-size:13px; }
+.teacher-packages .tpkg-status-line { align-items:flex-start; }
+.teacher-packages .tpkg-enrollment blockquote { margin:12px 0 0; padding:9px 11px; background:var(--background); border-left:2px solid var(--primary); color:var(--muted); font-size:12px; }
+.teacher-packages .tpkg-enrollment-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:end; gap:10px; margin-top:14px; }
+.teacher-packages .tpkg-enrollment-buttons { display:flex; gap:7px; }
+.teacher-packages .tpkg-spin { animation:tpkg-rotate 1s linear infinite; }
+@keyframes tpkg-rotate { to { transform:rotate(360deg); } }
+@media(max-width:900px) { .teacher-packages .tpkg-enrollment-actions { grid-template-columns:1fr 1fr; } .teacher-packages .tpkg-enrollment-buttons { grid-column:span 2; } }
+@media(max-width:640px) { .teacher-packages { gap:16px; } .teacher-packages .tpkg-create-section,.teacher-packages .tpkg-section { padding:16px; border-radius:11px; } .teacher-packages .tpkg-form { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .teacher-packages .tpkg-field-wide,.teacher-packages .tpkg-form-footer { grid-column:span 2; } .teacher-packages .tpkg-form-footer { align-items:flex-start; flex-direction:column; } .teacher-packages .tpkg-package-grid { grid-template-columns:1fr; } .teacher-packages .tpkg-enrollment-info { grid-template-columns:1fr; gap:8px; } .teacher-packages .tpkg-enrollment-actions { grid-template-columns:1fr; } .teacher-packages .tpkg-enrollment-buttons { grid-column:auto; flex-wrap:wrap; } .teacher-packages .tpkg-enrollment-buttons button { flex:1; justify-content:center; } .teacher-packages .tpkg-apply { flex-wrap:wrap; } .teacher-packages .tpkg-apply select { flex-basis:100%; } }

@@ -58,6 +58,14 @@ public class TeacherPackagesController : BaseApiController
         return Ok(await _packageService.UpdatePackageAsync(packageId, teacherId.Value, dto, cancellationToken));
     }
 
+    [HttpPost("{packageId:guid}/submit-approval")]
+    public async Task<IActionResult> SubmitForApproval(Guid packageId, CancellationToken cancellationToken)
+    {
+        var teacherId = GetCurrentUserId();
+        if (!teacherId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không xác định được giảng viên.");
+        return Ok(await _packageService.SubmitForApprovalAsync(packageId, teacherId.Value, cancellationToken));
+    }
+
     [HttpPost("{packageId:guid}/publish")]
     public async Task<IActionResult> Publish(Guid packageId, CancellationToken cancellationToken)
     {

@@ -28,6 +28,7 @@ export interface ExamQuestionItem {
   promptHanzi?: string | null;
   promptPinyin?: string | null;
   promptVietnamese?: string | null;
+  audioUrl?: string | null;
   optionsJson?: string | null;
   correctOptionIndex?: number | null;
   correctAnswer?: string | null;
@@ -80,4 +81,109 @@ export interface LocalExamResult {
   incorrectCount: number;
   unansweredCount: number;
   questions: ExamQuestionResult[];
+}
+
+export interface ServerExamAnswerPayload {
+  kind: 'option' | 'text';
+  optionIndex?: number | null;
+  textValue?: string | null;
+}
+
+export interface ServerExamAttempt {
+  attemptId: string;
+  examId: string;
+  examCode: string;
+  examTitle: string;
+  hskLevel: number;
+  examType: string;
+  description?: string | null;
+  instructions?: string | null;
+  durationMinutes: number;
+  passingScore: number;
+  totalPoints: number;
+  status: 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED' | string;
+  examContentVersion?: string | null;
+  version: number;
+  startedAt: string;
+  expiresAt: string;
+  serverNow: string;
+  remainingSeconds: number;
+  submittedAt?: string | null;
+  currentQuestionIndex: number;
+  flaggedQuestionIds: string[];
+  answers: Record<string, ServerExamAnswerPayload>;
+  questions: ExamQuestionItem[];
+}
+
+export interface SaveExamAnswersResponse {
+  attemptId: string;
+  version: number;
+  status: string;
+  expiresAt: string;
+  serverNow: string;
+  remainingSeconds: number;
+  staleIgnored: boolean;
+}
+
+export interface ServerExamQuestionResult {
+  questionId: string;
+  sectionName: string;
+  orderIndex: number;
+  points: number;
+  earnedPoints: number;
+  status: 'correct' | 'incorrect' | 'unanswered';
+  exerciseTitle: string;
+  exerciseType: string;
+  promptHanzi?: string | null;
+  promptPinyin?: string | null;
+  promptVietnamese?: string | null;
+  audioUrl?: string | null;
+  studentAnswerLabel: string;
+  correctOptionIndex?: number | null;
+  correctAnswer?: string | null;
+  correctAnswerLabel: string;
+  explanation?: string | null;
+}
+
+export interface ServerExamResult {
+  attemptId: string;
+  examId: string;
+  examCode: string;
+  examTitle: string;
+  hskLevel: number;
+  status: string;
+  score: number;
+  maxScore: number;
+  passingScore: number;
+  isPassed: boolean;
+  timeSpentSeconds: number;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  startedAt: string;
+  expiresAt: string;
+  submittedAt: string;
+  xpAwarded: number;
+  questions: ServerExamQuestionResult[];
+}
+
+export interface StudentExamHistoryItem {
+  attemptId: string;
+  examId: string;
+  examCode: string;
+  examTitle: string;
+  hskLevel: number;
+  examType: string;
+  status: string;
+  score: number;
+  maxScore: number;
+  passingScore: number;
+  isPassed: boolean;
+  timeSpentSeconds: number;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  startedAt: string;
+  expiresAt: string;
+  submittedAt?: string | null;
 }

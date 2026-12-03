@@ -23,4 +23,24 @@ public interface INotificationService
     Task<int> MarkAllAsReadAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<UserNotificationDto> CreateNotificationAsync(Guid userId, string title, string message, string type = "INFO", string? linkUrl = null, CancellationToken cancellationToken = default);
     Task CreateNotificationsForRoleAsync(string roleName, string title, string message, string type = "INFO", string? linkUrl = null, CancellationToken cancellationToken = default);
+
+    Task<UserNotificationDto> CreateIdempotentNotificationAsync(
+        Guid userId,
+        string eventKey,
+        string title,
+        string message,
+        string type = "INFO",
+        string? linkUrl = null,
+        CancellationToken cancellationToken = default)
+        => CreateNotificationAsync(userId, title, message, type, linkUrl, cancellationToken);
+
+    Task CreateIdempotentNotificationsForRoleAsync(
+        string roleName,
+        string eventKey,
+        string title,
+        string message,
+        string type = "INFO",
+        string? linkUrl = null,
+        CancellationToken cancellationToken = default)
+        => CreateNotificationsForRoleAsync(roleName, title, message, type, linkUrl, cancellationToken);
 }

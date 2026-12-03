@@ -34,6 +34,12 @@ export interface ChangePasswordRequest {
   confirmPassword: string;
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
 export interface AuthUser {
   id: string;
   fullName: string;

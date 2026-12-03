@@ -29,12 +29,12 @@ public class Hsk1MeaningAndPublishIntegrationTests : IClassFixture<CustomWebAppl
         _client = factory.CreateClient();
     }
 
-    private async Task<string> GetAdminTokenAsync()
+    private async Task<string> GetContentManagerTokenAsync()
     {
         var loginReq = new LoginRequestDto
         {
-            UsernameOrEmail = "admin@gmail.com",
-            Password = "admin"
+            UsernameOrEmail = "contentmanager@zhongwenhub.edu.vn",
+            Password = "ContentManager123!"
         };
         var res = await _client.PostAsJsonAsync("/api/v1/auth/login", loginReq);
         var body = await res.Content.ReadFromJsonAsync<LoginResponseDto>(_jsonOptions);
@@ -56,7 +56,7 @@ public class Hsk1MeaningAndPublishIntegrationTests : IClassFixture<CustomWebAppl
     [Fact]
     public async Task UpdateMeaningAndPublishWorkflow_MeetsAllAcceptanceCriteria()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         var studentToken = await GetStudentTokenAsync();
 
         // 1. Prepare two DRAFT test words in database: one for single update/publish, one for batch publish
@@ -247,7 +247,7 @@ public class Hsk1MeaningAndPublishIntegrationTests : IClassFixture<CustomWebAppl
     [Fact]
     public async Task BatchUpdateMeanings_Workflow_ValidatesAndReportsPerItemErrors()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         var studentToken = await GetStudentTokenAsync();
 
         Guid word1Id = Guid.NewGuid();

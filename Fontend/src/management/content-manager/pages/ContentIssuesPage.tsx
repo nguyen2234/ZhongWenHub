@@ -1,6 +1,6 @@
 import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
 import React, { useState, useMemo, useEffect } from 'react';
-import { Search, Eye } from 'lucide-react';
+import { AlertCircle, Eye, RefreshCw, Search } from 'lucide-react';
 import { contentIssuesService } from '../services/content-issues.service';
 import { IssueStatusBadge } from '../components/IssueStatusBadge';
 import { IssueDetailDrawer } from '../components/IssueDetailDrawer';
@@ -21,12 +21,15 @@ export const ContentIssuesPage: React.FC = () => {
   const [selectedPriority, setSelectedPriority] = useState<string>('ALL');
   const [selectedIssue, setSelectedIssue] = useState<ContentIssue | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [dataTick, setDataTick] = useState(0);
+  const [loadResult, setLoadResult] = useState<{ key: number; status: 'loading' | 'error' | 'ready'; message?: string }>({ key: 0, status: 'loading' });
+  const loadStatus = loadResult.key === refreshKey ? loadResult.status : 'loading';
 
   useEffect(() => {
     let active = true;
     void contentIssuesService.fetchIssues().then(() => {
-      if (active) setDataTick((t) => t + 1);
+      if (active) setLoadResult({ key: refreshKey, status: 'ready' });
+    }).catch((error: unknown) => {
+      if (active) setLoadResult({ key: refreshKey, status: 'error', message: error instanceof Error ? error.message : 'Không thể tải báo cáo.' });
     });
     return () => {
       active = false;
@@ -45,7 +48,7 @@ export const ContentIssuesPage: React.FC = () => {
       priority: selectedPriority === 'ALL' ? undefined : (selectedPriority as ContentPriority),
       search: searchQuery,
     });
-  }, [activeTab, selectedType, selectedPriority, searchQuery, refreshKey, dataTick]);
+  }, [activeTab, selectedType, selectedPriority, searchQuery, refreshKey]);
 
   const totalPages = Math.ceil(issues.length / pageSize) || 1;
   const paginatedIssues = useMemo(() => {
@@ -63,7 +66,7 @@ export const ContentIssuesPage: React.FC = () => {
       RESOLVED: all.filter((i) => i.status === 'RESOLVED').length,
       CLOSED: all.filter((i) => i.status === 'CLOSED').length,
     };
-  }, [refreshKey, dataTick]);
+  }, [refreshKey]);
 
   const handleAssignToMe = async (issueId: string) => {
     const updated = await contentIssuesService.assignToContentManager(issueId);
@@ -93,7 +96,9 @@ export const ContentIssuesPage: React.FC = () => {
 
   return (
     <div className="cm-container lcm-issues-page">
-      <ContentOperationsHeader section="BÁO CÁO LỖI" title="Vấn đề học liệu" description="Tiếp nhận, phân loại và theo dõi kết quả xử lý phản ánh." status={<span className="cm-badge">{tabCounts.NEW} mới tiếp nhận</span>}/>
+      <ContentOperationsHeader section="BÁO CÁO LỖI" title="Vấn đề học liệu" description="Tiếp nhận, phân loại và theo dõi kết quả xử lý phản ánh." status={<span className="cm-badge">{loadStatus === 'ready' ? tabCounts.NEW : '—'} mới tiếp nhận</span>} action={<button type="button" className="cm-btn cm-btn-outline" onClick={() => setRefreshKey((key) => key + 1)} disabled={loadStatus === 'loading'}><RefreshCw size={15} /> Làm mới</button>} />
+      {loadStatus === 'loading' && <div className="cm-feedback" role="status" aria-live="polite"><RefreshCw size={16} className="cm-spin" /> Đang tải báo cáo từ máy chủ…</div>}
+      {loadStatus === 'error' && <div className="cm-feedback cm-feedback-error" role="alert"><AlertCircle size={16} /><span>{loadResult.message || 'Không thể tải báo cáo.'}</span><button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Thử lại</button></div>}
 
       {/* 2. Tabs */}
       <div className="cm-tab-bar">
@@ -103,7 +108,7 @@ export const ContentIssuesPage: React.FC = () => {
           onClick={() => setActiveTab('ALL')}
         >
           <span>Tất cả báo cáo</span>
-          <span className="cm-tab-badge">{tabCounts.ALL}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.ALL : '—'}</span>
         </button>
         <button
           type="button"
@@ -111,7 +116,7 @@ export const ContentIssuesPage: React.FC = () => {
           onClick={() => setActiveTab('NEW')}
         >
           <span>Mới tiếp nhận</span>
-          <span className="cm-tab-badge">{tabCounts.NEW}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.NEW : '—'}</span>
         </button>
         <button
           type="button"
@@ -119,7 +124,7 @@ export const ContentIssuesPage: React.FC = () => {
           onClick={() => setActiveTab('IN_PROGRESS')}
         >
           <span>Đang xử lý</span>
-          <span className="cm-tab-badge">{tabCounts.IN_PROGRESS}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.IN_PROGRESS : '—'}</span>
         </button>
         <button
           type="button"
@@ -127,7 +132,7 @@ export const ContentIssuesPage: React.FC = () => {
           onClick={() => setActiveTab('RESOLVED')}
         >
           <span>Đã khắc phục</span>
-          <span className="cm-tab-badge">{tabCounts.RESOLVED}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.RESOLVED : '—'}</span>
         </button>
         <button
           type="button"
@@ -135,7 +140,7 @@ export const ContentIssuesPage: React.FC = () => {
           onClick={() => setActiveTab('CLOSED')}
         >
           <span>Đã đóng</span>
-          <span className="cm-tab-badge">{tabCounts.CLOSED}</span>
+          <span className="cm-tab-badge">{loadStatus === 'ready' ? tabCounts.CLOSED : '—'}</span>
         </button>
       </div>
 
@@ -196,7 +201,7 @@ export const ContentIssuesPage: React.FC = () => {
       </div>
 
       {/* 4. Desktop Table View */}
-      <div className="cm-table-wrapper">
+      {loadStatus === 'ready' && <div className="cm-table-wrapper">
         <table className="cm-table">
           <thead>
             <tr>
@@ -294,10 +299,10 @@ export const ContentIssuesPage: React.FC = () => {
             )}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       {/* 5. Mobile Cards View */}
-      <div className="cm-mobile-list">
+      {loadStatus === 'ready' && <div className="cm-mobile-list">
         {paginatedIssues.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '30px', color: 'var(--muted)', backgroundColor: 'var(--surface)', borderRadius: '12px' }}>
             Không tìm thấy báo cáo lỗi nào.
@@ -357,10 +362,10 @@ export const ContentIssuesPage: React.FC = () => {
             </div>
           ))
         )}
-      </div>
+      </div>}
 
       {/* Pagination */}
-      {issues.length > pageSize && (
+      {loadStatus === 'ready' && issues.length > pageSize && (
         <div style={{ marginTop: 'var(--space-4)' }}>
           <Pagination
             currentPage={page}

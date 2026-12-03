@@ -1,154 +1,238 @@
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
+  ArrowRight,
   Award,
   Calendar,
+  FileCheck2,
+  LoaderCircle,
+  RefreshCw,
 } from 'lucide-react';
+import { studentHomeworkService } from '../../homework/services/student-homework.service';
+import { mockExamReadService } from '../../mock-exams/services/mock-exam.service';
 import '../student-results-page.css';
 
 interface ResultItem {
   id: string;
   title: string;
-  type: 'Bài tập về nhà' | 'Bài kiểm tra tuần' | 'Thi thử HSK';
-  date: string;
+  subtitle?: string;
+  type: 'Bài tập về nhà' | 'Thi thử HSK';
+  dateLabel: string;
+  sortTimestamp: number;
   score: number;
   maxScore: number;
-  teacherFeedback: string;
   passed: boolean;
+  detailText: string;
+  actionPath?: string;
 }
 
-const MOCK_RESULTS: ResultItem[] = [
-  {
-    id: 'res-01',
-    title: 'Bài tập 03: Ngữ pháp so sánh chữ 比 và phó từ 很',
-    type: 'Bài tập về nhà',
-    date: '12/10/2026',
-    score: 9.5,
-    maxScore: 10,
-    teacherFeedback: 'Em làm rất tốt phần câu chữ 比! Cần chú ý thêm vị trí của tính từ trong câu phủ định.',
-    passed: true,
-  },
-  {
-    id: 'res-02',
-    title: 'Kiểm tra định kỳ Tuần 6: Luyện nghe hội thoại mua sắm',
-    type: 'Bài kiểm tra tuần',
-    date: '08/10/2026',
-    score: 8.8,
-    maxScore: 10,
-    teacherFeedback: 'Phản xạ nghe hiểu tốt, nhận biết thanh điệu thanh 2 và thanh 3 chính xác.',
-    passed: true,
-  },
-  {
-    id: 'res-03',
-    title: 'Đề thi thử HSK 2 Toàn diện - Bộ đề số 01',
-    type: 'Thi thử HSK',
-    date: '02/10/2026',
-    score: 184,
-    maxScore: 200,
-    teacherFeedback: 'Đạt chuẩn HSK 2 với tỷ lệ chính xác 92%. Em đã sẵn sàng đăng ký thi thật!',
-    passed: true,
-  },
-];
+function formatDate(value?: string | null): string {
+  if (!value) return 'Chưa rõ ngày';
+  const parsed = Date.parse(value);
+  if (Number.isNaN(parsed)) return 'Chưa rõ ngày';
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(parsed));
+}
 
 export const LearningResultsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [items, setItems] = useState<ResultItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadResults = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const [homeworkRes, examRes] = await Promise.allSettled([
+        studentHomeworkService.getMyAssignments(),
+        mockExamReadService.getMyAttempts(1, 50),
+      ]);
+
+      if (homeworkRes.status === 'rejected' && examRes.status === 'rejected') {
+        throw new Error('Không thể tải kết quả học tập từ máy chủ. Vui lòng thử lại.');
+      }
+
+      const nextItems: ResultItem[] = [];
+
+      if (homeworkRes.status === 'fulfilled' && Array.isArray(homeworkRes.value)) {
+        for (const hw of homeworkRes.value) {
+          if (typeof hw.bestScore !== 'number') continue;
+          const maxScore = typeof hw.totalPoints === 'number' && hw.totalPoints > 0 ? hw.totalPoints : 100;
+          const passing = typeof hw.passingPoints === 'number' ? hw.passingPoints : maxScore * 0.6;
+          const timestamp = hw.dueDate ? Date.parse(hw.dueDate) : 0;
+
+          nextItems.push({
+            id: `hw-${hw.assignmentId}`,
+            title: hw.title,
+            subtitle: hw.className,
+            type: 'Bài tập về nhà',
+            dateLabel: hw.dueDate ? formatDate(hw.dueDate) : `${hw.attemptsUsed} lần làm`,
+            sortTimestamp: Number.isNaN(timestamp) ? 0 : timestamp,
+            score: hw.bestScore,
+            maxScore,
+            passed: hw.bestScore >= passing,
+            detailText: `Đã công bố điểm chính thức (${hw.attemptsUsed}/${hw.maxAttempts} lượt nộp).`,
+            actionPath: hw.lastSubmissionId
+              ? `/homework/${encodeURIComponent(hw.assignmentId)}/result/${encodeURIComponent(hw.lastSubmissionId)}`
+              : `/homework/${encodeURIComponent(hw.assignmentId)}`,
+          });
+        }
+      }
+
+      if (examRes.status === 'fulfilled' && Array.isArray(examRes.value?.items)) {
+        for (const ex of examRes.value.items) {
+          if (ex.status === 'IN_PROGRESS') continue;
+          const dateSource = ex.submittedAt || ex.startedAt;
+          const timestamp = dateSource ? Date.parse(dateSource) : 0;
+          nextItems.push({
+            id: `exam-${ex.attemptId}`,
+            title: ex.examTitle,
+            subtitle: `HSK ${ex.hskLevel} • ${ex.examCode}`,
+            type: 'Thi thử HSK',
+            dateLabel: formatDate(dateSource),
+            sortTimestamp: Number.isNaN(timestamp) ? 0 : timestamp,
+            score: ex.score,
+            maxScore: ex.maxScore > 0 ? ex.maxScore : 100,
+            passed: ex.isPassed,
+            detailText: `Đúng ${ex.correctCount} • Sai ${ex.incorrectCount} • Bỏ trống ${ex.unansweredCount} câu.`,
+            actionPath: '/mock-exams',
+          });
+        }
+      }
+
+      nextItems.sort((a, b) => b.sortTimestamp - a.sortTimestamp);
+      setItems(nextItems);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể tải kết quả học tập.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadResults();
+  }, [loadResults]);
+
+  const summary = useMemo(() => {
+    if (items.length === 0) {
+      return { averagePercent: null as number | null, passRate: null as number | null };
+    }
+    const percentSum = items.reduce((acc, item) => acc + (item.maxScore > 0 ? (item.score / item.maxScore) * 100 : 0), 0);
+    const passedCount = items.filter((item) => item.passed).length;
+    return {
+      averagePercent: Math.round(percentSum / items.length),
+      passRate: Math.round((passedCount / items.length) * 100),
+    };
+  }, [items]);
 
   return (
-    <div className="student-results-page" style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
-      {/* Banner */}
-    <div
-        style={{
-          background: 'linear-gradient(135deg, #0f766e 0%, #115e59 100%)',
-          borderRadius: '20px',
-          padding: '28px 32px',
-          color: '#ffffff',
-          marginBottom: '28px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '20px',
-        }}
-      >
-        <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(255,255,255,0.15)', padding: '4px 12px', borderRadius: '9999px', fontSize: '11px', fontWeight: 700, marginBottom: '8px' }}>
+    <div className="student-results-page">
+      <header className="student-results-hero">
+        <div className="student-results-hero-copy">
+          <span className="student-results-eyebrow">
             <Award size={14} />
-            <span>KẾT QUẢ & ĐÁNH GIÁ NĂNG LỰC</span>
-          </div>
-          <h1 style={{ margin: '0 0 8px 0', fontSize: '26px', fontWeight: 800 }}>
-            Kết Quả Học Tập & Nhận Xét
-          </h1>
-          <p style={{ margin: 0, fontSize: '13px', opacity: 0.9, maxWidth: '640px', lineHeight: 1.5 }}>
-            Tổng hợp điểm số các bài kiểm tra, bài tập về nhà và phản hồi nhận xét trực tiếp từ giảng viên.
+            KẾT QUẢ &amp; ĐÁNH GIÁ NĂNG LỰC
+          </span>
+          <h1>Kết quả học tập</h1>
+          <p>
+            Tổng hợp điểm số các bài tập về nhà đã công bố và lịch sử bài thi thử HSK chính thức từ hệ thống.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <div style={{ backgroundColor: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(8px)', padding: '12px 20px', borderRadius: '14px', textAlign: 'center' }}>
-            <div style={{ fontSize: '22px', fontWeight: 800 }}>9.2 / 10</div>
-            <div style={{ fontSize: '11px', opacity: 0.8 }}>Điểm TB chung</div>
+        <div className="student-results-kpis">
+          <div className="student-results-kpi">
+            <strong>{summary.averagePercent !== null ? `${summary.averagePercent}%` : '—'}</strong>
+            <span>Điểm trung bình</span>
           </div>
-          <div style={{ backgroundColor: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(8px)', padding: '12px 20px', borderRadius: '14px', textAlign: 'center' }}>
-            <div style={{ fontSize: '22px', fontWeight: 800 }}>100%</div>
-            <div style={{ fontSize: '11px', opacity: 0.8 }}>Tỷ lệ đạt chuẩn</div>
+          <div className="student-results-kpi">
+            <strong>{summary.passRate !== null ? `${summary.passRate}%` : '—'}</strong>
+            <span>Tỷ lệ đạt chuẩn</span>
+          </div>
+          <div className="student-results-kpi">
+            <strong>{items.length}</strong>
+            <span>Bài đã công bố</span>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Results List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {MOCK_RESULTS.map((res) => (
-          <div
-            key={res.id}
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '18px',
-              border: '1.5px solid #e2e8f0',
-              padding: '24px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-              boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 800,
-                    padding: '3px 8px',
-                    borderRadius: '6px',
-                    backgroundColor: '#ccfbf1',
-                    color: '#0f766e',
-                  }}
-                >
-                  {res.type}
-                </span>
-                <span style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Calendar size={13} />
-                  {res.date}
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '18px', fontWeight: 900, color: '#0f766e' }}>
-                  {res.score} <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>/ {res.maxScore}</span>
-                </span>
-                <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', backgroundColor: '#dcfce7', color: '#16a34a' }}>
-                  Đạt
-                </span>
-              </div>
-            </div>
-
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
-              {res.title}
-            </h3>
-
-            <div style={{ padding: '12px 16px', borderRadius: '12px', backgroundColor: '#f8fafc', borderLeft: '4px solid #0f766e', fontSize: '13px', color: '#334155', lineHeight: 1.5 }}>
-              💬 <strong>Nhận xét từ giảng viên:</strong> "{res.teacherFeedback}"
-            </div>
+      {loading ? (
+        <div className="student-results-state" role="status">
+          <LoaderCircle size={18} className="student-results-spin" />
+          <span>Đang tải kết quả học tập...</span>
+        </div>
+      ) : error ? (
+        <div className="student-results-state is-error" role="alert">
+          <AlertCircle size={18} />
+          <div>
+            <strong>Không thể tải kết quả học tập</strong>
+            <p>{error}</p>
           </div>
-        ))}
-      </div>
+          <button type="button" onClick={() => void loadResults()}>
+            <RefreshCw size={14} />
+            Thử lại
+          </button>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="student-results-state">
+          <FileCheck2 size={20} />
+          <div>
+            <strong>Chưa có kết quả nào được công bố</strong>
+            <p>Khi bạn hoàn thành bài thi thử HSK hoặc giáo viên công bố điểm bài tập về nhà, kết quả sẽ hiển thị tại đây.</p>
+          </div>
+          <button type="button" onClick={() => navigate('/mock-exams')}>
+            Làm bài thi thử HSK
+            <ArrowRight size={14} />
+          </button>
+        </div>
+      ) : (
+        <div className="student-results-list">
+          {items.map((res) => (
+            <article key={res.id} className="student-results-card">
+              <div className="student-results-card-top">
+                <div className="student-results-badges">
+                  <span className="student-results-type-badge">{res.type}</span>
+                  {res.subtitle && <span className="student-results-subtitle">{res.subtitle}</span>}
+                  <span className="student-results-date">
+                    <Calendar size={13} />
+                    {res.dateLabel}
+                  </span>
+                </div>
+
+                <div className="student-results-score-wrap">
+                  <span className="student-results-score">
+                    {res.score} <small>/ {res.maxScore}</small>
+                  </span>
+                  <span className={`student-results-status ${res.passed ? 'is-pass' : 'is-fail'}`}>
+                    {res.passed ? 'Đạt' : 'Chưa đạt'}
+                  </span>
+                </div>
+              </div>
+
+              <h3>{res.title}</h3>
+
+              <div className="student-results-detail-row">
+                <p>{res.detailText}</p>
+                {res.actionPath && (
+                  <button
+                    type="button"
+                    className="student-results-link-btn"
+                    onClick={() => navigate(res.actionPath!)}
+                  >
+                    Xem chi tiết
+                    <ArrowRight size={14} />
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

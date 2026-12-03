@@ -404,25 +404,41 @@ public class LearningVideoService : ILearningVideoService
         // Transactional Outbox Pattern
         var isRelational = false;
         try { isRelational = _context.Database.IsRelational(); } catch { }
-        await using var transaction = isRelational ? await _context.Database.BeginTransactionAsync(cancellationToken) : null;
 
-        try
+        async Task ExecuteCreateAsync()
         {
-            _context.LearningVideos.Add(entity);
-            await _context.SaveChangesAsync(cancellationToken);
+            await using var transaction = isRelational && _context.Database.CurrentTransaction == null
+                ? await _context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
 
-            if (transaction != null)
+            try
             {
-                await transaction.CommitAsync(cancellationToken);
+                _context.LearningVideos.Add(entity);
+                await _context.SaveChangesAsync(cancellationToken);
+
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                }
+            }
+            catch
+            {
+                if (transaction != null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
+                throw;
             }
         }
-        catch
+
+        if (isRelational && _context.Database.CurrentTransaction == null)
         {
-            if (transaction != null)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-            }
-            throw;
+            var strategy = _context.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(ExecuteCreateAsync);
+        }
+        else
+        {
+            await ExecuteCreateAsync();
         }
 
         return MapToDto(entity, isPublicView: false);
@@ -632,9 +648,14 @@ public class LearningVideoService : ILearningVideoService
         // Transactional Outbox: atomic commit of video change + cleanup outbox job insertion
         var isRelational = false;
         try { isRelational = _context.Database.IsRelational(); } catch { }
-        await using var transaction = isRelational ? await _context.Database.BeginTransactionAsync(cancellationToken) : null;
 
-        try
+        async Task ExecuteUpdateAsync()
+        {
+            await using var transaction = isRelational && _context.Database.CurrentTransaction == null
+                ? await _context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
+
+            try
         {
             if (!string.IsNullOrWhiteSpace(oldStoragePath) &&
                 !string.Equals(oldStoragePath, newStoragePath, StringComparison.OrdinalIgnoreCase))
@@ -696,6 +717,17 @@ public class LearningVideoService : ILearningVideoService
                 await transaction.RollbackAsync(cancellationToken);
             }
             throw;
+        }
+        }
+
+        if (isRelational && _context.Database.CurrentTransaction == null)
+        {
+            var strategy = _context.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(ExecuteUpdateAsync);
+        }
+        else
+        {
+            await ExecuteUpdateAsync();
         }
 
         return MapToDto(entity, isPublicView: false);
@@ -770,9 +802,14 @@ public class LearningVideoService : ILearningVideoService
         // Transactional Outbox Pattern: Atomic deletion + Cleanup job registration
         var isRelational = false;
         try { isRelational = _context.Database.IsRelational(); } catch { }
-        await using var transaction = isRelational ? await _context.Database.BeginTransactionAsync(cancellationToken) : null;
 
-        try
+        async Task ExecuteDeleteAsync()
+        {
+            await using var transaction = isRelational && _context.Database.CurrentTransaction == null
+                ? await _context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
+
+            try
         {
             if (!string.IsNullOrWhiteSpace(storagePath))
             {
@@ -825,6 +862,17 @@ public class LearningVideoService : ILearningVideoService
                 await transaction.RollbackAsync(cancellationToken);
             }
             throw;
+        }
+        }
+
+        if (isRelational && _context.Database.CurrentTransaction == null)
+        {
+            var strategy = _context.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(ExecuteDeleteAsync);
+        }
+        else
+        {
+            await ExecuteDeleteAsync();
         }
 
         return true;

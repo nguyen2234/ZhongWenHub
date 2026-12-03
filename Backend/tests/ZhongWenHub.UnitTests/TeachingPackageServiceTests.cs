@@ -79,6 +79,10 @@ public class TeachingPackageServiceTests
             "level-hsk-1",
             course1.Id,
             [new TeachingPackageAssignmentTemplateDto("Kiểm tra Bài 1", "Đề 1", 30, 60, [])]));
+        await service.SubmitForApprovalAsync(pkg.Id, teacherId);
+        var pkgEntity1 = await db.TeachingPackages.FirstAsync(p => p.Id == pkg.Id);
+        pkgEntity1.Status = "APPROVED";
+        await db.SaveChangesAsync();
         await service.PublishPackageAsync(pkg.Id, teacherId);
 
         var applied = await service.ApplyToClassAsync(pkg.Id, cls.Id, teacherId, new ApplyTeachingPackageDto(IncludeAssignments: true));
@@ -122,6 +126,10 @@ public class TeachingPackageServiceTests
             "level-hsk-1",
             null,
             [new TeachingPackageAssignmentTemplateDto("Bài 1", "Đề", 20, 60, [approvedQ.Id, draftQ.Id])]));
+        await service.SubmitForApprovalAsync(pkg.Id, teacherId);
+        var pkgEntity1 = await db.TeachingPackages.FirstAsync(p => p.Id == pkg.Id);
+        pkgEntity1.Status = "APPROVED";
+        await db.SaveChangesAsync();
         await service.PublishPackageAsync(pkg.Id, teacherId);
 
         await service.ApplyToClassAsync(pkg.Id, cls.Id, teacherId, new ApplyTeachingPackageDto(IncludeAssignments: true));
@@ -189,6 +197,10 @@ public class TeachingPackageServiceTests
             TotalSessions: 16,
             ScheduleSummary: "T3-T5 20:00",
             LinkedClassId: cls.Id));
+        await service.SubmitForApprovalAsync(pkg.Id, teacherId);
+        var pkgEntity1 = await db.TeachingPackages.FirstAsync(p => p.Id == pkg.Id);
+        pkgEntity1.Status = "APPROVED";
+        await db.SaveChangesAsync();
         await service.PublishPackageAsync(pkg.Id, teacherId);
 
         var enrollment = await service.EnrollAsync(pkg.Id, studentId, new EnrollPackageRequestDto("Em muốn học tối T3/T5"));

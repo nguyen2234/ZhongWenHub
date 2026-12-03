@@ -179,6 +179,21 @@ class CurriculumService {
     return courses.map((c) => ({ ...c }));
   }
 
+  async archiveCourse(id: string): Promise<Course> {
+    const existing = courses.find((course) => course.id === id);
+    if (!existing) throw new Error('Không tìm thấy giáo trình cần lưu trữ.');
+    await httpClient.post<void>(`/content/courses/${id}/archive`);
+    const archived: Course = { ...existing, status: 'ARCHIVED', updatedAt: new Date().toISOString() };
+    courses = courses.map((course) => course.id === id ? archived : course);
+    return { ...archived };
+  }
+
+  async deleteCourse(id: string): Promise<void> {
+    await httpClient.delete(`/content/courses/${id}`);
+    courses = courses.filter((course) => course.id !== id);
+    courseLevels = courseLevels.filter((level) => level.courseId !== id);
+  }
+
   getCourseById(id: string): Course | undefined {
     const found = courses.find((c) => c.id === id);
     return found ? { ...found } : undefined;

@@ -126,8 +126,8 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
         width: isCollapsed ? 'var(--student-sidebar-collapsed-width, 72px)' : 'var(--student-sidebar-width, 256px)',
         height: '100%',
         minHeight: 0,
-        backgroundColor: '#ffffff',
-        borderRight: '1.5px solid #f1f5f9',
+        backgroundColor: 'var(--student-surface)',
+        borderRight: '1.5px solid var(--student-border)',
         display: 'flex',
         flexDirection: 'column',
         boxSizing: 'border-box',
@@ -149,7 +149,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             alignItems: 'center',
             justifyContent: isCollapsed ? 'center' : 'space-between',
             gap: isCollapsed ? '8px' : '10px',
-            borderBottom: '1px solid var(--border, #e2e8f0)',
+            borderBottom: '1px solid var(--student-border)',
             flexShrink: 0,
             boxSizing: 'border-box',
           }}
@@ -214,7 +214,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                   <span
                     style={{
                       fontSize: '11px',
-                      color: '#64748b',
+                      color: 'var(--student-muted)',
                       fontWeight: 500,
                       lineHeight: 1.2,
                       whiteSpace: 'nowrap',
@@ -233,7 +233,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 style={{
                   fontSize: '11px',
                   fontWeight: 800,
-                  color: '#94a3b8',
+                  color: 'var(--student-muted)',
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
                 }}
@@ -255,9 +255,9 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 width: '30px',
                 height: '30px',
                 borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                backgroundColor: '#f8fafc',
-                color: '#64748b',
+                border: '1px solid var(--student-border)',
+                backgroundColor: 'var(--student-accent)',
+                color: 'var(--student-muted)',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
                 flexShrink: 0,
@@ -308,12 +308,12 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                     border: 'none',
                     backgroundColor: 'transparent',
                     cursor: 'pointer',
-                    color: '#94a3b8',
+                    color: 'var(--student-muted)',
                     textAlign: 'left',
                     transition: 'color 0.15s ease',
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#475569')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--student-text)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--student-muted)')}
                 >
                   <span
                     style={{
@@ -336,7 +336,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 <div
                   style={{
                     height: '1px',
-                    backgroundColor: '#f1f5f9',
+                    backgroundColor: 'var(--student-accent)',
                     margin: '2px 8px 6px',
                   }}
                 />
@@ -368,7 +368,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                           textAlign: 'left',
                           transition: 'all 0.15s ease',
                           backgroundColor: active ? 'var(--primary-light)' : 'transparent',
-                          color: active ? 'var(--primary)' : '#475569',
+                          color: active ? 'var(--primary)' : 'var(--student-text)',
                           fontWeight: active ? 700 : 500,
                           fontSize: '13px',
                         }}

@@ -13,7 +13,6 @@ import {
 import type { UserRole } from '../../../types/roles';
 import { useAuthContext } from '../../../features/auth/context/AuthContext';
 import { managementAuthService } from '../services/management-auth.service';
-import { adminRolePermissionService } from '../../admin/roles/services/role-permission.service';
 
 export type PortalType = 'STUDENT' | 'TEACHER' | 'CONTENT_MANAGER' | 'ADMIN';
 
@@ -172,14 +171,13 @@ export const PortalSwitcher: React.FC<PortalSwitcherProps> = ({
     if (target.id !== 'STUDENT') {
       const currentSession = managementAuthService.getSession();
       const targetRole: UserRole = target.id;
-      const perms = adminRolePermissionService.getRoleByCode(targetRole === 'ADMIN' ? 'ADMIN' : (targetRole as any))?.permissions || [];
 
       managementAuthService.setSession({
         id: currentSession?.id || user?.id || 'usr-default',
         name: currentSession?.name || user?.fullName || 'Người dùng',
         email: currentSession?.email || user?.email || '',
         role: targetRole,
-        permissions: perms.length > 0 ? perms : (currentSession?.permissions || []),
+        permissions: [],
         avatarUrl: user?.avatarUrl,
       });
     }

@@ -30,6 +30,7 @@ public class TeacherStudentListItemDto
 {
     public Guid StudentId { get; set; }
     public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
     public List<TeacherStudentClassBadgeDto> Classes { get; set; } = new();
     public DateTime JoinedAt { get; set; }
     public int AssignedCount { get; set; }
@@ -91,6 +92,7 @@ public class TeacherStudentDetailDto
 {
     public Guid StudentId { get; set; }
     public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
     public List<TeacherStudentClassBadgeDto> Classes { get; set; } = new();
     public DateTime JoinedAt { get; set; }
     public int AssignedCount { get; set; }
@@ -101,4 +103,21 @@ public class TeacherStudentDetailDto
     public List<TeacherStudentAttendanceRowDto> Attendances { get; set; } = new();
     public List<string> CommonWeaknesses { get; set; } = new();
     public List<TeacherStudentNoteDto> Notes { get; set; } = new();
+}
+
+public class SuspendClassMemberDto
+{
+    [Required]
+    [MaxLength(1000)]
+    public string Reason { get; set; } = string.Empty;
+}
+
+public class TeacherStudentClassMembershipDto
+{
+    public Guid ClassId { get; set; }
+    public Guid StudentId { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? SuspensionReason { get; set; }
+    public Guid? SuspendedByTeacherId { get; set; }
+    public DateTime? SuspendedAt { get; set; }
 }

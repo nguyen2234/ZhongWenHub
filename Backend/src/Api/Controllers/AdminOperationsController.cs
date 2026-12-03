@@ -188,4 +188,57 @@ public class AdminOperationsController : BaseApiController
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    [HttpPost("teaching-packages/{packageId:guid}/approve")]
+    [ProducesResponseType(typeof(AdminTeachingPackageOversightDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ApproveTeachingPackage(
+        Guid packageId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var raw = User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            if (!Guid.TryParse(raw, out var adminId))
+            {
+                return Unauthorized(new { message = "Không xác định được Admin." });
+            }
+
+            var updated = await _operationsService.ApproveTeachingPackageAsync(packageId, adminId, cancellationToken);
+            if (updated == null) return NotFound(new { message = "Không tìm thấy gói dạy học." });
+            return Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("teaching-packages/{packageId:guid}/reject")]
+    [ProducesResponseType(typeof(AdminTeachingPackageOversightDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RejectTeachingPackage(
+        Guid packageId,
+        [FromBody] RejectAdminTeachingPackageDto dto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var raw = User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            if (!Guid.TryParse(raw, out var adminId))
+            {
+                return Unauthorized(new { message = "Không xác định được Admin." });
+            }
+
+            var updated = await _operationsService.RejectTeachingPackageAsync(packageId, adminId, dto?.Reason ?? string.Empty, cancellationToken);
+            if (updated == null) return NotFound(new { message = "Không tìm thấy gói dạy học." });
+            return Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 }

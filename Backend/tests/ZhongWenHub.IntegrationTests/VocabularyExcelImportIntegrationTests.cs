@@ -27,12 +27,12 @@ public class VocabularyExcelImportIntegrationTests : IClassFixture<CustomWebAppl
         _client = factory.CreateClient();
     }
 
-    private async Task<string> GetAdminTokenAsync()
+    private async Task<string> GetContentManagerTokenAsync()
     {
         var loginReq = new LoginRequestDto
         {
-            UsernameOrEmail = "admin@gmail.com",
-            Password = "admin"
+            UsernameOrEmail = "contentmanager@zhongwenhub.edu.vn",
+            Password = "ContentManager123!"
         };
         var res = await _client.PostAsJsonAsync("/api/v1/auth/login", loginReq);
         var body = await res.Content.ReadFromJsonAsync<LoginResponseDto>(_jsonOptions);
@@ -54,7 +54,7 @@ public class VocabularyExcelImportIntegrationTests : IClassFixture<CustomWebAppl
     [Fact]
     public async Task DownloadExcelTemplate_ReturnsValidXlsxFileWithBothSheetsAndExamples()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/content/vocabularies/import-template");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
@@ -107,7 +107,7 @@ public class VocabularyExcelImportIntegrationTests : IClassFixture<CustomWebAppl
     [Fact]
     public async Task ExcelImport_PreviewAndCommit_EnforcesRulesAndDedup()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         // Count initial HSK 1 words in DB to ensure untouched
         using (var scope = _factory.Services.CreateScope())

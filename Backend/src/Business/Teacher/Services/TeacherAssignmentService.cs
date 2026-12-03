@@ -60,6 +60,8 @@ public class TeacherAssignmentService : ITeacherAssignmentService
             .Include(a => a.Questions)
             .Include(a => a.Targets)
                 .ThenInclude(t => t.TeachingClass)
+            .Include(a => a.Targets)
+                .ThenInclude(t => t.Student)
             .Include(a => a.Lesson)
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
 
@@ -88,6 +90,8 @@ public class TeacherAssignmentService : ITeacherAssignmentService
             .Include(a => a.Questions)
             .Include(a => a.Targets)
                 .ThenInclude(t => t.TeachingClass)
+            .Include(a => a.Targets)
+                .ThenInclude(t => t.Student)
             .Include(a => a.Submissions)
             .Include(a => a.Lesson)
             .AsNoTracking();
@@ -159,20 +163,6 @@ public class TeacherAssignmentService : ITeacherAssignmentService
             await EnsureLessonPlanAccessAsync(dto.TeacherLessonPlanId.Value, currentUserId, isAdmin, cancellationToken);
         }
 
-        // Validate target classes belong to this teacher
-        var targetClassIds = dto.ClassIds?.Distinct().ToList() ?? new List<Guid>();
-        if (targetClassIds.Count > 0)
-        {
-            var classes = await _context.TeachingClasses
-                .Where(c => targetClassIds.Contains(c.Id) && !c.IsArchived)
-                .ToListAsync(cancellationToken);
-
-            if (!isAdmin && classes.Any(c => c.TeacherId != currentUserId))
-            {
-                throw new UnauthorizedAccessException("Bạn chỉ được giao bài tập cho các lớp học do bạn phụ trách.");
-            }
-        }
-
         var assignment = new TeachingAssignment
         {
             TeacherId = currentUserId,
@@ -192,6 +182,15 @@ public class TeacherAssignmentService : ITeacherAssignmentService
             ShuffleQuestions = dto.ShuffleQuestions,
             ShowCorrectAnswers = dto.ShowCorrectAnswers,
         };
+
+        var builtTargets = await BuildAndValidateTargetsAsync(
+            assignment.Id,
+            dto.ClassIds,
+            dto.IndividualTargets,
+            dto.DueDate,
+            currentUserId,
+            isAdmin,
+            cancellationToken);
 
         // Add questions
         if (dto.Questions != null && dto.Questions.Count > 0)
@@ -214,14 +213,9 @@ public class TeacherAssignmentService : ITeacherAssignmentService
         }
 
         // Add targets
-        foreach (var classId in targetClassIds)
+        foreach (var target in builtTargets)
         {
-            assignment.Targets.Add(new AssignmentTarget
-            {
-                ClassId = classId,
-                DueDate = dto.DueDate,
-                AssignedAt = DateTime.UtcNow,
-            });
+            assignment.Targets.Add(target);
         }
 
         _context.TeachingAssignments.Add(assignment);
@@ -298,28 +292,18 @@ public class TeacherAssignmentService : ITeacherAssignmentService
             _context.AssignmentTargets.RemoveRange(assignment.Targets);
             assignment.Targets.Clear();
 
-            var targetClassIds = dto.ClassIds?.Distinct().ToList() ?? new List<Guid>();
-            if (targetClassIds.Count > 0)
+            var builtTargets = await BuildAndValidateTargetsAsync(
+                assignment.Id,
+                dto.ClassIds,
+                dto.IndividualTargets,
+                dto.DueDate,
+                currentUserId,
+                isAdmin,
+                cancellationToken);
+
+            foreach (var target in builtTargets)
             {
-                var classes = await _context.TeachingClasses
-                    .Where(c => targetClassIds.Contains(c.Id) && !c.IsArchived)
-                    .ToListAsync(cancellationToken);
-
-                if (!isAdmin && classes.Any(c => c.TeacherId != currentUserId))
-                {
-                    throw new UnauthorizedAccessException("Bạn chỉ được giao bài tập cho các lớp học do bạn phụ trách.");
-                }
-
-                foreach (var classId in targetClassIds)
-                {
-                    assignment.Targets.Add(new AssignmentTarget
-                    {
-                        AssignmentId = assignment.Id,
-                        ClassId = classId,
-                        DueDate = dto.DueDate,
-                        AssignedAt = DateTime.UtcNow,
-                    });
-                }
+                assignment.Targets.Add(target);
             }
         }
         else
@@ -898,8 +882,9 @@ Chỉ dùng questionType trong: SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, FILL
 
         if (_notificationService != null && dto.PublishImmediately && !wasAlreadyPublished)
         {
-            await _notificationService.CreateNotificationAsync(
+            await _notificationService.CreateIdempotentNotificationAsync(
                 submission.StudentId,
+                $"grade-published:{submission.Id}",
                 "Bài tập đã được chấm điểm",
                 $"Bài \"{submission.Assignment.Title}\" đạt {submission.Score:0.#}/{submission.MaxScore:0.#} điểm.",
                 "SUCCESS",
@@ -1081,8 +1066,9 @@ Chỉ dùng questionType trong: SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, FILL
 
         if (_notificationService != null)
         {
-            await _notificationService.CreateNotificationAsync(
+            await _notificationService.CreateIdempotentNotificationAsync(
                 submission.StudentId,
+                $"grade-published:{submission.Id}",
                 "Kết quả bài tập đã được công bố",
                 $"Bài \"{submission.Assignment.Title}\" đạt {submission.Score:0.#}/{submission.MaxScore:0.#} điểm.",
                 "SUCCESS",
@@ -1282,10 +1268,101 @@ Trả về JSON hợp lệ (không markdown):
                 ClassId = t.ClassId,
                 ClassName = t.TeachingClass?.Name ?? string.Empty,
                 ClassCode = t.TeachingClass?.Code ?? string.Empty,
+                StudentId = t.StudentId,
+                StudentName = t.Student != null
+                    ? (string.IsNullOrWhiteSpace(t.Student.DisplayName) ? t.Student.UserName : t.Student.DisplayName)
+                    : null,
                 DueDate = t.DueDate,
                 AssignedAt = t.AssignedAt,
             }).ToList(),
         };
+    }
+
+    private async Task<List<AssignmentTarget>> BuildAndValidateTargetsAsync(
+        Guid assignmentId,
+        List<Guid>? classIds,
+        List<IndividualAssignmentTargetInputDto>? individualTargets,
+        DateTime? defaultDueDate,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken cancellationToken)
+    {
+        var result = new List<AssignmentTarget>();
+        var distinctClassIds = classIds?.Distinct().ToList() ?? new List<Guid>();
+        var distinctIndividual = individualTargets?
+            .GroupBy(i => (i.ClassId, i.StudentId))
+            .Select(g => g.First())
+            .ToList() ?? new List<IndividualAssignmentTargetInputDto>();
+
+        var allClassIds = distinctClassIds
+            .Concat(distinctIndividual.Select(i => i.ClassId))
+            .Distinct()
+            .ToList();
+
+        if (allClassIds.Count == 0)
+        {
+            return result;
+        }
+
+        var classes = await _context.TeachingClasses
+            .AsNoTracking()
+            .Where(c => allClassIds.Contains(c.Id) && !c.IsArchived)
+            .ToListAsync(cancellationToken);
+
+        if (classes.Count != allClassIds.Count)
+        {
+            throw new KeyNotFoundException("Một hoặc nhiều lớp học được chọn không tồn tại hoặc đã lưu trữ.");
+        }
+
+        if (!isAdmin && classes.Any(c => c.TeacherId != currentUserId))
+        {
+            throw new UnauthorizedAccessException("Bạn chỉ được giao bài tập cho các lớp học do bạn phụ trách.");
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var classId in distinctClassIds)
+        {
+            result.Add(new AssignmentTarget
+            {
+                AssignmentId = assignmentId,
+                ClassId = classId,
+                StudentId = null,
+                DueDate = defaultDueDate,
+                AssignedAt = now,
+            });
+        }
+
+        if (distinctIndividual.Count > 0)
+        {
+            var indClassIds = distinctIndividual.Select(i => i.ClassId).Distinct().ToList();
+            var indStudentIds = distinctIndividual.Select(i => i.StudentId).Distinct().ToList();
+
+            var activeMemberships = await _context.TeachingClassMembers
+                .AsNoTracking()
+                .Where(m => indClassIds.Contains(m.ClassId) && indStudentIds.Contains(m.StudentId) && m.Status == "ACTIVE")
+                .Select(m => new { m.ClassId, m.StudentId })
+                .ToListAsync(cancellationToken);
+
+            var memberPairs = activeMemberships.Select(m => (m.ClassId, m.StudentId)).ToHashSet();
+            foreach (var ind in distinctIndividual)
+            {
+                if (!memberPairs.Contains((ind.ClassId, ind.StudentId)))
+                {
+                    throw new ArgumentException($"Học viên {ind.StudentId} không thuộc lớp {ind.ClassId} hoặc không ở trạng thái đang theo học.");
+                }
+
+                result.Add(new AssignmentTarget
+                {
+                    AssignmentId = assignmentId,
+                    ClassId = ind.ClassId,
+                    StudentId = ind.StudentId,
+                    DueDate = ind.DueDate ?? defaultDueDate,
+                    AssignedAt = now,
+                });
+            }
+        }
+
+        return result;
     }
 
     private async Task EnsureLessonPlanAccessAsync(

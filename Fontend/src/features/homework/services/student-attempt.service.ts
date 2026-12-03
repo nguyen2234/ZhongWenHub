@@ -1,10 +1,33 @@
 import { assignmentService } from '../../../management/teacher/services/assignment.service';
 import { studentHomeworkService } from './student-homework.service';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
+import { defaultApiConfig } from '../../../core/api/client/api-config';
+import { authService } from '../../auth/services/authService';
 import type {
   StudentAssignmentAttempt,
   StudentQuestionAnswer,
 } from '../types/student-homework.types';
+
+function toServerAnswerEntries(answers?: Record<string, StudentQuestionAnswer>) {
+  return Object.entries(answers || {}).map(([questionId, ans]) => {
+    let selectedOption: string | null = null;
+    let textAnswer: string | null = null;
+    if (typeof ans.value === 'number') {
+      selectedOption = String.fromCharCode(65 + ans.value);
+    } else if (typeof ans.value === 'string') {
+      if (ans.value.length === 1 && ans.value >= 'A' && ans.value <= 'Z') {
+        selectedOption = ans.value;
+      } else {
+        textAnswer = ans.value;
+      }
+    } else if (Array.isArray(ans.value)) {
+      textAnswer = ans.value.join(', ');
+    } else if (ans.value && typeof ans.value === 'object') {
+      textAnswer = JSON.stringify(ans.value);
+    }
+    return { questionId, selectedOption, textAnswer };
+  });
+}
 
 const STORAGE_PREFIX = 'zh_attempt_draft_';
 const LEGACY_STORAGE_PREFIX = STORAGE_PREFIX;
@@ -57,13 +80,66 @@ class StudentAttemptService {
     }
   }
 
-  rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number }, studentId: string): StudentAssignmentAttempt {
+  private async resolveAuthMode(): Promise<'api' | 'mock'> {
+    if (authTokenService.getAccessToken()) {
+      return 'api';
+    }
+
+    if (!defaultApiConfig.useMock) {
+      const refreshed = await authService.refreshSession();
+      if (refreshed?.accessToken || authTokenService.getAccessToken()) {
+        return 'api';
+      }
+      throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    }
+
+    return 'mock';
+  }
+
+  private async executeWithAuthRefresh<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (err: any) {
+      const status = err?.status ?? err?.statusCode;
+      if (!defaultApiConfig.useMock && status === 401) {
+        const refreshed = await authService.refreshSession();
+        if (refreshed?.accessToken || authTokenService.getAccessToken()) {
+          return await operation();
+        }
+        throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      }
+      throw err;
+    }
+  }
+
+  rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number; timeSpentSeconds?: number; draftVersion?: number; draftAnswers?: Array<{ questionId: string; selectedOption?: string | null; textAnswer?: string | null }> }, studentId: string): StudentAssignmentAttempt {
     this.hydrateFromStorage(studentId);
     const existing = this.attemptsStore.find((attempt) => attempt.id === taking.submissionId && attempt.studentId === studentId);
     const startedAt = taking.startedAt || existing?.startedAt || new Date().toISOString();
     const expiresAt = taking.timeLimitMinutes && taking.timeLimitMinutes > 0
       ? new Date(Date.parse(startedAt) + taking.timeLimitMinutes * 60_000).toISOString()
       : undefined;
+    const serverAnswers: Record<string, StudentQuestionAnswer> = {};
+    if (Array.isArray(taking.draftAnswers)) {
+      for (const item of taking.draftAnswers) {
+        if (!item?.questionId) continue;
+        const text = item.textAnswer ?? undefined;
+        const selectedOption = item.selectedOption ?? undefined;
+        serverAnswers[item.questionId] = {
+          questionId: item.questionId,
+          exerciseType: selectedOption ? 'multiple-choice' : 'fill-blank',
+          value: text ?? selectedOption ?? '',
+          answeredAt: new Date().toISOString(),
+        };
+      }
+    }
+    const mergedAnswers = Object.keys(serverAnswers).length > 0
+      ? serverAnswers
+      : (existing?.answers ?? {});
+    if (typeof taking.draftVersion === 'number' && taking.draftVersion > 0) {
+      const attemptKey = `${studentId}:${taking.submissionId}`;
+      this.lastClientSequence[attemptKey] = Math.max(this.lastClientSequence[attemptKey] || 0, taking.draftVersion);
+    }
     const attempt: StudentAssignmentAttempt = {
       id: taking.submissionId,
       assignmentId: taking.assignmentId,
@@ -73,8 +149,8 @@ class StudentAttemptService {
       status: 'IN_PROGRESS',
       startedAt,
       expiresAt,
-      timeSpentSeconds: existing?.timeSpentSeconds ?? 0,
-      answers: existing?.answers ?? {},
+      timeSpentSeconds: Math.max(taking.timeSpentSeconds ?? 0, existing?.timeSpentSeconds ?? 0),
+      answers: mergedAnswers,
       isLate: existing?.isLate ?? false,
     };
     if (existing) Object.assign(existing, attempt);
@@ -135,37 +211,15 @@ class StudentAttemptService {
     studentId: string
   ): Promise<StudentAssignmentAttempt> {
     this.hydrateFromStorage(studentId);
-    const token = authTokenService.getAccessToken();
-    if (token) {
-      const takingDto = await studentHomeworkService.startAttempt(assignmentId);
-      const now = new Date();
-      const startedAt = takingDto.startedAt || now.toISOString();
-      let expiresAt: string | undefined = undefined;
-      if (takingDto.timeLimitMinutes && takingDto.timeLimitMinutes > 0) {
-        const expirationMs = new Date(startedAt).getTime() + takingDto.timeLimitMinutes * 60 * 1000;
-        expiresAt = new Date(expirationMs).toISOString();
-      }
-
-      const newAttempt: StudentAssignmentAttempt = {
-        id: takingDto.submissionId,
-        assignmentId: takingDto.assignmentId,
-        studentId,
-        classId: '',
-        attemptNumber: takingDto.attemptNumber || 1,
-        status: 'IN_PROGRESS',
-        startedAt,
-        expiresAt,
-        timeSpentSeconds: 0,
-        answers: {},
-        isLate: false,
-      };
-
-      this.attemptsStore.push(newAttempt);
-      this.syncToStorage(newAttempt);
-      return { ...newAttempt };
+    const mode = await this.resolveAuthMode();
+    if (mode === 'api') {
+      const takingDto = await this.executeWithAuthRefresh(() =>
+        studentHomeworkService.startAttempt(assignmentId)
+      );
+      return this.rememberServerAttempt(takingDto, studentId);
     }
 
-    // Mock fallback for test runners without JWT
+    // Mock fallback for test runners when defaultApiConfig.useMock is enabled
     await new Promise((r) => setTimeout(r, 40));
 
     const existingActive = await this.getActiveAttempt(assignmentId, studentId);
@@ -278,6 +332,37 @@ class StudentAttemptService {
     }
 
     this.syncToStorage(attempt);
+
+    let token = authTokenService.getAccessToken();
+    if (!token && !defaultApiConfig.useMock) {
+      try {
+        const refreshed = await authService.refreshSession();
+        token = refreshed?.accessToken ?? authTokenService.getAccessToken();
+      } catch {
+        // Local draft already persisted above; keep offline fallback
+      }
+    }
+    if (token && !token.startsWith('mock-jwt-token')) {
+      try {
+        const payloadAnswers = toServerAnswerEntries(answers);
+        const serverRes = await this.executeWithAuthRefresh(() =>
+          assignmentService.saveStudentHomeworkDraft(attemptId, {
+            clientSequence: sequenceNumber,
+            timeSpentSeconds: attempt.timeSpentSeconds,
+            answers: payloadAnswers,
+          })
+        );
+        if (serverRes.staleIgnored) {
+          return { saved: false, sequenceNumber: serverRes.draftVersion };
+        }
+        this.lastClientSequence[attemptKey] = Math.max(this.lastClientSequence[attemptKey] || 0, serverRes.draftVersion);
+        return { saved: true, sequenceNumber: serverRes.draftVersion };
+      } catch (err) {
+        // Local draft already persisted above; fall back cleanly when offline/network unavailable
+        console.warn('[StudentAttemptService] Server draft sync failed, local draft preserved:', err);
+      }
+    }
+
     return { saved: true, sequenceNumber };
   }
 
@@ -308,36 +393,16 @@ class StudentAttemptService {
     finalAnswers?: Record<string, StudentQuestionAnswer>,
     finalTimeSpentSeconds?: number
   ): Promise<StudentAssignmentAttempt> {
-    const token = authTokenService.getAccessToken();
-    if (token) {
-      const answerEntries = Object.entries(finalAnswers || {}).map(([questionId, ans]) => {
-        let selectedOption: string | null = null;
-        let textAnswer: string | null = null;
-        if (typeof ans.value === 'number') {
-          selectedOption = String.fromCharCode(65 + ans.value);
-        } else if (typeof ans.value === 'string') {
-          if (ans.value.length === 1 && ans.value >= 'A' && ans.value <= 'Z') {
-            selectedOption = ans.value;
-          } else {
-            textAnswer = ans.value;
-          }
-        } else if (Array.isArray(ans.value)) {
-          textAnswer = ans.value.join(', ');
-        } else if (ans.value && typeof ans.value === 'object') {
-          textAnswer = JSON.stringify(ans.value);
-        }
+    const mode = await this.resolveAuthMode();
+    if (mode === 'api') {
+      const answerEntries = toServerAnswerEntries(finalAnswers);
 
-        return {
-          questionId,
-          selectedOption,
-          textAnswer,
-        };
-      });
-
-      const result = await studentHomeworkService.submitHomework(
-        attemptId,
-        answerEntries,
-        finalTimeSpentSeconds || 0
+      const result = await this.executeWithAuthRefresh(() =>
+        studentHomeworkService.submitHomework(
+          attemptId,
+          answerEntries,
+          finalTimeSpentSeconds || 0
+        )
       );
 
       let attempt = this.attemptsStore.find((a) => a.id === attemptId && a.studentId === studentId);
@@ -407,9 +472,11 @@ class StudentAttemptService {
     answeredCount: number;
   } | undefined> {
     this.hydrateFromStorage(studentId);
-    const token = authTokenService.getAccessToken();
-    if (token) {
-      const result = await studentHomeworkService.getResult(attemptId);
+    const mode = await this.resolveAuthMode();
+    if (mode === 'api') {
+      const result = await this.executeWithAuthRefresh(() =>
+        studentHomeworkService.getResult(attemptId)
+      );
       let attempt = this.attemptsStore.find((a) => a.id === attemptId && a.studentId === studentId);
       if (!attempt) {
         attempt = {

@@ -283,3 +283,59 @@
 @media (prefers-reduced-motion: reduce) {
   .student-mock-exams-page *, .student-mock-exams-page *::before, .student-mock-exams-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+.mock-audio-player {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border, #E8E2E4);
+  background: var(--color-accent-bg, #F7EDF0);
+}
+
+.mock-audio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary, #641C2B);
+}
+
+.mock-audio-player audio {
+  width: 100%;
+  height: 36px;
+}
+
+.mock-audio-loading {
+  font-size: 13px;
+  color: var(--color-muted, #777176);
+}
+
+.mock-history-section {
+  margin-top: 24px;
+}
+
+.mock-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border, #E8E2E4);
+  background: var(--color-surface, #FFFFFF);
+}
+
+.mock-history-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mock-history-row span {
+  font-size: 13px;
+  color: var(--color-muted, #777176);
+}

@@ -40,29 +40,21 @@ public class ExamServiceTests
     }
 
     [Fact]
-    public void ValidateCanPublishExam_BlocksSelfApprovalSkipWorkflowAndEmptyQuestions()
+    public void ValidateCanPublishExam_AllowsSelfPublishAndBlocksEmptyQuestions()
     {
         var authorId = Guid.NewGuid();
-        var reviewerId = Guid.NewGuid();
 
-        // Must be PENDING_REVIEW first
+        // Must have publisher identity
         Assert.Throws<InvalidOperationException>(() =>
-            ExamService.ValidateCanPublishExam("DRAFT", authorId, reviewerId, 10));
-
-        // Must have reviewer identity
-        Assert.Throws<InvalidOperationException>(() =>
-            ExamService.ValidateCanPublishExam("PENDING_REVIEW", authorId, null, 10));
-
-        // Segregation of Duties: editor cannot self-approve
-        Assert.Throws<InvalidOperationException>(() =>
-            ExamService.ValidateCanPublishExam("PENDING_REVIEW", authorId, authorId, 10));
+            ExamService.ValidateCanPublishExam("DRAFT", authorId, null, 10));
 
         // Must have at least 1 question
         Assert.Throws<InvalidOperationException>(() =>
-            ExamService.ValidateCanPublishExam("PENDING_REVIEW", authorId, reviewerId, 0));
+            ExamService.ValidateCanPublishExam("DRAFT", authorId, authorId, 0));
 
-        // Valid case passes cleanly
-        ExamService.ValidateCanPublishExam("PENDING_REVIEW", authorId, reviewerId, 5);
+        // Self-publish from DRAFT or PENDING_REVIEW succeeds when valid (N02)
+        ExamService.ValidateCanPublishExam("DRAFT", authorId, authorId, 5);
+        ExamService.ValidateCanPublishExam("PENDING_REVIEW", authorId, authorId, 5);
     }
 
     [Fact]

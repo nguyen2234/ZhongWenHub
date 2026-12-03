@@ -48,6 +48,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<LearningVideo> LearningVideos => Set<LearningVideo>();
     public DbSet<VideoStorageCleanupJob> VideoStorageCleanupJobs => Set<VideoStorageCleanupJob>();
     public DbSet<VideoUploadAsset> VideoUploadAssets => Set<VideoUploadAsset>();
+    public DbSet<ExcelImportPreviewEntity> ExcelImportPreviews => Set<ExcelImportPreviewEntity>();
 
     // Wallet & Subscription DbSets
     public DbSet<UserWallet> UserWallets => Set<UserWallet>();
@@ -85,6 +86,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<TeacherLessonPlan> TeacherLessonPlans => Set<TeacherLessonPlan>();
     public DbSet<TeacherLessonSnapshot> TeacherLessonSnapshots => Set<TeacherLessonSnapshot>();
     public DbSet<TeacherStudentNote> TeacherStudentNotes => Set<TeacherStudentNote>();
+    public DbSet<TeacherCurriculum> TeacherCurricula => Set<TeacherCurriculum>();
+    public DbSet<TeacherCurriculumLesson> TeacherCurriculumLessons => Set<TeacherCurriculumLesson>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -351,9 +354,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(u => u.Course)
                 .WithMany(c => c.Units)
                 .HasForeignKey(u => u.CourseId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
-            b.HasIndex(u => new { u.CourseId, u.UnitNumber }).HasDatabaseName("idx_units_course_number");
+            b.HasIndex(u => new { u.CourseId, u.UnitNumber }).IsUnique().HasDatabaseName("idx_units_course_number");
             b.HasIndex(u => u.Status).HasDatabaseName("idx_units_status");
         });
 
@@ -375,14 +378,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(l => l.Course)
                 .WithMany(c => c.Lessons)
                 .HasForeignKey(l => l.CourseId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(l => l.Unit)
                 .WithMany(u => u.Lessons)
                 .HasForeignKey(l => l.UnitId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            b.HasIndex(l => new { l.CourseId, l.LessonNumber }).HasDatabaseName("idx_lessons_course_number");
+            b.HasIndex(l => new { l.CourseId, l.LessonNumber }).IsUnique().HasDatabaseName("idx_lessons_course_number");
             b.HasIndex(l => l.Status).HasDatabaseName("idx_lessons_status");
         });
 
@@ -810,7 +813,13 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.ToTable("student_exam_attempts");
             b.HasKey(a => a.Id);
             b.Property(a => a.AnswersJson).HasColumnType("nvarchar(max)");
+            b.Property(a => a.FlaggedQuestionIdsJson).HasColumnType("nvarchar(max)");
+            b.Property(a => a.ResultSnapshotJson).HasColumnType("nvarchar(max)");
+            b.Property(a => a.Status).HasMaxLength(32).IsRequired().HasDefaultValue("IN_PROGRESS");
+            b.Property(a => a.ExamContentVersion).HasMaxLength(128);
+            b.Property(a => a.RowVersion).IsRowVersion();
             b.Property(a => a.StartedAt).HasColumnType("datetime2").IsRequired();
+            b.Property(a => a.ExpiresAt).HasColumnType("datetime2").IsRequired();
             b.Property(a => a.SubmittedAt).HasColumnType("datetime2");
             b.Property(a => a.CreatedAt).HasColumnType("datetime2").IsRequired();
             b.Property(a => a.UpdatedAt).HasColumnType("datetime2");
@@ -827,6 +836,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(a => new { a.ExamId, a.UserId }).HasDatabaseName("idx_student_exam_attempts_exam_user");
+            b.HasIndex(a => new { a.UserId, a.ExamId })
+                .IsUnique()
+                .HasFilter("[Status] = 'IN_PROGRESS'")
+                .HasDatabaseName("ux_student_exam_attempts_user_exam_in_progress");
         });
 
         // AI Learning Engine Configuration
@@ -1167,6 +1180,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(n => n.Message).HasMaxLength(1000).IsRequired();
             b.Property(n => n.Type).HasMaxLength(30).HasDefaultValue("INFO").IsRequired();
             b.Property(n => n.LinkUrl).HasMaxLength(300);
+            b.Property(n => n.EventKey).HasMaxLength(200);
             b.Property(n => n.IsRead).HasDefaultValue(false).IsRequired();
             b.Property(n => n.ReadAt).HasColumnType("datetime2");
             b.Property(n => n.CreatedAt).HasColumnType("datetime2").IsRequired();
@@ -1178,6 +1192,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .OnDelete(DeleteBehavior.Cascade);
 
             b.HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt }).HasDatabaseName("idx_user_notifications_user_read");
+            b.HasIndex(n => new { n.UserId, n.EventKey })
+                .IsUnique()
+                .HasDatabaseName("idx_user_notifications_user_event_key_unique")
+                .HasFilter("[EventKey] IS NOT NULL");
         });
 
         builder.Entity<TeachingPackage>(b =>
@@ -1205,7 +1223,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(p => p.Course)
                 .WithMany()
                 .HasForeignKey(p => p.CourseId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(p => p.LinkedClass)
                 .WithMany()
@@ -1242,6 +1260,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .OnDelete(DeleteBehavior.SetNull);
 
             b.HasIndex(e => new { e.PackageId, e.StudentId }).HasDatabaseName("idx_pkg_enrollments_pkg_student");
+            b.HasIndex(e => new { e.PackageId, e.StudentId })
+                .IsUnique()
+                .HasDatabaseName("idx_pkg_enrollments_active_unique")
+                .HasFilter("[Status] IN ('PENDING', 'APPROVED')");
             b.HasIndex(e => new { e.Status, e.CreatedAt }).HasDatabaseName("idx_pkg_enrollments_status");
         });
 
@@ -1266,13 +1288,53 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.Course)
                 .WithMany()
                 .HasForeignKey(x => x.CourseId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(x => x.Code).IsUnique().HasDatabaseName("idx_teaching_classes_code_unique");
             b.HasIndex(x => x.TeacherId).HasDatabaseName("idx_teaching_classes_teacher");
             b.HasIndex(x => x.Status).HasDatabaseName("idx_teaching_classes_status");
             b.HasIndex(x => x.HskLevelId).HasDatabaseName("idx_teaching_classes_hsk_level");
             b.HasIndex(x => x.IsArchived).HasDatabaseName("idx_teaching_classes_archived");
+        });
+
+        builder.Entity<TeacherCurriculum>(b =>
+        {
+            b.ToTable("teacher_curricula");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(2000).HasDefaultValue(string.Empty);
+            b.Property(x => x.HskLevelId).HasMaxLength(50).IsRequired().HasDefaultValue("level-hsk-1");
+            b.Property(x => x.Status).HasMaxLength(20).IsRequired().HasDefaultValue("ACTIVE");
+
+            b.HasOne(x => x.Teacher)
+                .WithMany()
+                .HasForeignKey(x => x.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne(x => x.SourceSystemCourse)
+                .WithMany()
+                .HasForeignKey(x => x.SourceSystemCourseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasIndex(x => x.TeacherId).HasDatabaseName("idx_teacher_curricula_teacher");
+        });
+
+        builder.Entity<TeacherCurriculumLesson>(b =>
+        {
+            b.ToTable("teacher_curriculum_lessons");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.UnitTitle).HasMaxLength(200);
+            b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            b.Property(x => x.PinyinTitle).HasMaxLength(200);
+            b.Property(x => x.VietnameseTitle).HasMaxLength(200);
+            b.Property(x => x.ContentSummary).HasMaxLength(4000);
+
+            b.HasOne(x => x.Curriculum)
+                .WithMany(c => c.Lessons)
+                .HasForeignKey(x => x.CurriculumId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.CurriculumId).HasDatabaseName("idx_teacher_curriculum_lessons_curriculum");
         });
 
         builder.Entity<TeachingClassMember>(b =>
@@ -1285,7 +1347,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.Members)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(x => x.Student)
                 .WithMany()
@@ -1316,7 +1378,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.Schedules)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(x => x.LessonPlan)
                 .WithMany()
@@ -1325,6 +1387,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
 
             b.HasIndex(x => x.ClassId).HasDatabaseName("idx_teaching_class_schedules_class");
             b.HasIndex(x => x.SessionDate).HasDatabaseName("idx_teaching_class_schedules_session_date");
+            b.HasIndex(x => new { x.ClassId, x.SessionDate, x.StartTime })
+                .IsUnique()
+                .HasDatabaseName("idx_teaching_class_schedules_class_date_start_unique")
+                .HasFilter("[SessionDate] IS NOT NULL");
         });
 
         builder.Entity<TeachingClassAttendance>(b =>
@@ -1337,7 +1403,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.Attendances)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(x => x.Schedule)
                 .WithMany()
@@ -1357,7 +1423,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Navigation(x => x.Student).IsRequired(false);
             b.Navigation(x => x.RecordedByTeacher).IsRequired(false);
 
-            b.HasIndex(x => new { x.ClassId, x.StudentId, x.AttendanceDate }).IsUnique().HasDatabaseName("idx_teaching_class_attendances_class_student_date_unique");
+            b.HasIndex(x => new { x.ClassId, x.StudentId, x.ScheduleId })
+                .IsUnique()
+                .HasDatabaseName("idx_teaching_class_attendances_class_student_schedule_unique")
+                .HasFilter("[ScheduleId] IS NOT NULL");
+            b.HasIndex(x => new { x.ClassId, x.StudentId, x.AttendanceDate })
+                .IsUnique()
+                .HasDatabaseName("idx_teaching_class_attendances_class_student_date_legacy_unique")
+                .HasFilter("[ScheduleId] IS NULL");
             b.HasIndex(x => new { x.ClassId, x.AttendanceDate }).HasDatabaseName("idx_teaching_class_attendances_class_date");
             b.HasIndex(x => x.StudentId).HasDatabaseName("idx_teaching_class_attendances_student");
         });
@@ -1494,10 +1567,23 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.AssignmentTargets)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
-            b.HasIndex(x => new { x.AssignmentId, x.ClassId }).IsUnique().HasDatabaseName("idx_assignment_targets_assignment_class_unique");
+            b.HasOne(x => x.Student)
+                .WithMany()
+                .HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasIndex(x => new { x.AssignmentId, x.ClassId })
+                .IsUnique()
+                .HasDatabaseName("idx_assignment_targets_class_wide_unique")
+                .HasFilter("[StudentId] IS NULL");
+            b.HasIndex(x => new { x.AssignmentId, x.ClassId, x.StudentId })
+                .IsUnique()
+                .HasDatabaseName("idx_assignment_targets_individual_unique")
+                .HasFilter("[StudentId] IS NOT NULL");
             b.HasIndex(x => x.ClassId).HasDatabaseName("idx_assignment_targets_class");
+            b.HasIndex(x => x.StudentId).HasDatabaseName("idx_assignment_targets_student");
         });
 
         builder.Entity<StudentAssignmentSubmission>(b =>
@@ -1507,6 +1593,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(x => x.Status).HasMaxLength(20).IsRequired().HasDefaultValue("IN_PROGRESS");
             b.Property(x => x.StudentAnswersJson).HasColumnType("nvarchar(max)").IsRequired();
             b.Property(x => x.FeedbackNote).HasMaxLength(2000);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasIndex(x => new { x.AssignmentId, x.StudentId })
+                .IsUnique()
+                .HasFilter("[Status] = 'IN_PROGRESS'")
+                .HasDatabaseName("ux_student_assignment_submissions_assignment_student_in_progress");
 
             b.HasOne(x => x.Assignment)
                 .WithMany(a => a.Submissions)
@@ -1535,6 +1627,24 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasIndex(x => new { x.ClassId, x.Status }).HasDatabaseName("idx_student_submissions_class_status");
             b.HasIndex(x => x.StudentId).HasDatabaseName("idx_student_submissions_student");
             b.HasIndex(x => x.Status).HasDatabaseName("idx_student_submissions_status");
+        });
+
+        // ExcelImportPreview Configuration
+        builder.Entity<ExcelImportPreviewEntity>(b =>
+        {
+            b.ToTable("excel_import_previews");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Token).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Module).HasMaxLength(50).IsRequired();
+            b.Property(x => x.DuplicateStrategy).HasMaxLength(20).IsRequired();
+            b.Property(x => x.PayloadHash).HasMaxLength(64).IsRequired();
+            b.Property(x => x.PayloadJson).HasColumnType("nvarchar(max)").IsRequired();
+            b.Property(x => x.ExpiresAtUtc).HasColumnType("datetime2").IsRequired();
+            b.Property(x => x.ConsumedAtUtc).HasColumnType("datetime2");
+            b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2").IsRequired();
+
+            b.HasIndex(x => x.Token).IsUnique().HasDatabaseName("idx_excel_import_previews_token");
+            b.HasIndex(x => x.ExpiresAtUtc).HasDatabaseName("idx_excel_import_previews_expires_at");
         });
     }
 

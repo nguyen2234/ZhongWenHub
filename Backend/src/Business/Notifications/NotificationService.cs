@@ -179,4 +179,122 @@ public sealed class NotificationService : INotificationService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<UserNotificationDto> CreateIdempotentNotificationAsync(
+        Guid userId,
+        string eventKey,
+        string title,
+        string message,
+        string type = "INFO",
+        string? linkUrl = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedKey = string.IsNullOrWhiteSpace(eventKey) ? null : eventKey.Trim();
+        if (normalizedKey != null)
+        {
+            var existing = await _dbContext.UserNotifications
+                .AsNoTracking()
+                .FirstOrDefaultAsync(n => n.UserId == userId && n.EventKey == normalizedKey, cancellationToken);
+            if (existing != null)
+            {
+                return new UserNotificationDto(
+                    existing.Id,
+                    existing.Title,
+                    existing.Message,
+                    existing.Type,
+                    existing.LinkUrl,
+                    existing.IsRead,
+                    existing.ReadAt,
+                    existing.CreatedAt);
+            }
+        }
+
+        var normalizedType = (type?.Trim().ToUpperInvariant()) switch
+        {
+            "SUCCESS" => "SUCCESS",
+            "WARNING" => "WARNING",
+            "SYSTEM" => "SYSTEM",
+            _ => "INFO"
+        };
+
+        var entity = new UserNotification
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            EventKey = normalizedKey,
+            Title = title.Trim(),
+            Message = message.Trim(),
+            Type = normalizedType,
+            LinkUrl = string.IsNullOrWhiteSpace(linkUrl) ? null : linkUrl.Trim(),
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.UserNotifications.Add(entity);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (normalizedKey != null)
+        {
+            _dbContext.Entry(entity).State = EntityState.Detached;
+            var existing = await _dbContext.UserNotifications
+                .AsNoTracking()
+                .FirstOrDefaultAsync(n => n.UserId == userId && n.EventKey == normalizedKey, cancellationToken);
+            if (existing != null)
+            {
+                return new UserNotificationDto(
+                    existing.Id,
+                    existing.Title,
+                    existing.Message,
+                    existing.Type,
+                    existing.LinkUrl,
+                    existing.IsRead,
+                    existing.ReadAt,
+                    existing.CreatedAt);
+            }
+            throw;
+        }
+
+        return new UserNotificationDto(
+            entity.Id,
+            entity.Title,
+            entity.Message,
+            entity.Type,
+            entity.LinkUrl,
+            entity.IsRead,
+            entity.ReadAt,
+            entity.CreatedAt);
+    }
+
+    public async Task CreateIdempotentNotificationsForRoleAsync(
+        string roleName,
+        string eventKey,
+        string title,
+        string message,
+        string type = "INFO",
+        string? linkUrl = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedRole = roleName.Trim().ToUpperInvariant();
+        var roleId = await _dbContext.Roles
+            .AsNoTracking()
+            .Where(r => r.NormalizedName == normalizedRole)
+            .Select(r => (Guid?)r.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!roleId.HasValue) return;
+
+        var userIds = await _dbContext.UserRoles
+            .AsNoTracking()
+            .Where(ur => ur.RoleId == roleId.Value)
+            .Select(ur => ur.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        foreach (var uid in userIds)
+        {
+            await CreateIdempotentNotificationAsync(uid, eventKey, title, message, type, linkUrl, cancellationToken);
+        }
+    }
 }

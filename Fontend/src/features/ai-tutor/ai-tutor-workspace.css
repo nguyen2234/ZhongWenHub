@@ -1,10 +1,10 @@
 .aitw-page {
-  --aitw-ink: var(--student-ink, #251d20);
-  --aitw-muted: var(--student-muted, #71666a);
-  --aitw-brand: var(--primary);
-  --aitw-paper: var(--student-paper, #f7f4f2);
-  --aitw-line: var(--student-line, #e7deda);
-  --aitw-surface: #fffdfb;
+  --aitw-ink: var(--student-text, #292527);
+  --aitw-muted: var(--student-muted, #777176);
+  --aitw-brand: var(--student-primary, #641c2b);
+  --aitw-paper: var(--student-background, #faf9f7);
+  --aitw-line: var(--student-border, #e8e2e4);
+  --aitw-surface: var(--student-surface, #ffffff);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -31,8 +31,8 @@
   place-items: center;
   flex: 0 0 auto;
   color: var(--aitw-brand);
-  background: #f0e6e7;
-  border: 1px solid #e5d5d8;
+  background: var(--student-accent, #f7edf0);
+  border: 1px solid var(--aitw-line);
 }
 .aitw-page-mark { width: 42px; height: 42px; border-radius: 11px; }
 .aitw-eyebrow { margin: 0 0 4px; color: var(--aitw-muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; }
@@ -101,7 +101,7 @@
 .aitw-message-body p { margin: 0 0 10px; }
 .aitw-message-body p:last-child { margin-bottom: 0; }
 .aitw-message-body ul { margin: 4px 0 10px; padding-left: 22px; }
-.aitw-message-body pre { max-width: 100%; overflow-x: auto; padding: 12px 14px; border: 1px solid var(--aitw-line); border-radius: 8px; background: #f7f4f2; font: 12px/1.6 var(--font-mono, monospace); }
+.aitw-message-body pre { max-width: 100%; overflow-x: auto; padding: 12px 14px; border: 1px solid var(--aitw-line); border-radius: 8px; background: var(--aitw-paper); font: 12px/1.6 var(--font-mono, monospace); }
 .aitw-message-body code { padding: 1px 4px; border-radius: 4px; background: #f2eeec; font: 12px var(--font-mono, monospace); }
 .aitw-message-body pre code { padding: 0; background: none; }
 .aitw-message-body h3 { margin: 3px 0 7px; font-size: 15px; }

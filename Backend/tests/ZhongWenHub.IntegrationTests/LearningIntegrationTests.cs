@@ -139,9 +139,9 @@ public class LearningIntegrationTests : IClassFixture<CustomWebApplicationFactor
         }
 
         Assert.NotNull(stateAfterFirst);
-        Assert.Contains("les-3", stateAfterFirst.CompletedLessonIds);
+        Assert.Contains("aaaaaaaa-3333-3333-3333-333333333333", stateAfterFirst.CompletedLessonIds);
         Assert.True(stateAfterFirst.XpTotal >= 100);
-        Assert.Contains("lesson_complete_les-3", stateAfterFirst.RewardedEventIds);
+        Assert.Contains("lesson_complete_aaaaaaaa-3333-3333-3333-333333333333", stateAfterFirst.RewardedEventIds);
 
         var xpBeforeSecond = stateAfterFirst.XpTotal;
 

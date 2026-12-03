@@ -764,3 +764,42 @@ public class CoursePublicationReadinessDto
     public int BlockedCount { get; set; }
     public List<LessonReleaseReadinessDto> Lessons { get; set; } = new();
 }
+
+public class HskQualityDistributionDto
+{
+    public int HskLevel { get; set; }
+    public int TotalCount { get; set; }
+    public int PublishedCount { get; set; }
+    public double? VerifiedPercent { get; set; }
+}
+
+public class ContentQualityMetricsDto
+{
+    public int TotalCourses { get; set; }
+    public int TotalLessons { get; set; }
+    public int TotalVocabularies { get; set; }
+    public int TotalGrammarPoints { get; set; }
+    public int TotalExercises { get; set; }
+    public int TotalExams { get; set; }
+    public int TotalContentItems { get; set; }
+
+    public int PublishedCount { get; set; }
+    public int DraftCount { get; set; }
+    public int PendingReviewCount { get; set; }
+    public int ArchivedCount { get; set; }
+
+    public int IncompleteCount { get; set; }
+    public int MissingRequiredFieldsCount { get; set; }
+    public int InvalidAnswerExercisesCount { get; set; }
+
+    public double? QualityPassRate { get; set; }
+    public string QualityStatus { get; set; } = "NO_DATA"; // NO_DATA | READY
+    public string FormulaDescription { get; set; } = "(TotalContentItems - IncompleteCount) / TotalContentItems * 100";
+
+    public int EscalatedIssuesOpenCount { get; set; }
+    public int EscalatedIssuesOverdueCount { get; set; }
+    public int EscalatedIssuesResolvedCount { get; set; }
+    public double AvgIssueResolutionHours { get; set; }
+
+    public List<HskQualityDistributionDto> HskDistribution { get; set; } = new();
+}

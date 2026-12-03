@@ -61,6 +61,9 @@ public class ClassCurriculumDto
     public Guid ClassId { get; set; }
     public string ClassName { get; set; } = string.Empty;
     public Guid? CourseId { get; set; }
+    public Guid? TeacherCurriculumId { get; set; }
+    public string? CurriculumSourceType { get; set; }
+    public int? CurriculumVersion { get; set; }
     public string? CourseTitle { get; set; }
     public string HskLevelId { get; set; } = "level-hsk-1";
     public List<ClassCurriculumUnitDto> Units { get; set; } = new();
@@ -68,5 +71,6 @@ public class ClassCurriculumDto
 
 public class SetClassCurriculumDto
 {
-    public Guid CourseId { get; set; }
+    public Guid? CourseId { get; set; }
+    public Guid? TeacherCurriculumId { get; set; }
 }

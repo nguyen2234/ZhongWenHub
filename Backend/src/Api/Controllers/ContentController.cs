@@ -4,6 +4,7 @@ using ZhongWenHub.Business.Authorization;
 using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Content;
 using ZhongWenHub.Business.Content.DTOs;
+using ZhongWenHub.Business.Content.Excel;
 using ZhongWenHub.Data.Constants;
 
 namespace ZhongWenHub.Api.Controllers;
@@ -32,6 +33,31 @@ public class ContentController : BaseApiController
         var idStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
             ?? User.FindFirst("sub")?.Value;
         return Guid.TryParse(idStr, out var id) ? id : null;
+    }
+
+    // ==========================================
+    // QUALITY METRICS
+    // ==========================================
+
+    [HttpGet("quality-metrics")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [ProducesResponseType(typeof(ContentQualityMetricsDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetQualityMetrics(
+        [FromQuery] int? hskLevel = null,
+        [FromQuery] string? contentType = null,
+        [FromQuery] string? status = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return Ok(await _contentService.GetQualityMetricsAsync(hskLevel, contentType, status, from, to, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     // ==========================================
@@ -96,18 +122,40 @@ public class ContentController : BaseApiController
         return Ok(updated);
     }
 
+    [HttpPost("courses/{id:guid}/archive")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [ProducesResponseType(typeof(CourseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ArchiveCourse(Guid id, CancellationToken cancellationToken)
+    {
+        var archived = await _contentService.ArchiveCourseAsync(id, cancellationToken);
+        if (archived == null)
+        {
+            return NotFound(new { message = $"Không tìm thấy khóa học với ID {id}." });
+        }
+        return Ok(archived);
+    }
+
     [HttpDelete("courses/{id:guid}")]
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteCourse(Guid id, CancellationToken cancellationToken)
     {
-        var deleted = await _contentService.DeleteCourseAsync(id, cancellationToken);
-        if (!deleted)
+        try
         {
-            return NotFound(new { message = $"Không tìm thấy khóa học với ID {id}." });
+            var deleted = await _contentService.DeleteCourseAsync(id, cancellationToken);
+            if (!deleted)
+            {
+                return NotFound(new { message = $"Không tìm thấy khóa học với ID {id}." });
+            }
+            return NoContent();
         }
-        return NoContent();
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message, code = "COURSE_DELETE_BLOCKED" });
+        }
     }
 
     // ==========================================
@@ -578,7 +626,7 @@ public class ContentController : BaseApiController
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     [ProducesResponseType(typeof(VocabularyImportResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [RequestSizeLimit(50 * 1024 * 1024)]
+    [RequestSizeLimit(ExcelWorkbookSecurity.MaxFileSizeBytes)]
     public async Task<IActionResult> PreviewVocabulariesExcel(
         IFormFile? file,
         CancellationToken cancellationToken = default)
@@ -591,24 +639,20 @@ public class ContentController : BaseApiController
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     [ProducesResponseType(typeof(VocabularyImportResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [RequestSizeLimit(50 * 1024 * 1024)]
+    [RequestSizeLimit(ExcelWorkbookSecurity.MaxFileSizeBytes)]
     public async Task<IActionResult> ImportVocabulariesExcel(
         IFormFile? file,
         [FromQuery] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
-        if (file == null || file.Length == 0)
+        if (file == null)
         {
             return BadRequest(new { message = "Vui lòng chọn file Excel để tải lên." });
         }
 
-        if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-        {
-            return BadRequest(new { message = "Định dạng file không hợp lệ. Vui lòng chọn file .xlsx." });
-        }
-
         try
         {
+            ExcelWorkbookSecurity.ValidateFileMetadata(file.FileName, file.ContentType, file.Length);
             using var stream = file.OpenReadStream();
             var result = await _contentService.ImportVocabulariesFromExcelAsync(stream, dryRun, cancellationToken);
             return Ok(result);

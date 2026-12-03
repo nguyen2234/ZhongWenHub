@@ -31,7 +31,7 @@ export const LearningActivityChart: React.FC<LearningActivityChartProps> = ({
 
   const metricColor =
     activeMetric === 'sessions'
-      ? 'var(--primary, #E60012)'
+      ? 'var(--primary, #641C2B)'
       : activeMetric === 'completedLessons'
         ? '#0284c7'
         : '#059669';

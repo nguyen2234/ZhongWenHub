@@ -33,15 +33,15 @@ test('Student scoped theme applies Admin burgundy through the rebuilt package wo
       }),
   ));
   console.log(JSON.stringify({ colors, calls }, null, 2));
-  expect(colors['.student-sidebar-scroll button[aria-current="page"]']?.color).toBe('rgb(100, 38, 56)');
-  expect(colors['.student-app-shell']?.background).toBe('rgb(247, 244, 242)');
-  expect(colors['.package-card .packages-button-primary']?.background).toBe('rgb(100, 38, 56)');
-  expect(colors['.ai-tutor-floating-btn']?.background).toBe('rgb(100, 38, 56)');
+  expect(colors['.student-sidebar-scroll button[aria-current="page"]']?.color).toBe('rgb(100, 28, 43)');
+  expect(colors['.student-app-shell']?.background).toBe('rgb(250, 249, 247)');
+  expect(colors['.package-card .packages-button-primary']?.background).toBe('rgb(100, 28, 43)');
+  expect(colors['.ai-tutor-floating-btn']?.background).toBe('rgb(100, 28, 43)');
   expect(colors['.ai-tutor-floating-btn']?.boxShadow).toBe('none');
-  expect(await page.locator('.student-app-shell').evaluate((node) => getComputedStyle(node).getPropertyValue('--ring-focus').trim())).toBe('rgba(100, 38, 56, 0.18)');
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim())).toBe('#E60012');
+  expect(await page.locator('.student-app-shell').evaluate((node) => getComputedStyle(node).getPropertyValue('--ring-focus').trim())).toBe('rgba(100, 28, 43, 0.14)');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim())).toBe('#641c2b');
   await page.getByRole('button', { name: /Hỏi AI/ }).click();
   await expect(page.getByRole('dialog', { name: 'Trợ giảng AI ZhongWen' })).toBeVisible();
-  expect(await page.locator('.ai-tutor-drawer').evaluate((node) => getComputedStyle(node).getPropertyValue('--primary').trim())).toBe('#642638');
+  expect(await page.locator('.ai-tutor-drawer').evaluate((node) => getComputedStyle(node).getPropertyValue('--primary').trim())).toBe('#641c2b');
   expect(calls).toContain('GET /api/v1/teaching-packages');
 });

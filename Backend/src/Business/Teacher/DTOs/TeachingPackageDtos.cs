@@ -26,7 +26,11 @@ public sealed record TeachingPackageDto(
     string? LinkedClassName,
     List<TeachingPackageAssignmentTemplateDto> AssignmentTemplates,
     DateTime CreatedAt,
-    DateTime? UpdatedAt
+    DateTime? UpdatedAt,
+    DateTime? SubmittedForApprovalAt = null,
+    Guid? ReviewedByAdminId = null,
+    DateTime? ReviewedAt = null,
+    string? RejectionReason = null
 );
 
 public sealed record CreateTeachingPackageDto(

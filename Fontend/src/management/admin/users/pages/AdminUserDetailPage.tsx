@@ -21,6 +21,7 @@ import '../components/user-management.css';
 import '../components/a03-detail.css';
 import { A03ConfirmDialog } from '../components/A03ConfirmDialog';
 import { AdminWalletLedger } from '../components/AdminWalletLedger';
+import { AuthAuditPanel } from '../components/AuthAuditPanel';
 
 const getRoleBadgeInfo = (roles?: string[]) => {
   const primaryRole = roles && roles.length > 0 ? roles[0].toUpperCase() : 'STUDENT';
@@ -60,7 +61,6 @@ const isWalletAndPlanEligible = (user: UserDetail) => {
 
 const isSoleAdmin = (user: UserDetail) => {
   return (
-    user.email.toLowerCase() === 'admin@gmail.com' ||
     user.roles?.includes('ADMIN') ||
     user.role === 'ADMIN'
   );
@@ -281,6 +281,7 @@ export const AdminUserDetailPage: React.FC = () => {
       {user.teachingPackages && user.teachingPackages.length > 0 && <section className="a03-section"><h2>Gói dạy học</h2><div className="a03-rows">{user.teachingPackages.map(item => <div key={item.id}><strong>{item.title}</strong><span>{item.totalSessions} buổi · {item.enrollmentCount} đăng ký · {item.priceVnd.toLocaleString('vi-VN')} ₫</span></div>)}</div></section>}
       {user.subscriptionHistory && user.subscriptionHistory.length > 0 && <section className="a03-section"><h2>Lịch sử đăng ký gói</h2><div className="a03-rows">{user.subscriptionHistory.map(item => <div key={item.id}><strong>{item.plan}</strong><span>{new Date(item.startDate).toLocaleDateString('vi-VN')} · {item.status}</span></div>)}</div></section>}
       {user.supportTickets && user.supportTickets.length > 0 && <section className="a03-section"><h2>Yêu cầu hỗ trợ</h2><div className="a03-rows">{user.supportTickets.map(item => <div key={item.id}><strong>{item.ticketCode} · {item.subject}</strong><span>{item.priority} · {item.status}</span></div>)}</div></section>}
+      <AuthAuditPanel userId={user.id} title="Nhật ký bảo mật tài khoản" pageSize={10} />
     </div><aside className="a03-detail-side">
       {eligible && <AdminWalletLedger balance={user.walletBalance ?? 0} transactions={user.walletTransactions ?? []} onAdjust={() => setIsAdjustWalletOpen(true)} />}
       {eligible && <section className="a03-section"><div className="a03-section-head"><h2>Gói hiện tại</h2><button type="button" onClick={() => setIsUpdateSubOpen(true)}>Thay đổi</button></div><strong className="a03-balance">{user.plan || 'Free'}</strong><dl className="a03-plan-dates"><div><dt>Bắt đầu</dt><dd>{user.planStartDate || 'Chưa thiết lập'}</dd></div><div><dt>Hết hạn</dt><dd>{user.planEndDate || 'Vô thời hạn'}</dd></div></dl></section>}

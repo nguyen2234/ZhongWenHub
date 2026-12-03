@@ -551,7 +551,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border: 1px solid var(--dash-line);
   border-radius: 10px;
-  background: #fffdfb;
+  background: var(--student-surface, #ffffff);
 }
 
 .dashboard-summary-item {
@@ -562,7 +562,7 @@
 }
 .dashboard-summary-item:last-child { border-right: 0; }
 .dashboard-summary-item > div { display: grid; gap: 4px; min-width: 0; }
-.dashboard-summary-icon { display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; border-radius: 8px; background: #f3eaec; color: var(--dash-wine); }
+.dashboard-summary-icon { display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; border-radius: 8px; background: var(--student-accent, #f7edf0); color: var(--dash-wine); }
 .dashboard-summary-label { color: var(--dash-muted); font-size: 11px; }
 .dashboard-summary-item strong { font-size: 15px; font-weight: 700; }
 .dashboard-summary-item .dashboard-text-action { margin-left: auto; }
@@ -576,12 +576,12 @@
 }
 .dashboard-main-column,
 .dashboard-side-column { display: grid; min-width: 0; gap: 18px; }
-.dashboard-panel { min-width: 0; padding: 20px; border: 1px solid var(--dash-line); border-radius: 10px; background: #fffdfb; }
+.dashboard-panel { min-width: 0; padding: 20px; border: 1px solid var(--dash-line); border-radius: 10px; background: var(--student-surface, #ffffff); }
 .dashboard-panel-heading { justify-content: space-between; gap: 12px; margin-bottom: 17px; }
 .dashboard-panel-heading.compact { margin-bottom: 15px; }
 .dashboard-panel-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
 .dashboard-lesson-row { gap: 16px; min-width: 0; }
-.dashboard-lesson-hanzi { display: grid; flex: 0 0 54px; height: 54px; place-items: center; border-radius: 9px; background: #f3eaec; color: var(--dash-wine); font-family: "Noto Sans SC", sans-serif; font-size: 25px; }
+.dashboard-lesson-hanzi { display: grid; flex: 0 0 54px; height: 54px; place-items: center; border-radius: 9px; background: var(--student-accent, #f7edf0); color: var(--dash-wine); font-family: "Noto Sans SC", sans-serif; font-size: 25px; }
 .dashboard-lesson-info { flex: 1; min-width: 0; }
 .dashboard-lesson-meta { color: var(--dash-wine); font-size: 11px; font-weight: 650; }
 .dashboard-lesson-info h3 { margin: 5px 0 3px; font-size: 19px; }
@@ -603,7 +603,7 @@
 .dashboard-goal-value span { color: var(--dash-muted); font-size: 12px; }
 .dashboard-muted-copy { margin: 10px 0 0; line-height: 1.5; }
 .dashboard-feedback { color: var(--dash-wine); font-size: 11px; }
-.dashboard-vocab-entry { display: grid; justify-items: center; padding: 18px 10px; border-radius: 8px; background: #f7f4f2; }
+.dashboard-vocab-entry { display: grid; justify-items: center; padding: 18px 10px; border-radius: 8px; background: var(--student-background, #faf9f7); }
 .dashboard-vocab-controls { display: flex; align-items: center; gap: 4px; color: var(--dash-muted); }
 .dashboard-vocab-controls button { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--dash-line); border-radius: 6px; background: #fff; color: var(--dash-muted); cursor: pointer; }
 .dashboard-vocab-hanzi { color: var(--dash-wine); font-family: "Noto Sans SC", sans-serif; font-size: 34px; }

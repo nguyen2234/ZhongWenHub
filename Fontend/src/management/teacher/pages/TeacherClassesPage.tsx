@@ -48,6 +48,8 @@ export const TeacherClassesPage: React.FC = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingClass, setEditingClass] = useState<ClassSummaryDTO | null>(null);
   const [archivingClass, setArchivingClass] = useState<ClassSummaryDTO | null>(null);
+  const [isArchiving, setIsArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
 
   // Loading & Error State
   const [loading, setLoading] = useState(true);
@@ -119,10 +121,18 @@ export const TeacherClassesPage: React.FC = () => {
 
   // Handle Confirm Archive
   const handleConfirmArchive = async () => {
-    if (!archivingClass) return;
-    await teacherPortalService.archiveClass(archivingClass.id);
-    setArchivingClass(null);
-    await loadClasses();
+    if (!archivingClass || isArchiving) return;
+    setIsArchiving(true);
+    setArchiveError(null);
+    try {
+      await teacherPortalService.archiveClass(archivingClass.id);
+      setArchivingClass(null);
+      await loadClasses();
+    } catch (failure) {
+      setArchiveError(failure instanceof Error ? failure.message : 'Không thể lưu trữ lớp học.');
+    } finally {
+      setIsArchiving(false);
+    }
   };
 
   return (
@@ -377,13 +387,13 @@ export const TeacherClassesPage: React.FC = () => {
         <ClassTable
           classes={classResponse.items}
           onEdit={handleOpenEdit}
-          onArchive={(cls) => setArchivingClass(cls)}
+          onArchive={(cls) => { setArchiveError(null); setArchivingClass(cls); }}
         />
       ) : (
         <ClassCardList
           classes={classResponse.items}
           onEdit={handleOpenEdit}
-          onArchive={(cls) => setArchivingClass(cls)}
+          onArchive={(cls) => { setArchiveError(null); setArchivingClass(cls); }}
         />
       )}
 
@@ -420,8 +430,10 @@ export const TeacherClassesPage: React.FC = () => {
         confirmLabel="Lưu trữ lớp"
         cancelLabel="Hủy bỏ"
         isDestructive={true}
+        isLoading={isArchiving}
+        errorMessage={archiveError}
         onConfirm={handleConfirmArchive}
-        onCancel={() => setArchivingClass(null)}
+        onCancel={() => { if (!isArchiving) setArchivingClass(null); }}
       />
     </div>
   );

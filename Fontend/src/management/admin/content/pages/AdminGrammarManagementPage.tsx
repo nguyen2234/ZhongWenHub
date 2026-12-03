@@ -1,4 +1,5 @@
 import { ContentStudioList } from '../components/ContentStudioList';
+import { ExcelImportExport } from '../../../content-manager/components/ExcelImportExport';
 import { ContentStudioToolbar } from '../components/ContentStudioToolbar';
 import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
@@ -366,6 +367,7 @@ export const AdminGrammarManagementPage: React.FC = () => {
 
   return (
     <div className="lcm-grammar-page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+      <ExcelImportExport module="grammar" />
       {/* Header */}
       <ContentWorkspaceHeader
         title="Quản lý Ngữ pháp (HSK 1 - 6)"

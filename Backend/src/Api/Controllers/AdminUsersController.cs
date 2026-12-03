@@ -36,6 +36,10 @@ public class AdminUsersController : BaseApiController
         return Ok(result);
     }
 
+    [HttpGet("audit")]
+    public async Task<IActionResult> GetAuthAudit([FromQuery] AuthAuditFilterDto filter, CancellationToken cancellationToken)
+        => Ok(await _adminUserService.GetAuthAuditAsync(filter, cancellationToken));
+
     [HttpGet("kpis")]
     [ProducesResponseType(typeof(AdminUserKpisDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

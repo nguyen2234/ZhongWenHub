@@ -151,6 +151,102 @@ public class TeacherClassServiceTests
     }
 
     [Fact]
+    public async Task ArchiveClassAsync_ActiveMembersAndCourseNotExpired_RejectsArchive()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var service = new TeacherClassService(dbContext,
+            new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+        var created = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp đang học", Code = "CLS-ARCHIVE-BLOCK", HskLevelId = "level-hsk-1",
+            Capacity = 5, StartDate = DateTime.UtcNow.AddDays(-1), EndDate = DateTime.UtcNow.AddDays(14)
+        });
+        dbContext.TeachingClassMembers.Add(new TeachingClassMember
+        {
+            Id = Guid.NewGuid(), ClassId = created.Id, StudentId = Guid.NewGuid(), Status = "ACTIVE"
+        });
+        await dbContext.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ArchiveClassAsync(created.Id));
+        Assert.False((await dbContext.TeachingClasses.SingleAsync(c => c.Id == created.Id)).IsArchived);
+    }
+
+    [Fact]
+    public async Task ArchiveClassAsync_NoActiveMembers_ArchivesWithoutDeletingHistory()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var service = new TeacherClassService(dbContext,
+            new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+        var created = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp trống", Code = "CLS-ARCHIVE-EMPTY", HskLevelId = "level-hsk-1",
+            Capacity = 5, StartDate = DateTime.UtcNow, EndDate = DateTime.UtcNow.AddDays(7)
+        });
+        var member = new TeachingClassMember
+        {
+            Id = Guid.NewGuid(), ClassId = created.Id, StudentId = Guid.NewGuid(), Status = "DROPPED"
+        };
+        dbContext.TeachingClassMembers.Add(member);
+        await dbContext.SaveChangesAsync();
+
+        await service.ArchiveClassAsync(created.Id);
+
+        Assert.True((await dbContext.TeachingClasses.SingleAsync(c => c.Id == created.Id)).IsArchived);
+        Assert.Equal("DROPPED", (await dbContext.TeachingClassMembers.SingleAsync(m => m.Id == member.Id)).Status);
+    }
+
+    [Theory]
+    [InlineData("PAUSED")]
+    [InlineData("SUSPENDED")]
+    public async Task ArchiveClassAsync_PausedMemberAndCourseNotExpired_RejectsArchive(string status)
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var service = new TeacherClassService(dbContext,
+            new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+        var created = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = $"Lớp {status}", Code = $"CLS-ARCHIVE-{status}", HskLevelId = "level-hsk-1",
+            Capacity = 5, StartDate = DateTime.UtcNow.AddDays(-1), EndDate = DateTime.UtcNow.AddDays(14)
+        });
+        dbContext.TeachingClassMembers.Add(new TeachingClassMember
+        {
+            Id = Guid.NewGuid(), ClassId = created.Id, StudentId = Guid.NewGuid(), Status = status
+        });
+        await dbContext.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ArchiveClassAsync(created.Id));
+        Assert.False((await dbContext.TeachingClasses.SingleAsync(c => c.Id == created.Id)).IsArchived);
+    }
+
+    [Fact]
+    public async Task ArchiveClassAsync_ExpiredCourseWithCurrentMembers_ArchivesAndPreservesHistory()
+    {
+        await using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var service = new TeacherClassService(dbContext,
+            new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+        var created = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp hết hạn", Code = "CLS-ARCHIVE-EXPIRED", HskLevelId = "level-hsk-1",
+            Capacity = 5, StartDate = DateTime.UtcNow.AddDays(-14), EndDate = DateTime.UtcNow.AddDays(-1)
+        });
+        var member = new TeachingClassMember
+        {
+            Id = Guid.NewGuid(), ClassId = created.Id, StudentId = Guid.NewGuid(), Status = "PAUSED"
+        };
+        dbContext.TeachingClassMembers.Add(member);
+        await dbContext.SaveChangesAsync();
+
+        await service.ArchiveClassAsync(created.Id);
+
+        Assert.True((await dbContext.TeachingClasses.SingleAsync(c => c.Id == created.Id)).IsArchived);
+        Assert.Equal("PAUSED", (await dbContext.TeachingClassMembers.SingleAsync(m => m.Id == member.Id)).Status);
+    }
+
+    [Fact]
     public async Task CreateClassAsync_DuplicateCode_ThrowsInvalidOperationException()
     {
         using var dbContext = CreateInMemoryDbContext();
