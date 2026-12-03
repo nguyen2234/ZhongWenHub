@@ -769,11 +769,11 @@ class TeacherPortalService {
     return res.json();
   }
 
-  async setClassCurriculum(classId: string, courseId: string): Promise<boolean> {
+  async setClassCurriculum(classId: string, selection: string | { courseId?: string | null; teacherCurriculumId?: string | null }): Promise<boolean> {
     const res = await fetch(getApiUrl(`/teacher/classes/${classId}/curriculum`), {
       method: 'PUT',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ courseId }),
+      body: JSON.stringify(typeof selection === 'string' ? { courseId: selection } : selection),
     });
     if (!res.ok) {
       const detail = await extractErrorDetail(res, 'Không thể cập nhật giáo trình lớp học.');
