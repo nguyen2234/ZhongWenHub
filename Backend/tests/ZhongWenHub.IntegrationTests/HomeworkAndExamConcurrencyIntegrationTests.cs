@@ -30,17 +30,21 @@ public class HomeworkAndExamConcurrencyIntegrationTests : IClassFixture<CustomWe
             UsernameOrEmail = email,
             Password = password,
         });
-        loginResp.EnsureSuccessStatusCode();
+        if (!loginResp.IsSuccessStatusCode)
+        {
+            var errBody = await loginResp.Content.ReadAsStringAsync();
+            throw new InvalidOperationException($"Login failed {(int)loginResp.StatusCode}: {errBody}");
+        }
         var loginData = await loginResp.Content.ReadFromJsonAsync<LoginResponseDto>();
         Assert.NotNull(loginData);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginData!.AccessToken);
-        return (client, loginData.User.Id);
+        return (client, Guid.Parse(loginData.User.Id));
     }
 
     [Fact]
     public async Task ConcurrentHomeworkStart_CreatesSingleInProgressSubmission_AndDraftAutosaveRestores()
     {
-        var (client, studentId) = await CreateAuthenticatedClientAsync("student@zhongwenhub.edu.vn", "Student@123456");
+        var (client, studentId) = await CreateAuthenticatedClientAsync("student@zhongwenhub.edu.vn", "StudentPassword123!");
 
         Guid assignmentId;
         Guid questionId;
@@ -160,7 +164,7 @@ public class HomeworkAndExamConcurrencyIntegrationTests : IClassFixture<CustomWe
     [Fact]
     public async Task ConcurrentExamStart_AndIdempotentSubmit_WorkEndToEndOnSqlServer()
     {
-        var (client, studentId) = await CreateAuthenticatedClientAsync("student@zhongwenhub.edu.vn", "Student@123456");
+        var (client, studentId) = await CreateAuthenticatedClientAsync("student@zhongwenhub.edu.vn", "StudentPassword123!");
 
         Guid examId;
         Guid qId;
