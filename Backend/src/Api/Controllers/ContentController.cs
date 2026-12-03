@@ -4,6 +4,7 @@ using ZhongWenHub.Business.Authorization;
 using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Content;
 using ZhongWenHub.Business.Content.DTOs;
+using ZhongWenHub.Business.Content.Excel;
 using ZhongWenHub.Data.Constants;
 
 namespace ZhongWenHub.Api.Controllers;
@@ -49,7 +50,14 @@ public class ContentController : BaseApiController
         [FromQuery] DateTime? to = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await _contentService.GetQualityMetricsAsync(hskLevel, contentType, status, from, to, cancellationToken));
+        try
+        {
+            return Ok(await _contentService.GetQualityMetricsAsync(hskLevel, contentType, status, from, to, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     // ==========================================
@@ -618,7 +626,7 @@ public class ContentController : BaseApiController
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     [ProducesResponseType(typeof(VocabularyImportResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [RequestSizeLimit(50 * 1024 * 1024)]
+    [RequestSizeLimit(ExcelWorkbookSecurity.MaxFileSizeBytes)]
     public async Task<IActionResult> PreviewVocabulariesExcel(
         IFormFile? file,
         CancellationToken cancellationToken = default)
@@ -631,24 +639,20 @@ public class ContentController : BaseApiController
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     [ProducesResponseType(typeof(VocabularyImportResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [RequestSizeLimit(50 * 1024 * 1024)]
+    [RequestSizeLimit(ExcelWorkbookSecurity.MaxFileSizeBytes)]
     public async Task<IActionResult> ImportVocabulariesExcel(
         IFormFile? file,
         [FromQuery] bool dryRun = false,
         CancellationToken cancellationToken = default)
     {
-        if (file == null || file.Length == 0)
+        if (file == null)
         {
             return BadRequest(new { message = "Vui lòng chọn file Excel để tải lên." });
         }
 
-        if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-        {
-            return BadRequest(new { message = "Định dạng file không hợp lệ. Vui lòng chọn file .xlsx." });
-        }
-
         try
         {
+            ExcelWorkbookSecurity.ValidateFileMetadata(file.FileName, file.ContentType, file.Length);
             using var stream = file.OpenReadStream();
             var result = await _contentService.ImportVocabulariesFromExcelAsync(stream, dryRun, cancellationToken);
             return Ok(result);

@@ -30,7 +30,7 @@ public sealed class ExcelImportPreviewDto
 public sealed class ConfirmExcelImportDto
 {
     public string PreviewToken { get; set; } = string.Empty;
-    public string DuplicateStrategy { get; set; } = "SKIP"; // SKIP | UPDATE
+    public string? DuplicateStrategy { get; set; } // Optional; if supplied, must match preview's strategy (SKIP | UPDATE)
 }
 
 public sealed class ExcelImportCommitResultDto
@@ -46,6 +46,7 @@ public sealed class ExcelImportCommitResultDto
 public sealed class ContentExcelExportFilterDto
 {
     public int? HskLevel { get; set; }
+    public string? ContentType { get; set; }
     public string? Status { get; set; }
     public string? Search { get; set; }
     public DateTime? From { get; set; }

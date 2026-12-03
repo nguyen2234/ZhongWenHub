@@ -48,6 +48,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<LearningVideo> LearningVideos => Set<LearningVideo>();
     public DbSet<VideoStorageCleanupJob> VideoStorageCleanupJobs => Set<VideoStorageCleanupJob>();
     public DbSet<VideoUploadAsset> VideoUploadAssets => Set<VideoUploadAsset>();
+    public DbSet<ExcelImportPreviewEntity> ExcelImportPreviews => Set<ExcelImportPreviewEntity>();
 
     // Wallet & Subscription DbSets
     public DbSet<UserWallet> UserWallets => Set<UserWallet>();
@@ -353,9 +354,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(u => u.Course)
                 .WithMany(c => c.Units)
                 .HasForeignKey(u => u.CourseId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
-            b.HasIndex(u => new { u.CourseId, u.UnitNumber }).HasDatabaseName("idx_units_course_number");
+            b.HasIndex(u => new { u.CourseId, u.UnitNumber }).IsUnique().HasDatabaseName("idx_units_course_number");
             b.HasIndex(u => u.Status).HasDatabaseName("idx_units_status");
         });
 
@@ -377,14 +378,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(l => l.Course)
                 .WithMany(c => c.Lessons)
                 .HasForeignKey(l => l.CourseId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(l => l.Unit)
                 .WithMany(u => u.Lessons)
                 .HasForeignKey(l => l.UnitId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            b.HasIndex(l => new { l.CourseId, l.LessonNumber }).HasDatabaseName("idx_lessons_course_number");
+            b.HasIndex(l => new { l.CourseId, l.LessonNumber }).IsUnique().HasDatabaseName("idx_lessons_course_number");
             b.HasIndex(l => l.Status).HasDatabaseName("idx_lessons_status");
         });
 
@@ -1222,7 +1223,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(p => p.Course)
                 .WithMany()
                 .HasForeignKey(p => p.CourseId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(p => p.LinkedClass)
                 .WithMany()
@@ -1287,7 +1288,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.Course)
                 .WithMany()
                 .HasForeignKey(x => x.CourseId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(x => x.Code).IsUnique().HasDatabaseName("idx_teaching_classes_code_unique");
             b.HasIndex(x => x.TeacherId).HasDatabaseName("idx_teaching_classes_teacher");
@@ -1313,7 +1314,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.SourceSystemCourse)
                 .WithMany()
                 .HasForeignKey(x => x.SourceSystemCourseId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(x => x.TeacherId).HasDatabaseName("idx_teacher_curricula_teacher");
         });
@@ -1626,6 +1627,24 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasIndex(x => new { x.ClassId, x.Status }).HasDatabaseName("idx_student_submissions_class_status");
             b.HasIndex(x => x.StudentId).HasDatabaseName("idx_student_submissions_student");
             b.HasIndex(x => x.Status).HasDatabaseName("idx_student_submissions_status");
+        });
+
+        // ExcelImportPreview Configuration
+        builder.Entity<ExcelImportPreviewEntity>(b =>
+        {
+            b.ToTable("excel_import_previews");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Token).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Module).HasMaxLength(50).IsRequired();
+            b.Property(x => x.DuplicateStrategy).HasMaxLength(20).IsRequired();
+            b.Property(x => x.PayloadHash).HasMaxLength(64).IsRequired();
+            b.Property(x => x.PayloadJson).HasColumnType("nvarchar(max)").IsRequired();
+            b.Property(x => x.ExpiresAtUtc).HasColumnType("datetime2").IsRequired();
+            b.Property(x => x.ConsumedAtUtc).HasColumnType("datetime2");
+            b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2").IsRequired();
+
+            b.HasIndex(x => x.Token).IsUnique().HasDatabaseName("idx_excel_import_previews_token");
+            b.HasIndex(x => x.ExpiresAtUtc).HasDatabaseName("idx_excel_import_previews_expires_at");
         });
     }
 

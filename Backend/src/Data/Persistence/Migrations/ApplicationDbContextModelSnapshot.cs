@@ -944,6 +944,60 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.ToTable("exam_questions", (string)null);
                 });
 
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Content.ExcelImportPreviewEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ConsumedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DuplicateStrategy")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("idx_excel_import_previews_expires_at");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("idx_excel_import_previews_token");
+
+                    b.ToTable("excel_import_previews", (string)null);
+                });
+
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Content.ExerciseEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1547,6 +1601,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasIndex("UnitId");
 
                     b.HasIndex("CourseId", "LessonNumber")
+                        .IsUnique()
                         .HasDatabaseName("idx_lessons_course_number");
 
                     b.ToTable("lessons", (string)null);
@@ -1704,6 +1759,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasDatabaseName("idx_units_status");
 
                     b.HasIndex("CourseId", "UnitNumber")
+                        .IsUnique()
                         .HasDatabaseName("idx_units_course_number");
 
                     b.ToTable("units", (string)null);
@@ -4617,7 +4673,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
                         .WithMany("Lessons")
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("ZhongWenHub.Data.Entities.Content.UnitEntity", "Unit")
@@ -4664,7 +4720,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
                         .WithMany("Units")
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Course");
@@ -4909,7 +4965,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "SourceSystemCourse")
                         .WithMany()
                         .HasForeignKey("SourceSystemCourseId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Teacher")
                         .WithMany()
@@ -5017,7 +5073,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
                         .WithMany()
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Teacher")
                         .WithMany()
@@ -5104,7 +5160,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
                         .WithMany()
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "LinkedClass")
                         .WithMany()
