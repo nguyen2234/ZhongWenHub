@@ -1,23 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import type { AIChineseExampleData } from '../../types';
+import { pronunciationPlayback } from '../../../lesson/audio-playback';
 
 interface AIChineseExampleProps { data: AIChineseExampleData; }
 
 export const AIChineseExample: React.FC<AIChineseExampleProps> = ({ data }) => {
   const [isPlaying, setIsPlaying] = useState(false);
+  const playbackKey = useId();
+  useEffect(() => () => pronunciationPlayback.stopIfActive(playbackKey), [playbackKey]);
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
   const handleSpeak = () => {
-    if (!canSpeak || isPlaying) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(data.hanzi);
-    utterance.lang = 'zh-CN';
-    utterance.rate = 0.85;
-    utterance.onend = () => setIsPlaying(false);
-    utterance.onerror = () => setIsPlaying(false);
-    setIsPlaying(true);
-    window.speechSynthesis.speak(utterance);
+    if (!canSpeak) return;
+    pronunciationPlayback.play({ key: playbackKey, text: data.hanzi, onStateChange: setIsPlaying });
   };
 
   return (

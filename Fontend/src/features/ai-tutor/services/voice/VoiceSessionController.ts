@@ -1,5 +1,6 @@
 import { aiLearningEngineService } from '../../../ai/services/ai-learning-engine.service';
 import { authTokenService } from '../../../../core/api/client/auth-token.service';
+import { pronunciationPlayback } from '../../../lesson/audio-playback';
 import type {
   VoiceSessionState,
   VoiceSessionMode,
@@ -413,40 +414,18 @@ export class VoiceSessionController {
   }
 
   private speakText(text: string, generationId: number): void {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window && text.trim()) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'zh-CN';
-        utterance.rate = 0.9;
-        utterance.onend = () => {
-          if (this.playbackGenerationId === generationId && this.state === 'SPEAKING') {
-            this.setState('LISTENING', { metrics: this.getMetrics() });
-          }
-        };
-        utterance.onerror = () => {
-          if (this.playbackGenerationId === generationId && this.state === 'SPEAKING') {
-            this.setState('LISTENING', { metrics: this.getMetrics() });
-          }
-        };
-        window.speechSynthesis.speak(utterance);
-        const fallbackTimeout = setTimeout(() => {
-          if (this.playbackGenerationId === generationId && this.state === 'SPEAKING') {
-            this.setState('LISTENING', { metrics: this.getMetrics() });
-          }
-        }, 4500);
-        this.activeTimeouts.push(fallbackTimeout);
-        return;
-      } catch {
-        // fall through to timer
-      }
-    }
-
-    const timeout = setTimeout(() => {
+    const finish = () => {
       if (this.playbackGenerationId === generationId && this.state === 'SPEAKING') {
         this.setState('LISTENING', { metrics: this.getMetrics() });
       }
-    }, 2800);
+    };
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      const timeout = setTimeout(finish, 2800);
+      this.activeTimeouts.push(timeout);
+      return;
+    }
+    pronunciationPlayback.play({ key: 'ai-tutor-voice', text, onFinished: finish });
+    const timeout = setTimeout(finish, 4500);
     this.activeTimeouts.push(timeout);
   }
 
@@ -544,10 +523,7 @@ export class VoiceSessionController {
     this.activeTimeouts = [];
     this.stopRecognition();
 
-    // If browser speech synthesis is active, cancel it
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    pronunciationPlayback.stopIfActive('ai-tutor-voice');
   }
 
   getLastError(): string | null {

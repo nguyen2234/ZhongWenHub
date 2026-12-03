@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { BookOpen, Eye, EyeOff, Volume2, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import type { LessonReadingPassageDTO, ReadingSentenceDTO } from '../types/lesson-content.types';
+import { pronunciationPlayback } from '../audio-playback';
 
 export interface AlignedReadingSentence {
   zh: string;
@@ -168,7 +169,7 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
   const [submittedAnswers, setSubmittedAnswers] = useState<Record<number, boolean>>({});
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playbackKey = useId();
 
   const splitResult = useMemo(
     () =>
@@ -186,60 +187,12 @@ export const ReadingPassageCard: React.FC<ReadingPassageCardProps> = ({ passage,
     setSubmittedAnswers({});
     setVisibleQuestionVi({});
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      pronunciationPlayback.stopIfActive(playbackKey);
     };
   }, [passage.lessonNumber, passage.passageZh]);
 
   const handlePlayAudio = (isSlow = false) => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-
-    if (isPlaying) {
-      setIsPlaying(false);
-      return;
-    }
-
-    const playTtsFallback = () => {
-      if (!('speechSynthesis' in window)) {
-        setIsPlaying(false);
-        return;
-      }
-      const utterance = new SpeechSynthesisUtterance(passage.passageZh);
-      utterance.lang = 'zh-CN';
-      utterance.rate = isSlow ? 0.75 : 0.95;
-      utterance.onstart = () => setIsPlaying(true);
-      utterance.onend = () => setIsPlaying(false);
-      utterance.onerror = () => setIsPlaying(false);
-      window.speechSynthesis.speak(utterance);
-    };
-
-    if (audioUrl) {
-      const base = (import.meta.env?.BASE_URL || '/').replace(/\/$/, '');
-      const resolvedUrl = audioUrl.startsWith('http')
-        ? audioUrl
-        : `${base}/${audioUrl.replace(/^\//, '')}`;
-      const audio = new Audio(resolvedUrl);
-      audio.playbackRate = isSlow ? 0.75 : 1;
-      audioRef.current = audio;
-      setIsPlaying(true);
-      audio.onended = () => setIsPlaying(false);
-      audio.onerror = () => playTtsFallback();
-      audio.play().catch(() => playTtsFallback());
-      return;
-    }
-
-    playTtsFallback();
+    pronunciationPlayback.play({ key: playbackKey, text: passage.passageZh, audioUrl, isSlow, onStateChange: setIsPlaying });
   };
 
   const handleSelectOption = (qIdx: number, optIdx: number) => {
