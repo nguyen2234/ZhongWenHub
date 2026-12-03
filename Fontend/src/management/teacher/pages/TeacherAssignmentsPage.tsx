@@ -32,6 +32,7 @@ export const TeacherAssignmentsPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const topicFromQuery = searchParams.get('topic');
   const fromLessonId = searchParams.get('fromLessonId');
+  const targetClassFromQuery = searchParams.get('targetClassId');
 
   // Filters, Sort, Pagination State
   const [filters, setFilters] = useState<AssignmentFilters>({
@@ -61,7 +62,7 @@ export const TeacherAssignmentsPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
 
   // Drawer State
-  const [isDrawerOpen, setIsDrawerOpen] = useState(() => Boolean(topicFromQuery || fromLessonId));
+  const [isDrawerOpen, setIsDrawerOpen] = useState(() => Boolean(topicFromQuery || fromLessonId || targetClassFromQuery));
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
   const [isReadOnly, setIsReadOnly] = useState<boolean>(false);
 
@@ -445,6 +446,7 @@ export const TeacherAssignmentsPage: React.FC = () => {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         assignmentId={selectedAssignmentId}
+        initialTargetClassId={targetClassFromQuery}
         readOnly={isReadOnly}
         onSuccess={handleDrawerSuccess}
       />

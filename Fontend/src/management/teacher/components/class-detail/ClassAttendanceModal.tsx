@@ -16,6 +16,9 @@ import type {
   AttendanceStatus,
   RecordAttendanceItem,
 } from '../../types';
+import { teacherCalendarService, type CalendarSessionItem } from '../../services/teacher-calendar.service';
+
+const localDateValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export interface ClassAttendanceModalProps {
   isOpen: boolean;
@@ -35,9 +38,12 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
   onAttendanceSaved,
 }) => {
   const [selectedDate, setSelectedDate] = useState<string>(() => {
-    return new Date().toISOString().split('T')[0];
+    return localDateValue(new Date());
   });
-  const [records, setRecords] = useState<Record<string, { status: AttendanceStatus; notes: string }>>({});
+  const [sessions, setSessions] = useState<CalendarSessionItem[]>([]);
+  const [selectedScheduleId, setSelectedScheduleId] = useState('');
+  const [recordsLoaded, setRecordsLoaded] = useState(false);
+  const [records, setRecords] = useState<Record<string, { status: AttendanceStatus | null; notes: string }>>({});
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,13 +57,15 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
     setError(null);
     setSuccessMessage(null);
     try {
-      const existing = await teacherPortalService.getClassAttendance(classId, selectedDate);
-      const recordMap: Record<string, { status: AttendanceStatus; notes: string }> = {};
-
-      // Initialize default for all active members as PRESENT
-      activeMembers.forEach((m) => {
-        recordMap[m.studentId] = { status: 'PRESENT', notes: '' };
-      });
+      setRecordsLoaded(false);
+      const [existing, datedSessions] = await Promise.all([
+        teacherPortalService.getClassAttendance(classId, selectedDate),
+        teacherCalendarService.getTeacherCalendar({ from: selectedDate, to: selectedDate, classId }),
+      ]);
+      const availableSessions = datedSessions.filter((session) => session.classId === classId && session.sessionDate.slice(0, 10) === selectedDate && session.status !== 'CANCELLED' && !session.isRecurringTemplate);
+      setSessions(availableSessions);
+      setSelectedScheduleId((current) => availableSessions.some((session) => session.id === current) ? current : availableSessions.length === 1 ? availableSessions[0].id : '');
+      const recordMap: Record<string, { status: AttendanceStatus | null; notes: string }> = {};
 
       // Override with existing records from backend
       existing.forEach((r) => {
@@ -68,17 +76,15 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
       });
 
       setRecords(recordMap);
-    } catch {
-      // If error or empty, default all to PRESENT
-      const recordMap: Record<string, { status: AttendanceStatus; notes: string }> = {};
-      activeMembers.forEach((m) => {
-        recordMap[m.studentId] = { status: 'PRESENT', notes: '' };
-      });
-      setRecords(recordMap);
+      setRecordsLoaded(true);
+    } catch (err) {
+      setRecords({});
+      setSessions([]);
+      setError(err instanceof Error ? err.message : 'Không thể tải dữ liệu điểm danh và buổi học.');
     } finally {
       setLoading(false);
     }
-  }, [classId, selectedDate, activeMembers]);
+  }, [classId, selectedDate, members]);
 
   useEffect(() => {
     if (isOpen) {
@@ -92,7 +98,7 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
     setRecords((prev) => ({
       ...prev,
       [studentId]: {
-        ...(prev[studentId] || { notes: '' }),
+        ...(prev[studentId] || { notes: '', status: null }),
         status,
       },
     }));
@@ -102,7 +108,7 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
     setRecords((prev) => ({
       ...prev,
       [studentId]: {
-        ...(prev[studentId] || { status: 'PRESENT' }),
+        ...(prev[studentId] || { status: null }),
         notes,
       },
     }));
@@ -122,18 +128,27 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
   };
 
   const handleSaveAttendance = async () => {
+    if (!recordsLoaded || (sessions.length > 1 && !selectedScheduleId)) {
+      setError(sessions.length > 1 ? 'Vui lòng chọn buổi học cần điểm danh.' : 'Dữ liệu điểm danh chưa tải xong. Hãy thử tải lại.');
+      return;
+    }
+    if (activeMembers.some((member) => !records[member.studentId]?.status)) {
+      setError('Vui lòng ghi nhận trạng thái cho từng học viên trước khi lưu.');
+      return;
+    }
     setSaving(true);
     setError(null);
     setSuccessMessage(null);
     try {
       const items: RecordAttendanceItem[] = activeMembers.map((m) => ({
         studentId: m.studentId,
-        status: records[m.studentId]?.status || 'PRESENT',
+        status: records[m.studentId]!.status!,
         notes: records[m.studentId]?.notes || undefined,
       }));
 
       await teacherPortalService.recordClassAttendance(classId, {
         attendanceDate: selectedDate,
+        ...(selectedScheduleId ? { scheduleId: selectedScheduleId } : {}),
         records: items,
       });
 
@@ -236,6 +251,14 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
             />
           </div>
 
+          {sessions.length > 0 && <label style={{ display: 'flex', flex: '1 1 260px', flexDirection: 'column', gap: 4, fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+            Buổi học
+            <select className="ds-input" value={selectedScheduleId} onChange={(event) => setSelectedScheduleId(event.target.value)} aria-label="Chọn buổi học để điểm danh">
+              {sessions.length > 1 && <option value="">Chọn buổi học</option>}
+              {sessions.map((session) => <option key={session.id} value={session.id}>{session.startTime}–{session.endTime}{session.topic ? ` · ${session.topic}` : ''}</option>)}
+            </select>
+          </label>}
+
           <button
             type="button"
             className="ds-btn ds-btn-sm ds-btn-outline"
@@ -267,6 +290,10 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
             <div style={{ padding: 'var(--space-8)', textAlign: 'center', color: 'var(--muted)' }}>
               Đang tải danh sách học viên...
             </div>
+          ) : !recordsLoaded ? (
+            <div style={{ padding: 'var(--space-8)', textAlign: 'center', color: 'var(--muted)' }}>
+              <button type="button" className="ds-btn ds-btn-outline" onClick={() => void loadDateRecords()}>Thử tải lại dữ liệu</button>
+            </div>
           ) : activeMembers.length === 0 ? (
             <div style={{ padding: 'var(--space-8)', textAlign: 'center', color: 'var(--muted)' }}>
               Lớp học chưa có học viên hoạt động để điểm danh.
@@ -274,7 +301,7 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
               {activeMembers.map((member) => {
-                const currentStatus = records[member.studentId]?.status || 'PRESENT';
+                const currentStatus = records[member.studentId]?.status;
                 const currentNotes = records[member.studentId]?.notes || '';
 
                 return (
@@ -424,7 +451,7 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
             type="button"
             className="ds-btn ds-btn-primary"
             onClick={handleSaveAttendance}
-            disabled={saving || loading || activeMembers.length === 0}
+            disabled={saving || loading || !recordsLoaded || activeMembers.length === 0 || activeMembers.some((member) => !records[member.studentId]?.status) || (sessions.length > 1 && !selectedScheduleId)}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             <Save size={15} />

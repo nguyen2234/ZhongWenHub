@@ -805,4 +805,12 @@ describe('Teacher Class Management Phase 1 - Real API & Contracts', () => {
       'Dữ liệu lớp học từ máy chủ không đúng định dạng danh sách'
     );
   });
+
+  it('27. archiveClass preserves the backend eligibility conflict for the UI confirmation state', async () => {
+    globalThis.fetch = mock(async () => new Response(
+      JSON.stringify({ status: 400, title: 'Bad Request', detail: 'Lớp còn học viên đang theo học.' }),
+      { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+    ));
+    await expect(teacherPortalService.archiveClass('class-owned-by-teacher')).rejects.toThrow('Lớp còn học viên đang theo học.');
+  });
 });

@@ -14,6 +14,7 @@ import { TeacherCalendarPage } from '../../management/teacher/pages/TeacherCalen
 import { TeacherStudentsPage } from '../../management/teacher/pages/TeacherStudentsPage';
 import { TeacherStudentDetailPage } from '../../management/teacher/pages/TeacherStudentDetailPage';
 import { TeacherLessonsPage } from '../../management/teacher/pages/TeacherLessonsPage';
+import { TeacherCurriculaPage } from '../../management/teacher/pages/TeacherCurriculaPage';
 import { TeacherGradingPage } from '../../management/teacher/pages/TeacherGradingPage';
 import { TeacherAIAnalyticsPage } from '../../management/teacher/pages/TeacherAIAnalyticsPage';
 import { TeacherSupportPage } from '../../management/teacher/pages/TeacherSupportPage';
@@ -265,6 +266,14 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
                 <TeacherStudentDetailPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'curricula',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherCurriculaPage />
               </ManagementRouteGuard>
             ),
           },

@@ -1,0 +1,17 @@
+.teacher-grading { min-width:0; }
+.teacher-grading-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-4); align-items:start; min-width:0; }
+.teacher-grading-layout.with-detail { grid-template-columns:minmax(0,1.2fr) minmax(340px,1fr); }
+.teacher-grading-layout > div { min-width:0; }
+.teacher-grading .teacher-grading-table th { white-space:nowrap; }
+.teacher-grading .teacher-grading-cards { display:none; }
+.teacher-grading .teacher-grading-card { display:flex; flex-direction:column; gap:11px; min-width:0; padding:14px; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+.teacher-grading .teacher-grading-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.teacher-grading .teacher-grading-card-head > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.teacher-grading .teacher-grading-card-head strong { color:var(--foreground); font-size:14px; }
+.teacher-grading .teacher-grading-card-head > div span,.teacher-grading .teacher-grading-card-meta span { color:var(--muted); font-size:11px; }
+.teacher-grading .teacher-grading-status { color:var(--muted); font-size:10px; text-align:right; }
+.teacher-grading .teacher-grading-status.published { color:#34664d; }
+.teacher-grading .teacher-grading-card-meta { display:flex; justify-content:space-between; gap:8px; padding-top:9px; border-top:1px solid var(--border); }
+.teacher-grading .teacher-grading-card-meta strong { color:var(--foreground); font-size:12px; }
+@media(max-width:860px) { .teacher-grading-layout.with-detail { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:700px) { .teacher-grading .teacher-grading-table { display:none; } .teacher-grading .teacher-grading-cards { display:flex; flex-direction:column; gap:8px; padding:12px; } }
