@@ -190,6 +190,7 @@ public static class DependencyInjection
         services.AddScoped<ISupportTicketService, SupportTicketService>();
         services.AddScoped<ISupportWorkspaceService, SupportWorkspaceService>();
         services.AddScoped<IContentService, ContentService>();
+        services.AddScoped<ZhongWenHub.Business.Content.Excel.IContentExcelService, ZhongWenHub.Business.Content.Excel.ContentExcelService>();
         services.AddScoped<IExamService, ExamService>();
         services.AddScoped<IQuestionBankService, QuestionBankService>();
         services.AddScoped<ITeacherClassService, TeacherClassService>();
