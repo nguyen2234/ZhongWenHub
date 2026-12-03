@@ -685,8 +685,8 @@ public class ExamService : IExamService
                 AttemptId = attempt.Id,
                 Version = attempt.Version,
                 Status = attempt.Status,
-                ExpiresAt = attempt.ExpiresAt,
-                ServerNow = now,
+                ExpiresAt = EnsureUtc(attempt.ExpiresAt),
+                ServerNow = EnsureUtc(now),
                 RemainingSeconds = Math.Max(0, (int)Math.Ceiling((attempt.ExpiresAt - now).TotalSeconds)),
                 StaleIgnored = true,
             };
@@ -719,8 +719,8 @@ public class ExamService : IExamService
             AttemptId = attempt.Id,
             Version = attempt.Version,
             Status = attempt.Status,
-            ExpiresAt = attempt.ExpiresAt,
-            ServerNow = now,
+            ExpiresAt = EnsureUtc(attempt.ExpiresAt),
+            ServerNow = EnsureUtc(now),
             RemainingSeconds = Math.Max(0, (int)Math.Ceiling((attempt.ExpiresAt - now).TotalSeconds)),
             StaleIgnored = false,
         };
@@ -836,9 +836,9 @@ public class ExamService : IExamService
                 CorrectCount = a.CorrectCount,
                 IncorrectCount = a.IncorrectCount,
                 UnansweredCount = a.UnansweredCount,
-                StartedAt = a.StartedAt,
-                ExpiresAt = a.ExpiresAt,
-                SubmittedAt = a.SubmittedAt,
+                StartedAt = EnsureUtc(a.StartedAt),
+                ExpiresAt = EnsureUtc(a.ExpiresAt),
+                SubmittedAt = EnsureUtc(a.SubmittedAt),
             })
             .ToListAsync(cancellationToken);
 
@@ -1178,6 +1178,12 @@ public class ExamService : IExamService
         return xpAmount;
     }
 
+    private static DateTime EnsureUtc(DateTime value)
+        => value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private static DateTime? EnsureUtc(DateTime? value)
+        => value.HasValue ? EnsureUtc(value.Value) : null;
+
     private static StudentExamAttemptDto MapToAttemptDto(StudentExamAttempt attempt, ExamEntity exam, DateTime serverNow)
     {
         var remaining = attempt.Status == "IN_PROGRESS"
@@ -1222,11 +1228,11 @@ public class ExamService : IExamService
             Status = attempt.Status,
             ExamContentVersion = attempt.ExamContentVersion,
             Version = attempt.Version,
-            StartedAt = attempt.StartedAt,
-            ExpiresAt = attempt.ExpiresAt,
-            ServerNow = serverNow,
+            StartedAt = EnsureUtc(attempt.StartedAt),
+            ExpiresAt = EnsureUtc(attempt.ExpiresAt),
+            ServerNow = EnsureUtc(serverNow),
             RemainingSeconds = remaining,
-            SubmittedAt = attempt.SubmittedAt,
+            SubmittedAt = EnsureUtc(attempt.SubmittedAt),
             CurrentQuestionIndex = attempt.CurrentQuestionIndex,
             FlaggedQuestionIds = DeserializeFlags(attempt.FlaggedQuestionIdsJson),
             Answers = DeserializeAnswers(attempt.AnswersJson),
@@ -1269,9 +1275,9 @@ public class ExamService : IExamService
             CorrectCount = attempt.CorrectCount,
             IncorrectCount = attempt.IncorrectCount,
             UnansweredCount = attempt.UnansweredCount,
-            StartedAt = attempt.StartedAt,
-            ExpiresAt = attempt.ExpiresAt,
-            SubmittedAt = attempt.SubmittedAt ?? attempt.ExpiresAt,
+            StartedAt = EnsureUtc(attempt.StartedAt),
+            ExpiresAt = EnsureUtc(attempt.ExpiresAt),
+            SubmittedAt = EnsureUtc(attempt.SubmittedAt ?? attempt.ExpiresAt),
             XpAwarded = xpAwarded,
             Questions = questions,
         };

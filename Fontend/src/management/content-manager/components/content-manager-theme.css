@@ -1,18 +1,21 @@
-/* This role-scoped bridge overrides legacy global brand tokens only inside the Content Manager shell. */
+/* Role-scoped bridge matching official ZhongWenHub Light & Friendly Burgundy tokens. */
 .management-layout-root[data-management-role='CONTENT_MANAGER'] {
-  --primary: #681c35;
-  --primary-hover: #4f1428;
+  --primary: #641c2b;
+  --primary-hover: #48121e;
+  --primary-dark: #48121e;
+  --brand-secondary: #863447;
   --primary-light: #f7edf0;
   --primary-foreground: #ffffff;
-  --border-focus: #863447;
-  --ring-focus: rgba(104, 28, 53, 0.2);
+  --border-focus: #641c2b;
+  --ring-focus: rgba(100, 28, 43, 0.14);
   --background: #faf9f7;
   --surface: #ffffff;
   --foreground: #292527;
-  --muted: #625a5d;
+  --muted: #777176;
+  --border: #e8e2e4;
   --item-hover: #f7edf0;
   --button-hover: #f7edf0;
-  --button-hover-page: #f2e6ea;
+  --button-hover-page: #efe1e5;
 }
 
 @media (max-width: 640px) {

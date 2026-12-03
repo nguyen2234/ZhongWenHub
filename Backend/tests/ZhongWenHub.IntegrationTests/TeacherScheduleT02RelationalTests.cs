@@ -10,6 +10,7 @@ using ZhongWenHub.Business.Teacher.Exceptions;
 using ZhongWenHub.Business.Teacher.Services;
 using ZhongWenHub.Business.Users;
 using ZhongWenHub.Data.Constants;
+using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Entities.Teacher;
 using ZhongWenHub.Data.Persistence;
 
@@ -48,12 +49,32 @@ public class TeacherScheduleT02RelationalTests
         return new ApplicationDbContext(options);
     }
 
+    private static async Task<Guid> SeedTeacherUserAsync(ApplicationDbContext db, string prefix)
+    {
+        var id = Guid.NewGuid();
+        var tag = $"{prefix}_{id:N}"[..24];
+        db.Users.Add(new ApplicationUser
+        {
+            Id = id,
+            UserName = tag,
+            NormalizedUserName = tag.ToUpperInvariant(),
+            Email = $"{tag}@zhongwenhub.test",
+            NormalizedEmail = $"{tag}@zhongwenhub.test".ToUpperInvariant(),
+            EmailConfirmed = true,
+            DisplayName = tag,
+            Status = UserStatus.ACTIVE,
+            CreatedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        return id;
+    }
+
     [SqlServerFact]
     public async Task R01_ConcurrentConfirm_TwoIndependentContexts_DoesNotCreateDuplicateSessions()
     {
         await using var db1 = CreateSqlServerContext();
         await using var db2 = CreateSqlServerContext();
-        var teacherId = Guid.NewGuid();
+        var teacherId = await SeedTeacherUserAsync(db1, "t02_r01");
         var cls = new TeachingClass
         {
             Id = Guid.NewGuid(),
@@ -83,7 +104,7 @@ public class TeacherScheduleT02RelationalTests
     public async Task R02_R03_R04_ConfirmVsMutations_EnforcesRowVersionAndImmutability()
     {
         await using var db = CreateSqlServerContext();
-        var teacherId = Guid.NewGuid();
+        var teacherId = await SeedTeacherUserAsync(db, "t02_r02");
         var svc = new TeacherClassService(db, new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
         var created = await svc.CreateClassAsync(new CreateTeachingClassDto
         {
@@ -105,7 +126,7 @@ public class TeacherScheduleT02RelationalTests
     {
         await using var db = CreateSqlServerContext();
         var classId = Guid.NewGuid();
-        var teacherId = Guid.NewGuid();
+        var teacherId = await SeedTeacherUserAsync(db, "t02_r05");
         db.TeachingClasses.Add(new TeachingClass { Id = classId, TeacherId = teacherId, Name = "Rel FK", Code = $"REL-{Guid.NewGuid():N}"[..12], HskLevelId = "level-hsk-1", Capacity = 10, StartDate = DateTime.UtcNow });
         var date = new DateTime(2026, 12, 7, 0, 0, 0, DateTimeKind.Utc);
         db.TeachingClassSchedules.Add(new TeachingClassSchedule { Id = Guid.NewGuid(), ClassId = classId, SessionDate = date, DayOfWeek = "MONDAY", StartTime = "19:00", EndTime = "20:30" });

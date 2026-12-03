@@ -1045,6 +1045,8 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
+        return await ExecuteInSerializableTransactionAsync<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)>(async () =>
+        {
         await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null || user.IsDeleted)
@@ -1119,6 +1121,7 @@ public class AdminUserService : IAdminUserService
 
         var roles = await _userManager.GetRolesAsync(user);
         return (true, MapToDetail(user, roles), null, 200);
+        }, cancellationToken);
 
     }
 
@@ -1180,6 +1183,8 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
+        return await ExecuteInSerializableTransactionAsync<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)>(async () =>
+        {
         await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null || user.IsDeleted) return (false, null, "Không tìm thấy người dùng.", 404);
@@ -1205,6 +1210,7 @@ public class AdminUserService : IAdminUserService
 
         var roles = await _userManager.GetRolesAsync(user);
         return (true, MapToDetail(user, roles), null, 200);
+        }, cancellationToken);
 
     }
 
@@ -1234,6 +1240,8 @@ public class AdminUserService : IAdminUserService
         if (!Enum.TryParse<UserStatus>(status, true, out var newStatus) || !Enum.IsDefined(typeof(UserStatus), newStatus))
             return (false, null, $"Trạng thái {status} không hợp lệ.", 400);
 
+        return await ExecuteInSerializableTransactionAsync<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)>(async () =>
+        {
         await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null || user.IsDeleted) return (false, null, "Không tìm thấy người dùng.", 404);
@@ -1269,6 +1277,7 @@ public class AdminUserService : IAdminUserService
 
         var roles = await _userManager.GetRolesAsync(user);
         return (true, MapToDetail(user, roles), null, 200);
+        }, cancellationToken);
 
     }
 
@@ -1287,6 +1296,8 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
+        return await ExecuteInSerializableTransactionAsync<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)>(async () =>
+        {
         await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null || user.IsDeleted) return (false, null, "Không tìm thấy người dùng.", 404);
@@ -1318,6 +1329,7 @@ public class AdminUserService : IAdminUserService
 
         var updatedRoles = await _userManager.GetRolesAsync(user);
         return (true, MapToDetail(user, updatedRoles), null, 200);
+        }, cancellationToken);
 
     }
 
@@ -1334,6 +1346,8 @@ public class AdminUserService : IAdminUserService
         CancellationToken cancellationToken = default)
 
     {
+        return await ExecuteInSerializableTransactionAsync<(bool Success, string? ErrorMessage, int StatusCode)>(async () =>
+        {
         await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null || user.IsDeleted) return (false, "Không tìm thấy người dùng.", 404);
@@ -1355,6 +1369,7 @@ public class AdminUserService : IAdminUserService
         await _dbContext.SaveChangesAsync(cancellationToken);
         if (transaction != null) await transaction.CommitAsync(cancellationToken);
         return (true, null, 200);
+        }, cancellationToken);
 
     }
 
@@ -1790,6 +1805,8 @@ public class AdminUserService : IAdminUserService
         string? ipAddress,
         CancellationToken cancellationToken = default)
     {
+        return await ExecuteInSerializableTransactionAsync<(bool Success, string? ErrorMessage, int StatusCode)>(async () =>
+        {
         await using var transaction = await BeginAdminMutationTransactionAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null || user.IsDeleted)
@@ -1829,6 +1846,7 @@ public class AdminUserService : IAdminUserService
         if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         return (true, null, 200);
+        }, cancellationToken);
     }
 
     public async Task<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)> AdjustWalletBalanceAsync(

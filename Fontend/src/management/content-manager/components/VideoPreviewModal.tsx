@@ -174,7 +174,7 @@ export const VideoPreviewModal: React.FC<VideoPreviewModalProps> = ({ video, onC
               style={{
                 fontSize: '12px',
                 fontWeight: 700,
-                color: 'var(--primary, #681C35)',
+                color: 'var(--primary, #641c2b)',
                 backgroundColor: '#FFF0F1',
                 padding: '2px 8px',
                 borderRadius: '6px',

@@ -377,10 +377,13 @@ public class TeacherClassService : ITeacherClassService
 
     private async Task ArchiveClassCoreAsync(Guid classId, CancellationToken cancellationToken)
     {
-            var (userId, isAdmin) = GetCurrentUserInfo();
-            var isRelational = false;
-            try { isRelational = _dbContext.Database.IsRelational(); } catch { }
-            await using var transaction = isRelational
+        var (userId, isAdmin) = GetCurrentUserInfo();
+        var isRelational = false;
+        try { isRelational = _dbContext.Database.IsRelational(); } catch { }
+
+        async Task ExecuteArchiveAsync()
+        {
+            await using var transaction = isRelational && _dbContext.Database.CurrentTransaction == null
                 ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
                 : null;
 
@@ -417,6 +420,16 @@ public class TeacherClassService : ITeacherClassService
             }
 
             _logger.LogInformation("Lớp học {ClassId} ({ClassCode}) đã được chuyển sang trạng thái lưu trữ (ARCHIVED).", classEntity.Id, classEntity.Code);
+        }
+
+        if (isRelational && _dbContext.Database.CurrentTransaction == null)
+        {
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(ExecuteArchiveAsync);
+            return;
+        }
+
+        await ExecuteArchiveAsync();
     }
 
     public async Task<IReadOnlyList<ClassMemberViewDto>> GetClassMembersAsync(Guid classId, string? search = null, string? statusFilter = null, CancellationToken cancellationToken = default)
@@ -486,11 +499,13 @@ public class TeacherClassService : ITeacherClassService
             var isRelational = false;
             try { isRelational = _dbContext.Database.IsRelational(); } catch { }
 
-            await using var transaction = isRelational
-                ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
-                : null;
+            async Task<ClassMemberViewDto> ExecuteAddMemberAsync()
+            {
+                await using var transaction = isRelational && _dbContext.Database.CurrentTransaction == null
+                    ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+                    : null;
 
-            try
+                try
             {
                 var (userId, isAdmin) = GetCurrentUserInfo();
 
@@ -620,8 +635,18 @@ public class TeacherClassService : ITeacherClassService
             catch
             {
                 if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                _dbContext.ChangeTracker.Clear();
                 throw;
             }
+            }
+
+            if (isRelational && _dbContext.Database.CurrentTransaction == null)
+            {
+                var strategy = _dbContext.Database.CreateExecutionStrategy();
+                return await strategy.ExecuteAsync(ExecuteAddMemberAsync);
+            }
+
+            return await ExecuteAddMemberAsync();
         }
         finally
         {
@@ -834,33 +859,55 @@ public class TeacherClassService : ITeacherClassService
 
         if (_dbContext.Database.IsRelational())
         {
-            await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-            try
+            async Task<List<ClassScheduleDto>> ExecuteConfirmAsync()
             {
-                await _dbContext.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
-            catch (Exception ex) when (ex is DbUpdateConcurrencyException || (ex is DbUpdateException dbEx && IsUniqueConstraintViolation(dbEx)))
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                _dbContext.ChangeTracker.Clear();
-
-                var confirmedInDb = await _dbContext.TeachingClasses
-                    .AsNoTracking()
-                    .Include(c => c.Schedules)
-                    .FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
-
-                if (confirmedInDb?.IsScheduleConfirmed == true)
+                await using var transaction = _dbContext.Database.CurrentTransaction == null
+                    ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
+                    : null;
+                try
                 {
-                    return confirmedInDb.Schedules
-                        .Where(s => s.SessionDate.HasValue)
-                        .OrderBy(s => s.SessionDate)
-                        .ThenBy(s => s.StartTime)
-                        .Select(MapToScheduleDto)
-                        .ToList();
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                    return new List<ClassScheduleDto>();
                 }
+                catch (Exception ex) when (IsScheduleConfirmConcurrencyException(ex))
+                {
+                    if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                    _dbContext.ChangeTracker.Clear();
 
-                throw new ScheduleConflictException("Xung đột đồng thời khi xác lập lịch giảng dạy chính thức.", ex, "CONCURRENT_SCHEDULE_CONFIRMATION");
+                    var confirmedInDb = await _dbContext.TeachingClasses
+                        .AsNoTracking()
+                        .Include(c => c.Schedules)
+                        .FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
+
+                    if (confirmedInDb?.IsScheduleConfirmed == true)
+                    {
+                        return confirmedInDb.Schedules
+                            .Where(s => s.SessionDate.HasValue)
+                            .OrderBy(s => s.SessionDate)
+                            .ThenBy(s => s.StartTime)
+                            .Select(MapToScheduleDto)
+                            .ToList();
+                    }
+
+                    throw new ScheduleConflictException("Xung đột đồng thời khi xác lập lịch giảng dạy chính thức.", ex, "CONCURRENT_SCHEDULE_CONFIRMATION");
+                }
+            }
+
+            List<ClassScheduleDto> concurrentResult;
+            if (_dbContext.Database.CurrentTransaction != null)
+            {
+                concurrentResult = await ExecuteConfirmAsync();
+            }
+            else
+            {
+                var strategy = _dbContext.Database.CreateExecutionStrategy();
+                concurrentResult = await strategy.ExecuteAsync(ExecuteConfirmAsync);
+            }
+
+            if (concurrentResult.Count > 0)
+            {
+                return concurrentResult;
             }
         }
         else
@@ -2195,23 +2242,61 @@ public class TeacherClassService : ITeacherClassService
 
     private async Task SaveClassMutationWithConcurrencyGuardAsync(CancellationToken cancellationToken)
     {
-        if (!_dbContext.Database.IsRelational())
+        if (!_dbContext.Database.IsRelational() || _dbContext.Database.CurrentTransaction != null)
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is DbUpdateConcurrencyException || (ex is DbUpdateException dbEx && IsUniqueConstraintViolation(dbEx)))
+            {
+                throw new ScheduleConflictException("Lịch giảng dạy hoặc thông tin lớp đã bị thay đổi đồng thời. Vui lòng thử lại.", ex, "CONCURRENT_SCHEDULE_MODIFICATION");
+            }
             return;
         }
 
-        await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-        try
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
-            await tx.CommitAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is DbUpdateConcurrencyException || (ex is DbUpdateException dbEx && IsUniqueConstraintViolation(dbEx)))
+            await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is DbUpdateConcurrencyException || (ex is DbUpdateException dbEx && IsUniqueConstraintViolation(dbEx)))
+            {
+                await tx.RollbackAsync(cancellationToken);
+                throw new ScheduleConflictException("Lịch giảng dạy hoặc thông tin lớp đã bị thay đổi đồng thời. Vui lòng thử lại.", ex, "CONCURRENT_SCHEDULE_MODIFICATION");
+            }
+        });
+    }
+
+    private static bool IsScheduleConfirmConcurrencyException(Exception ex)
+    {
+        if (ex is DbUpdateConcurrencyException)
         {
-            await tx.RollbackAsync(cancellationToken);
-            throw new ScheduleConflictException("Lịch giảng dạy hoặc thông tin lớp đã bị thay đổi đồng thời. Vui lòng thử lại.", ex, "CONCURRENT_SCHEDULE_MODIFICATION");
+            return true;
         }
+
+        if (ex is DbUpdateException dbEx)
+        {
+            return IsUniqueConstraintViolation(dbEx) || IsSqlDeadlock(dbEx);
+        }
+
+        if (ex is InvalidOperationException invEx && invEx.InnerException is DbUpdateException innerDbEx)
+        {
+            return IsUniqueConstraintViolation(innerDbEx) || IsSqlDeadlock(innerDbEx);
+        }
+
+        return false;
+    }
+
+    private static bool IsSqlDeadlock(DbUpdateException ex)
+    {
+        var message = ex.InnerException?.Message ?? ex.Message;
+        return message.Contains("deadlocked", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("1205", StringComparison.Ordinal);
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException ex)

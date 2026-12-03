@@ -86,7 +86,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
                 height: '32px',
                 borderRadius: '8px',
                 backgroundColor: 'var(--primary-light, #FFF0F1)',
-                color: 'var(--primary, #681C35)',
+                color: 'var(--primary, #641c2b)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

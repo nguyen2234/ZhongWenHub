@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-const BASE = 'http://127.0.0.1:5179/ZhongWenHub';
+const rawBase = (process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:5173/ZhongWenHub').replace(/\/$/, '');
+const BASE = rawBase.endsWith('/ZhongWenHub') ? rawBase : `${rawBase}/ZhongWenHub`;
 
 test.describe('ST-QA-01 Real Backend & SQL Server E2E', () => {
   test('unauthenticated users are redirected to /login from student and focus routes', async ({ page }) => {
@@ -58,7 +59,7 @@ test.describe('ST-QA-01 Real Backend & SQL Server E2E', () => {
       await page.goto(`${BASE}${routePath}`);
       await expect(page.locator('.student-app-shell')).toBeVisible({ timeout: 10000 });
       const primary = await page.locator('.student-app-shell').evaluate((el) => getComputedStyle(el).getPropertyValue('--primary').trim());
-      expect(primary).toBe('#642638');
+      expect(primary).toBe('#641c2b');
     }
 
     // Focus route outside StudentLayout must remain protected and keep .student-theme-scope
@@ -66,6 +67,6 @@ test.describe('ST-QA-01 Real Backend & SQL Server E2E', () => {
     await expect(page).toHaveURL(/\/ZhongWenHub\/lesson\/focus/);
     await expect(page.locator('.student-theme-scope')).toBeVisible({ timeout: 10000 });
     const focusPrimary = await page.locator('.student-theme-scope').evaluate((el) => getComputedStyle(el).getPropertyValue('--primary').trim());
-    expect(focusPrimary).toBe('#642638');
+    expect(focusPrimary).toBe('#641c2b');
   });
 });

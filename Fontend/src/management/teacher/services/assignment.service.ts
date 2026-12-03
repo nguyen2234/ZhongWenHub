@@ -186,6 +186,8 @@ async function toQuestionViewItems(
 // Assignment Service (Authoritative Production Service)
 // ============================================================
 class AssignmentService {
+  private runnerStartInFlight = new Map<string, Promise<StudentAssignmentRunnerDTO | undefined>>();
+
   /**
    * Returns current teacher ID.
    */
@@ -1035,12 +1037,43 @@ class AssignmentService {
 
   /**
    * Retrieves sanitized questions for Student Assignment Runner (Zero Answer Leaks).
+   * Coalesces concurrent/StrictMode mount calls so POST /start is sent once.
    */
   async getStudentAssignmentRunner(
     assignmentId: string,
     studentId: string
   ): Promise<StudentAssignmentRunnerDTO | undefined> {
     const token = authTokenService.getAccessToken();
+    const requestKey = `${token ? 'auth' : 'anon'}:${studentId}:${assignmentId}`;
+    const existing = this.runnerStartInFlight.get(requestKey);
+    if (existing) {
+      return existing;
+    }
+
+    const promise = this.fetchStudentAssignmentRunnerInternal(assignmentId, studentId, token);
+    this.runnerStartInFlight.set(requestKey, promise);
+    promise.then(
+      () => {
+        setTimeout(() => {
+          if (this.runnerStartInFlight.get(requestKey) === promise) {
+            this.runnerStartInFlight.delete(requestKey);
+          }
+        }, 300);
+      },
+      () => {
+        if (this.runnerStartInFlight.get(requestKey) === promise) {
+          this.runnerStartInFlight.delete(requestKey);
+        }
+      }
+    );
+    return promise;
+  }
+
+  private async fetchStudentAssignmentRunnerInternal(
+    assignmentId: string,
+    studentId: string,
+    token: string | null
+  ): Promise<StudentAssignmentRunnerDTO | undefined> {
     if (token) {
       const res = await fetch(getApiUrl(`/student/homework/${assignmentId}/start`), {
         method: 'POST',

@@ -83,7 +83,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task VocabularyReview_Workflow_Draft_PendingReview_Published()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         // 1. Create a draft vocabulary with meaning
         Guid testVocabId;
@@ -159,7 +159,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task VocabularyReview_PublishWithoutMeaningVi_Fails()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         // Create draft vocab without meaning
         Guid testVocabId;
@@ -212,7 +212,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task VocabularyReview_RejectToDraft_WithNotes()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         Guid testVocabId;
         using (var scope = _factory.Services.CreateScope())
@@ -332,7 +332,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task BatchReview_Vocabularies_HandlesValidAndInvalid()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         Guid validId, emptyMeaningId;
 
         using (var scope = _factory.Services.CreateScope())
@@ -399,7 +399,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task Vocabulary_CreateAndPut_CannotBypassMeaningViRequirement()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         // 1. POST /vocabularies with PENDING_REVIEW and empty MeaningVi -> 400
         var createPendingReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/vocabularies")
@@ -484,7 +484,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task VocabularyReview_SubmitToPendingReview_WithoutMeaningVi_FailsWithBadRequest()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         Guid testVocabId;
         using (var scope = _factory.Services.CreateScope())
@@ -533,7 +533,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task Grammar_CannotPublishWithoutTitleOrExplanationOrStructure()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         Guid testGrammarId;
         using (var scope = _factory.Services.CreateScope())
@@ -682,7 +682,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task GrammarReview_Workflow_Draft_PendingReview_Published()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         var cmToken = await GetContentManagerTokenAsync();
 
         // 1. Create a draft grammar point
@@ -777,7 +777,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     public async Task BatchReviewGrammarPoints_AdminAndContentManager_Success()
     {
         var cmToken = await GetContentManagerTokenAsync();
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
 
         Guid g1Id, g2Id;
         using (var scope = _factory.Services.CreateScope())
@@ -831,7 +831,18 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
             Assert.Equal(2, result1.ProcessedCount);
             Assert.Empty(result1.SkippedReasons);
 
-            // 2. Admin batch publishes
+            // 2. Admin is forbidden from content batch-publish (strict CM separation); ContentManager batch publishes
+            var adminBatchPublishReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/grammar/batch-publish")
+            {
+                Content = JsonContent.Create(new BatchPublishRequestDto
+                {
+                    Ids = new List<Guid> { g1Id, g2Id }
+                })
+            };
+            adminBatchPublishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await GetAdminTokenAsync());
+            var adminRes = await _client.SendAsync(adminBatchPublishReq);
+            Assert.Equal(HttpStatusCode.Forbidden, adminRes.StatusCode);
+
             var batchPublishReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/grammar/batch-publish")
             {
                 Content = JsonContent.Create(new BatchPublishRequestDto
@@ -839,7 +850,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
                     Ids = new List<Guid> { g1Id, g2Id }
                 })
             };
-            batchPublishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+            batchPublishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
             var res2 = await _client.SendAsync(batchPublishReq);
             Assert.Equal(HttpStatusCode.OK, res2.StatusCode);
             var result2 = await res2.Content.ReadFromJsonAsync<BatchPublishResultDto>(_jsonOptions);
@@ -861,7 +872,7 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
     [Fact]
     public async Task BatchReviewGrammarPoints_IncompleteGrammar_Skipped()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var adminToken = await GetContentManagerTokenAsync();
         Guid completeId, incompleteId;
 
         using (var scope = _factory.Services.CreateScope())
@@ -972,13 +983,31 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
         int? strokeCount = null;
         string? radical = null;
 
+        bool createdTestChar = false;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var c = await db.HanziCharacters.FirstOrDefaultAsync(x => x.Character == "好");
             if (c == null)
             {
-                c = await db.HanziCharacters.FirstAsync();
+                c = await db.HanziCharacters.FirstOrDefaultAsync();
+            }
+            if (c == null)
+            {
+                c = new HanziCharacterEntity
+                {
+                    Id = Guid.NewGuid(),
+                    Character = "好",
+                    Pinyin = "hǎo",
+                    SinoVietnamese = "hảo",
+                    MeaningVi = "tốt",
+                    StrokeCount = 6,
+                    Radical = "女",
+                    CreatedAt = DateTime.UtcNow
+                };
+                db.HanziCharacters.Add(c);
+                await db.SaveChangesAsync();
+                createdTestChar = true;
             }
             targetCharId = c.Id;
             charStr = c.Character;
@@ -1040,8 +1069,15 @@ public class Hsk2ReviewWorkflowIntegrationTests : IClassFixture<CustomWebApplica
                 var c = await db.HanziCharacters.FindAsync(targetCharId);
                 if (c != null)
                 {
-                    c.SinoVietnamese = originalSinoVi;
-                    c.MeaningVi = originalMeaningVi;
+                    if (createdTestChar)
+                    {
+                        db.HanziCharacters.Remove(c);
+                    }
+                    else
+                    {
+                        c.SinoVietnamese = originalSinoVi;
+                        c.MeaningVi = originalMeaningVi;
+                    }
                     await db.SaveChangesAsync();
                 }
             }

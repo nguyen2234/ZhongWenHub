@@ -212,24 +212,13 @@ public class ContentService : IContentService
         var openIssues = await ticketsQ.CountAsync(t => t.Status != "RESOLVED" && t.Status != "CLOSED", cancellationToken);
         var overdueIssues = await ticketsQ.CountAsync(t => t.Status != "RESOLVED" && t.Status != "CLOSED" && t.SlaDeadline < now, cancellationToken);
         var resolvedTicketsCount = await ticketsQ.CountAsync(t => t.Status == "RESOLVED" || t.Status == "CLOSED", cancellationToken);
-        var resolvedWithTimestamp = ticketsQ.Where(t => (t.Status == "RESOLVED" || t.Status == "CLOSED") && t.ResolvedAt.HasValue);
-        double avgResolution = 0.0;
-        if (await resolvedWithTimestamp.AnyAsync(cancellationToken))
-        {
-            if (_dbContext.Database.IsRelational())
-            {
-                avgResolution = Math.Round(
-                    await resolvedWithTimestamp.AverageAsync(t => Math.Max(0, EF.Functions.DateDiffHour(t.CreatedAt, t.ResolvedAt!.Value)), cancellationToken),
-                    1);
-            }
-            else
-            {
-                var timestamps = await resolvedWithTimestamp
-                    .Select(t => new { t.CreatedAt, ResolvedAt = t.ResolvedAt!.Value })
-                    .ToListAsync(cancellationToken);
-                avgResolution = Math.Round(timestamps.Average(t => Math.Max(0.0, (t.ResolvedAt - t.CreatedAt).TotalHours)), 1);
-            }
-        }
+        var resolvedTimestamps = await ticketsQ
+            .Where(t => (t.Status == "RESOLVED" || t.Status == "CLOSED") && t.ResolvedAt.HasValue)
+            .Select(t => new { t.CreatedAt, ResolvedAt = t.ResolvedAt!.Value })
+            .ToListAsync(cancellationToken);
+        var avgResolution = resolvedTimestamps.Count > 0
+            ? Math.Round(resolvedTimestamps.Average(t => Math.Max(0.0, (t.ResolvedAt - t.CreatedAt).TotalHours)), 1)
+            : 0.0;
 
         var hskDistribution = Enumerable.Range(1, 6).Select(lvl =>
         {
@@ -471,30 +460,42 @@ public class ContentService : IContentService
         {
             if (_dbContext.Database.IsRelational())
             {
-                await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-                try
+                async Task<bool> ExecuteRelationalDeleteAsync()
                 {
-                    var deleted = await ExecuteDeleteCourseInsideScopeAsync(id, cancellationToken);
-                    if (!deleted)
+                    await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                    try
+                    {
+                        var deleted = await ExecuteDeleteCourseInsideScopeAsync(id, cancellationToken);
+                        if (!deleted)
+                        {
+                            await tx.RollbackAsync(cancellationToken);
+                            return false;
+                        }
+
+                        await tx.CommitAsync(cancellationToken);
+                        return true;
+                    }
+                    catch (DbUpdateException ex)
                     {
                         await tx.RollbackAsync(cancellationToken);
-                        return false;
+                        _dbContext.ChangeTracker.Clear();
+                        throw new InvalidOperationException("Không thể xóa cứng giáo trình do có dữ liệu phụ thuộc hoặc xung đột đồng thời. Vui lòng chuyển sang trạng thái ARCHIVED.", ex);
                     }
+                    catch
+                    {
+                        await tx.RollbackAsync(cancellationToken);
+                        _dbContext.ChangeTracker.Clear();
+                        throw;
+                    }
+                }
 
-                    await tx.CommitAsync(cancellationToken);
-                    return true;
-                }
-                catch (DbUpdateException ex)
+                if (_dbContext.Database.CurrentTransaction != null)
                 {
-                    await tx.RollbackAsync(cancellationToken);
-                    _dbContext.ChangeTracker.Clear();
-                    throw new InvalidOperationException("Không thể xóa cứng giáo trình do có dữ liệu phụ thuộc hoặc xung đột đồng thời. Vui lòng chuyển sang trạng thái ARCHIVED.", ex);
+                    return await ExecuteRelationalDeleteAsync();
                 }
-                catch
-                {
-                    await tx.RollbackAsync(cancellationToken);
-                    throw;
-                }
+
+                var strategy = _dbContext.Database.CreateExecutionStrategy();
+                return await strategy.ExecuteAsync(ExecuteRelationalDeleteAsync);
             }
 
             return await ExecuteDeleteCourseInsideScopeAsync(id, cancellationToken);

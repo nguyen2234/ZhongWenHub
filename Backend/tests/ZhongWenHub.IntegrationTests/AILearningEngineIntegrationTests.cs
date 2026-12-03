@@ -106,12 +106,29 @@ public class AILearningEngineIntegrationTests : IClassFixture<CustomWebApplicati
         Assert.Equal("COMPLETED", ended!.Status);
         Assert.False(string.IsNullOrWhiteSpace(ended.SummaryVi));
 
-        // Verify ownership check: admin account cannot read student's session
+        // Verify RBAC check: admin account receives 403 Forbidden on student AI conversation route
         var adminClient = CreateMockAiClient();
-        var adminToken = await LoginAsync(adminClient, "admin@zhongwenhub.edu.vn", "AdminPassword123!");
+        var adminToken = await LoginAsync(adminClient, "admin@gmail.com", "admin");
         adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        var forbiddenRes = await adminClient.GetAsync($"/api/v1/ai/conversations/{started.Id}");
-        Assert.Equal(HttpStatusCode.NotFound, forbiddenRes.StatusCode);
+        var adminRes = await adminClient.GetAsync($"/api/v1/ai/conversations/{started.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, adminRes.StatusCode);
+
+        // Verify ownership check: another student cannot read this student's session (404 NotFound)
+        var otherStudentClient = CreateMockAiClient();
+        var regEmail = $"ai.owner.check.{Guid.NewGuid():N}@zhongwenhub.test";
+        var regRes = await otherStudentClient.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequestDto
+        {
+            Username = $"ai_owner_{Guid.NewGuid():N}"[..20],
+            Email = regEmail,
+            Password = "StudentPassword123!",
+            ConfirmPassword = "StudentPassword123!",
+            FullName = "Other Student"
+        });
+        regRes.EnsureSuccessStatusCode();
+        var regBody = await regRes.Content.ReadFromJsonAsync<LoginResponseDto>(_jsonOptions);
+        otherStudentClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", regBody!.AccessToken);
+        var otherStudentRes = await otherStudentClient.GetAsync($"/api/v1/ai/conversations/{started.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, otherStudentRes.StatusCode);
 
         // Verify AI usage log recorded
         using var scope = _factory.Services.CreateScope();

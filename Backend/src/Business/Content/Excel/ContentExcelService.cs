@@ -209,25 +209,36 @@ public sealed class ContentExcelService : IContentExcelService
 
         if (_dbContext.Database.IsRelational())
         {
-            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
-            try
+            async Task<ExcelImportCommitResultDto> ExecuteWithTxAsync()
             {
-                var result = await ExecuteRelationalConfirmAsync(mod, dto, actorUserId, cancellationToken);
-                await tx.CommitAsync(cancellationToken);
-                return result;
+                await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+                try
+                {
+                    var result = await ExecuteRelationalConfirmAsync(mod, dto, actorUserId, cancellationToken);
+                    await tx.CommitAsync(cancellationToken);
+                    return result;
+                }
+                catch (DbUpdateException ex)
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    _dbContext.ChangeTracker.Clear();
+                    throw new InvalidOperationException("Xung đột dữ liệu hoặc vi phạm ràng buộc duy nhất khi xác nhận import. Vui lòng xem trước lại và thử lại.", ex);
+                }
+                catch
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    _dbContext.ChangeTracker.Clear();
+                    throw;
+                }
             }
-            catch (DbUpdateException ex)
+
+            if (_dbContext.Database.CurrentTransaction != null)
             {
-                await tx.RollbackAsync(cancellationToken);
-                _dbContext.ChangeTracker.Clear();
-                throw new InvalidOperationException("Xung đột dữ liệu hoặc vi phạm ràng buộc duy nhất khi xác nhận import. Vui lòng xem trước lại và thử lại.", ex);
+                return await ExecuteWithTxAsync();
             }
-            catch
-            {
-                await tx.RollbackAsync(cancellationToken);
-                _dbContext.ChangeTracker.Clear();
-                throw;
-            }
+
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(ExecuteWithTxAsync);
         }
 
         var stripeLock = GetInMemoryTokenStripe(dto.PreviewToken);

@@ -15,6 +15,7 @@ namespace ZhongWenHub.Business.Learning;
 public class LearningService : ILearningService
 {
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> CheckInLocks = new();
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> ProfileInitLocks = new();
     private readonly ApplicationDbContext _context;
 
     public LearningService(ApplicationDbContext context)
@@ -106,8 +107,23 @@ public class LearningService : ILearningService
         var profile = await _context.StudentLearningProfiles
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
-        if (profile == null)
+        if (profile != null)
         {
+            return profile;
+        }
+
+        var userLock = ProfileInitLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await userLock.WaitAsync(cancellationToken);
+        try
+        {
+            profile = await _context.StudentLearningProfiles
+                .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+
+            if (profile != null)
+            {
+                return profile;
+            }
+
             profile = new StudentLearningProfile
             {
                 UserId = userId,
@@ -121,24 +137,55 @@ public class LearningService : ILearningService
             };
             _context.StudentLearningProfiles.Add(profile);
 
-            // Also initialize first lesson progress
-            var firstLesson = new StudentLessonProgress
+            var hasLesson1 = await _context.StudentLessonProgresses
+                .AsNoTracking()
+                .AnyAsync(p => p.UserId == userId && p.LessonId == Lesson1Guid, cancellationToken);
+
+            StudentLessonProgress? firstLesson = null;
+            if (!hasLesson1)
             {
-                UserId = userId,
-                LessonId = Lesson1Guid,
-                Status = "NOT_STARTED",
-                CurrentStepIndex = 0,
-                MaxUnlockedStepIndex = 0,
-                QuizScore = 0,
-                TotalQuizQuestions = 5,
-                XpEarned = 0
-            };
-            _context.StudentLessonProgresses.Add(firstLesson);
+                firstLesson = new StudentLessonProgress
+                {
+                    UserId = userId,
+                    LessonId = Lesson1Guid,
+                    Status = "NOT_STARTED",
+                    CurrentStepIndex = 0,
+                    MaxUnlockedStepIndex = 0,
+                    QuizScore = 0,
+                    TotalQuizQuestions = 5,
+                    XpEarned = 0
+                };
+                _context.StudentLessonProgresses.Add(firstLesson);
+            }
 
-            await _context.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                _context.Entry(profile).State = EntityState.Detached;
+                if (firstLesson != null)
+                {
+                    _context.Entry(firstLesson).State = EntityState.Detached;
+                }
+
+                var existing = await _context.StudentLearningProfiles
+                    .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+                if (existing != null)
+                {
+                    return existing;
+                }
+
+                throw;
+            }
+
+            return profile;
         }
-
-        return profile;
+        finally
+        {
+            userLock.Release();
+        }
     }
 
     private static void UpdateStreak(StudentLearningProfile profile, string todayStr, string yesterdayStr)

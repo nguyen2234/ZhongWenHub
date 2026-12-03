@@ -79,6 +79,13 @@ function toServerAnswers(answers: Record<string, ExamAnswer>): Record<string, Se
   return mapped;
 }
 
+function parseUtcTimestampMs(value?: string | null): number {
+  if (!value) return Number.NaN;
+  const trimmed = value.trim();
+  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed);
+  return Date.parse(!hasZone && /^\d{4}-\d{2}-\d{2}T/.test(trimmed) ? `${trimmed}Z` : trimmed);
+}
+
 export const MockExamsPage: React.FC = () => {
   const [screen, setScreen] = useState<Screen>('catalog');
   const [exams, setExams] = useState<ExamSummary[]>([]);
@@ -155,7 +162,7 @@ export const MockExamsPage: React.FC = () => {
   }, [page, hskLevel, search, reloadList]);
 
   const hydrateAttempt = useCallback((attempt: ServerExamAttempt) => {
-    const serverNowMs = Date.parse(attempt.serverNow);
+    const serverNowMs = parseUtcTimestampMs(attempt.serverNow);
     clockOffsetMsRef.current = Number.isNaN(serverNowMs) ? 0 : serverNowMs - Date.now();
     clientSeqRef.current = attempt.version;
     setActiveAttempt(attempt);
@@ -197,7 +204,7 @@ export const MockExamsPage: React.FC = () => {
 
   useEffect(() => {
     if (screen !== 'exam' || !activeAttempt || activeAttempt.status !== 'IN_PROGRESS') return;
-    const expiresMs = Date.parse(activeAttempt.expiresAt);
+    const expiresMs = parseUtcTimestampMs(activeAttempt.expiresAt);
     if (Number.isNaN(expiresMs)) return;
 
     const tick = () => {

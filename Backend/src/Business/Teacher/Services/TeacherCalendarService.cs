@@ -759,22 +759,33 @@ public class TeacherCalendarService : ITeacherCalendarService
     {
         teachingClass.UpdatedAt = DateTime.UtcNow;
 
-        if (!_dbContext.Database.IsRelational())
+        if (!_dbContext.Database.IsRelational() || _dbContext.Database.CurrentTransaction != null)
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is DbUpdateConcurrencyException or DbUpdateException)
+            {
+                throw new ScheduleConflictException("Lịch giảng dạy đã bị thay đổi đồng thời. Vui lòng thử lại.", ex, "CONCURRENT_SCHEDULE_MODIFICATION");
+            }
             return;
         }
 
-        await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-        try
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
-            await tx.CommitAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is DbUpdateConcurrencyException or DbUpdateException)
-        {
-            await tx.RollbackAsync(cancellationToken);
-            throw new ScheduleConflictException("Lịch giảng dạy đã bị thay đổi đồng thời. Vui lòng thử lại.", ex, "CONCURRENT_SCHEDULE_MODIFICATION");
-        }
+            await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is DbUpdateConcurrencyException or DbUpdateException)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                throw new ScheduleConflictException("Lịch giảng dạy đã bị thay đổi đồng thời. Vui lòng thử lại.", ex, "CONCURRENT_SCHEDULE_MODIFICATION");
+            }
+        });
     }
 }
