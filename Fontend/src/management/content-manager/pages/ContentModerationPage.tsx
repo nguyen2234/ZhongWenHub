@@ -1,4 +1,5 @@
 import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
+import { ExcelImportExport } from '../components/ExcelImportExport';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
@@ -89,6 +90,7 @@ export const ContentModerationPage: React.FC = () => {
     <div className="lcm-moderation-page">
     <div className="cm-container">
       <ContentOperationsHeader section="KIỂM DUYỆT" title="Kiểm duyệt học liệu" description="Rà soát trạng thái học liệu và tự xuất bản nội dung đã sẵn sàng." status={<span className="cm-badge">{tabCounts.PENDING_REVIEW} chờ duyệt</span>} />
+      <ExcelImportExport module="moderation" />
 
       {/* 2. Tabs Bar */}
       <div className="cm-tab-bar">

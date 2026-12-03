@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, BarChart3, CheckCircle2, Clock3, RefreshCw } from 'lucide-react';
 import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
+import { ExcelImportExport } from '../components/ExcelImportExport';
 import {
   qualityMetricsService,
   type ContentQualityMetrics,
@@ -58,6 +59,7 @@ export const ContentQualityMetricsPage: React.FC = () => {
   return (
     <div className="cm-container lcm-quality-page lcm-quality">
       <ContentOperationsHeader section="CHẤT LƯỢNG" title="Chất lượng học liệu" description="Số liệu tổng hợp theo bộ lọc, trực tiếp từ Quality Metrics API." />
+      <ExcelImportExport module="quality-metrics" />
 
       <section className="lcm-quality-toolbar" aria-label="Bộ lọc thống kê chất lượng">
         <label>HSK

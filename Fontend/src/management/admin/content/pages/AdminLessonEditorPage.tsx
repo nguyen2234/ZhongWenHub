@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../../../../features/auth/context/AuthContext';
+import { ExcelImportExport } from '../../../content-manager/components/ExcelImportExport';
 import {
   ArrowLeft,
   Save,
@@ -268,6 +269,7 @@ export const AdminLessonEditorPage: React.FC = () => {
         minHeight: 'calc(100vh - 120px)',
       }}
     >
+      <ExcelImportExport module="lessons" />
       {/* 1. STUDIO HEADER BAR */}
       <div
         style={{

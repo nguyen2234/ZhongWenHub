@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { ExcelImportExport } from '../../../content-manager/components/ExcelImportExport';
 import { Plus, BookOpen, AlertCircle, RefreshCw, ShieldCheck, CheckCircle2, AlertTriangle, Archive, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../shared/components';
 import { ApiClientError } from '../../../../core/api/client/api-error';
@@ -401,6 +402,7 @@ export const AdminCurriculumPage: React.FC = () => {
 
   return (
     <div className="lcm-page">
+      <ExcelImportExport module="curriculum" />
       <PageHeader
         title="Giáo trình"
         subtitle="Chọn HSK, chọn Unit và chọn bài giảng để xem nhanh, thêm bài mới (DRAFT) hoặc mở trình biên tập bài học."
