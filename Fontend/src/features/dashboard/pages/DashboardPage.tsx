@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Play,
@@ -20,6 +20,7 @@ import { useCurrentStudent } from '../../auth/services/student-identity.adapter'
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { getDashboardDecorationUrls } from '../dashboard-assets';
 import '../dashboard.css';
+import { pronunciationPlayback } from '../../lesson/audio-playback';
 
 export interface DashboardProps {
   onStartReviewSession?: () => void;
@@ -50,6 +51,8 @@ export const DashboardPage: React.FC<DashboardProps> = ({
   } = useLearningState();
 
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const playbackKey = useId();
+  useEffect(() => () => pronunciationPlayback.stopIfActive(playbackKey), [playbackKey]);
   const [dailyVocabSlides, setDailyVocabSlides] = useState<
     Array<{
       id: string;
@@ -137,20 +140,7 @@ export const DashboardPage: React.FC<DashboardProps> = ({
 
   // 3. Pronounce Today's Word
   const handlePlayVocabAudio = (text: string) => {
-    if ('speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'zh-CN';
-        utterance.rate = 0.85;
-        utterance.onstart = () => setIsPlayingAudio(true);
-        utterance.onend = () => setIsPlayingAudio(false);
-        utterance.onerror = () => setIsPlayingAudio(false);
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        setIsPlayingAudio(false);
-      }
-    }
+    pronunciationPlayback.play({ key: playbackKey, text, onStateChange: setIsPlayingAudio });
   };
 
   // Lesson step progress from real state

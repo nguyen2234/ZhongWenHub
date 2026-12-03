@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Volume2, Play } from 'lucide-react';
-import { playPronunciation } from '../audio-playback';
+import { pronunciationPlayback } from '../audio-playback';
 
 interface AudioPlayerButtonProps {
   textToSpeak: string;
@@ -22,34 +22,13 @@ export const AudioPlayerButton: React.FC<AudioPlayerButtonProps> = ({
   label,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
+  const playbackKey = useId();
+
+  useEffect(() => () => pronunciationPlayback.stopIfActive(playbackKey), [playbackKey]);
 
   const handleSpeak = (e: React.MouseEvent) => {
     e.stopPropagation();
-    playPronunciation({
-      createAudio: (url) => new Audio(url),
-      resolveUrl: (url) => url.startsWith('http')
-        ? url
-        : `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${url.replace(/^\//, '')}`,
-      speak: (text, slow, onStart, onEnd, onError) => {
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(text);
-          utterance.lang = 'zh-CN';
-          utterance.rate = slow ? 0.65 : 0.95;
-          const chineseVoice = window.speechSynthesis.getVoices().find((voice) =>
-            voice.lang.includes('zh') || voice.lang.includes('cmn') || voice.name.includes('Chinese')
-          );
-          if (chineseVoice) utterance.voice = chineseVoice;
-          utterance.onstart = onStart;
-          utterance.onend = onEnd;
-          utterance.onerror = onError;
-          window.speechSynthesis.speak(utterance);
-        } else {
-          onStart();
-          setTimeout(onEnd, 1200);
-        }
-      },
-    }, textToSpeak, audioUrl, isSlow, setIsPlaying);
+    pronunciationPlayback.play({ key: playbackKey, text: textToSpeak, audioUrl, isSlow, onStateChange: setIsPlaying });
   };
 
   // Sizing styles

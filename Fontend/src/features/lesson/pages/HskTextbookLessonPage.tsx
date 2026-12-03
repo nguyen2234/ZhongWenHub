@@ -15,34 +15,12 @@ import { ReadingPassageCard } from '../components/ReadingPassageCard';
 import { useLearningState } from '../../learning';
 import { useAITutor } from '../../ai-tutor/context/AITutorContext';
 import { Button } from '../../../design-system';
+import { pronunciationPlayback } from '../audio-playback';
 import './student-lesson-studio.css';
 
-const playChineseTTS = (text: string, audioUrl?: string): Promise<void> => new Promise((resolve) => {
-  if (!text) { resolve(); return; }
-  let fallbackStarted = false;
-  const speechFallback = () => {
-    if (fallbackStarted) return;
-    fallbackStarted = true;
-    if (!('speechSynthesis' in window)) { resolve(); return; }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'zh-CN';
-    utterance.rate = 0.85;
-    utterance.onend = () => resolve();
-    utterance.onerror = () => resolve();
-    window.speechSynthesis.speak(utterance);
-  };
-  if (audioUrl) {
-    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-    const resolved = audioUrl.startsWith('http') ? audioUrl : `${base}/${audioUrl.replace(/^\//, '')}`;
-    const audio = new Audio(resolved);
-    audio.onended = () => resolve();
-    audio.onerror = speechFallback;
-    audio.play().catch(speechFallback);
-    return;
-  }
-  speechFallback();
-});
+const playChineseTTS = (text: string, audioUrl?: string): Promise<void> => new Promise((resolve) =>
+  pronunciationPlayback.play({ key: `hsk-textbook:${text}:${audioUrl ?? ''}`, text, audioUrl, onFinished: resolve })
+);
 
 const LessonSectionTitle = ({ number, title, detail }: { number: string; title: string; detail?: string }) => (
   <header className="lesson-studio-section-title">
@@ -67,6 +45,7 @@ export const HskTextbookLessonPage: React.FC = () => {
   const errorMessage = error?.lessonId === activeLessonId ? error.message : null;
   const loading = Boolean(activeLessonId && data?.lessonId !== activeLessonId && !errorMessage);
   const [activeSection, setActiveSection] = useState('overview');
+  useEffect(() => () => pronunciationPlayback.stop(), []);
   const [readingProgress, setReadingProgress] = useState(0);
   const [showPinyin, setShowPinyin] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
