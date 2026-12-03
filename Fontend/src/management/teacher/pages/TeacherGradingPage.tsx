@@ -442,4 +442,3 @@ export const TeacherGradingPage: React.FC = () => {
 };
 
 export default TeacherGradingPage;
-

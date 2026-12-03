@@ -118,4 +118,3 @@ export const TeacherPackagesPage: React.FC = () => {
 };
 
 export default TeacherPackagesPage;
-

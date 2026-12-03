@@ -1,9 +1,10 @@
 # FINAL RELEASE READINESS — ZHONGWENHUB FULL CONSOLIDATION
 
-**Target Integration Branch:** `integration/final-release`  
-**Final Destination (Pending Independent Review Gate):** `main`  
-**Workspace:** `D:\ZhongWenHub`  
-**Generated:** 2026-12-03
+- **Target Integration Branch:** `integration/final-release`
+- **Final Destination (Approved for Merge with Documented Limitations):** `main`
+- **Workspace:** `D:\ZhongWenHub`
+- **Approved Release Baseline SHA:** `da0d811296ec0e1463bc470b477545f8e9f02ca9`
+- **Generated / Updated:** 2026-12-03
 
 ---
 
@@ -95,4 +96,19 @@
 
 1. **15 Legacy Full-Corpus Integration Tests Excluded on Fresh DB Seed:** `QuestionBankIntegrationTests` (4 tests), `Hsk30DataAndSecurityIntegrationTests` (6 tests), `VocabularyExcelImportIntegrationTests.ExcelImport_PreviewAndCommit_EnforcesRulesAndDedup` (1 test), and 4 read tests in `VocabularyDeduplicationIntegrationTests` (`GetVocabularies_Hsk1_BaAppearsOnceWithLessonInfo`, `GetVocabularies_DistinctSenseHomographs_PreservedSeparately`, `GetVocabularies_MultiLessonWords_AppearOnceAndInEachLinkedLesson`, `Pagination_Hsk1_TotalItemsMatchesUniqueIdsAcrossPages`) require the full external HSK 3.0 / 1940-Hanzi / 5000-QuestionBank dataset rather than `DbInitializer.SeedAsync`. Their assertions were preserved intact and not weakened.
 2. **External Secrets Not Configured in `Testing` Environment:** `PasswordReset:MailHost` (SMTP) and `Gemini:ApiKey` are intentionally absent in `Testing`. Forgot-password and AI Tutor calls fail closed cleanly with `503 Service Unavailable` / guidance alerts as designed; configure real SMTP and Gemini credentials in Production secrets/Key Vault prior to deployment.
-3. **Final Merge Gate:** Merging `integration/final-release` into `main` remains held until **Codex Local Final Review** verifies `MERGE READY` and the user confirms the merge per repository rules.
+3. **Final Merge Gate:** Merging `integration/final-release` into `main` was reviewed independently by Codex Cloud with verdict `MERGE READY WITH DOCUMENTED LIMITATIONS` (`PRODUCTION DEPLOYMENT READY: NO`) on approved baseline `da0d811296ec0e1463bc470b477545f8e9f02ca9`.
+
+---
+
+## 6. Codex Cloud Final Independent Review Record
+
+- **Verdict:** `MERGE READY WITH DOCUMENTED LIMITATIONS`
+- **Production Deployment Ready:** `NO`
+- **Recorded Limitations & Controls Before Production:**
+  1. **15 full-corpus HSK integration tests chưa chạy** trên DB khởi tạo sạch (phụ thuộc dataset HSK 3.0 / 1940 Hanzi / 5000 Question Bank ngoài `DbInitializer.SeedAsync`).
+  2. **SMTP chưa được cấu hình** (`PasswordReset:MailHost` vắng trong môi trường kiểm thử; forgot-password fail-closed `503 Service Unavailable`).
+  3. **Gemini API key chưa được cấu hình** (`Gemini:ApiKey` vắng trong môi trường kiểm thử; AI Tutor fail-closed `503` theo thiết kế).
+  4. **AI Mock provider phải được kiểm soát trước Production** — đảm bảo không bật hoặc rò rỉ mock/stub AI provider trong cấu hình Production.
+  5. **Migration RF03 rollback (`20261203033108_RF03CourseHardDeleteRestrictAndAtomicity` `Down()`)** có thể khôi phục cascade delete khi rollback xuống bản cũ — chỉ rollback trên môi trường kiểm thử có kiểm soát, không tự động rollback trên Dev/Production.
+  6. **Frontend Unit Tests:** 597 tests PASS (83 files; local ghi nhận 5027 expect calls, Codex Cloud ghi nhận 5025 expect calls).
+  7. **Production deployment chưa sẵn sàng** cho tới khi hoàn tất cấu hình secrets (SMTP, Gemini API key), kiểm soát AI provider và chạy kiểm thử tích hợp/corpus đầy đủ trên môi trường staging chuẩn.

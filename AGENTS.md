@@ -25,4 +25,3 @@
 - Toàn bộ chức năng và mọi role dùng nhận diện Light & Friendly Burgundy của ZhongWenHub.
 - Màu bắt buộc: primary #641C2B, primary dark #48121E, secondary #863447, accent background #F7EDF0, app background #FAF9F7, surface #FFFFFF, text #292527, muted #777176, border #E8E2E4.
 - Không dùng đỏ tươi #E60012 làm màu thương hiệu và không dùng các mảng nền xanh đen hoặc nền tối lớn.
-

@@ -1,6 +1,6 @@
 # Content Manager Frontend QA Handover
 
-**Branch:** `redesign/cloud-content-manager-v2`  
+**Branch:** `redesign/cloud-content-manager-v2`
 **Base:** `feature/content-manager-backend-v2` at `fb4ad0b920fe138a746eb3641e87c4959605a14e` (verified remote HEAD; included in branch ancestry)
 
 ## Scope delivered
