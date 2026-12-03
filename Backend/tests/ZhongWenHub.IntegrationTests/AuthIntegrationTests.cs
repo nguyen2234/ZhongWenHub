@@ -443,14 +443,14 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var lockRes = await _client.SendAsync(lockReq);
         Assert.Equal(HttpStatusCode.OK, lockRes.StatusCode);
 
-        // Attempt login with correct password -> must be forbidden 403
+        // Attempt login with correct password -> anti-enumeration policy returns 401 Unauthorized without tokens
         var loginRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
         {
             UsernameOrEmail = targetEmail,
             Password = targetPass
         });
 
-        Assert.Equal(HttpStatusCode.Forbidden, loginRes.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, loginRes.StatusCode);
     }
 
     private static string ExtractRefreshTokenFromCookie(string cookieHeader)

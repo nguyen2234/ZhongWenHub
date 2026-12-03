@@ -119,9 +119,10 @@ public class RbacAuthorizationIntegrationTests : IClassFixture<CustomWebApplicat
     {
         var loginResp = await _client.PostAsJsonAsync("/api/v1/auth/login", new
         {
-            Email = "support@zhongwenhub.edu.vn",
+            UsernameOrEmail = "support@zhongwenhub.edu.vn",
             Password = "SupportPassword123!"
         });
-        Assert.Equal(HttpStatusCode.Forbidden, loginResp.StatusCode);
+        // Anti-enumeration policy returns 401 Unauthorized for unsupported roles without issuing tokens
+        Assert.Equal(HttpStatusCode.Unauthorized, loginResp.StatusCode);
     }
 }

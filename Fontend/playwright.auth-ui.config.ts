@@ -16,4 +16,12 @@ export default defineConfig({
     { name: 'desktop-chromium', use: { browserName: 'chromium', viewport: { width: 1440, height: 960 } } },
     { name: 'mobile-chromium-390', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true } },
   ],
+  webServer: process.env.AUTH_UI_BASE_URL
+    ? undefined
+    : {
+        command: 'bunx vite --host 127.0.0.1 --port 5184 --strictPort',
+        url: 'http://127.0.0.1:5184/ZhongWenHub/',
+        reuseExistingServer: !process.env.CI,
+        timeout: 60000,
+      },
 });
