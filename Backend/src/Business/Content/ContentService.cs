@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Data;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -17,6 +19,7 @@ namespace ZhongWenHub.Business.Content;
 public class ContentService : IContentService
 {
     private static readonly JsonSerializerOptions LessonPresentationJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> CourseDeleteLocks = new();
     private readonly ApplicationDbContext _dbContext;
 
     public ContentService(ApplicationDbContext dbContext)
@@ -364,6 +367,48 @@ public class ContentService : IContentService
 
     public async Task<bool> DeleteCourseAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        var courseLock = CourseDeleteLocks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
+        await courseLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_dbContext.Database.IsRelational())
+            {
+                await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                try
+                {
+                    var deleted = await ExecuteDeleteCourseInsideScopeAsync(id, cancellationToken);
+                    if (!deleted)
+                    {
+                        await tx.RollbackAsync(cancellationToken);
+                        return false;
+                    }
+
+                    await tx.CommitAsync(cancellationToken);
+                    return true;
+                }
+                catch (DbUpdateException ex)
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    _dbContext.ChangeTracker.Clear();
+                    throw new InvalidOperationException("Không thể xóa cứng giáo trình do có dữ liệu phụ thuộc hoặc xung đột đồng thời. Vui lòng chuyển sang trạng thái ARCHIVED.", ex);
+                }
+                catch
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    throw;
+                }
+            }
+
+            return await ExecuteDeleteCourseInsideScopeAsync(id, cancellationToken);
+        }
+        finally
+        {
+            courseLock.Release();
+        }
+    }
+
+    private async Task<bool> ExecuteDeleteCourseInsideScopeAsync(Guid id, CancellationToken cancellationToken)
+    {
         var course = await _dbContext.Courses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (course == null) return false;
 
@@ -381,25 +426,46 @@ public class ContentService : IContentService
             throw new InvalidOperationException("Không thể xóa cứng giáo trình đang được lớp học, gói giảng dạy hoặc bản sao giáo viên sử dụng. Vui lòng chuyển sang trạng thái ARCHIVED.");
         }
 
-        var lessonIds = await _dbContext.Lessons
+        var lessons = await _dbContext.Lessons
             .Where(l => l.CourseId == id)
-            .Select(l => new { l.Id, l.Status })
             .ToListAsync(cancellationToken);
 
-        if (lessonIds.Any(l => string.Equals(l.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase)))
+        if (lessons.Any(l => !string.Equals(l.Status, "DRAFT", StringComparison.OrdinalIgnoreCase)))
         {
-            throw new InvalidOperationException("Không thể xóa cứng giáo trình có bài học đã xuất bản. Vui lòng chuyển sang trạng thái ARCHIVED.");
+            throw new InvalidOperationException("Không thể xóa cứng giáo trình có bài học đã xuất bản hoặc không còn ở trạng thái nháp. Vui lòng chuyển sang trạng thái ARCHIVED.");
         }
 
-        var lessonIdStrings = lessonIds.Select(l => l.Id.ToString().ToLowerInvariant()).ToHashSet();
-        if (lessonIdStrings.Count > 0)
+        var lessonGuids = lessons.Select(l => l.Id).ToList();
+        if (lessonGuids.Count > 0)
         {
+            var usedByAssignment = await _dbContext.TeachingAssignments
+                .AnyAsync(a => a.LessonId.HasValue && lessonGuids.Contains(a.LessonId.Value), cancellationToken);
+            if (usedByAssignment)
+            {
+                throw new InvalidOperationException("Không thể xóa cứng giáo trình có bài học đang gắn với bài tập giáo viên. Vui lòng chuyển sang trạng thái ARCHIVED.");
+            }
+
+            var lessonIdStrings = lessonGuids.Select(g => g.ToString().ToLowerInvariant()).ToHashSet();
             var hasProgress = await _dbContext.StudentLessonProgresses
                 .AnyAsync(p => lessonIdStrings.Contains(p.LessonId.ToLower()), cancellationToken);
             if (hasProgress)
             {
                 throw new InvalidOperationException("Không thể xóa cứng giáo trình đã có tiến độ học tập của học viên. Vui lòng chuyển sang trạng thái ARCHIVED.");
             }
+        }
+
+        var units = await _dbContext.Units
+            .Where(u => u.CourseId == id)
+            .ToListAsync(cancellationToken);
+
+        if (lessons.Count > 0)
+        {
+            _dbContext.Lessons.RemoveRange(lessons);
+        }
+
+        if (units.Count > 0)
+        {
+            _dbContext.Units.RemoveRange(units);
         }
 
         _dbContext.Courses.Remove(course);

@@ -354,7 +354,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(u => u.Course)
                 .WithMany(c => c.Units)
                 .HasForeignKey(u => u.CourseId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(u => new { u.CourseId, u.UnitNumber }).IsUnique().HasDatabaseName("idx_units_course_number");
             b.HasIndex(u => u.Status).HasDatabaseName("idx_units_status");
@@ -378,7 +378,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(l => l.Course)
                 .WithMany(c => c.Lessons)
                 .HasForeignKey(l => l.CourseId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(l => l.Unit)
                 .WithMany(u => u.Lessons)
@@ -1213,7 +1213,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(p => p.Course)
                 .WithMany()
                 .HasForeignKey(p => p.CourseId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(p => p.LinkedClass)
                 .WithMany()
@@ -1278,7 +1278,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.Course)
                 .WithMany()
                 .HasForeignKey(x => x.CourseId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(x => x.Code).IsUnique().HasDatabaseName("idx_teaching_classes_code_unique");
             b.HasIndex(x => x.TeacherId).HasDatabaseName("idx_teaching_classes_teacher");
@@ -1304,7 +1304,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.SourceSystemCourse)
                 .WithMany()
                 .HasForeignKey(x => x.SourceSystemCourseId)
-                .OnDelete(DeleteBehavior.SetNull);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(x => x.TeacherId).HasDatabaseName("idx_teacher_curricula_teacher");
         });

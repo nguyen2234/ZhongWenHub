@@ -4617,7 +4617,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
                         .WithMany("Lessons")
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("ZhongWenHub.Data.Entities.Content.UnitEntity", "Unit")
@@ -4664,7 +4664,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
                         .WithMany("Units")
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Course");
@@ -4909,7 +4909,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "SourceSystemCourse")
                         .WithMany()
                         .HasForeignKey("SourceSystemCourseId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Teacher")
                         .WithMany()
@@ -5017,7 +5017,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
                         .WithMany()
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "Teacher")
                         .WithMany()
@@ -5104,7 +5104,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Content.CourseEntity", "Course")
                         .WithMany()
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "LinkedClass")
                         .WithMany()
