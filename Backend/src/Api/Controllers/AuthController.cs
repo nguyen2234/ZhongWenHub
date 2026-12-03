@@ -314,6 +314,9 @@ public class AuthController : BaseApiController
     {
         Response.Cookies.Delete(RefreshTokenCookieKey, new CookieOptions
         {
+            HttpOnly = true,
+            Secure = Request.IsHttps,
+            SameSite = SameSiteMode.Lax,
             Path = "/api/v1/auth"
         });
     }

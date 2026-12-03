@@ -44,8 +44,8 @@ export const defaultApiConfig: ApiConfig = {
   // Flag to toggle between Mock and HTTP adapters in the service container.
   // Production builds can never activate mock adapters through a public Vite flag.
   useMock: resolveMockAdapterEnabled(isBunTest, import.meta.env?.MODE, import.meta.env?.VITE_USE_MOCK_API),
-  // Standard credential mode (same-origin by default to restrict cookie leakage)
-  credentials: 'same-origin',
+  // Send cookie credentials to trusted API origins (http-client forces 'omit' for untrusted origins)
+  credentials: 'include',
   // Explicit trusted origins allowlist
   trustedOrigins: parseTrustedOrigins(),
 };
