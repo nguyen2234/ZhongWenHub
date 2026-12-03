@@ -140,7 +140,7 @@ export const TeacherPackagesPage: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <Package size={24} style={{ color: '#4338ca' }} />
+        <Package size={24} style={{ color: 'var(--primary)' }} />
         <div>
           <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700 }}>Gói dạy học &amp; Đăng ký học viên</h1>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#64748b' }}>
@@ -215,7 +215,7 @@ export const TeacherPackagesPage: React.FC = () => {
         <button
           type="submit"
           disabled={submitting || !title.trim()}
-          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#4338ca', color: '#ffffff', fontWeight: 600, cursor: 'pointer' }}
+          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: 'var(--primary)', color: 'var(--primary-foreground)', fontWeight: 600, cursor: 'pointer' }}
         >
           <Plus size={16} />
           <span>Tạo gói</span>
@@ -233,7 +233,7 @@ export const TeacherPackagesPage: React.FC = () => {
               <div key={pkg.id} style={{ padding: '18px', borderRadius: '14px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <strong>{pkg.title}</strong>
-                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', backgroundColor: '#eef2ff', color: '#4338ca' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', backgroundColor: 'var(--primary-light)', color: 'var(--primary-dark)' }}>
                     {pkg.status} · v{pkg.version}
                   </span>
                 </div>
@@ -272,7 +272,7 @@ export const TeacherPackagesPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleApply(pkg.id)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '8px', border: 'none', backgroundColor: '#4338ca', color: '#ffffff', fontSize: '12px', cursor: 'pointer' }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '8px', border: 'none', backgroundColor: 'var(--primary)', color: 'var(--primary-foreground)', fontSize: '12px', cursor: 'pointer' }}
                     >
                       <Send size={13} /> Áp dụng
                     </button>

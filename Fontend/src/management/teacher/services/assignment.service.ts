@@ -188,10 +188,6 @@ class AssignmentService {
   /**
    * Returns current teacher ID.
    */
-  getCurrentTeacherId(): string {
-    return CURRENT_TEACHER_ID;
-  }
-
   /**
    * Returns the IDs of all classes owned by current teacher.
    */

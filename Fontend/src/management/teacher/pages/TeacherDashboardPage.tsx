@@ -9,8 +9,6 @@ import {
   BookOpen,
   ClipboardCheck,
   Clock,
-  AlertTriangle,
-  LifeBuoy,
   PackageCheck,
   ArrowRight,
   GraduationCap,
@@ -42,11 +40,11 @@ type ChartMetricKey =
   | 'learningActivities';
 
 const CHART_METRICS: { key: ChartMetricKey; label: string; color: string; suffix?: string }[] = [
-  { key: 'submissionsCount', label: 'Bài đã nộp', color: '#2563eb' },
-  { key: 'assignmentsAssigned', label: 'Bài tập giao', color: '#0891b2' },
+  { key: 'submissionsCount', label: 'Bài đã nộp', color: '#641c2b' },
+  { key: 'assignmentsAssigned', label: 'Bài tập giao', color: '#863447' },
   { key: 'averageScore', label: 'Điểm trung bình (%)', color: '#059669', suffix: '%' },
-  { key: 'packageEnrollments', label: 'Đăng ký gói dạy', color: '#7c3aed' },
-  { key: 'learningActivities', label: 'Hoạt động học tập', color: '#d97706' },
+  { key: 'packageEnrollments', label: 'Đăng ký gói dạy', color: '#924769' },
+  { key: 'learningActivities', label: 'Hoạt động học tập', color: '#777176' },
 ];
 
 const RANGE_OPTIONS: { value: TeacherDashboardRange; label: string }[] = [
@@ -184,38 +182,43 @@ export const TeacherDashboardPage: React.FC = () => {
   const kpiCards = [
     {
       id: 'classes',
+      group: 'classes' as const,
       label: 'Lớp đang phụ trách',
       value: m.activeClassesCount,
-      sub: `${m.weeklyTeachingHours} giờ/tuần`,
+      sub: `${m.totalClassesCount} lớp tổng · ${m.weeklyTeachingHours} giờ dạy/tuần`,
       icon: <BookOpen size={18} />,
       onClick: () => navigate('/management/teacher/classes'),
     },
     {
       id: 'students',
+      group: 'students' as const,
       label: 'Tổng học sinh',
       value: m.totalEnrolledStudents,
-      sub: 'Đang theo học',
+      sub: m.averageAttendanceRate === null ? 'Chưa có dữ liệu chuyên cần' : `Chuyên cần trung bình ${m.averageAttendanceRate}%`,
       icon: <Users size={18} />,
       onClick: () => navigate('/management/teacher/students'),
     },
     {
       id: 'sessions',
+      group: 'classes' as const,
       label: 'Tiết học sắp tới',
-      value: m.upcomingSessionsCount ?? dashboardData.upcomingSessions.length,
+      value: m.upcomingSessionsCount,
       sub: 'Theo lịch giảng dạy',
       icon: <Calendar size={18} />,
       onClick: () => navigate('/management/teacher/calendar'),
     },
     {
       id: 'assignments',
+      group: 'assignments' as const,
       label: 'Bài tập đang giao',
-      value: m.activeAssignmentsCount ?? 0,
-      sub: `Hoàn thành ${m.assignmentCompletionRate ?? 0}%`,
+      value: m.activeAssignmentsCount,
+      sub: `${m.assignmentCompletionRate}% hoàn thành · ${m.publishedResultsCount} kết quả đã trả`,
       icon: <GraduationCap size={18} />,
       onClick: () => navigate('/management/teacher/assignments'),
     },
     {
       id: 'pending-grading',
+      group: 'assignments' as const,
       label: 'Bài nộp chưa chấm',
       value: m.pendingSubmissionsCount,
       sub: 'Cần chấm & trả kết quả',
@@ -224,29 +227,15 @@ export const TeacherDashboardPage: React.FC = () => {
     },
     {
       id: 'enrollments',
+      group: 'packages' as const,
       label: 'Đăng ký gói chờ duyệt',
-      value: m.pendingPackageEnrollmentsCount ?? 0,
-      sub: 'Gói dạy học',
+      value: m.pendingPackageEnrollmentsCount,
+      sub: `${m.pendingPackageApprovalsCount} gói đang chờ Admin xét`,
       icon: <PackageCheck size={18} />,
       onClick: () => navigate('/management/teacher/packages'),
     },
-    {
-      id: 'at-risk',
-      label: 'Học sinh cần hỗ trợ',
-      value: m.atRiskStudentsCount ?? 0,
-      sub: 'Điểm hoặc chuyên cần thấp',
-      icon: <AlertTriangle size={18} />,
-      onClick: () => navigate('/management/teacher/ai-analytics'),
-    },
-    {
-      id: 'support',
-      label: 'Yêu cầu hỗ trợ mở',
-      value: m.unreadSupportCount ?? 0,
-      sub: 'Hỗ trợ vận hành',
-      icon: <LifeBuoy size={18} />,
-      onClick: () => navigate('/management/teacher/support'),
-    },
   ];
+  const visibleKpiCards = kpiCards.filter((card) => showGroup(card.group));
 
   const todaySessions = dashboardData.upcomingSessions.filter((s) => s.isToday);
 
@@ -405,13 +394,13 @@ export const TeacherDashboardPage: React.FC = () => {
 
       {/* KPI Strip (Clean, minimal, non-cluttered) */}
       <section
+        className="teacher-dashboard-kpis"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
           gap: 'var(--space-3)',
         }}
       >
-        {kpiCards.map((card) => (
+        {visibleKpiCards.map((card) => (
           <button
             key={card.id}
             type="button"
@@ -586,7 +575,7 @@ export const TeacherDashboardPage: React.FC = () => {
                       style={{
                         height: '100%',
                         width: `${Math.min(100, cp.averageScore ?? cp.completionRate)}%`,
-                        backgroundColor: cp.averageScore !== null && cp.averageScore !== undefined ? '#059669' : '#2563eb',
+                        backgroundColor: cp.averageScore !== null && cp.averageScore !== undefined ? '#367554' : '#d8cdd1',
                       }}
                     />
                   </div>
