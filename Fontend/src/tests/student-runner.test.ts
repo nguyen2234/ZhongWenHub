@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach, afterAll } from 'bun:test';
+import { describe, it, expect, beforeEach, afterEach, afterAll, spyOn } from 'bun:test';
 import { studentHomeworkService } from '../features/homework/services/student-homework.service';
 import { studentAttemptService } from '../features/homework/services/student-attempt.service';
 import { isExerciseTypeSupported } from '../features/exercise-engine/utils/exercise-capability';
 import { authTokenService } from '../core/api/client/auth-token.service';
+import { defaultApiConfig } from '../core/api/client/api-config';
+import { authService } from '../features/auth/services/authService';
 import { teacherPortalService } from '../management/teacher/services/teacher-portal.service';
 
 describe('Phase 2B.2 Student Runner Tests', () => {
@@ -163,5 +165,94 @@ describe('Phase 2B.2 Student Runner Tests', () => {
     expect(isExerciseTypeSupported('pronunciation').supported).toBe(false);
     expect(isExerciseTypeSupported('speaking').supported).toBe(false);
     expect(isExerciseTypeSupported('hanzi-writing').supported).toBe(false);
+  });
+
+  it('ST-FIX-03: Production mode (!useMock) with no token tries refreshSession and never creates mock attempt', async () => {
+    const prevUseMock = defaultApiConfig.useMock;
+    defaultApiConfig.useMock = false;
+    authTokenService.clearTokens();
+    const refreshSpy = spyOn(authService, 'refreshSession').mockResolvedValue(null);
+    const startSpy = spyOn(studentHomeworkService, 'startAttempt');
+
+    try {
+      await expect(studentAttemptService.startAttempt('asgn-001', studentId)).rejects.toThrow(
+        'Phiên đăng nhập đã hết hạn'
+      );
+      await expect(studentAttemptService.submitAttempt('sub-real-1', studentId)).rejects.toThrow(
+        'Phiên đăng nhập đã hết hạn'
+      );
+      expect(refreshSpy).toHaveBeenCalledTimes(2);
+      expect(startSpy).not.toHaveBeenCalled();
+    } finally {
+      refreshSpy.mockRestore();
+      startSpy.mockRestore();
+      defaultApiConfig.useMock = prevUseMock;
+    }
+  });
+
+  it('ST-FIX-03: Production mode (!useMock) refreshes expired token on 401 and retries backend', async () => {
+    const prevUseMock = defaultApiConfig.useMock;
+    defaultApiConfig.useMock = false;
+    authTokenService.setTokens({ accessToken: 'expired-jwt' });
+
+    const refreshSpy = spyOn(authService, 'refreshSession').mockImplementation(async () => {
+      authTokenService.setTokens({ accessToken: 'fresh-jwt' });
+      return { accessToken: 'fresh-jwt' } as any;
+    });
+
+    let callCount = 0;
+    const startSpy = spyOn(studentHomeworkService, 'startAttempt').mockImplementation(async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        const err: any = new Error('Unauthorized');
+        err.status = 401;
+        throw err;
+      }
+      return {
+        submissionId: 'sub-refreshed-1',
+        assignmentId: 'asgn-001',
+        attemptNumber: 1,
+        startedAt: '2026-12-03T00:00:00.000Z',
+        timeLimitMinutes: 30,
+      };
+    });
+
+    try {
+      const attempt = await studentAttemptService.startAttempt('asgn-001', studentId);
+      expect(attempt.id).toBe('sub-refreshed-1');
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
+      expect(startSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      refreshSpy.mockRestore();
+      startSpy.mockRestore();
+      defaultApiConfig.useMock = prevUseMock;
+      studentAttemptService.clearUserCache(studentId);
+    }
+  });
+
+  it('ST-FIX-03: Production mode (!useMock) never falls back to mock on backend/network failure', async () => {
+    const prevUseMock = defaultApiConfig.useMock;
+    defaultApiConfig.useMock = false;
+    authTokenService.setTokens({ accessToken: 'valid-jwt' });
+
+    const startSpy = spyOn(studentHomeworkService, 'startAttempt').mockRejectedValue(
+      new Error('Network failure')
+    );
+    const submitSpy = spyOn(studentHomeworkService, 'submitHomework').mockRejectedValue(
+      new Error('Backend 500')
+    );
+
+    try {
+      await expect(studentAttemptService.startAttempt('asgn-001', studentId)).rejects.toThrow(
+        'Network failure'
+      );
+      await expect(studentAttemptService.submitAttempt('sub-real-2', studentId)).rejects.toThrow(
+        'Backend 500'
+      );
+    } finally {
+      startSpy.mockRestore();
+      submitSpy.mockRestore();
+      defaultApiConfig.useMock = prevUseMock;
+    }
   });
 });
