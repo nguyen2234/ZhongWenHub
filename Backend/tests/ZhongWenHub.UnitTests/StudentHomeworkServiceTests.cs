@@ -244,4 +244,73 @@ public class StudentHomeworkServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.SubmitHomeworkAsync(submissionId, new SubmitHomeworkDto()));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetHomeworkResultAsync(submissionId));
     }
+
+    [Fact]
+    public async Task SaveHomeworkDraft_PersistsRestoresRejectsStaleSequenceAndIsolatesOwner()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var studentId = Guid.NewGuid();
+        var otherStudentId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var cls = new TeachingClass { Id = Guid.NewGuid(), Name = "Lớp Draft", Code = "DRAFT-1", TeacherId = teacherId };
+        dbContext.TeachingClasses.Add(cls);
+        dbContext.TeachingClassMembers.Add(new TeachingClassMember { Id = Guid.NewGuid(), ClassId = cls.Id, StudentId = studentId, Status = "ACTIVE" });
+
+        var q1Id = Guid.NewGuid();
+        var assignment = new TeachingAssignment
+        {
+            Id = Guid.NewGuid(),
+            TeacherId = teacherId,
+            Title = "Bài tập Draft",
+            HskLevelId = "level-hsk-1",
+            Status = "PUBLISHED",
+            MaxAttempts = 1,
+            Questions = new List<AssignmentQuestion>
+            {
+                new() { Id = q1Id, Prompt = "Q1", QuestionType = "SINGLE_CHOICE", CorrectAnswer = "A", Points = 10, OrderIndex = 1 }
+            },
+            Targets = new List<AssignmentTarget> { new() { Id = Guid.NewGuid(), ClassId = cls.Id, DueDate = DateTime.UtcNow.AddDays(1) } }
+        };
+        dbContext.TeachingAssignments.Add(assignment);
+        await dbContext.SaveChangesAsync();
+
+        var studentSvc = new StudentHomeworkService(dbContext, new FakeCurrentUserService { UserId = studentId }, NullLogger<StudentHomeworkService>.Instance);
+        var otherSvc = new StudentHomeworkService(dbContext, new FakeCurrentUserService { UserId = otherStudentId }, NullLogger<StudentHomeworkService>.Instance);
+
+        var started = await studentSvc.StartHomeworkAttemptAsync(assignment.Id);
+        Assert.Equal(0, started.DraftVersion);
+        Assert.Empty(started.DraftAnswers);
+
+        // Save newer sequence 3
+        var save3 = await studentSvc.SaveHomeworkDraftAsync(started.SubmissionId, new SaveHomeworkDraftDto
+        {
+            ClientSequence = 3,
+            TimeSpentSeconds = 45,
+            Answers = new List<StudentAnswerItemDto> { new() { QuestionId = q1Id, SelectedOption = "A" } }
+        });
+        Assert.False(save3.StaleIgnored);
+        Assert.Equal(3, save3.DraftVersion);
+
+        // Stale sequence 2 must be ignored without overwriting
+        var stale2 = await studentSvc.SaveHomeworkDraftAsync(started.SubmissionId, new SaveHomeworkDraftDto
+        {
+            ClientSequence = 2,
+            TimeSpentSeconds = 10,
+            Answers = new List<StudentAnswerItemDto> { new() { QuestionId = q1Id, SelectedOption = "B" } }
+        });
+        Assert.True(stale2.StaleIgnored);
+        Assert.Equal(3, stale2.DraftVersion);
+
+        // Resuming restores the saved server draft
+        var resumed = await studentSvc.StartHomeworkAttemptAsync(assignment.Id);
+        Assert.Equal(started.SubmissionId, resumed.SubmissionId);
+        Assert.Equal(3, resumed.DraftVersion);
+        Assert.Equal(45, resumed.TimeSpentSeconds);
+        Assert.Single(resumed.DraftAnswers);
+        Assert.Equal("A", resumed.DraftAnswers[0].SelectedOption);
+
+        // Other student cannot overwrite draft
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            otherSvc.SaveHomeworkDraftAsync(started.SubmissionId, new SaveHomeworkDraftDto { ClientSequence = 4 }));
+    }
 }

@@ -59,7 +59,25 @@ public class StudentAssignmentTakingDto
     public int AttemptNumber { get; set; }
     public DateTime StartedAt { get; set; }
     public double TotalPoints { get; set; }
+    public int DraftVersion { get; set; }
+    public int TimeSpentSeconds { get; set; }
+    public List<StudentAnswerItemDto> DraftAnswers { get; set; } = new();
     public List<StudentTakingQuestionDto> Questions { get; set; } = new();
+}
+
+public class SaveHomeworkDraftDto
+{
+    public int ClientSequence { get; set; }
+    public int TimeSpentSeconds { get; set; }
+    public List<StudentAnswerItemDto> Answers { get; set; } = new();
+}
+
+public class SaveHomeworkDraftResponseDto
+{
+    public Guid SubmissionId { get; set; }
+    public int DraftVersion { get; set; }
+    public DateTime SavedAt { get; set; }
+    public bool StaleIgnored { get; set; }
 }
 
 public class QuestionReviewItemDto

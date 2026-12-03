@@ -57,13 +57,34 @@ class StudentAttemptService {
     }
   }
 
-  rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number }, studentId: string): StudentAssignmentAttempt {
+  rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number; timeSpentSeconds?: number; draftVersion?: number; draftAnswers?: Array<{ questionId: string; selectedOption?: string | null; textAnswer?: string | null }> }, studentId: string): StudentAssignmentAttempt {
     this.hydrateFromStorage(studentId);
     const existing = this.attemptsStore.find((attempt) => attempt.id === taking.submissionId && attempt.studentId === studentId);
     const startedAt = taking.startedAt || existing?.startedAt || new Date().toISOString();
     const expiresAt = taking.timeLimitMinutes && taking.timeLimitMinutes > 0
       ? new Date(Date.parse(startedAt) + taking.timeLimitMinutes * 60_000).toISOString()
       : undefined;
+    const serverAnswers: Record<string, StudentQuestionAnswer> = {};
+    if (Array.isArray(taking.draftAnswers)) {
+      for (const item of taking.draftAnswers) {
+        if (!item?.questionId) continue;
+        const text = item.textAnswer ?? undefined;
+        const selectedOption = item.selectedOption ?? undefined;
+        serverAnswers[item.questionId] = {
+          questionId: item.questionId,
+          exerciseType: selectedOption ? 'multiple-choice' : 'fill-blank',
+          value: text ?? selectedOption ?? '',
+          answeredAt: new Date().toISOString(),
+        };
+      }
+    }
+    const mergedAnswers = Object.keys(serverAnswers).length > 0
+      ? serverAnswers
+      : (existing?.answers ?? {});
+    if (typeof taking.draftVersion === 'number' && taking.draftVersion > 0) {
+      const attemptKey = `${studentId}:${taking.submissionId}`;
+      this.lastClientSequence[attemptKey] = Math.max(this.lastClientSequence[attemptKey] || 0, taking.draftVersion);
+    }
     const attempt: StudentAssignmentAttempt = {
       id: taking.submissionId,
       assignmentId: taking.assignmentId,
@@ -73,8 +94,8 @@ class StudentAttemptService {
       status: 'IN_PROGRESS',
       startedAt,
       expiresAt,
-      timeSpentSeconds: existing?.timeSpentSeconds ?? 0,
-      answers: existing?.answers ?? {},
+      timeSpentSeconds: Math.max(taking.timeSpentSeconds ?? 0, existing?.timeSpentSeconds ?? 0),
+      answers: mergedAnswers,
       isLate: existing?.isLate ?? false,
     };
     if (existing) Object.assign(existing, attempt);
@@ -138,31 +159,7 @@ class StudentAttemptService {
     const token = authTokenService.getAccessToken();
     if (token) {
       const takingDto = await studentHomeworkService.startAttempt(assignmentId);
-      const now = new Date();
-      const startedAt = takingDto.startedAt || now.toISOString();
-      let expiresAt: string | undefined = undefined;
-      if (takingDto.timeLimitMinutes && takingDto.timeLimitMinutes > 0) {
-        const expirationMs = new Date(startedAt).getTime() + takingDto.timeLimitMinutes * 60 * 1000;
-        expiresAt = new Date(expirationMs).toISOString();
-      }
-
-      const newAttempt: StudentAssignmentAttempt = {
-        id: takingDto.submissionId,
-        assignmentId: takingDto.assignmentId,
-        studentId,
-        classId: '',
-        attemptNumber: takingDto.attemptNumber || 1,
-        status: 'IN_PROGRESS',
-        startedAt,
-        expiresAt,
-        timeSpentSeconds: 0,
-        answers: {},
-        isLate: false,
-      };
-
-      this.attemptsStore.push(newAttempt);
-      this.syncToStorage(newAttempt);
-      return { ...newAttempt };
+      return this.rememberServerAttempt(takingDto, studentId);
     }
 
     // Mock fallback for test runners without JWT
@@ -278,6 +275,44 @@ class StudentAttemptService {
     }
 
     this.syncToStorage(attempt);
+
+    const token = authTokenService.getAccessToken();
+    if (token && !token.startsWith('mock-jwt-token')) {
+      try {
+        const payloadAnswers = Object.entries(answers).map(([questionId, ans]) => {
+          let selectedOption: string | null = null;
+          let textAnswer: string | null = null;
+          if (typeof ans.value === 'number') {
+            selectedOption = String.fromCharCode(65 + ans.value);
+          } else if (typeof ans.value === 'string') {
+            if (ans.value.length === 1 && ans.value >= 'A' && ans.value <= 'Z') {
+              selectedOption = ans.value;
+            } else {
+              textAnswer = ans.value;
+            }
+          } else if (Array.isArray(ans.value)) {
+            textAnswer = ans.value.join(', ');
+          } else if (ans.value && typeof ans.value === 'object') {
+            textAnswer = JSON.stringify(ans.value);
+          }
+          return { questionId, selectedOption, textAnswer };
+        });
+        const serverRes = await assignmentService.saveStudentHomeworkDraft(attemptId, {
+          clientSequence: sequenceNumber,
+          timeSpentSeconds: attempt.timeSpentSeconds,
+          answers: payloadAnswers,
+        });
+        if (serverRes.staleIgnored) {
+          return { saved: false, sequenceNumber: serverRes.draftVersion };
+        }
+        this.lastClientSequence[attemptKey] = Math.max(this.lastClientSequence[attemptKey] || 0, serverRes.draftVersion);
+        return { saved: true, sequenceNumber: serverRes.draftVersion };
+      } catch (err) {
+        // Local draft already persisted above; fall back cleanly when offline/network unavailable
+        console.warn('[StudentAttemptService] Server draft sync failed, local draft preserved:', err);
+      }
+    }
+
     return { saved: true, sequenceNumber };
   }
 

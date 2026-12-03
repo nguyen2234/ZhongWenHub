@@ -1592,6 +1592,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(x => x.Status).HasMaxLength(20).IsRequired().HasDefaultValue("IN_PROGRESS");
             b.Property(x => x.StudentAnswersJson).HasColumnType("nvarchar(max)").IsRequired();
             b.Property(x => x.FeedbackNote).HasMaxLength(2000);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasIndex(x => new { x.AssignmentId, x.StudentId })
+                .IsUnique()
+                .HasFilter("[Status] = 'IN_PROGRESS'")
+                .HasDatabaseName("ux_student_assignment_submissions_assignment_student_in_progress");
 
             b.HasOne(x => x.Assignment)
                 .WithMany(a => a.Submissions)

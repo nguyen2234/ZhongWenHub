@@ -196,46 +196,148 @@ public class StudentHomeworkService : IStudentHomeworkService
             throw new InvalidOperationException("Bài tập đã quá hạn nộp, không thể bắt đầu hoặc tiếp tục làm bài.");
         }
 
-        // 3. Check existing in-progress submission
-        var inProgress = await _context.StudentAssignmentSubmissions
-            .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status == "IN_PROGRESS", cancellationToken);
-
-        if (inProgress != null)
+        // 3. Wrap active lookup + attempt creation in execution strategy & transaction
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            return MapToTakingDto(assignment, inProgress);
+            await using var transaction = _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
+
+            var inProgress = await _context.StudentAssignmentSubmissions
+                .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status == "IN_PROGRESS", cancellationToken);
+
+            if (inProgress != null)
+            {
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return MapToTakingDto(assignment, inProgress);
+            }
+
+            // 4. Check attempts (including any teacher-granted retake bonus)
+            var completedAttempts = await _context.StudentAssignmentSubmissions
+                .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status != "IN_PROGRESS", cancellationToken);
+
+            var retakeBonus = await _context.StudentAssignmentSubmissions
+                .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.RetakeRequested, cancellationToken);
+
+            var effectiveMaxAttempts = assignment.MaxAttempts + retakeBonus;
+            if (completedAttempts >= effectiveMaxAttempts)
+            {
+                throw new InvalidOperationException($"Bạn đã hoàn thành tối đa {effectiveMaxAttempts} lượt làm bài cho phép.");
+            }
+
+            // 5. Create new submission
+            var submission = new StudentAssignmentSubmission
+            {
+                AssignmentId = assignmentId,
+                StudentId = studentId,
+                ClassId = classId,
+                AttemptNumber = completedAttempts + 1,
+                StartedAt = DateTime.UtcNow,
+                Status = "IN_PROGRESS",
+                Score = 0,
+                MaxScore = assignment.Questions.Sum(q => q.Points),
+                StudentAnswersJson = "[]",
+                DraftVersion = 0,
+            };
+
+            _context.StudentAssignmentSubmissions.Add(submission);
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return MapToTakingDto(assignment, submission);
+            }
+            catch (DbUpdateException)
+            {
+                // Concurrent start race condition caught by filtered unique index
+                _context.Entry(submission).State = EntityState.Detached;
+                var existing = await _context.StudentAssignmentSubmissions
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status == "IN_PROGRESS", cancellationToken);
+                if (existing != null)
+                {
+                    if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                    return MapToTakingDto(assignment, existing);
+                }
+                throw;
+            }
+        });
+    }
+
+    public async Task<SaveHomeworkDraftResponseDto> SaveHomeworkDraftAsync(
+        Guid submissionId,
+        SaveHomeworkDraftDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var studentId = GetCurrentStudentIdOrThrow();
+
+        var submission = await _context.StudentAssignmentSubmissions
+            .Include(s => s.Assignment)
+                .ThenInclude(a => a.Questions)
+            .Include(s => s.Assignment)
+                .ThenInclude(a => a.Targets)
+            .FirstOrDefaultAsync(s => s.Id == submissionId, cancellationToken);
+
+        if (submission == null)
+        {
+            throw new KeyNotFoundException($"Không tìm thấy phiên làm bài {submissionId}");
         }
 
-        // 4. Check attempts (including any teacher-granted retake bonus)
-        var completedAttempts = await _context.StudentAssignmentSubmissions
-            .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.Status != "IN_PROGRESS", cancellationToken);
-
-        var retakeBonus = await _context.StudentAssignmentSubmissions
-            .CountAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId && s.RetakeRequested, cancellationToken);
-
-        var effectiveMaxAttempts = assignment.MaxAttempts + retakeBonus;
-        if (completedAttempts >= effectiveMaxAttempts)
+        if (submission.StudentId != studentId)
         {
-            throw new InvalidOperationException($"Bạn đã hoàn thành tối đa {effectiveMaxAttempts} lượt làm bài cho phép.");
+            throw new UnauthorizedAccessException("Bạn không có quyền lưu bản nháp cho bài làm này.");
         }
 
-        // 5. Create new submission
-        var submission = new StudentAssignmentSubmission
-        {
-            AssignmentId = assignmentId,
-            StudentId = studentId,
-            ClassId = classId,
-            AttemptNumber = completedAttempts + 1,
-            StartedAt = DateTime.UtcNow,
-            Status = "IN_PROGRESS",
-            Score = 0,
-            MaxScore = assignment.Questions.Sum(q => q.Points),
-            StudentAnswersJson = "[]",
-        };
+        await EnsureActiveClassMembershipAsync(studentId, submission.ClassId, cancellationToken);
 
-        _context.StudentAssignmentSubmissions.Add(submission);
+        if (submission.Status != "IN_PROGRESS")
+        {
+            throw new InvalidOperationException("Bài tập này đã được nộp trước đó, không thể lưu bản nháp.");
+        }
+
+        var assignment = submission.Assignment;
+        var effectiveTarget = assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == studentId)
+            ?? assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == null);
+        var nowUtc = DateTime.UtcNow;
+
+        if (effectiveTarget?.DueDate.HasValue == true && nowUtc >= effectiveTarget.DueDate.Value)
+        {
+            throw new InvalidOperationException("Bài tập đã quá hạn nộp, không thể lưu bản nháp.");
+        }
+
+        if (dto.ClientSequence < submission.DraftVersion)
+        {
+            return new SaveHomeworkDraftResponseDto
+            {
+                SubmissionId = submission.Id,
+                DraftVersion = submission.DraftVersion,
+                SavedAt = submission.UpdatedAt ?? submission.StartedAt,
+                StaleIgnored = true,
+            };
+        }
+
+        var validQuestionIds = assignment.Questions.Select(q => q.Id).ToHashSet();
+        var sanitizedAnswers = (dto.Answers ?? new List<StudentAnswerItemDto>())
+            .Where(a => validQuestionIds.Contains(a.QuestionId))
+            .GroupBy(a => a.QuestionId)
+            .Select(g => g.Last())
+            .ToList();
+
+        submission.StudentAnswersJson = JsonSerializer.Serialize(sanitizedAnswers);
+        submission.TimeSpentSeconds = Math.Max(submission.TimeSpentSeconds, Math.Max(0, dto.TimeSpentSeconds));
+        submission.DraftVersion = Math.Max(submission.DraftVersion + 1, dto.ClientSequence);
+        submission.UpdatedAt = nowUtc;
+
         await _context.SaveChangesAsync(cancellationToken);
 
-        return MapToTakingDto(assignment, submission);
+        return new SaveHomeworkDraftResponseDto
+        {
+            SubmissionId = submission.Id,
+            DraftVersion = submission.DraftVersion,
+            SavedAt = nowUtc,
+            StaleIgnored = false,
+        };
     }
 
     public async Task<StudentHomeworkResultDto> SubmitHomeworkAsync(
@@ -481,6 +583,16 @@ public class StudentHomeworkService : IStudentHomeworkService
             questions = questions.OrderBy(_ => rng.Next()).ToList();
         }
 
+        List<StudentAnswerItemDto> draftAnswers = new();
+        if (!string.IsNullOrWhiteSpace(submission.StudentAnswersJson))
+        {
+            try
+            {
+                draftAnswers = JsonSerializer.Deserialize<List<StudentAnswerItemDto>>(submission.StudentAnswersJson) ?? new();
+            }
+            catch { }
+        }
+
         return new StudentAssignmentTakingDto
         {
             SubmissionId = submission.Id,
@@ -492,6 +604,9 @@ public class StudentHomeworkService : IStudentHomeworkService
             AttemptNumber = submission.AttemptNumber,
             StartedAt = submission.StartedAt,
             TotalPoints = assignment.Questions.Sum(q => q.Points),
+            DraftVersion = submission.DraftVersion,
+            TimeSpentSeconds = submission.TimeSpentSeconds,
+            DraftAnswers = draftAnswers,
             Questions = questions,
         };
     }

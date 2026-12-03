@@ -88,6 +88,42 @@ public class StudentHomeworkController : BaseApiController
     }
 
     /// <summary>
+    /// Lưu nháp bài làm của học viên (autosave có kiểm soát thứ tự sequence)
+    /// </summary>
+    [HttpPut("submissions/{submissionId:guid}/draft")]
+    [ProducesResponseType(typeof(SaveHomeworkDraftResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SaveHomeworkDraft(
+        Guid submissionId,
+        [FromBody] SaveHomeworkDraftDto dto,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _homeworkService.SaveHomeworkDraftAsync(submissionId, dto, cancellationToken);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi lưu nháp bài tập {SubmissionId}", submissionId);
+            return ProblemDetailsResult(StatusCodes.Status500InternalServerError, "Internal Server Error", "Đã xảy ra lỗi khi lưu bản nháp bài tập.");
+        }
+    }
+
+    /// <summary>
     /// Nộp bài làm của học viên để chấm tự động các câu trắc nghiệm và ghi nhận lượt làm
     /// </summary>
     [HttpPost("submissions/{submissionId:guid}/submit")]

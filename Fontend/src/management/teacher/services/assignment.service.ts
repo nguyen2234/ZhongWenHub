@@ -1181,6 +1181,26 @@ class AssignmentService {
   }
 
   /**
+   * Saves student homework draft answers (real API).
+   */
+  async saveStudentHomeworkDraft(
+    submissionId: string,
+    payload: { clientSequence: number; timeSpentSeconds: number; answers: Array<{ questionId: string; selectedOption?: string | null; textAnswer?: string | null }> }
+  ): Promise<{ submissionId: string; draftVersion: number; savedAt: string; staleIgnored: boolean }> {
+    const res = await fetch(getApiUrl(`/student/homework/submissions/${submissionId}/draft`), {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res, 'Không thể lưu bản nháp bài tập.');
+      throw new Error(detail);
+    }
+    return res.json();
+  }
+
+  /**
    * Submits student homework answers (real API).
    */
   async submitStudentHomework(submissionId: string, answers: any[], timeSpentSeconds: number): Promise<any> {

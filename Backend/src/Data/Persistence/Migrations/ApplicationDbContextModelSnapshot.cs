@@ -3226,6 +3226,9 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("DraftVersion")
+                        .HasColumnType("int");
+
                     b.Property<string>("FeedbackNote")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
@@ -3253,6 +3256,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<bool>("RetakeRequested")
                         .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<double>("Score")
                         .HasColumnType("float");
@@ -3292,6 +3300,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.HasIndex("StudentId")
                         .HasDatabaseName("idx_student_submissions_student");
+
+                    b.HasIndex("AssignmentId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_student_assignment_submissions_assignment_student_in_progress")
+                        .HasFilter("[Status] = 'IN_PROGRESS'");
 
                     b.HasIndex("ClassId", "Status")
                         .HasDatabaseName("idx_student_submissions_class_status");
