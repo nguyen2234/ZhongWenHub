@@ -46,6 +46,7 @@ public class StudentLearningAnalyticsDto
     public bool InsufficientData { get; set; }
     public string? InsufficientDataReason { get; set; }
     public string InterpretationStatus { get; set; } = "SKIPPED"; // READY, SKIPPED, INSUFFICIENT_DATA, UNAVAILABLE
+    public string? InterpretationErrorCode { get; set; }
     public string? InterpretationError { get; set; }
     public AIAnalyticsInterpretationDto? Interpretation { get; set; }
 }
@@ -68,6 +69,7 @@ public class ClassLearningAnalyticsDto
     public bool InsufficientData { get; set; }
     public string? InsufficientDataReason { get; set; }
     public string InterpretationStatus { get; set; } = "SKIPPED";
+    public string? InterpretationErrorCode { get; set; }
     public string? InterpretationError { get; set; }
     public AIAnalyticsInterpretationDto? Interpretation { get; set; }
 }

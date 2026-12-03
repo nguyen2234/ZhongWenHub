@@ -167,10 +167,20 @@ public class AdminTeachingPackageOversightDto
     public int PendingEnrollments { get; set; }
     public int ApprovedEnrollments { get; set; }
     public string Status { get; set; } = string.Empty;
+    public DateTime? SubmittedForApprovalAt { get; set; }
+    public Guid? ReviewedByAdminId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? RejectionReason { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
 public class UpdateAdminTeachingPackageStatusDto
 {
-    public string Status { get; set; } = string.Empty; // DRAFT, PUBLISHED, ARCHIVED
+    public string Status { get; set; } = string.Empty; // DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, PUBLISHED, ARCHIVED
+    public string? Reason { get; set; }
+}
+
+public class RejectAdminTeachingPackageDto
+{
+    public string Reason { get; set; } = string.Empty;
 }

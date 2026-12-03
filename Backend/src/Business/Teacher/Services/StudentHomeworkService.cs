@@ -61,24 +61,31 @@ public class StudentHomeworkService : IStudentHomeworkService
             return Array.Empty<StudentHomeworkSummaryDto>();
         }
 
-        // Find assignment targets for these classes
+        // Find assignment targets for these classes (class-wide or specifically targeted to this student)
         var targets = await _context.AssignmentTargets
             .Include(t => t.TeachingClass)
             .Include(t => t.Assignment)
                 .ThenInclude(a => a.Questions)
             .Where(t => enrolledClassIds.Contains(t.ClassId) &&
+                        (t.StudentId == null || t.StudentId == studentId) &&
                         (t.Assignment.Status == "PUBLISHED" || t.Assignment.Status == "CLOSED"))
             .ToListAsync(cancellationToken);
 
+        // Deduplicate per assignment: prefer individual target (StudentId == studentId) over class-wide target
+        var effectiveTargets = targets
+            .GroupBy(t => t.AssignmentId)
+            .Select(g => g.FirstOrDefault(t => t.StudentId == studentId) ?? g.First())
+            .ToList();
+
         // Fetch student's submissions for these assignments
-        var assignmentIds = targets.Select(t => t.AssignmentId).Distinct().ToList();
+        var assignmentIds = effectiveTargets.Select(t => t.AssignmentId).Distinct().ToList();
         var submissions = await _context.StudentAssignmentSubmissions
             .Where(s => s.StudentId == studentId && assignmentIds.Contains(s.AssignmentId))
             .ToListAsync(cancellationToken);
 
         var list = new List<StudentHomeworkSummaryDto>();
 
-        foreach (var target in targets)
+        foreach (var target in effectiveTargets)
         {
             var assignment = target.Assignment;
             var asgnSubmissions = submissions.Where(s => s.AssignmentId == assignment.Id).ToList();
@@ -96,10 +103,10 @@ public class StudentHomeworkService : IStudentHomeworkService
                 lastSubId = latest.Id;
                 st = latest.Status;
 
-                var gradedOrSubmitted = asgnSubmissions.Where(s => s.Status == "GRADED" || s.Status == "SUBMITTED").ToList();
-                if (gradedOrSubmitted.Count > 0)
+                var publishedSubmissions = asgnSubmissions.Where(s => s.IsResultPublished).ToList();
+                if (publishedSubmissions.Count > 0)
                 {
-                    bestScore = gradedOrSubmitted.Max(s => s.Score);
+                    bestScore = publishedSubmissions.Max(s => s.Score);
                     isPassed = bestScore >= assignment.PassingPoints;
                 }
             }
@@ -157,8 +164,11 @@ public class StudentHomeworkService : IStudentHomeworkService
             throw new InvalidOperationException("Bài tập này hiện không mở để làm.");
         }
 
-        // 2. Check student enrollment in target classes
-        var targetClassIds = assignment.Targets.Select(t => t.ClassId).ToList();
+        // 2. Check student enrollment & target eligibility (class-wide or individual)
+        var eligibleTargets = assignment.Targets
+            .Where(t => t.StudentId == null || t.StudentId == studentId)
+            .ToList();
+        var targetClassIds = eligibleTargets.Select(t => t.ClassId).Distinct().ToList();
         var enrolledClassMember = await _context.TeachingClassMembers
             .FirstOrDefaultAsync(m => m.StudentId == studentId && m.Status == "ACTIVE" && targetClassIds.Contains(m.ClassId), cancellationToken);
 
@@ -168,6 +178,13 @@ public class StudentHomeworkService : IStudentHomeworkService
         }
 
         var classId = enrolledClassMember.ClassId;
+        var effectiveTarget = eligibleTargets.FirstOrDefault(t => t.ClassId == classId && t.StudentId == studentId)
+            ?? eligibleTargets.FirstOrDefault(t => t.ClassId == classId && t.StudentId == null);
+
+        if (effectiveTarget?.DueDate.HasValue == true && DateTime.UtcNow > effectiveTarget.DueDate.Value)
+        {
+            throw new InvalidOperationException("Bài tập đã quá hạn nộp, không thể bắt đầu hoặc tiếp tục làm bài.");
+        }
 
         // 3. Check existing in-progress submission
         var inProgress = await _context.StudentAssignmentSubmissions
@@ -241,7 +258,16 @@ public class StudentHomeworkService : IStudentHomeworkService
         }
 
         var assignment = submission.Assignment;
-        submission.SubmittedAt = DateTime.UtcNow;
+        var effectiveTarget = assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == studentId)
+            ?? assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId && t.StudentId == null);
+        var nowUtc = DateTime.UtcNow;
+
+        if (effectiveTarget?.DueDate.HasValue == true && nowUtc > effectiveTarget.DueDate.Value)
+        {
+            throw new InvalidOperationException("Bài tập đã quá hạn nộp, hệ thống không chấp nhận nộp bài sau thời hạn.");
+        }
+
+        submission.SubmittedAt = nowUtc;
         submission.TimeSpentSeconds = Math.Max(0, dto.TimeSpentSeconds);
         submission.StudentAnswersJson = JsonSerializer.Serialize(dto.Answers ?? new List<StudentAnswerItemDto>());
 
@@ -274,33 +300,8 @@ public class StudentHomeworkService : IStudentHomeworkService
             }
         }
 
-        // Check late penalty
-        var target = assignment.Targets.FirstOrDefault(t => t.ClassId == submission.ClassId);
-        bool isLate = target?.DueDate.HasValue == true && submission.SubmittedAt.Value > target.DueDate.Value;
-
         double finalScore = maxScore > 0 ? (totalEarned / maxScore) * 100.0 : 0.0;
-
-        if (isLate)
-        {
-            if (!assignment.AllowLateSubmission)
-            {
-                submission.Status = "LATE";
-                finalScore = 0;
-            }
-            else if (assignment.LatePenaltyPercent > 0)
-            {
-                finalScore = Math.Max(0, finalScore * (100 - assignment.LatePenaltyPercent) / 100.0);
-                submission.Status = hasEssay ? "GRADING" : "GRADED";
-            }
-            else
-            {
-                submission.Status = hasEssay ? "GRADING" : "GRADED";
-            }
-        }
-        else
-        {
-            submission.Status = hasEssay ? "GRADING" : "GRADED";
-        }
+        submission.Status = hasEssay ? "GRADING" : "GRADED";
 
         submission.Score = Math.Round(finalScore, 1);
         submission.MaxScore = 100.0;
@@ -355,7 +356,8 @@ public class StudentHomeworkService : IStudentHomeworkService
         }
 
         var assignment = submission.Assignment;
-        var showReview = assignment.ShowCorrectAnswers && (submission.Status == "GRADED" || submission.Status == "SUBMITTED");
+        var isPublished = submission.IsResultPublished;
+        var showReview = isPublished && assignment.ShowCorrectAnswers && (submission.Status == "GRADED" || submission.Status == "SUBMITTED");
 
         List<QuestionReviewItemDto>? reviewQuestions = null;
 
@@ -421,22 +423,20 @@ public class StudentHomeworkService : IStudentHomeworkService
             }
         }
 
-        var isDraftOrAwaitingGrading = submission.Status == "GRADING" && !submission.IsResultPublished;
-
         return new StudentHomeworkResultDto
         {
             SubmissionId = submission.Id,
             AssignmentId = assignment.Id,
             AssignmentTitle = assignment.Title,
-            Score = isDraftOrAwaitingGrading ? 0 : submission.Score,
+            Score = isPublished ? submission.Score : 0,
             MaxScore = submission.MaxScore,
-            IsPassed = !isDraftOrAwaitingGrading && submission.IsPassed,
+            IsPassed = isPublished && submission.IsPassed,
             Status = submission.Status,
             TimeSpentSeconds = submission.TimeSpentSeconds,
             SubmittedAt = submission.SubmittedAt ?? submission.StartedAt,
-            FeedbackNote = isDraftOrAwaitingGrading ? null : submission.FeedbackNote,
-            ShowReview = !isDraftOrAwaitingGrading && showReview,
-            ReviewQuestions = isDraftOrAwaitingGrading ? null : reviewQuestions,
+            FeedbackNote = isPublished ? submission.FeedbackNote : null,
+            ShowReview = showReview,
+            ReviewQuestions = isPublished ? reviewQuestions : null,
         };
     }
 

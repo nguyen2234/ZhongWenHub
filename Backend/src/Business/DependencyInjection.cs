@@ -196,6 +196,7 @@ public static class DependencyInjection
         services.AddScoped<ITeacherCalendarService, TeacherCalendarService>();
         services.AddScoped<ITeacherStudentService, TeacherStudentService>();
         services.AddScoped<ITeacherLessonService, TeacherLessonService>();
+        services.AddScoped<ITeacherCurriculumService, TeacherCurriculumService>();
         services.AddScoped<ITeacherAnalyticsService, TeacherAnalyticsService>();
         services.AddScoped<ITeachingPackageService, TeachingPackageService>();
         services.AddScoped<ITeacherAttendanceService, TeacherAttendanceService>();

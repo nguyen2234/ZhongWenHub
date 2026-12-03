@@ -15,15 +15,20 @@ public class TeacherDashboardFilterDto
 
 public class TeacherKpiMetricsDto
 {
+    public int TotalClassesCount { get; set; }
     public int ActiveClassesCount { get; set; }
     public int TotalEnrolledStudents { get; set; }
     public int UpcomingSessionsCount { get; set; }
     public int ActiveAssignmentsCount { get; set; }
     public int PendingSubmissionsCount { get; set; }
+    public int PublishedResultsCount { get; set; }
     public double AssignmentCompletionRate { get; set; }
+    public double? AverageAttendanceRate { get; set; }
     public int PendingPackageEnrollmentsCount { get; set; }
+    public int PendingPackageApprovalsCount { get; set; }
     public int AtRiskStudentsCount { get; set; }
     public int UnreadSupportCount { get; set; }
+    public int UnreadNotificationsCount { get; set; }
     public double WeeklyTeachingHours { get; set; }
 }
 

@@ -104,6 +104,57 @@ public class TeacherAttendanceService : ITeacherAttendanceService
         var currentUserId = _currentUserService.UserId!.Value;
         var attendanceDate = dto.AttendanceDate.Date;
 
+        Guid? resolvedScheduleId = null;
+        if (dto.ScheduleId.HasValue)
+        {
+            var schedule = await _context.TeachingClassSchedules
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == dto.ScheduleId.Value, cancellationToken);
+
+            if (schedule == null)
+            {
+                throw new ArgumentException("Buổi học (ScheduleId) không tồn tại.");
+            }
+
+            if (schedule.ClassId != classId)
+            {
+                throw new ArgumentException("Buổi học (ScheduleId) không thuộc lớp học này.");
+            }
+
+            if (!schedule.SessionDate.HasValue)
+            {
+                throw new ArgumentException("Không thể điểm danh vào lịch mẫu hàng tuần; vui lòng chọn buổi học thực tế.");
+            }
+
+            if (schedule.SessionDate.Value.Date != attendanceDate)
+            {
+                throw new ArgumentException("Ngày điểm danh không khớp với ngày của buổi học.");
+            }
+
+            resolvedScheduleId = schedule.Id;
+        }
+        else
+        {
+            var sessionsOnDate = await _context.TeachingClassSchedules
+                .AsNoTracking()
+                .Where(s => s.ClassId == classId && s.SessionDate.HasValue && s.SessionDate.Value.Date == attendanceDate)
+                .Select(s => s.Id)
+                .ToListAsync(cancellationToken);
+
+            if (sessionsOnDate.Count == 1)
+            {
+                resolvedScheduleId = sessionsOnDate[0];
+            }
+            else if (sessionsOnDate.Count > 1)
+            {
+                throw new ArgumentException("Lớp có nhiều buổi học trong cùng ngày, vui lòng chỉ định ScheduleId.");
+            }
+            else if (cls.IsScheduleConfirmed)
+            {
+                throw new ArgumentException("Không tìm thấy buổi học thực tế cho ngày đã chọn.");
+            }
+        }
+
         // Verify all students are active members of the class
         var memberStudentIds = await _context.TeachingClassMembers
             .Where(m => m.ClassId == classId && m.Status == "ACTIVE")
@@ -112,21 +163,28 @@ public class TeacherAttendanceService : ITeacherAttendanceService
 
         var memberSet = new HashSet<Guid>(memberStudentIds);
 
-        // Fetch existing attendance records for this class and date
-        var existingRecords = await _context.TeachingClassAttendances
-            .Where(a => a.ClassId == classId && a.AttendanceDate.Date == attendanceDate)
-            .ToListAsync(cancellationToken);
+        foreach (var item in dto.Records)
+        {
+            if (!memberSet.Contains(item.StudentId))
+            {
+                throw new ArgumentException($"Học viên {item.StudentId} không thuộc lớp học hoặc không ở trạng thái đang theo học.");
+            }
+        }
+
+        // Fetch existing attendance records scoped to session (or legacy null-ScheduleId date)
+        var existingRecords = resolvedScheduleId.HasValue
+            ? await _context.TeachingClassAttendances
+                .Where(a => a.ClassId == classId && a.ScheduleId == resolvedScheduleId.Value)
+                .ToListAsync(cancellationToken)
+            : await _context.TeachingClassAttendances
+                .Where(a => a.ClassId == classId && a.ScheduleId == null && a.AttendanceDate.Date == attendanceDate)
+                .ToListAsync(cancellationToken);
 
         var existingMap = existingRecords.ToDictionary(a => a.StudentId, a => a);
         var validStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "PRESENT", "ABSENT", "LATE", "EXCUSED" };
 
         foreach (var item in dto.Records)
         {
-            if (!memberSet.Contains(item.StudentId))
-            {
-                continue; // Skip students not in class
-            }
-
             var status = item.Status.ToUpperInvariant();
             if (!validStatuses.Contains(status))
             {
@@ -137,7 +195,7 @@ public class TeacherAttendanceService : ITeacherAttendanceService
             {
                 existing.Status = status;
                 existing.Notes = item.Notes;
-                existing.ScheduleId = dto.ScheduleId;
+                existing.ScheduleId = resolvedScheduleId;
                 existing.RecordedByTeacherId = currentUserId;
                 existing.UpdatedAt = DateTime.UtcNow;
             }
@@ -146,7 +204,7 @@ public class TeacherAttendanceService : ITeacherAttendanceService
                 var newRecord = new TeachingClassAttendance
                 {
                     ClassId = classId,
-                    ScheduleId = dto.ScheduleId,
+                    ScheduleId = resolvedScheduleId,
                     StudentId = item.StudentId,
                     AttendanceDate = attendanceDate,
                     Status = status,
@@ -180,7 +238,10 @@ public class TeacherAttendanceService : ITeacherAttendanceService
             .Where(a => a.ClassId == classId)
             .ToListAsync(cancellationToken);
 
-        var totalSessions = attendances.Select(a => a.AttendanceDate.Date).Distinct().Count();
+        var totalSessions = attendances
+            .Select(a => a.ScheduleId.HasValue ? a.ScheduleId.Value.ToString() : a.AttendanceDate.Date.ToString("yyyy-MM-dd"))
+            .Distinct()
+            .Count();
 
         var studentSummaries = new List<StudentAttendanceSummaryDto>();
         double totalRates = 0;

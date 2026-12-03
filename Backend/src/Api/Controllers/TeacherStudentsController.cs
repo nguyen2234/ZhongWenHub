@@ -54,5 +54,60 @@ public class TeacherStudentsController : BaseApiController
         {
             return ProblemDetailsResult(403, "Không có quyền", ex.Message);
         }
+        catch (ArgumentException ex)
+        {
+            return ProblemDetailsResult(400, "Dữ liệu không hợp lệ", ex.Message);
+        }
+    }
+
+    [HttpPost("{studentId:guid}/classes/{classId:guid}/suspend")]
+    public async Task<IActionResult> SuspendStudentInClass(
+        Guid studentId,
+        Guid classId,
+        [FromBody] SuspendClassMemberDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _studentService.SuspendStudentInClassAsync(studentId, classId, dto?.Reason ?? string.Empty, cancellationToken);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(404, "Không tìm thấy", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(403, "Không có quyền", ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return ProblemDetailsResult(400, "Dữ liệu không hợp lệ", ex.Message);
+        }
+    }
+
+    [HttpPost("{studentId:guid}/classes/{classId:guid}/restore")]
+    public async Task<IActionResult> RestoreStudentInClass(
+        Guid studentId,
+        Guid classId,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _studentService.RestoreStudentInClassAsync(studentId, classId, cancellationToken);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(404, "Không tìm thấy", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(403, "Không có quyền", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(409, "Xung đột trạng thái", ex.Message);
+        }
     }
 }

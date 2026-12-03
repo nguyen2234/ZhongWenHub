@@ -8,6 +8,7 @@ public interface ITeachingPackageService
     Task<TeachingPackageDto> GetPackageByIdAsync(Guid packageId, Guid teacherId, CancellationToken cancellationToken = default);
     Task<TeachingPackageDto> CreatePackageAsync(Guid teacherId, CreateTeachingPackageDto dto, CancellationToken cancellationToken = default);
     Task<TeachingPackageDto> UpdatePackageAsync(Guid packageId, Guid teacherId, UpdateTeachingPackageDto dto, CancellationToken cancellationToken = default);
+    Task<TeachingPackageDto> SubmitForApprovalAsync(Guid packageId, Guid teacherId, CancellationToken cancellationToken = default);
     Task<TeachingPackageDto> PublishPackageAsync(Guid packageId, Guid teacherId, CancellationToken cancellationToken = default);
     Task<TeachingPackageDto> ArchivePackageAsync(Guid packageId, Guid teacherId, CancellationToken cancellationToken = default);
     Task<ApplyTeachingPackageResultDto> ApplyToClassAsync(Guid packageId, Guid classId, Guid teacherId, ApplyTeachingPackageDto dto, CancellationToken cancellationToken = default);

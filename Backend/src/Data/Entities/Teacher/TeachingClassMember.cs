@@ -23,7 +23,14 @@ public class TeachingClassMember : BaseEntity
 
     [Required]
     [MaxLength(20)]
-    public string Status { get; set; } = "ACTIVE"; // ACTIVE, PAUSED, DROPPED, COMPLETED
+    public string Status { get; set; } = "ACTIVE"; // ACTIVE, PAUSED, SUSPENDED, DROPPED, COMPLETED
+
+    [MaxLength(1000)]
+    public string? SuspensionReason { get; set; }
+
+    public Guid? SuspendedByTeacherId { get; set; }
+
+    public DateTime? SuspendedAt { get; set; }
 
     public double AttendanceRate { get; set; } = 100.0;
 

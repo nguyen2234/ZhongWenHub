@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.Authorization;
 using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Teacher.DTOs;
+using ZhongWenHub.Business.Teacher.Exceptions;
 using ZhongWenHub.Business.Teacher.Services;
 
 namespace ZhongWenHub.Api.Controllers;
@@ -192,6 +193,10 @@ public class TeacherClassesController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
         }
+        catch (ScheduleConflictException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status409Conflict, "Conflict", ex.Message);
+        }
         catch (InvalidOperationException ex)
         {
             return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
@@ -305,6 +310,10 @@ public class TeacherClassesController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
         }
+        catch (ScheduleConflictException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status409Conflict, "Conflict", ex.Message);
+        }
         catch (InvalidOperationException ex)
         {
             return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
@@ -401,6 +410,10 @@ public class TeacherClassesController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
         }
+        catch (ScheduleConflictException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status409Conflict, "Conflict", ex.Message);
+        }
         catch (ArgumentException ex)
         {
             return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
@@ -413,6 +426,46 @@ public class TeacherClassesController : BaseApiController
         {
             _logger.LogError(ex, "Lỗi khi cập nhật thời khóa biểu lớp {ClassId}", classId);
             return ProblemDetailsResult(StatusCodes.Status500InternalServerError, "Internal Server Error", "Đã xảy ra lỗi khi cập nhật thời khóa biểu.");
+        }
+    }
+
+    /// <summary>
+    /// Xác lập lịch giảng dạy chính thức từ cấu hình lịch đăng ký ban đầu
+    /// </summary>
+    [HttpPost("classes/{classId:guid}/schedules/confirm")]
+    [Authorize(Policy = PolicyConstants.TeacherAccess)]
+    [ProducesResponseType(typeof(IReadOnlyList<ClassScheduleDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmOfficialSchedule(
+        Guid classId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _teacherClassService.GenerateOfficialScheduleAsync(classId, cancellationToken);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
+        }
+        catch (ScheduleConflictException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status409Conflict, "Conflict", ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xác lập lịch giảng dạy chính thức cho lớp {ClassId}", classId);
+            return ProblemDetailsResult(StatusCodes.Status500InternalServerError, "Internal Server Error", "Đã xảy ra lỗi khi xác lập lịch giảng dạy chính thức.");
         }
     }
 
@@ -497,6 +550,31 @@ public class TeacherClassesController : BaseApiController
         {
             _logger.LogError(ex, "Lỗi khi lấy giáo trình lớp {ClassId}", classId);
             return ProblemDetailsResult(StatusCodes.Status500InternalServerError, "Internal Server Error", "Đã xảy ra lỗi khi lấy giáo trình lớp học.");
+        }
+    }
+
+    /// <summary>
+    /// Học viên xem giáo trình ổn định đã chọn của lớp mình đang theo học
+    /// </summary>
+    [HttpGet("my-enrolled-classes/{classId:guid}/curriculum")]
+    [Authorize(Policy = PolicyConstants.StudentAccess)]
+    [ProducesResponseType(typeof(ClassCurriculumDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetStudentClassCurriculum(Guid classId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var curriculum = await _teacherClassService.GetStudentClassCurriculumAsync(classId, cancellationToken);
+            return Ok(curriculum);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status404NotFound, "Not Found", ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
         }
     }
 

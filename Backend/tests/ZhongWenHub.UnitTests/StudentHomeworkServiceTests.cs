@@ -175,18 +175,35 @@ public class StudentHomeworkServiceTests
         var result = await service.SubmitHomeworkAsync(submission.Id, submitDto);
 
         Assert.NotNull(result);
-        // Total points earned: 10 out of 20 -> 50%
-        Assert.Equal(50.0, result.Score);
-        Assert.False(result.IsPassed); // Passing is 60.0%
-        Assert.Equal("GRADED", result.Status); // No essay -> auto GRADED
-        Assert.NotNull(result.ReviewQuestions);
-        Assert.Equal(2, result.ReviewQuestions.Count);
+        // Student must NOT see auto-graded score/review before Teacher publishes (F-03)
+        Assert.Equal("GRADED", result.Status);
+        Assert.Equal(0, result.Score);
+        Assert.False(result.IsPassed);
+        Assert.False(result.ShowReview);
+        Assert.Null(result.ReviewQuestions);
 
-        var q1Review = result.ReviewQuestions.First(r => r.QuestionId == q1Id);
+        // Verify auto-graded score is persisted in DB for Teacher review
+        var saved = await dbContext.StudentAssignmentSubmissions.FirstAsync(s => s.Id == submission.Id);
+        Assert.Equal(50.0, saved.Score);
+        Assert.False(saved.IsPassed);
+        Assert.False(saved.IsResultPublished);
+
+        // After Teacher publishes, Student sees score and review
+        saved.IsResultPublished = true;
+        saved.PublishedAt = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync();
+
+        var publishedResult = await service.GetHomeworkResultAsync(submission.Id);
+        Assert.Equal(50.0, publishedResult.Score);
+        Assert.False(publishedResult.IsPassed); // Passing is 60.0%
+        Assert.NotNull(publishedResult.ReviewQuestions);
+        Assert.Equal(2, publishedResult.ReviewQuestions.Count);
+
+        var q1Review = publishedResult.ReviewQuestions.First(r => r.QuestionId == q1Id);
         Assert.True(q1Review.IsCorrect);
         Assert.Equal(10.0, q1Review.PointsEarned);
 
-        var q2Review = result.ReviewQuestions.First(r => r.QuestionId == q2Id);
+        var q2Review = publishedResult.ReviewQuestions.First(r => r.QuestionId == q2Id);
         Assert.False(q2Review.IsCorrect);
         Assert.Equal(0.0, q2Review.PointsEarned);
     }

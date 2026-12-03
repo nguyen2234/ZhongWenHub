@@ -31,7 +31,14 @@ public class TeachingPackage : BaseEntity
 
     [Required]
     [MaxLength(20)]
-    public string Status { get; set; } = "DRAFT"; // DRAFT, PUBLISHED, ARCHIVED
+    public string Status { get; set; } = "DRAFT"; // DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, PUBLISHED, ARCHIVED
+
+    public DateTime? SubmittedForApprovalAt { get; set; }
+    public Guid? ReviewedByAdminId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+
+    [MaxLength(1000)]
+    public string? RejectionReason { get; set; }
 
     public int Version { get; set; } = 1;
 

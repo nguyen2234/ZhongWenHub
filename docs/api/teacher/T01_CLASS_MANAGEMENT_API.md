@@ -25,7 +25,7 @@ This contract reflects `TeacherClassesController`, its DTOs and `TeacherClassSer
 | POST | `/classes/{classId}/members` | `AddClassMemberDto` | 201 `ClassMemberViewDto`; 400 invalid/capacity; 404 missing |
 | DELETE | `/classes/{classId}/members/{studentId}` | None | 200 removal result; 404 missing |
 | GET | `/classes/{classId}/schedules` | None | 200 `IReadOnlyList<ClassScheduleDto>` |
-| PUT | `/classes/{classId}/schedules` | JSON array of `ClassScheduleDto` | 200 `IReadOnlyList<ClassScheduleDto>`; 400 invalid |
+| PUT | `/classes/{classId}/schedules` | JSON array of `ClassScheduleDto` | 200 `IReadOnlyList<ClassScheduleDto>`; 400 invalid; 409 conflict (official schedule confirmed or class has active enrollment) |
 | GET | `/classes/{classId}/curriculum` | None | 200 `ClassCurriculumDto`; 404 missing |
 | PUT | `/classes/{classId}/curriculum` | Curriculum request DTO | 200 result; 404 missing |
 | GET | `/classes/{classId}/performance` | None | 200 `ClassPerformanceDto`; 404 missing |

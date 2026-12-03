@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using ZhongWenHub.Business.Notifications;
 using ZhongWenHub.Business.Teacher.DTOs;
+using ZhongWenHub.Business.Teacher.Exceptions;
 using ZhongWenHub.Business.Users;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities.Teacher;
@@ -119,6 +120,11 @@ public class TeacherCalendarService : ITeacherCalendarService
         if (!isAdmin && cls.TeacherId != userId)
         {
             throw new UnauthorizedAccessException("Bạn không có quyền tạo lịch cho lớp học này.");
+        }
+
+        if (cls.IsScheduleConfirmed)
+        {
+            throw new ScheduleConflictException("Lịch giảng dạy chính thức đã được xác lập, không thể bổ sung buổi học.", "OFFICIAL_SCHEDULE_IMMUTABLE");
         }
 
         ValidateTimeRange(dto.StartTime, dto.EndTime);
@@ -235,7 +241,7 @@ public class TeacherCalendarService : ITeacherCalendarService
             createdEntities.Add(entity);
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await SaveCalendarMutationWithConcurrencyGuardAsync(cls, cancellationToken);
 
         // Notify active students in the class
         await NotifyClassStudentsAsync(
@@ -268,6 +274,14 @@ public class TeacherCalendarService : ITeacherCalendarService
         if (!isAdmin && session.TeachingClass.TeacherId != userId)
         {
             throw new UnauthorizedAccessException("Bạn không có quyền chỉnh sửa tiết học này.");
+        }
+
+        if (session.TeachingClass.IsScheduleConfirmed &&
+            (dto.SessionDate.Date != session.SessionDate?.Date ||
+             !string.Equals(dto.StartTime.Trim(), session.StartTime, StringComparison.Ordinal) ||
+             !string.Equals(dto.EndTime.Trim(), session.EndTime, StringComparison.Ordinal)))
+        {
+            throw new ScheduleConflictException("Lịch giảng dạy chính thức đã được xác lập, không thể thay đổi ngày hoặc giờ học.", "OFFICIAL_SCHEDULE_IMMUTABLE");
         }
 
         ValidateTimeRange(dto.StartTime, dto.EndTime);
@@ -348,7 +362,7 @@ public class TeacherCalendarService : ITeacherCalendarService
             }
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await SaveCalendarMutationWithConcurrencyGuardAsync(session.TeachingClass, cancellationToken);
 
         if (oldDate != targetDate || oldTime != $"{session.StartTime}-{session.EndTime}")
         {
@@ -392,6 +406,11 @@ public class TeacherCalendarService : ITeacherCalendarService
             throw new ArgumentException("Trạng thái tiết học không hợp lệ (SCHEDULED, COMPLETED, CANCELLED).");
         }
 
+        if (session.TeachingClass.IsScheduleConfirmed && statusUpper == "CANCELLED")
+        {
+            throw new ScheduleConflictException("Lịch giảng dạy chính thức đã được xác lập, không thể hủy buổi học.", "OFFICIAL_SCHEDULE_IMMUTABLE");
+        }
+
         if (statusUpper == "SCHEDULED" && session.Status == "CANCELLED" && session.SessionDate.HasValue)
         {
             var teacherClasses = await _dbContext.TeachingClasses
@@ -422,7 +441,7 @@ public class TeacherCalendarService : ITeacherCalendarService
         session.CancelledReason = statusUpper == "CANCELLED" ? dto.CancelledReason?.Trim() : null;
         session.UpdatedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await SaveCalendarMutationWithConcurrencyGuardAsync(session.TeachingClass, cancellationToken);
 
         if (statusUpper == "CANCELLED")
         {
@@ -733,4 +752,29 @@ public class TeacherCalendarService : ITeacherCalendarService
         DayOfWeek.Sunday => "SUNDAY",
         _ => "MONDAY"
     };
+
+    private async Task SaveCalendarMutationWithConcurrencyGuardAsync(
+        TeachingClass teachingClass,
+        CancellationToken cancellationToken)
+    {
+        teachingClass.UpdatedAt = DateTime.UtcNow;
+
+        if (!_dbContext.Database.IsRelational())
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        await using var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException or DbUpdateException)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw new ScheduleConflictException("Lịch giảng dạy đã bị thay đổi đồng thời. Vui lòng thử lại.", ex, "CONCURRENT_SCHEDULE_MODIFICATION");
+        }
+    }
 }

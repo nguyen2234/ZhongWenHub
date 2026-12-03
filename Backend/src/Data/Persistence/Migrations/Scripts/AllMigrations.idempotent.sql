@@ -4070,3 +4070,383 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+
+    IF EXISTS (
+        SELECT 1
+        FROM teaching_class_schedules
+        WHERE SessionDate IS NOT NULL
+        GROUP BY ClassId, SessionDate, StartTime
+        HAVING COUNT(*) > 1
+    )
+    BEGIN
+        THROW 50001, 'T02 migration aborted: duplicate dated sessions detected in teaching_class_schedules. Run T02_LegacyDuplicatePreflight.sql and resolve manually.', 1;
+    END
+
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+    ALTER TABLE [teaching_class_schedules] DROP CONSTRAINT [FK_teaching_class_schedules_teaching_classes_ClassId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+    ALTER TABLE [teaching_classes] ADD [IsScheduleConfirmed] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+    ALTER TABLE [teaching_classes] ADD [RowVersion] rowversion NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+    ALTER TABLE [teaching_classes] ADD [ScheduleConfirmedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+
+    UPDATE tc
+    SET tc.IsScheduleConfirmed = 1,
+        tc.ScheduleConfirmedAt = COALESCE(tc.ArchivedAt, GETUTCDATE())
+    FROM teaching_classes tc
+    WHERE tc.IsScheduleConfirmed = 0
+      AND (
+          tc.IsArchived = 1
+          OR EXISTS (
+              SELECT 1 FROM teaching_class_schedules s
+              WHERE s.ClassId = tc.Id AND s.SessionDate IS NOT NULL
+          )
+          OR EXISTS (
+              SELECT 1 FROM teaching_class_attendances a
+              WHERE a.ClassId = tc.Id
+          )
+      );
+
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [idx_teaching_class_schedules_class_date_start_unique] ON [teaching_class_schedules] ([ClassId], [SessionDate], [StartTime]) WHERE [SessionDate] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+    ALTER TABLE [teaching_class_schedules] ADD CONSTRAINT [FK_teaching_class_schedules_teaching_classes_ClassId] FOREIGN KEY ([ClassId]) REFERENCES [teaching_classes] ([Id]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202145505_T02TeacherScheduleImmutabilityAndRestrictDelete', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    DROP INDEX [idx_pkg_enrollments_pkg_student] ON [teaching_package_enrollments];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    DROP INDEX [idx_teaching_class_attendances_class_student_date_unique] ON [teaching_class_attendances];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    DROP INDEX [idx_assignment_targets_assignment_class_unique] ON [assignment_targets];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [user_notifications] ADD [EventKey] nvarchar(200) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_packages] ADD [RejectionReason] nvarchar(1000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_packages] ADD [ReviewedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_packages] ADD [ReviewedByAdminId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_packages] ADD [SubmittedForApprovalAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_classes] ADD [CurriculumSnapshotJson] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_classes] ADD [CurriculumSourceType] nvarchar(20) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_classes] ADD [CurriculumVersion] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_classes] ADD [TeacherCurriculumId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_class_members] ADD [SuspendedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_class_members] ADD [SuspendedByTeacherId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [teaching_class_members] ADD [SuspensionReason] nvarchar(1000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [assignment_targets] ADD [StudentId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    CREATE TABLE [teacher_curricula] (
+        [Id] uniqueidentifier NOT NULL,
+        [TeacherId] uniqueidentifier NOT NULL,
+        [SourceSystemCourseId] uniqueidentifier NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Description] nvarchar(2000) NOT NULL DEFAULT N'',
+        [HskLevelId] nvarchar(50) NOT NULL DEFAULT N'level-hsk-1',
+        [Version] int NOT NULL,
+        [Status] nvarchar(20) NOT NULL DEFAULT N'ACTIVE',
+        [CreatedAt] datetime2 NOT NULL,
+        [UpdatedAt] datetime2 NULL,
+        CONSTRAINT [PK_teacher_curricula] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_teacher_curricula_courses_SourceSystemCourseId] FOREIGN KEY ([SourceSystemCourseId]) REFERENCES [courses] ([Id]) ON DELETE SET NULL,
+        CONSTRAINT [FK_teacher_curricula_users_TeacherId] FOREIGN KEY ([TeacherId]) REFERENCES [users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    CREATE TABLE [teacher_curriculum_lessons] (
+        [Id] uniqueidentifier NOT NULL,
+        [CurriculumId] uniqueidentifier NOT NULL,
+        [SourceSystemLessonId] uniqueidentifier NULL,
+        [UnitNumber] int NOT NULL,
+        [UnitTitle] nvarchar(200) NOT NULL,
+        [LessonNumber] int NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [PinyinTitle] nvarchar(200) NOT NULL,
+        [VietnameseTitle] nvarchar(200) NOT NULL,
+        [ContentSummary] nvarchar(4000) NOT NULL,
+        [TeacherLessonPlanId] uniqueidentifier NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [UpdatedAt] datetime2 NULL,
+        CONSTRAINT [PK_teacher_curriculum_lessons] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_teacher_curriculum_lessons_teacher_curricula_CurriculumId] FOREIGN KEY ([CurriculumId]) REFERENCES [teacher_curricula] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [idx_user_notifications_user_event_key_unique] ON [user_notifications] ([UserId], [EventKey]) WHERE [EventKey] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [idx_pkg_enrollments_active_unique] ON [teaching_package_enrollments] ([PackageId], [StudentId]) WHERE [Status] IN (''PENDING'', ''APPROVED'')');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [idx_teaching_class_attendances_class_student_date_legacy_unique] ON [teaching_class_attendances] ([ClassId], [StudentId], [AttendanceDate]) WHERE [ScheduleId] IS NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [idx_teaching_class_attendances_class_student_schedule_unique] ON [teaching_class_attendances] ([ClassId], [StudentId], [ScheduleId]) WHERE [ScheduleId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [idx_assignment_targets_class_wide_unique] ON [assignment_targets] ([AssignmentId], [ClassId]) WHERE [StudentId] IS NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [idx_assignment_targets_individual_unique] ON [assignment_targets] ([AssignmentId], [ClassId], [StudentId]) WHERE [StudentId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    CREATE INDEX [idx_assignment_targets_student] ON [assignment_targets] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    CREATE INDEX [idx_teacher_curricula_teacher] ON [teacher_curricula] ([TeacherId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    CREATE INDEX [IX_teacher_curricula_SourceSystemCourseId] ON [teacher_curricula] ([SourceSystemCourseId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    CREATE INDEX [idx_teacher_curriculum_lessons_curriculum] ON [teacher_curriculum_lessons] ([CurriculumId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    ALTER TABLE [assignment_targets] ADD CONSTRAINT [FK_assignment_targets_users_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [users] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203013952_T03ToT11TeacherBackendV2'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261203013952_T03ToT11TeacherBackendV2', N'10.0.14');
+END;
+
+COMMIT;
+GO

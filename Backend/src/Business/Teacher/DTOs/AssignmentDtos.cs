@@ -83,6 +83,8 @@ public class CreateAssignmentDto
 
     public List<Guid>? ClassIds { get; set; }
 
+    public List<IndividualAssignmentTargetInputDto>? IndividualTargets { get; set; }
+
     public DateTime? DueDate { get; set; }
 
     public List<CreateAssignmentQuestionDto> Questions { get; set; } = new();
@@ -127,9 +129,18 @@ public class UpdateAssignmentDto
 
     public List<Guid>? ClassIds { get; set; }
 
+    public List<IndividualAssignmentTargetInputDto>? IndividualTargets { get; set; }
+
     public DateTime? DueDate { get; set; }
 
     public List<CreateAssignmentQuestionDto> Questions { get; set; } = new();
+}
+
+public class IndividualAssignmentTargetInputDto
+{
+    public Guid ClassId { get; set; }
+    public Guid StudentId { get; set; }
+    public DateTime? DueDate { get; set; }
 }
 
 public class AssignmentTargetDto
@@ -138,6 +149,8 @@ public class AssignmentTargetDto
     public Guid ClassId { get; set; }
     public string ClassName { get; set; } = string.Empty;
     public string ClassCode { get; set; } = string.Empty;
+    public Guid? StudentId { get; set; }
+    public string? StudentName { get; set; }
     public DateTime? DueDate { get; set; }
     public DateTime AssignedAt { get; set; }
 }

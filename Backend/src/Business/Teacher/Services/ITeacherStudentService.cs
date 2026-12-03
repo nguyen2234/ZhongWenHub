@@ -20,4 +20,15 @@ public interface ITeacherStudentService
         Guid studentId,
         CreateTeacherStudentNoteDto dto,
         CancellationToken cancellationToken = default);
+
+    Task<TeacherStudentClassMembershipDto> SuspendStudentInClassAsync(
+        Guid studentId,
+        Guid classId,
+        string reason,
+        CancellationToken cancellationToken = default);
+
+    Task<TeacherStudentClassMembershipDto> RestoreStudentInClassAsync(
+        Guid studentId,
+        Guid classId,
+        CancellationToken cancellationToken = default);
 }

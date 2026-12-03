@@ -85,6 +85,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<TeacherLessonPlan> TeacherLessonPlans => Set<TeacherLessonPlan>();
     public DbSet<TeacherLessonSnapshot> TeacherLessonSnapshots => Set<TeacherLessonSnapshot>();
     public DbSet<TeacherStudentNote> TeacherStudentNotes => Set<TeacherStudentNote>();
+    public DbSet<TeacherCurriculum> TeacherCurricula => Set<TeacherCurriculum>();
+    public DbSet<TeacherCurriculumLesson> TeacherCurriculumLessons => Set<TeacherCurriculumLesson>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -1167,6 +1169,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(n => n.Message).HasMaxLength(1000).IsRequired();
             b.Property(n => n.Type).HasMaxLength(30).HasDefaultValue("INFO").IsRequired();
             b.Property(n => n.LinkUrl).HasMaxLength(300);
+            b.Property(n => n.EventKey).HasMaxLength(200);
             b.Property(n => n.IsRead).HasDefaultValue(false).IsRequired();
             b.Property(n => n.ReadAt).HasColumnType("datetime2");
             b.Property(n => n.CreatedAt).HasColumnType("datetime2").IsRequired();
@@ -1178,6 +1181,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .OnDelete(DeleteBehavior.Cascade);
 
             b.HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt }).HasDatabaseName("idx_user_notifications_user_read");
+            b.HasIndex(n => new { n.UserId, n.EventKey })
+                .IsUnique()
+                .HasDatabaseName("idx_user_notifications_user_event_key_unique")
+                .HasFilter("[EventKey] IS NOT NULL");
         });
 
         builder.Entity<TeachingPackage>(b =>
@@ -1242,6 +1249,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .OnDelete(DeleteBehavior.SetNull);
 
             b.HasIndex(e => new { e.PackageId, e.StudentId }).HasDatabaseName("idx_pkg_enrollments_pkg_student");
+            b.HasIndex(e => new { e.PackageId, e.StudentId })
+                .IsUnique()
+                .HasDatabaseName("idx_pkg_enrollments_active_unique")
+                .HasFilter("[Status] IN ('PENDING', 'APPROVED')");
             b.HasIndex(e => new { e.Status, e.CreatedAt }).HasDatabaseName("idx_pkg_enrollments_status");
         });
 
@@ -1273,6 +1284,46 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasIndex(x => x.Status).HasDatabaseName("idx_teaching_classes_status");
             b.HasIndex(x => x.HskLevelId).HasDatabaseName("idx_teaching_classes_hsk_level");
             b.HasIndex(x => x.IsArchived).HasDatabaseName("idx_teaching_classes_archived");
+        });
+
+        builder.Entity<TeacherCurriculum>(b =>
+        {
+            b.ToTable("teacher_curricula");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(2000).HasDefaultValue(string.Empty);
+            b.Property(x => x.HskLevelId).HasMaxLength(50).IsRequired().HasDefaultValue("level-hsk-1");
+            b.Property(x => x.Status).HasMaxLength(20).IsRequired().HasDefaultValue("ACTIVE");
+
+            b.HasOne(x => x.Teacher)
+                .WithMany()
+                .HasForeignKey(x => x.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne(x => x.SourceSystemCourse)
+                .WithMany()
+                .HasForeignKey(x => x.SourceSystemCourseId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(x => x.TeacherId).HasDatabaseName("idx_teacher_curricula_teacher");
+        });
+
+        builder.Entity<TeacherCurriculumLesson>(b =>
+        {
+            b.ToTable("teacher_curriculum_lessons");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.UnitTitle).HasMaxLength(200);
+            b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            b.Property(x => x.PinyinTitle).HasMaxLength(200);
+            b.Property(x => x.VietnameseTitle).HasMaxLength(200);
+            b.Property(x => x.ContentSummary).HasMaxLength(4000);
+
+            b.HasOne(x => x.Curriculum)
+                .WithMany(c => c.Lessons)
+                .HasForeignKey(x => x.CurriculumId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(x => x.CurriculumId).HasDatabaseName("idx_teacher_curriculum_lessons_curriculum");
         });
 
         builder.Entity<TeachingClassMember>(b =>
@@ -1316,7 +1367,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.Schedules)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             b.HasOne(x => x.LessonPlan)
                 .WithMany()
@@ -1325,6 +1376,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
 
             b.HasIndex(x => x.ClassId).HasDatabaseName("idx_teaching_class_schedules_class");
             b.HasIndex(x => x.SessionDate).HasDatabaseName("idx_teaching_class_schedules_session_date");
+            b.HasIndex(x => new { x.ClassId, x.SessionDate, x.StartTime })
+                .IsUnique()
+                .HasDatabaseName("idx_teaching_class_schedules_class_date_start_unique")
+                .HasFilter("[SessionDate] IS NOT NULL");
         });
 
         builder.Entity<TeachingClassAttendance>(b =>
@@ -1357,7 +1412,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Navigation(x => x.Student).IsRequired(false);
             b.Navigation(x => x.RecordedByTeacher).IsRequired(false);
 
-            b.HasIndex(x => new { x.ClassId, x.StudentId, x.AttendanceDate }).IsUnique().HasDatabaseName("idx_teaching_class_attendances_class_student_date_unique");
+            b.HasIndex(x => new { x.ClassId, x.StudentId, x.ScheduleId })
+                .IsUnique()
+                .HasDatabaseName("idx_teaching_class_attendances_class_student_schedule_unique")
+                .HasFilter("[ScheduleId] IS NOT NULL");
+            b.HasIndex(x => new { x.ClassId, x.StudentId, x.AttendanceDate })
+                .IsUnique()
+                .HasDatabaseName("idx_teaching_class_attendances_class_student_date_legacy_unique")
+                .HasFilter("[ScheduleId] IS NULL");
             b.HasIndex(x => new { x.ClassId, x.AttendanceDate }).HasDatabaseName("idx_teaching_class_attendances_class_date");
             b.HasIndex(x => x.StudentId).HasDatabaseName("idx_teaching_class_attendances_student");
         });
@@ -1496,8 +1558,21 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .HasForeignKey(x => x.ClassId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            b.HasIndex(x => new { x.AssignmentId, x.ClassId }).IsUnique().HasDatabaseName("idx_assignment_targets_assignment_class_unique");
+            b.HasOne(x => x.Student)
+                .WithMany()
+                .HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            b.HasIndex(x => new { x.AssignmentId, x.ClassId })
+                .IsUnique()
+                .HasDatabaseName("idx_assignment_targets_class_wide_unique")
+                .HasFilter("[StudentId] IS NULL");
+            b.HasIndex(x => new { x.AssignmentId, x.ClassId, x.StudentId })
+                .IsUnique()
+                .HasDatabaseName("idx_assignment_targets_individual_unique")
+                .HasFilter("[StudentId] IS NOT NULL");
             b.HasIndex(x => x.ClassId).HasDatabaseName("idx_assignment_targets_class");
+            b.HasIndex(x => x.StudentId).HasDatabaseName("idx_assignment_targets_student");
         });
 
         builder.Entity<StudentAssignmentSubmission>(b =>

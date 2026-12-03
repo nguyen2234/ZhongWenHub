@@ -143,7 +143,7 @@ public class TeacherStudentService : ITeacherStudentService
                     .Distinct()
                     .Count();
 
-                var graded = stuSubs.Where(s => s.Status == "GRADED" && s.MaxScore > 0).OrderByDescending(s => s.GradedAt ?? s.SubmittedAt).ToList();
+                var graded = stuSubs.Where(s => s.Status == "GRADED" && s.IsResultPublished && s.MaxScore > 0).OrderByDescending(s => s.GradedAt ?? s.SubmittedAt).ToList();
                 double? avgScore = graded.Count > 0
                     ? Math.Round(graded.Average(s => (s.Score / s.MaxScore) * 100.0), 1)
                     : null;
@@ -171,6 +171,7 @@ public class TeacherStudentService : ITeacherStudentService
                 {
                     StudentId = g.Key,
                     FullName = fullName,
+                    Email = first.Student?.Email ?? string.Empty,
                     Classes = g.Select(x =>
                     {
                         var cls = classMap.GetValueOrDefault(x.ClassId);
@@ -279,7 +280,7 @@ public class TeacherStudentService : ITeacherStudentService
             .Distinct()
             .Count();
 
-        var graded = submissions.Where(s => s.Status == "GRADED" && s.MaxScore > 0).ToList();
+        var graded = submissions.Where(s => s.Status == "GRADED" && s.IsResultPublished && s.MaxScore > 0).ToList();
         double? avgScore = graded.Count > 0
             ? Math.Round(graded.Average(s => (s.Score / s.MaxScore) * 100.0), 1)
             : null;
@@ -329,6 +330,7 @@ public class TeacherStudentService : ITeacherStudentService
         {
             StudentId = studentId,
             FullName = fullName,
+            Email = studentUser?.Email ?? string.Empty,
             Classes = memberships.Select(m =>
             {
                 var cls = classMap.GetValueOrDefault(m.ClassId);
@@ -380,17 +382,41 @@ public class TeacherStudentService : ITeacherStudentService
     {
         var (userId, isAdmin) = GetCurrentUserInfo();
 
+        if (string.IsNullOrWhiteSpace(dto.Note))
+        {
+            throw new ArgumentException("Nội dung ghi chú không được để trống.");
+        }
+
         IQueryable<TeachingClass> classQuery = _dbContext.TeachingClasses.AsNoTracking().Where(c => !c.IsArchived);
         if (!isAdmin) classQuery = classQuery.Where(c => c.TeacherId == userId);
         var teacherClassIds = await classQuery.Select(c => c.Id).ToListAsync(cancellationToken);
 
-        var hasAccess = await _dbContext.TeachingClassMembers
-            .AsNoTracking()
-            .AnyAsync(m => m.StudentId == studentId && teacherClassIds.Contains(m.ClassId), cancellationToken);
-
-        if (!hasAccess)
+        if (dto.ClassId.HasValue)
         {
-            throw new UnauthorizedAccessException("Bạn không có quyền thêm ghi chú cho học sinh này.");
+            if (!teacherClassIds.Contains(dto.ClassId.Value))
+            {
+                throw new UnauthorizedAccessException("Lớp học không tồn tại hoặc không thuộc quyền quản lý của bạn.");
+            }
+
+            var isMemberOfTargetClass = await _dbContext.TeachingClassMembers
+                .AsNoTracking()
+                .AnyAsync(m => m.StudentId == studentId && m.ClassId == dto.ClassId.Value, cancellationToken);
+
+            if (!isMemberOfTargetClass)
+            {
+                throw new UnauthorizedAccessException("Học viên không thuộc lớp học đã chọn.");
+            }
+        }
+        else
+        {
+            var hasAccess = await _dbContext.TeachingClassMembers
+                .AsNoTracking()
+                .AnyAsync(m => m.StudentId == studentId && teacherClassIds.Contains(m.ClassId), cancellationToken);
+
+            if (!hasAccess)
+            {
+                throw new UnauthorizedAccessException("Bạn không có quyền thêm ghi chú cho học sinh này.");
+            }
         }
 
         var entity = new TeacherStudentNote
@@ -414,6 +440,99 @@ public class TeacherStudentService : ITeacherStudentService
             Category = entity.Category,
             Note = entity.Note,
             CreatedAt = entity.CreatedAt
+        };
+    }
+
+    public async Task<TeacherStudentClassMembershipDto> SuspendStudentInClassAsync(
+        Guid studentId,
+        Guid classId,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        var (userId, isAdmin) = GetCurrentUserInfo();
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("Vui lòng nhập lý do đình chỉ học viên trong lớp.");
+        }
+
+        var trimmedReason = reason.Trim();
+        if (trimmedReason.Length > 1000)
+        {
+            throw new ArgumentException("Lý do đình chỉ không được vượt quá 1000 ký tự.");
+        }
+
+        var cls = await _dbContext.TeachingClasses
+            .FirstOrDefaultAsync(c => c.Id == classId && !c.IsArchived, cancellationToken)
+            ?? throw new KeyNotFoundException("Không tìm thấy lớp học.");
+
+        if (!isAdmin && cls.TeacherId != userId)
+        {
+            throw new UnauthorizedAccessException("Bạn không có quyền đình chỉ học viên trong lớp học này.");
+        }
+
+        var member = await _dbContext.TeachingClassMembers
+            .FirstOrDefaultAsync(m => m.ClassId == classId && m.StudentId == studentId, cancellationToken)
+            ?? throw new KeyNotFoundException("Học viên không thuộc lớp học này.");
+
+        member.Status = "SUSPENDED";
+        member.SuspensionReason = trimmedReason;
+        member.SuspendedByTeacherId = userId;
+        member.SuspendedAt = DateTime.UtcNow;
+        member.UpdatedAt = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return new TeacherStudentClassMembershipDto
+        {
+            ClassId = member.ClassId,
+            StudentId = member.StudentId,
+            Status = member.Status,
+            SuspensionReason = member.SuspensionReason,
+            SuspendedByTeacherId = member.SuspendedByTeacherId,
+            SuspendedAt = member.SuspendedAt
+        };
+    }
+
+    public async Task<TeacherStudentClassMembershipDto> RestoreStudentInClassAsync(
+        Guid studentId,
+        Guid classId,
+        CancellationToken cancellationToken = default)
+    {
+        var (userId, isAdmin) = GetCurrentUserInfo();
+
+        var cls = await _dbContext.TeachingClasses
+            .FirstOrDefaultAsync(c => c.Id == classId && !c.IsArchived, cancellationToken)
+            ?? throw new KeyNotFoundException("Không tìm thấy lớp học.");
+
+        if (!isAdmin && cls.TeacherId != userId)
+        {
+            throw new UnauthorizedAccessException("Bạn không có quyền khôi phục học viên trong lớp học này.");
+        }
+
+        var member = await _dbContext.TeachingClassMembers
+            .FirstOrDefaultAsync(m => m.ClassId == classId && m.StudentId == studentId, cancellationToken)
+            ?? throw new KeyNotFoundException("Học viên không thuộc lớp học này.");
+
+        if (!string.Equals(member.Status, "SUSPENDED", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(member.Status, "PAUSED", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Chỉ có thể khôi phục học viên đang ở trạng thái SUSPENDED hoặc PAUSED.");
+        }
+
+        member.Status = "ACTIVE";
+        member.UpdatedAt = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return new TeacherStudentClassMembershipDto
+        {
+            ClassId = member.ClassId,
+            StudentId = member.StudentId,
+            Status = member.Status,
+            SuspensionReason = member.SuspensionReason,
+            SuspendedByTeacherId = member.SuspendedByTeacherId,
+            SuspendedAt = member.SuspendedAt
         };
     }
 }

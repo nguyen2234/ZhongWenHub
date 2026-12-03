@@ -19,6 +19,11 @@ public class AssignmentTarget : BaseEntity
     [ForeignKey(nameof(ClassId))]
     public TeachingClass TeachingClass { get; set; } = null!;
 
+    public Guid? StudentId { get; set; }
+
+    [ForeignKey(nameof(StudentId))]
+    public ApplicationUser? Student { get; set; }
+
     public DateTime? DueDate { get; set; }
 
     public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
