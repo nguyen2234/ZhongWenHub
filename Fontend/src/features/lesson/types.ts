@@ -1,8 +1,11 @@
+import type { LessonReadingPassageDTO } from './types/lesson-content.types';
+
 export type LessonStepId =
   | 'intro'
   | 'vocabulary'
   | 'grammar'
   | 'dialogue'
+  | 'reading'
   | 'listening'
   | 'exercise'
   | 'quiz'
@@ -157,6 +160,7 @@ export interface LessonData {
   listening: ListeningData;
   exercises: ExerciseItem[];
   quiz: QuizQuestionItem[];
+  readingPassage?: LessonReadingPassageDTO;
 }
 
 // Re-export normalized DTO contracts (Phase 3)

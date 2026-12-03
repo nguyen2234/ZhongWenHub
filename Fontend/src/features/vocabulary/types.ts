@@ -31,6 +31,7 @@ export interface VocabularyItem {
   homograph?: string;
   lessonSource: string; // e.g. "HSK 2 · Bài 2, Bài 3"
   examples: VocabularyExample[];
+  audioUrl?: string;
   radical?: string; // Bộ thủ
   strokeCount?: number;
 }

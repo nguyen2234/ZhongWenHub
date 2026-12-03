@@ -1,375 +1,48 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import {
-  CheckCircle2,
-  ArrowLeft,
-  AlertCircle,
-  ShieldCheck,
-  Loader2,
-} from 'lucide-react';
-import { studentAttemptService } from '../services/student-attempt.service';
-import { getCurrentStudentIdentity } from '../../auth/services/student-identity.adapter';
-import type { StudentAssignmentAttempt } from '../types/student-homework.types';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock3, LoaderCircle, MessageSquareText } from 'lucide-react';
+import { studentHomeworkService } from '../services/student-homework.service';
+import '../student-homework-page.css';
+
+interface HomeworkResult {
+  submissionId: string; assignmentId: string; assignmentTitle: string; score: number; maxScore: number;
+  isPassed: boolean; status: string; timeSpentSeconds: number; submittedAt: string;
+  feedbackNote?: string | null; showReview: boolean;
+  reviewQuestions?: Array<{ questionId: string; prompt: string; questionType: string; options?: string[] | null; studentAnswer?: string | null; correctAnswer?: string | null; explanation?: string | null; pointsEarned: number; maxPoints: number; isCorrect: boolean }> | null;
+}
+function duration(value: number): string { return value < 60 ? `${value} giây` : `${Math.floor(value / 60)} phút${value % 60 ? ` ${value % 60} giây` : ''}`; }
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Chưa có thời gian ghi nhận' : new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(date);
+}
 
 export const StudentHomeworkResultPage: React.FC = () => {
-  const { assignmentId, attemptId } = useParams<{ assignmentId: string; attemptId: string }>();
-  const navigate = useNavigate();
-  const currentStudent = getCurrentStudentIdentity();
-
+  const { assignmentId = '', attemptId = '' } = useParams<{ assignmentId: string; attemptId: string }>();
+  const [result, setResult] = useState<HomeworkResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [summaryData, setSummaryData] = useState<{
-    attempt: StudentAssignmentAttempt;
-    assignmentTitle: string;
-    className: string;
-    totalQuestions: number;
-    answeredCount: number;
-  } | null>(null);
+  const load = useCallback(async () => {
+    if (!attemptId) { setError('Không tìm thấy mã bài nộp.'); setLoading(false); return; }
+    setLoading(true); setError(null);
+    try { setResult(await studentHomeworkService.getResult(attemptId) as HomeworkResult); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Không thể tải kết quả bài tập.'); }
+    finally { setLoading(false); }
+  }, [attemptId]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
+  const waiting = result?.status === 'GRADING';
 
-  useEffect(() => {
-    async function loadSummary() {
-      if (!attemptId) return;
-
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await studentAttemptService.getAttemptSummary(attemptId, currentStudent.id);
-        if (!data) {
-          setError('Không tìm thấy thông tin lượt nộp bài này.');
-        } else {
-          setSummaryData(data);
-        }
-      } catch (err: any) {
-        console.error('[StudentHomeworkResultPage] Error loading summary:', err);
-        setError(err?.message || 'Có lỗi xảy ra khi tải thông tin kết quả.');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadSummary();
-  }, [attemptId, currentStudent.id]);
-
-  if (loading) {
-    return (
-      <div
-        style={{
-          padding: 'var(--space-12)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 'var(--space-3)',
-          backgroundColor: 'var(--surface)',
-          borderRadius: 'var(--radius-xl)',
-          border: '1px solid var(--border)',
-          margin: 'var(--space-6) 0',
-        }}
-      >
-        <Loader2 size={28} className="spin-animation" style={{ color: 'var(--primary)' }} />
-        <span style={{ fontSize: 'var(--text-sm)', color: 'var(--muted)', fontWeight: 500 }}>
-          Đang xác nhận biên nhận nộp bài...
-        </span>
-      </div>
-    );
-  }
-
-  if (error || !summaryData) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', margin: 'var(--space-6) 0' }}>
-        <button
-          type="button"
-          onClick={() => navigate('/homework')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: 'none',
-            border: 'none',
-            color: 'var(--primary)',
-            fontSize: 'var(--text-sm)',
-            fontWeight: 600,
-            cursor: 'pointer',
-            padding: 0,
-            width: 'fit-content',
-          }}
-        >
-          <ArrowLeft size={16} />
-          Quay lại danh sách bài tập
-        </button>
-
-        <div
-          style={{
-            padding: 'var(--space-8)',
-            borderRadius: 'var(--radius-xl)',
-            backgroundColor: 'rgba(239, 68, 68, 0.08)',
-            border: '1px solid rgba(239, 68, 68, 0.25)',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 'var(--space-3)',
-          }}
-        >
-          <AlertCircle size={32} style={{ color: 'var(--danger)' }} />
-          <h3 style={{ margin: 0, fontSize: 'var(--text-base)', fontWeight: 700, color: 'var(--danger)' }}>
-            Không tìm thấy lượt làm bài
-          </h3>
-          <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--muted)' }}>
-            {error || 'Lượt nộp bài này không tồn tại hoặc bạn không có quyền xem.'}
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/homework')}
-            className="ds-btn ds-btn-primary"
-            style={{ marginTop: 'var(--space-2)' }}
-          >
-            Về danh sách bài tập
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const { attempt, assignmentTitle, className, totalQuestions, answeredCount } = summaryData;
-
-  const formatDateTime = (isoString?: string) => {
-    if (!isoString) return '—';
-    return new Date(isoString).toLocaleString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-  };
-
-  const formatTimeSpent = (secs: number) => {
-    if (!secs || secs < 60) return `${secs || 0} giây`;
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m} phút ${s > 0 ? `${s}s` : ''}`;
-  };
-
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--space-6)',
-        maxWidth: '800px',
-        margin: '0 auto',
-        paddingBottom: 'var(--space-10)',
-      }}
-    >
-      {/* Top Breadcrumb */}
-      <div>
-        <button
-          type="button"
-          onClick={() => navigate('/homework')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: 'none',
-            border: 'none',
-            color: 'var(--primary)',
-            fontSize: 'var(--text-sm)',
-            fontWeight: 600,
-            cursor: 'pointer',
-            padding: 0,
-          }}
-        >
-          <ArrowLeft size={16} />
-          Quay lại danh sách bài tập
-        </button>
-      </div>
-
-      {/* Main Submission Receipt Card */}
-      <div
-        style={{
-          backgroundColor: 'var(--surface)',
-          borderRadius: 'var(--radius-xl)',
-          border: '1px solid var(--border)',
-          overflow: 'hidden',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
-        }}
-      >
-        {/* Success Banner Header */}
-        <div
-          style={{
-            backgroundColor: 'var(--primary)',
-            padding: 'var(--space-6)',
-            color: '#ffffff',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 'var(--space-2)',
-          }}
-        >
-          <div
-            style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: 'rgba(255, 255, 255, 0.2)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 'var(--space-1)',
-            }}
-          >
-            <CheckCircle2 size={32} color="#ffffff" />
-          </div>
-          <h2 style={{ margin: 0, fontSize: 'var(--text-xl)', fontWeight: 800 }}>
-            {attempt.status === 'EXPIRED' ? 'Đã thu bài thi (Hết giờ)' : 'Nộp bài tập thành công!'}
-          </h2>
-          <p style={{ margin: 0, fontSize: 'var(--text-xs)', opacity: 0.9 }}>
-            Biên nhận điện tử cho lượt nộp bài của bạn đã được ghi nhận vào hệ thống
-          </p>
-        </div>
-
-        {/* Details Content */}
-        <div
-          style={{
-            padding: 'var(--space-6)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--space-5)',
-          }}
-        >
-          {/* Assignment Title & Class Info */}
-          <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 'var(--space-4)' }}>
-            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--muted)', fontWeight: 600 }}>BÀI TẬP</span>
-            <h3 style={{ margin: '4px 0 2px 0', fontSize: 'var(--text-lg)', fontWeight: 800, color: 'var(--foreground)' }}>
-              {assignmentTitle}
-            </h3>
-            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--muted)' }}>
-              Lớp: <strong>{className}</strong> · Học viên: <strong>{currentStudent.fullName}</strong>
-            </span>
-          </div>
-
-          {/* Submission Details Grid */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: 'var(--space-4)',
-            }}
-          >
-            <div
-              style={{
-                backgroundColor: 'var(--neutral-bg)',
-                borderRadius: 'var(--radius-lg)',
-                padding: 'var(--space-3) var(--space-4)',
-              }}
-            >
-              <div style={{ fontSize: '11px', color: 'var(--muted)', fontWeight: 600 }}>LẦN LÀM BÀI</div>
-              <div style={{ fontSize: 'var(--text-base)', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>
-                Lần làm #{attempt.attemptNumber}
-              </div>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: 'var(--neutral-bg)',
-                borderRadius: 'var(--radius-lg)',
-                padding: 'var(--space-3) var(--space-4)',
-              }}
-            >
-              <div style={{ fontSize: '11px', color: 'var(--muted)', fontWeight: 600 }}>SỐ CÂU ĐÃ TRẢ LỜI</div>
-              <div style={{ fontSize: 'var(--text-base)', fontWeight: 800, color: 'var(--primary)', marginTop: '2px' }}>
-                {answeredCount} / {totalQuestions} câu
-              </div>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: 'var(--neutral-bg)',
-                borderRadius: 'var(--radius-lg)',
-                padding: 'var(--space-3) var(--space-4)',
-              }}
-            >
-              <div style={{ fontSize: '11px', color: 'var(--muted)', fontWeight: 600 }}>THỜI GIAN LÀM BÀI</div>
-              <div style={{ fontSize: 'var(--text-base)', fontWeight: 800, color: 'var(--foreground)', marginTop: '2px' }}>
-                {formatTimeSpent(attempt.timeSpentSeconds)}
-              </div>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: 'var(--neutral-bg)',
-                borderRadius: 'var(--radius-lg)',
-                padding: 'var(--space-3) var(--space-4)',
-              }}
-            >
-              <div style={{ fontSize: '11px', color: 'var(--muted)', fontWeight: 600 }}>THỜI ĐIỂM NỘP BÀI</div>
-              <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--foreground)', marginTop: '4px' }}>
-                {formatDateTime(attempt.submittedAt)}
-              </div>
-            </div>
-          </div>
-
-          {/* Official Grading Status Notice (Phase 2B.2 Strict Scope) */}
-          <div
-            style={{
-              padding: 'var(--space-4) var(--space-5)',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'rgba(59, 130, 246, 0.08)',
-              border: '1px solid rgba(59, 130, 246, 0.25)',
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 'var(--space-3)',
-            }}
-          >
-            <ShieldCheck size={22} style={{ color: '#2563eb', flexShrink: 0, marginTop: '2px' }} />
-            <div>
-              <h4 style={{ margin: '0 0 2px 0', fontSize: 'var(--text-sm)', fontWeight: 800, color: '#1d4ed8' }}>
-                Đã nộp bài. Đang chờ chấm điểm.
-              </h4>
-              <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--muted)', lineHeight: 1.5 }}>
-                Hệ thống và giáo viên bộ môn sẽ tiến hành đánh giá bài làm. Điểm số chính thức và nhận xét chi tiết sẽ
-                được công bố sau khi kết thúc đợt nộp bài. Đáp án và giải thích câu hỏi không hiển thị trước thời điểm
-                công bố kết quả.
-              </p>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 'var(--space-3)',
-              marginTop: 'var(--space-2)',
-              flexWrap: 'wrap',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => navigate('/homework')}
-              className="ds-btn ds-btn-primary"
-              style={{ height: '42px', padding: '0 20px', fontWeight: 700, fontSize: 'var(--text-sm)' }}
-            >
-              Về danh sách bài tập
-            </button>
-
-            {assignmentId && (
-              <button
-                type="button"
-                onClick={() => navigate(`/homework/${assignmentId}`)}
-                className="ds-btn ds-btn-outline"
-                style={{ height: '42px', padding: '0 20px', fontWeight: 600, fontSize: 'var(--text-sm)' }}
-              >
-                Xem chi tiết bài tập
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  return <main className="student-homework-page homework-workspace homework-result">
+    <Link to="/homework" className="hw-back-link"><ArrowLeft size={16} /> Tất cả bài tập</Link>
+    {loading ? <section className="hw-state" aria-busy="true" role="status"><LoaderCircle className="hw-spinner" size={22} />Đang tải kết quả…</section>
+      : error || !result ? <section className="hw-state hw-state-error" role="alert"><AlertCircle size={24} /><h1>Không thể tải kết quả</h1><p>{error}</p><div className="hw-actions"><button type="button" className="hw-button" onClick={() => void load()}>Thử lại</button><Link to="/homework" className="hw-button hw-button-primary">Về danh sách</Link></div></section>
+      : <>
+        <header className={`hw-result-banner ${waiting ? 'is-pending' : ''}`}><div className="hw-result-symbol">{waiting ? <Clock3 size={25} /> : <CheckCircle2 size={26} />}</div><div><p className="hw-eyebrow">BIÊN NHẬN BÀI NỘP</p><h1>{waiting ? 'Bài đã được nộp' : result.status === 'LATE' ? 'Bài đã nộp muộn' : 'Đã ghi nhận bài làm'}</h1><p>{waiting ? 'Bài có nội dung cần giáo viên xem xét. Điểm và nhận xét sẽ hiển thị khi kết quả được công bố.' : 'Thông tin dưới đây được lấy từ kết quả máy chủ.'}</p></div></header>
+        <section className="hw-result-summary"><div><span>BÀI TẬP</span><h2>{result.assignmentTitle}</h2></div><div><span>THỜI ĐIỂM NỘP</span><strong>{formatDate(result.submittedAt)}</strong></div><div><span>THỜI GIAN LÀM</span><strong>{duration(result.timeSpentSeconds)}</strong></div>{!waiting && <div className="hw-score"><span>ĐIỂM</span><strong>{result.score}<small> / {result.maxScore}</small></strong><em>{result.isPassed ? 'Đạt' : 'Chưa đạt'}</em></div>}</section>
+        {!waiting && result.feedbackNote && <section className="hw-feedback"><MessageSquareText size={18} /><div><span>NHẬN XÉT CỦA GIÁO VIÊN</span><p>{result.feedbackNote}</p></div></section>}
+        {waiting && <div className="hw-pending-note" role="status">Đang chờ giáo viên chấm và công bố kết quả.</div>}
+        {!waiting && result.showReview && result.reviewQuestions && <section className="hw-review"><div className="hw-section-heading"><div><span className="hw-eyebrow">PHẢN HỒI THEO CÂU</span><h2>Xem lại bài làm</h2></div><span>{result.reviewQuestions.length} câu</span></div>{result.reviewQuestions.map((question, index) => <article className="hw-review-question" key={question.questionId}><div className="hw-review-title"><span>{String(index + 1).padStart(2, '0')}</span><h3>{question.prompt}</h3><strong>{question.pointsEarned} / {question.maxPoints}</strong></div><div className="hw-review-answer"><span>Câu trả lời của bạn</span><p>{question.studentAnswer || 'Chưa trả lời'}</p></div>{question.correctAnswer && <div className="hw-review-answer is-correct"><span>Đáp án</span><p>{question.correctAnswer}</p></div>}{question.explanation && <p className="hw-explanation">{question.explanation}</p>}</article>)}</section>}
+        {!waiting && !result.showReview && <p className="hw-policy-note">Giáo viên chưa mở phần đáp án chi tiết cho bài tập này.</p>}
+        <div className="hw-actions"><Link to="/homework" className="hw-button hw-button-primary">Về danh sách bài tập</Link>{assignmentId && <Link to={`/homework/${encodeURIComponent(assignmentId)}`} className="hw-button">Chi tiết bài</Link>}</div>
+      </>}
+  </main>;
 };

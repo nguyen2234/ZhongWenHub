@@ -4,7 +4,6 @@ import path from 'node:path';
 import {
   VideoLearningService,
   videoLearningService,
-  STANDARD_VIDEO_TOPICS,
   type LearningVideo,
   type LearningVideoQuery,
   VideoLibraryPage,
@@ -127,17 +126,14 @@ describe('Video Learning Library Integration & Architecture Contract', () => {
       expect(video).toBeNull();
     });
 
-    it('falls back to standard topics when topic endpoint fails', async () => {
+    it('reports topic endpoint failure instead of presenting fallback topics as backend data', async () => {
       const mockFetch = mock(async () => {
         return new Response(null, { status: 500 });
       });
 
       globalThis.fetch = mockFetch as unknown as typeof fetch;
 
-      const topics = await videoLearningService.fetchTopics();
-      expect(topics).toEqual(STANDARD_VIDEO_TOPICS);
-      expect(topics).toContain('Giao tiếp hàng ngày');
-      expect(topics).toContain('Luyện thi HSK');
+      await expect(videoLearningService.fetchTopics()).rejects.toThrow('Lỗi tải chủ đề video (500)');
     });
 
     it('supports both YouTube and Uploaded video models in typed DTO', () => {

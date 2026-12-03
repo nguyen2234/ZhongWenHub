@@ -70,38 +70,30 @@ class HskTextbookService {
    */
   async getTextbookLesson(lessonId: string): Promise<HskTextbookData> {
     const detailDto = await lessonContentService.getLessonDetail(lessonId);
-    const playerLessonData = LessonPlayerAdapter.adaptLessonDetail(detailDto);
-
     // Curriculum metadata matching
     const meta = findLessonMetadata(lessonId);
-    const hskLevel = meta?.hskLevel ?? parseInt(detailDto.hskLevel.code.replace(/\D/g, ''), 10) ?? 1;
-    const lessonNumber = meta?.lessonNumber ?? detailDto.lessonNumber ?? 1;
-    const unitNumber = meta?.unitNumber ?? detailDto.unitNumber ?? 1;
+    const isGuidId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lessonId);
+    if (!meta && !isGuidId) {
+      throw new Error('Không tìm thấy mã bài học trong giáo trình.');
+    }
+    const playerLessonData = LessonPlayerAdapter.adaptLessonDetail(detailDto);
+    const hskLevel = Number.parseInt(detailDto.hskLevel.code.replace(/\D/g, ''), 10) || 0;
+    const lessonNumber = detailDto.lessonNumber;
+    const unitNumber = detailDto.unitNumber ?? 0;
 
     // Resolve Unit Title
-    let unitTitleVi = `Chủ đề ${unitNumber}`;
+    let unitTitleVi = '';
     const levelData = HSK_CURRICULUM[hskLevel];
     if (levelData) {
       const u = levelData.units.find((item) => item.unitNumber === unitNumber);
       if (u) unitTitleVi = u.vietnameseTitle;
     }
 
-    const isGuidId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(detailDto.id || '');
-    const isDirectDraftMatch = detailDto.id === lessonId || isGuidId || lessonId === 'les-8' || lessonId === '8';
-    // When live backend returns real SQL Server GUID lesson data, treat Backend as Single Source of Truth over static curriculumData fallback.
-    const preferBackend = isGuidId && Boolean(detailDto.intro?.titleZh);
-    const titleZh = (preferBackend ? detailDto.intro.titleZh : meta?.hanzi) ?? (isDirectDraftMatch ? detailDto.intro.titleZh : `第 ${lessonId} 课`);
-    const titleVi = (preferBackend ? detailDto.intro.titleVi : meta?.meaning) ?? (isDirectDraftMatch ? detailDto.intro.titleVi : `Bài học: ${lessonId}`);
-    const pinyin = (preferBackend ? detailDto.intro.pinyinTitle : meta?.pinyin) ?? (isDirectDraftMatch ? detailDto.intro.pinyinTitle : '');
-    const summary = (preferBackend ? detailDto.intro.summary : meta?.summary) ?? (isDirectDraftMatch ? detailDto.intro.summary : `Nội dung chi tiết cho bài ${lessonId}`);
-    const objectives = isDirectDraftMatch && detailDto.intro.objectives && detailDto.intro.objectives.length > 0
-      ? detailDto.intro.objectives
-      : [
-          `Nắm vững các mẫu câu và từ vựng trọng tâm bài ${titleZh}`,
-          `Phát âm chuẩn xác Pinyin và các thanh điệu liên quan`,
-          `Ứng dụng cấu trúc vào hội thoại giao tiếp tự nhiên`,
-          `Ghi nhớ từ vựng qua Spaced Repetition Flashcard`,
-        ];
+    const titleZh = detailDto.intro.titleZh;
+    const titleVi = detailDto.intro.titleVi;
+    const pinyin = detailDto.intro.pinyinTitle || '';
+    const summary = detailDto.intro.summary || '';
+    const objectives = detailDto.intro.objectives || [];
 
     // 1. Resolve authentic Vocabularies
     // PRIORITY 1: Live Backend API / Adapted Lesson Data (Single Source of Truth)
@@ -212,8 +204,8 @@ class HskTextbookService {
       pinyin: pinyin || '',
       summary,
       objectives,
-      durationMinutes: meta?.durationMinutes ?? detailDto.intro.durationMinutes ?? 15,
-      xpReward: meta?.xpReward ?? detailDto.intro.xpReward ?? 50,
+      durationMinutes: detailDto.intro.durationMinutes || 0,
+      xpReward: detailDto.intro.xpReward || 0,
       vocabularies,
       grammars,
       dialogue,
@@ -230,10 +222,10 @@ class HskTextbookService {
   getNextLessonId(currentLessonId: string): string | null {
     const all = getAllCurriculumLessons();
     const idx = all.findIndex(
-      (l) => l.id === currentLessonId || String(l.lessonNumber) === currentLessonId || l.id === `les-${currentLessonId}`
+      (l) => l.id === currentLessonId || l.dbId === currentLessonId || String(l.lessonNumber) === currentLessonId || l.id === `les-${currentLessonId}`
     );
     if (idx >= 0 && idx < all.length - 1) {
-      return all[idx + 1].id;
+      return all[idx + 1].dbId || all[idx + 1].id;
     }
     return null;
   }
@@ -244,10 +236,10 @@ class HskTextbookService {
   getPrevLessonId(currentLessonId: string): string | null {
     const all = getAllCurriculumLessons();
     const idx = all.findIndex(
-      (l) => l.id === currentLessonId || String(l.lessonNumber) === currentLessonId || l.id === `les-${currentLessonId}`
+      (l) => l.id === currentLessonId || l.dbId === currentLessonId || String(l.lessonNumber) === currentLessonId || l.id === `les-${currentLessonId}`
     );
     if (idx > 0) {
-      return all[idx - 1].id;
+      return all[idx - 1].dbId || all[idx - 1].id;
     }
     return null;
   }

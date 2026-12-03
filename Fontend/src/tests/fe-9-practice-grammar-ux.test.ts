@@ -1,7 +1,6 @@
 // @ts-ignore
 import { describe, it, expect } from 'bun:test';
-import { GrammarService } from '../features/grammar/services/grammar.service';
-import { MOCK_GRAMMAR_POINTS } from '../features/grammar/mock/mockGrammarData';
+import { evaluateGrammarAnswer, mapGrammarPointDto } from '../features/grammar/services/grammar.service';
 import {
   SKILL_ITEMS,
   PRACTICE_EXERCISE_POOL,
@@ -61,107 +60,71 @@ describe('FE-9: Practice & Grammar UX Redesign Suite', () => {
     });
   });
 
-  describe('2. Grammar Library Data & Categorization', () => {
-    it('should support full HSK 1 through 6 span', () => {
-      const levels = new Set(MOCK_GRAMMAR_POINTS.map((g) => g.hskLevel));
-      expect(levels.has(1)).toBe(true);
-      expect(levels.has(2)).toBe(true);
-      expect(levels.has(3)).toBe(true);
-      expect(levels.has(4)).toBe(true);
-      expect(levels.has(5)).toBe(true);
-      expect(levels.has(6)).toBe(true);
-    });
+  describe('2. Grammar published API mapping and practice', () => {
+    const apiGrammar = {
+      id: '24d80250-2809-4b24-8a55-1b0e53b8cd31', code: 'G-HSK1-01', title: 'Câu phán đoán với 是',
+      pinyinTitle: 'shì zì jù', hskLevel: 1, category: 'câu chữ', structureFormula: 'Chủ ngữ + 是 + Danh từ',
+      explanation: 'Dùng để xác định danh tính hoặc phân loại.', difficulty: 'Dễ',
+      examplesJson: '[{"zh":"我是学生。","pinyin":"Wǒ shì xuésheng.","meaningVi":"Tôi là học sinh."}]',
+      practiceJson: '{"prompt":"Viết câu: Tôi là học sinh.","standardAnswer":"我是学生。","acceptableAnswers":["我是学生"]}', lessonId: 'f39dfd72-674a-407e-8cc7-5dcf9f33a9b0',
+    };
 
-    it('should support all required grammar categories including bổ ngữ and phó từ', () => {
-      const categories = new Set(MOCK_GRAMMAR_POINTS.map((g) => g.category));
-      expect(categories.has('cơ bản')).toBe(true);
-      expect(categories.has('câu chữ')).toBe(true);
-      expect(categories.has('trợ từ')).toBe(true);
-      expect(categories.has('liên từ')).toBe(true);
-      expect(categories.has('bổ ngữ')).toBe(true);
-      expect(categories.has('phó từ')).toBe(true);
-    });
-
-    it('should filter grammar points accurately by HSK level', () => {
-      const hsk1Points = GrammarService.getGrammarPoints({ hskLevel: 1 });
-      expect(hsk1Points.length).toBeGreaterThanOrEqual(2);
-      hsk1Points.forEach((p) => expect(p.hskLevel).toBe(1));
-
-      const hsk4Points = GrammarService.getGrammarPoints({ hskLevel: 4 });
-      expect(hsk4Points.length).toBeGreaterThanOrEqual(2);
-      hsk4Points.forEach((p) => expect(p.hskLevel).toBe(4));
-    });
-
-    it('should filter grammar points accurately by category', () => {
-      const boNguPoints = GrammarService.getGrammarPoints({ category: 'bổ ngữ' });
-      expect(boNguPoints.length).toBeGreaterThanOrEqual(2);
-      boNguPoints.forEach((p) => expect(p.category).toBe('bổ ngữ'));
-
-      const phoTuPoints = GrammarService.getGrammarPoints({ category: 'phó từ' });
-      expect(phoTuPoints.length).toBeGreaterThanOrEqual(2);
-      phoTuPoints.forEach((p) => expect(p.category).toBe('phó từ'));
-    });
-
-    it('should search across Chinese, Pinyin, structure, and bilingual examples', () => {
-      // Search by Chinese keyword
-      const byHanzi = GrammarService.getGrammarPoints({ searchQuery: '把' });
-      expect(byHanzi.some((p) => p.title.includes('把'))).toBe(true);
-
-      // Search by Pinyin
-      const byPinyin = GrammarService.getGrammarPoints({ searchQuery: 'bùjǐn' });
-      expect(byPinyin.some((p) => p.pinyinTitle.includes('bùjǐn'))).toBe(true);
-
-      // Search by example word
-      const byExample = GrammarService.getGrammarPoints({ searchQuery: '蛋糕' });
-      expect(byExample.length).toBeGreaterThan(0);
-    });
-
-    it('should retrieve individual grammar point by ID', () => {
-      const point = GrammarService.getGrammarById('g-hsk1-01');
-      expect(point).toBeDefined();
-      expect(point?.title).toContain('是');
-      expect(point?.examples.length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('3. Grammar Practice Deterministic Evaluation (No Fake AI)', () => {
-    it('should provide practice exercises with explicit standard answers', () => {
-      const pointsWithPractice = MOCK_GRAMMAR_POINTS.filter((p) => p.practice !== undefined);
-      expect(pointsWithPractice.length).toBe(MOCK_GRAMMAR_POINTS.length);
-
-      pointsWithPractice.forEach((p) => {
-        expect(p.practice?.standardAnswer).toBeDefined();
-        expect(p.practice?.standardAnswer.length).toBeGreaterThan(0);
-        expect(p.practice?.prompt.length).toBeGreaterThan(0);
+    it('maps published grammar DTO fields and JSON payloads into the reader model', () => {
+      expect(mapGrammarPointDto(apiGrammar)).toMatchObject({
+        id: apiGrammar.id, code: apiGrammar.code, hskLevel: 1, category: 'câu chữ',
+        structure: 'Chủ ngữ + 是 + Danh từ', lessonId: apiGrammar.lessonId,
+        examples: [{ chinese: '我是学生。', pinyin: 'Wǒ shì xuésheng.', vietnamese: 'Tôi là học sinh.' }],
+        practice: { prompt: 'Viết câu: Tôi là học sinh.', standardAnswer: '我是学生。', acceptableAnswers: ['我是学生'] },
       });
     });
 
-    it('should correctly evaluate matching answers normalizing punctuation and spaces', () => {
-      const point = GrammarService.getGrammarById('g-hsk1-01');
-      expect(point).toBeDefined();
+    it('does not expose malformed or answerless practice as an available exercise', () => {
+      expect(mapGrammarPointDto({ ...apiGrammar, practiceJson: '{broken' }).practice).toBeUndefined();
+      expect(mapGrammarPointDto({ ...apiGrammar, practiceJson: '{"prompt":"Hoàn thành câu"}' }).practice).toBeUndefined();
+    });
 
-      // Helper function matching GrammarPage evaluator
-      const evaluate = (userInput: string, targetPoint: typeof point) => {
-        const normUser = userInput.replace(/[.,!?。！？\s]/g, '').toLowerCase();
-        const normStd = (targetPoint!.practice?.standardAnswer || '')
-          .replace(/[.,!?。！？\s]/g, '')
-          .toLowerCase();
-        const acceptable = (targetPoint!.practice?.acceptableAnswers || []).map((ans) =>
-          ans.replace(/[.,!?。！？\s]/g, '').toLowerCase()
-        );
-        return normUser === normStd || acceptable.includes(normUser);
-      };
+    it('checks actual standard and accepted answers after punctuation normalization', () => {
+      const point = mapGrammarPointDto(apiGrammar);
+      expect(evaluateGrammarAnswer('我 是 学生', point.practice!)).toBe(true);
+      expect(evaluateGrammarAnswer('我是老师', point.practice!)).toBe(false);
+      expect(evaluateGrammarAnswer('', point.practice!)).toBe(false);
+    });
+  });
 
-      // Exact match with fullstop
-      expect(evaluate('我是汉语老师。', point)).toBe(true);
-      // Without fullstop
-      expect(evaluate('我是汉语老师', point)).toBe(true);
-      // With spaces
-      expect(evaluate('我 是 汉语 老师', point)).toBe(true);
-      // Incorrect answer
-      expect(evaluate('我是学生', point)).toBe(false);
-      // Empty string
-      expect(evaluate('', point)).toBe(false);
+  describe('3. Practice Center Architecture & Metadata Integrity', () => {
+    it('should define exactly 6 core language practice skills', () => {
+      expect(SKILL_ITEMS.length).toBe(6);
+      const skillIds = SKILL_ITEMS.map((s) => s.id);
+      expect(skillIds).toEqual(['vocabulary', 'grammar', 'listening', 'reading', 'sentence', 'comprehensive']);
+    });
+
+    it('should maintain bilingual titles for all skill cards', () => {
+      SKILL_ITEMS.forEach((skill) => {
+        expect(skill.chinese.length).toBeGreaterThan(0);
+        expect(skill.vietnamese.length).toBeGreaterThan(0);
+        expect(skill.totalExercises).toBeGreaterThan(0);
+      });
+    });
+
+    it('should provide complete metadata for recommended practice', () => {
+      expect(MOCK_RECOMMENDATION.hskLevel).toBe(2);
+      expect(MOCK_RECOMMENDATION.skill).toBe('grammar');
+      expect(MOCK_RECOMMENDATION.estimatedMinutes).toBeGreaterThan(0);
+      expect(MOCK_RECOMMENDATION.xpReward).toBeGreaterThan(0);
+      expect(MOCK_RECOMMENDATION.exerciseIds.length).toBeGreaterThan(0);
+    });
+
+    it('should strictly filter exercise pool by metadata without fake level substitution', () => {
+      const pool = Object.values(PRACTICE_EXERCISE_POOL);
+      expect(pool.filter((ex) => ex.hskLevel === 1).length).toBe(2);
+      expect(pool.filter((ex) => ex.hskLevel === 2).length).toBe(13);
+      expect(pool.filter((ex) => ex.hskLevel === 4).length).toBe(0);
+    });
+
+    it('should track mistake records categorized by skill', () => {
+      expect(MOCK_MISTAKE_RECORDS.length).toBeGreaterThan(0);
+      expect(MOCK_MISTAKE_RECORDS.filter((m) => m.skill === 'grammar').length).toBeGreaterThan(0);
+      expect(MOCK_MISTAKE_RECORDS.filter((m) => m.skill === 'vocabulary').length).toBeGreaterThan(0);
     });
   });
 });

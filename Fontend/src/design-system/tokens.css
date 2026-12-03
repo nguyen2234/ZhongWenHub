@@ -30,16 +30,22 @@
   --hanzi-display-md: 2.5rem;   /* 40px - chữ Hán trong thẻ học từ vựng */
   --hanzi-display-lg: 4rem;     /* 64px - chữ Hán lớn trong Flashcard lật */
 
-  /* ===== 2. BRAND & ACCENT COLOR PALETTE (VIETTEL RED #E60012) ===== */
-  --primary: #E60012;            /* Viettel Red - Đỏ nhiệt huyết, năng động, thương hiệu */
-  --primary-hover: #B80010;      /* Viettel Red Dark Hover */
+  /* ===== 2. APPLICATION BRAND BASE =====
+     Non-Student portals retain their existing primary token. Student routes
+     map the approved Admin burgundy through scoped tokens in student-shell.css. */
+  --primary: #E60012;            /* Existing default for non-Student portals */
+  --primary-hover: #B80010;      /* Existing non-Student hover */
   --primary-foreground: #ffffff;
-  --primary-light: #FFF0F1;      /* Viettel Red Ultra Light */
+  --primary-light: #FFF0F1;      /* Existing non-Student tint */
 
-  /* Viettel Brand Aliases */
-  --viettel-red: #E60012;
-  --viettel-red-hover: #B80010;
-  --viettel-red-light: #FFF0F1;
+  /* Approved Admin burgundy for Student only; other roles are not affected. */
+  --student-primary: #642638;
+  --student-primary-hover: #4f1e2c;
+  --student-primary-light: #f1e8e9;
+  --student-primary-rgb: 100, 38, 56;
+  --student-primary-border: #dec9cf;
+  --student-border-focus: #642638;
+  --student-ring-focus: rgba(100, 38, 56, 0.18);
 
   /* Sắc đỏ Chu Sa (Crimson Seal) - bản sắc Hán tự tinh tế, không lạm dụng */
   --seal: #be123c;               /* Rose 700 - Con dấu, điểm nhấn văn hóa tinh tế */

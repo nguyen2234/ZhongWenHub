@@ -19,7 +19,9 @@ import { GrammarPage } from '../../features/grammar';
 import { MockExamsPage } from '../../features/mock-exams';
 import { LearningGamesPage } from '../../features/games';
 import { StudentClassesPage } from '../../features/classes/pages/StudentClassesPage';
+import { StudentClassDetailPage } from '../../features/classes/pages/StudentClassDetailPage';
 import { StudentPackagesPage } from '../../features/classes/pages/StudentPackagesPage';
+import { StudentNotificationsPage } from '../../features/notifications/pages/StudentNotificationsPage';
 import { LearningResultsPage } from '../../features/results/pages/LearningResultsPage';
 import { AILivePage } from '../../features/ai-live/pages/AILivePage';
 import { AIGradingPage } from '../../features/ai-grading/pages/AIGradingPage';
@@ -114,8 +116,16 @@ export const studentRoutes: RouteObject[] = [
         element: <StudentClassesPage />,
       },
       {
+        path: 'classes/:classId',
+        element: <StudentClassDetailPage />,
+      },
+      {
         path: 'packages',
         element: <StudentPackagesPage />,
+      },
+      {
+        path: 'notifications',
+        element: <StudentNotificationsPage />,
       },
       {
         path: 'homework',

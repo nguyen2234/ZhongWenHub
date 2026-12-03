@@ -1,7 +1,8 @@
 import React from 'react';
-import { ArrowLeft, Flame, Award } from 'lucide-react';
+import { ArrowLeft, Award, Flame } from 'lucide-react';
 import { LessonProgress } from './LessonProgress';
 import { type StepMetadata } from '../types';
+import './LessonHeader.css';
 
 interface LessonHeaderProps {
   hskLevel: number;
@@ -20,178 +21,27 @@ interface LessonHeaderProps {
 }
 
 export const LessonHeader: React.FC<LessonHeaderProps> = ({
-  hskLevel,
-  unitNumber,
-  lessonNumber,
-  hanziTitle,
-  pinyinTitle,
-  currentStepIndex,
-  totalSteps,
-  streakDays,
-  xpReward,
-  steps,
-  maxUnlockedStepIndex,
-  onBackToLearningPath,
-  onSelectStep,
-}) => {
-  return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 40,
-        backgroundColor: 'var(--surface)',
-        borderBottom: '1px solid var(--border)',
-        padding: 'var(--space-2-5) var(--space-4)',
-      }}
-    >
-      <div
-        style={{
-          maxWidth: '850px',
-          margin: '0 auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 'var(--space-2)',
-        }}
-      >
-        {/* Top line: Back button, Title & Quick Indicators */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-3)',
-          }}
-        >
-          {/* Back button + Lesson Identifier */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-            <button
-              type="button"
-              onClick={onBackToLearningPath}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '4px 10px',
-                borderRadius: 'var(--radius-full)',
-                border: '1px solid var(--border)',
-                backgroundColor: 'var(--background)',
-                color: 'var(--foreground)',
-                fontSize: 'var(--text-xs)',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-              title="Quay lại Lộ trình HSK"
-            >
-              <ArrowLeft size={14} />
-              <span className="lesson-back-label">Lộ trình</span>
-            </button>
-
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--space-2)' }}>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: 'var(--hsk2)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  HSK {hskLevel} · U{unitNumber} · Bài {lessonNumber}
-                </span>
-                <span
-                  style={{
-                    fontFamily: 'var(--font-hanzi)',
-                    fontSize: 'var(--text-sm)',
-                    fontWeight: 700,
-                    color: 'var(--foreground)',
-                  }}
-                >
-                  {hanziTitle}
-                </span>
-                <span
-                  className="lesson-header-pinyin"
-                  style={{
-                    fontSize: '11px',
-                    color: 'var(--primary)',
-                    fontWeight: 600,
-                  }}
-                >
-                  {pinyinTitle}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Metrics: Step count 4/7, Streak & XP */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            {/* Step fraction */}
-            <div
-              style={{
-                padding: '2px 8px',
-                borderRadius: 'var(--radius-full)',
-                backgroundColor: 'var(--primary-light)',
-                color: 'var(--primary)',
-                fontSize: 'var(--text-xs)',
-                fontWeight: 700,
-              }}
-            >
-              {currentStepIndex + 1} / {totalSteps}
-            </div>
-
-            {/* Streak & XP - Hide on ultra-small mobile screen */}
-            <div className="lesson-header-gamification" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px',
-                  padding: '2px 8px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: 'var(--streak-bg)',
-                  border: '1px solid var(--streak-border)',
-                  color: 'var(--streak)',
-                  fontSize: 'var(--text-xs)',
-                  fontWeight: 700,
-                }}
-                title={`Chuỗi ${streakDays} ngày học liên tiếp`}
-              >
-                <Flame size={13} />
-                <span>{streakDays}</span>
-              </div>
-
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px',
-                  padding: '2px 8px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: 'var(--xp-bg)',
-                  border: '1px solid var(--xp-border)',
-                  color: 'var(--xp)',
-                  fontSize: 'var(--text-xs)',
-                  fontWeight: 700,
-                }}
-                title={`Phần thưởng +${xpReward} XP`}
-              >
-                <Award size={13} />
-                <span>+{xpReward} XP</span>
-              </div>
-            </div>
-          </div>
+  hskLevel, unitNumber, lessonNumber, hanziTitle, pinyinTitle,
+  currentStepIndex, totalSteps, streakDays, xpReward, steps,
+  maxUnlockedStepIndex, onBackToLearningPath, onSelectStep,
+}) => (
+  <header className="focus-lesson-header">
+    <div className="focus-lesson-header-inner">
+      <div className="focus-lesson-header-main">
+        <button type="button" className="focus-lesson-back" onClick={onBackToLearningPath} aria-label="Quay lại giáo trình">
+          <ArrowLeft size={16} /><span>Giáo trình</span>
+        </button>
+        <div className="focus-lesson-heading">
+          <div className="focus-lesson-kicker">HSK {hskLevel}<span>·</span>Chủ đề {unitNumber}<span>·</span>Bài {lessonNumber}</div>
+          <div className="focus-lesson-title-line"><strong lang="zh">{hanziTitle}</strong>{pinyinTitle && <span>{pinyinTitle}</span>}</div>
         </div>
-
-        {/* Progress Bar & Steps */}
-        <LessonProgress
-          steps={steps}
-          currentStepIndex={currentStepIndex}
-          maxUnlockedStepIndex={maxUnlockedStepIndex}
-          onSelectStep={onSelectStep}
-        />
+        <div className="focus-lesson-metrics">
+          {streakDays > 0 && <span title={`${streakDays} ngày học liên tiếp`}><Flame size={14} />{streakDays} ngày</span>}
+          {xpReward > 0 && <span title={`Thưởng ${xpReward} XP`}><Award size={14} />{xpReward} XP</span>}
+          <b>{currentStepIndex + 1}<i>/</i>{totalSteps}</b>
+        </div>
       </div>
-    </header>
-  );
-};
+      <LessonProgress steps={steps} currentStepIndex={currentStepIndex} maxUnlockedStepIndex={maxUnlockedStepIndex} onSelectStep={onSelectStep} />
+    </div>
+  </header>
+);

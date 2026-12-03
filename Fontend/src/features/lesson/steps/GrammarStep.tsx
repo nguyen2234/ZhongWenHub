@@ -158,7 +158,7 @@ export const GrammarStep: React.FC<GrammarStepProps> = ({ grammar }) => {
       </div>
 
       {/* Common Mistake Alert */}
-      {grammar.commonMistake && (
+      {grammar.commonMistake?.wrong && (
         <div
           style={{
             padding: 'var(--space-3-5) var(--space-4)',
@@ -181,7 +181,7 @@ export const GrammarStep: React.FC<GrammarStepProps> = ({ grammar }) => {
       )}
 
       {/* Quick Practice (Interactive Mini Test) */}
-      <div
+      {grammar.quickPractice.options.length > 0 && <div
         style={{
           padding: 'var(--space-4) var(--space-5)',
           borderRadius: 'var(--radius-xl)',
@@ -262,7 +262,7 @@ export const GrammarStep: React.FC<GrammarStepProps> = ({ grammar }) => {
             userAnswerText={selectedPracticeOption !== null ? grammar.quickPractice.options[selectedPracticeOption] : undefined}
           />
         )}
-      </div>
+      </div>}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { VocabularyReviewContext, type VocabularyReviewContextType } from '../context/VocabularyReviewContext';
+import { VocabularyReviewContext, type VocabularyReviewContextType } from '../context/vocabulary-review-context';
 
 export const useVocabularyReview = (): VocabularyReviewContextType => {
   const context = useContext(VocabularyReviewContext);

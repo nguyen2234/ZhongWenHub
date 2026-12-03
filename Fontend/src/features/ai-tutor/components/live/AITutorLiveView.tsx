@@ -688,7 +688,7 @@ export const AITutorLiveView: React.FC<AITutorLiveViewProps> = ({
               padding: '8px 16px',
               borderRadius: 'var(--radius-full)',
               backgroundColor: sessionState === 'SPEAKING' ? 'var(--seal)' : 'rgba(255, 255, 255, 0.08)',
-              border: sessionState === 'SPEAKING' ? '1px solid #f43f5e' : '1px solid rgba(255, 255, 255, 0.12)',
+              border: sessionState === 'SPEAKING' ? '1px solid var(--student-primary-border)' : '1px solid rgba(255, 255, 255, 0.12)',
               color: '#ffffff',
               fontSize: 'var(--text-xs)',
               fontWeight: 700,
@@ -696,7 +696,7 @@ export const AITutorLiveView: React.FC<AITutorLiveViewProps> = ({
               alignItems: 'center',
               gap: '6px',
               cursor: 'pointer',
-              boxShadow: sessionState === 'SPEAKING' ? '0 0 15px rgba(190, 18, 60, 0.4)' : 'none',
+              boxShadow: 'none',
               transition: 'all 0.15s ease',
             }}
             title="Cắt lời AI ngay lập tức và mở micro để bạn nói"

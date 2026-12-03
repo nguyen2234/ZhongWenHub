@@ -73,16 +73,18 @@ describe('HSK Lesson Redesign & Reading Passage Contract (Round 2)', () => {
     expect(result.viSentences.length).toBe(1);
   });
 
-  it('keeps removed buttons absent and per-word SRS intact in HskTextbookLessonPage', () => {
+  it('uses the lesson studio, supports the focused route, and keeps per-word SRS actions', () => {
     const pageSrc = fs.readFileSync(
       path.resolve(import.meta.dir, '../features/lesson/pages/HskTextbookLessonPage.tsx'),
       'utf8'
     );
     expect(pageSrc).not.toContain('Luyện tập củng cố ngay');
     expect(pageSrc).not.toContain('Đọc từ vựng (');
-    expect(pageSrc).not.toContain('Chế độ tập trung');
     expect(pageSrc).not.toContain('Lưu toàn bộ vào SRS');
-    expect(pageSrc).toContain('handleToggleSrs(vocab)');
+    expect(pageSrc).toContain('lesson-studio-grid');
+    expect(pageSrc).toContain('Chế độ tập trung');
+    expect(pageSrc).toContain('saveWord(word)');
+    expect(pageSrc).toContain('Lưu ${word.hanzi}');
   });
 
   it('hides Vietnamese translations by default and supports optional optionsVi in ReadingPassageCard', () => {

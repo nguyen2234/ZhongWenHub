@@ -1,6 +1,6 @@
 import React from 'react';
 import { ReviewSession } from '../components/ReviewSession';
-import { useVocabularyReview } from '../context/VocabularyReviewContext';
+import { useVocabularyReview } from '../hooks/useVocabularyReview';
 
 export const ReviewSessionPage: React.FC = () => {
   const { reviewQueue, exitReviewSession, onRateWord, onFinishSession } = useVocabularyReview();

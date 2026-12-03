@@ -106,7 +106,7 @@ export const HSKFilterSection: React.FC<HSKFilterSectionProps> = ({
     <div className="practice-hsk-filter-card" aria-label="Bộ lọc luyện tập HSK">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Filter size={18} style={{ color: 'var(--primary, #e60012)' }} />
+          <Filter size={18} style={{ color: 'var(--primary)' }} />
           <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--foreground, #0f172a)' }}>
             Tùy chỉnh phiên luyện tập từ Ngân hàng câu hỏi
           </h3>
@@ -202,7 +202,7 @@ export const HSKFilterSection: React.FC<HSKFilterSectionProps> = ({
               type="checkbox"
               checked={prioritizeWeakness}
               onChange={(e) => setPrioritizeWeakness(e.target.checked)}
-              style={{ width: '16px', height: '16px', accentColor: 'var(--primary, #e60012)' }}
+              style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
             />
             <span>Ưu tiên câu yếu / hay sai (Adaptive)</span>
           </label>
@@ -212,7 +212,7 @@ export const HSKFilterSection: React.FC<HSKFilterSectionProps> = ({
               type="checkbox"
               checked={onlyMistakes}
               onChange={(e) => setOnlyMistakes(e.target.checked)}
-              style={{ width: '16px', height: '16px', accentColor: 'var(--primary, #e60012)' }}
+              style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
             />
             <span>Chỉ ôn lại các câu từng làm sai</span>
           </label>

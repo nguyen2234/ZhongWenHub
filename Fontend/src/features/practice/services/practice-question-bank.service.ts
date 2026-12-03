@@ -65,6 +65,7 @@ export interface StudentPracticeQuestionPayload {
 }
 
 export interface PracticeQuestionItem extends SharedExerciseItem {
+  sourceType?: string;
   selectionReasonCode?: string;
   selectionReasonLabel?: string;
   knowledgePointId?: string;
@@ -156,6 +157,7 @@ export function adaptPracticeQuestionToShared(q: StudentPracticeQuestionPayload)
 
   return {
     id: q.id,
+    sourceType: q.type,
     type: normalizedType,
     skill: normalizeSkillCategory(q.skill),
     hskLevel: q.hskLevel || 1,

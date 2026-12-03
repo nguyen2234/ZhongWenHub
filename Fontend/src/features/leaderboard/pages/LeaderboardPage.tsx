@@ -109,7 +109,7 @@ export const LeaderboardPage: React.FC = () => {
             <div style={{ width: '1px', height: '32px', backgroundColor: '#e2e8f0' }} />
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Điểm kinh nghiệm</div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--primary, #E60012)' }}>{user.xpPoints || 0} XP</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--primary)' }}>{user.xpPoints || 0} XP</div>
             </div>
             <div style={{ width: '1px', height: '32px', backgroundColor: '#e2e8f0' }} />
             <div style={{ textAlign: 'center' }}>

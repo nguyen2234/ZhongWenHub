@@ -4,6 +4,9 @@ import type { AdaptiveRecommendationsResponse } from '../services/practice-quest
 export type CanonicalPracticeFormatType =
   | 'sentence-order'
   | 'fill-blank'
+  | 'multiple-choice'
+  | 'matching'
+  | 'listen-choice'
   | 'listen-fill-blank'
   | 'listen-order'
   | 'reading-cloze';
@@ -26,52 +29,68 @@ export interface PracticeFormatAvailability {
 
 export const PRACTICE_FORMATS: PracticeFormatDefinition[] = [
   {
-    orderLabel: '01',
-    type: 'sentence-order',
-    title: 'Sắp xếp từ thành câu hoàn chỉnh',
-    description:
-      'Sắp xếp các từ hoặc cụm từ tiếng Trung thành câu hoàn chỉnh đúng trật tự ngữ pháp.',
+    orderLabel: 'A',
+    type: 'multiple-choice',
+    title: 'Chọn đáp án',
+    description: 'Chọn phương án phù hợp với câu hỏi và ngữ cảnh.',
     supportedInRenderer: true,
-    unavailableReason: 'Chưa có câu hỏi sắp xếp câu đã xuất bản cho lựa chọn hiện tại.',
+    unavailableReason: 'Chưa có câu hỏi trắc nghiệm xuất bản cho lựa chọn này.',
   },
   {
-    orderLabel: '02',
+    orderLabel: 'B',
     type: 'fill-blank',
     title: 'Điền từ vào chỗ trống',
-    description:
-      'Chọn hoặc điền từ vựng chính xác vào chỗ trống theo ngữ cảnh của câu.',
+    description: 'Chọn hoặc nhập phần còn thiếu theo ngữ cảnh câu.',
     supportedInRenderer: true,
     unavailableReason: 'Chưa có câu hỏi điền từ đã xuất bản cho lựa chọn hiện tại.',
   },
   {
-    orderLabel: '03',
+    orderLabel: 'C',
+    type: 'sentence-order',
+    title: 'Sắp xếp câu',
+    description: 'Đưa các từ hoặc cụm từ về đúng trật tự câu tiếng Trung.',
+    supportedInRenderer: true,
+    unavailableReason: 'Chưa có câu hỏi sắp xếp câu đã xuất bản cho lựa chọn này.',
+  },
+  {
+    orderLabel: 'D',
+    type: 'matching',
+    title: 'Nối cặp tương ứng',
+    description: 'Ghép nội dung tiếng Trung với nghĩa hoặc lựa chọn tương ứng.',
+    supportedInRenderer: true,
+    unavailableReason: 'Chưa có câu hỏi nối cặp xuất bản cho lựa chọn này.',
+  },
+  {
+    orderLabel: 'E',
+    type: 'listen-choice',
+    title: 'Nghe và chọn',
+    description: 'Nghe âm thanh của câu hỏi rồi chọn đáp án phù hợp.',
+    supportedInRenderer: true,
+    unavailableReason: 'Chưa có câu hỏi nghe và chọn xuất bản cho lựa chọn này.',
+  },
+  {
+    orderLabel: 'F',
     type: 'listen-fill-blank',
     title: 'Nghe điền từ còn thiếu',
-    description:
-      'Nghe đoạn âm thanh tiếng Trung và điền từ hoặc cụm từ còn thiếu vào chỗ trống.',
-    supportedInRenderer: false,
-    unavailableReason:
-      'Chưa khả dụng — chưa có dữ liệu nghe điền từ xuất bản trong Ngân hàng câu hỏi.',
+    description: 'Nghe câu tiếng Trung và nhập phần còn thiếu.',
+    supportedInRenderer: true,
+    unavailableReason: 'Chưa có câu hỏi nghe điền từ xuất bản cho lựa chọn này.',
   },
   {
-    orderLabel: '04',
+    orderLabel: 'G',
     type: 'listen-order',
-    title: 'Nghe và sắp xếp nội dung theo thứ tự',
-    description:
-      'Nghe hội thoại hoặc câu mẫu và sắp xếp lại các phần nội dung theo đúng trình tự.',
-    supportedInRenderer: false,
-    unavailableReason:
-      'Chưa khả dụng — chưa có dữ liệu nghe sắp xếp thứ tự xuất bản trong Ngân hàng câu hỏi.',
+    title: 'Nghe và sắp xếp câu',
+    description: 'Nghe âm thanh rồi sắp xếp các thành phần thành câu hoàn chỉnh.',
+    supportedInRenderer: true,
+    unavailableReason: 'Chưa có câu hỏi nghe và sắp xếp xuất bản cho lựa chọn này.',
   },
   {
-    orderLabel: '05',
+    orderLabel: 'H',
     type: 'reading-cloze',
-    title: 'Đọc hiểu và suy đoán điền từ',
-    description:
-      'Đọc đoạn văn tiếng Trung và suy đoán từ thích hợp để hoàn thành từng chỗ trống.',
+    title: 'Đọc và điền nhiều chỗ trống',
+    description: 'Hoàn thiện nhiều chỗ trống trong một đoạn đọc.',
     supportedInRenderer: false,
-    unavailableReason:
-      'Chưa khả dụng — chưa có bài đọc hiểu điền từ nhiều chỗ trống (hiện có bài đọc hiểu trắc nghiệm ở phần dưới).',
+    unavailableReason: 'Dạng nhiều chỗ trống chưa có renderer được hỗ trợ.',
   },
 ];
 

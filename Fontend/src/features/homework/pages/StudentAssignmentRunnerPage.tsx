@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Loader2, AlertCircle, ShieldAlert } from 'lucide-react';
 import { studentHomeworkService } from '../services/student-homework.service';
@@ -16,6 +16,7 @@ import { RunnerHeader } from '../components/runner/RunnerHeader';
 import { RunnerQuestionHost } from '../components/runner/RunnerQuestionHost';
 import { RunnerQuestionPalette } from '../components/runner/RunnerQuestionPalette';
 import { SubmitConfirmModal } from '../components/runner/SubmitConfirmModal';
+import '../student-homework-page.css';
 
 export const StudentAssignmentRunnerPage: React.FC = () => {
   const { assignmentId } = useParams<{ assignmentId: string }>();
@@ -30,6 +31,9 @@ export const StudentAssignmentRunnerPage: React.FC = () => {
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const submissionLock = useRef(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Initialize runner data and attempt
   useEffect(() => {
@@ -48,7 +52,8 @@ export const StudentAssignmentRunnerPage: React.FC = () => {
           throw new Error('Vui lòng đăng nhập với tài khoản học viên để tham gia làm bài tập.');
         }
 
-        // 1. Fetch runner question package
+        // The backend start endpoint creates or resumes the active submission and
+        // returns the sanitized questions in the same response.
         const data = await studentHomeworkService.getAssignmentRunner(assignmentId, currentStudent.id);
         if (!data) {
           throw new Error('Không thể tải đề bài hoặc bạn không có quyền truy cập bài tập này.');
@@ -64,11 +69,14 @@ export const StudentAssignmentRunnerPage: React.FC = () => {
           );
         }
 
-        // 3. Resolve active attempt or start new attempt
-        let activeAttempt = await studentAttemptService.getActiveAttempt(assignmentId, currentStudent.id);
-        if (!activeAttempt) {
-          activeAttempt = await studentAttemptService.startAttempt(assignmentId, currentStudent.id);
-        }
+        if (!data.submissionId) throw new Error('Máy chủ chưa trả mã lượt làm bài. Hãy thử mở lại bài tập.');
+        const activeAttempt = studentAttemptService.rememberServerAttempt({
+          submissionId: data.submissionId,
+          assignmentId: data.assignmentId,
+          startedAt: data.startedAt,
+          timeLimitMinutes: data.timeLimitMinutes,
+          attemptNumber: data.attemptNumber,
+        }, currentStudent.id);
 
         // If attempt is already submitted or expired, navigate to result
         if (activeAttempt.status === 'SUBMITTED' || activeAttempt.status === 'EXPIRED') {
@@ -97,7 +105,7 @@ export const StudentAssignmentRunnerPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [assignmentId, currentStudent.id, navigate]);
+  }, [assignmentId, currentStudent.id, navigate, retryCount]);
 
   // Submission handler
   const handleFinalSubmit = useCallback(
@@ -109,20 +117,27 @@ export const StudentAssignmentRunnerPage: React.FC = () => {
         return;
       }
 
+      if (submissionLock.current) return;
+      submissionLock.current = true;
+      let succeeded = false;
       try {
+        setSubmitError(null);
         setIsSubmitting(true);
         const submitted = await studentAttemptService.submitAttempt(
           attempt.id,
           currentStudent.id,
-          finalAnswers
+          finalAnswers,
+          Math.max(0, Math.floor((Date.now() - Date.parse(attempt.startedAt)) / 1000))
         );
+        succeeded = true;
         navigate(`/homework/${assignmentId}/result/${submitted.id}`, { replace: true });
       } catch (err: any) {
         console.error('[StudentAssignmentRunnerPage] Submit error:', err);
-        alert(err?.message || 'Có lỗi xảy ra khi nộp bài. Vui lòng kiểm tra lại kết nối và thử lại.');
+        setSubmitError(err?.message || 'Có lỗi xảy ra khi nộp bài. Câu trả lời vẫn được giữ lại trên thiết bị; hãy thử nộp lại.');
       } finally {
+        submissionLock.current = false;
         setIsSubmitting(false);
-        setIsSubmitModalOpen(false);
+        if (succeeded) setIsSubmitModalOpen(false);
       }
     },
     [attempt, assignmentId, navigate, currentStudent.id]
@@ -204,6 +219,14 @@ export const StudentAssignmentRunnerPage: React.FC = () => {
           </div>
           <button
             type="button"
+            onClick={() => { setRetryCount((count) => count + 1); }}
+            className="ds-btn"
+            style={{ width: '100%' }}
+          >
+            Thử tải lại bài
+          </button>
+          <button
+            type="button"
             onClick={() => navigate(assignmentId ? `/homework/${assignmentId}` : '/homework')}
             className="ds-btn ds-btn-primary"
             style={{ width: '100%' }}
@@ -225,6 +248,7 @@ export const StudentAssignmentRunnerPage: React.FC = () => {
       isSubmitModalOpen={isSubmitModalOpen}
       setIsSubmitModalOpen={setIsSubmitModalOpen}
       isSubmitting={isSubmitting}
+      submitError={submitError}
       onSubmitFinal={handleFinalSubmit}
     />
   );
@@ -239,6 +263,7 @@ interface ActiveRunnerEngineProps {
   isSubmitModalOpen: boolean;
   setIsSubmitModalOpen: (val: boolean) => void;
   isSubmitting: boolean;
+  submitError: string | null;
   onSubmitFinal: (answers: Record<string, StudentQuestionAnswer>) => Promise<void>;
 }
 
@@ -251,6 +276,7 @@ const ActiveRunnerEngine: React.FC<ActiveRunnerEngineProps> = ({
   isSubmitModalOpen,
   setIsSubmitModalOpen,
   isSubmitting,
+  submitError,
   onSubmitFinal,
 }) => {
   const navigate = useNavigate();
@@ -273,18 +299,11 @@ const ActiveRunnerEngine: React.FC<ActiveRunnerEngineProps> = ({
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: 'var(--background)',
-      }}
-    >
+    <div className="hw-runner">
       {/* 1. DISTRACTION-FREE RUNNER HEADER */}
       <RunnerHeader
         title={runnerData.title}
-        classNameText={runnerData.className}
+        classNameText={runnerData.className ?? ''}
         answeredCount={runner.answeredCount}
         totalQuestions={runner.totalQuestions}
         progressPercent={runner.progressPercent}
@@ -294,27 +313,16 @@ const ActiveRunnerEngine: React.FC<ActiveRunnerEngineProps> = ({
         isExpired={runner.isExpired}
         autosaveStatus={runner.autosaveStatus}
         lastSavedAt={runner.lastSavedAt}
+        canRetrySubmit={Boolean(submitError)}
         onBack={onBack}
         onSubmitClick={() => setIsSubmitModalOpen(true)}
       />
+      {submitError && <p className="hw-runner-error" role="alert">{submitError}</p>}
 
       {/* 2. MAIN RUNNER BODY */}
-      <main
-        style={{
-          flex: 1,
-          maxWidth: '1360px',
-          margin: '0 auto',
-          padding: 'var(--space-6) var(--space-4)',
-          width: '100%',
-          display: 'grid',
-          gridTemplateColumns: '1fr 300px',
-          gap: 'var(--space-6)',
-          alignItems: 'start',
-          boxSizing: 'border-box',
-        }}
-      >
+      <main className="hw-runner-layout">
         {/* Left Column: Question Host & Navigation */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', minWidth: 0 }}>
+        <div className="hw-runner-question-column">
           {currentQ && (
             <RunnerQuestionHost
               question={currentQ}
@@ -333,7 +341,7 @@ const ActiveRunnerEngine: React.FC<ActiveRunnerEngineProps> = ({
         </div>
 
         {/* Right Column: Question Navigation Palette */}
-        <aside style={{ position: 'sticky', top: '80px', display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+        <aside className="hw-runner-palette-column">
           <RunnerQuestionPalette
             totalQuestions={runner.totalQuestions}
             currentIndex={runner.currentIndex}

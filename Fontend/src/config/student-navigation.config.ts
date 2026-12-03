@@ -79,7 +79,7 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
       {
         id: 'dashboard',
         path: '/dashboard',
-        label: 'Dashboard',
+        label: 'Tổng quan',
         icon: LayoutDashboard,
         matchPrefixes: ['/dashboard', '/'],
       },
@@ -94,11 +94,9 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
     items: [
       {
         id: 'beginner',
-        path: '/learning-path?mode=beginner',
-        label: 'Lộ trình học tập',
+        path: '/learning-path',
+        label: 'Lộ trình cá nhân',
         icon: GraduationCap,
-        badge: 'Mới',
-        badgeType: 'primary',
       },
       {
         id: 'curriculum',
@@ -119,8 +117,6 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
         path: '/grammar',
         label: 'Ngữ pháp HSK 1–6',
         icon: BookText,
-        badge: 'HSK 1-6',
-        badgeType: 'primary',
         matchPrefixes: ['/grammar'],
       },
       {
@@ -128,16 +124,7 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
         path: '/videos',
         label: 'Học qua video',
         icon: Film,
-        badge: 'Mới',
-        badgeType: 'ai',
         matchPrefixes: ['/videos'],
-      },
-      {
-        id: 'practice',
-        path: '/practice',
-        label: 'Bài tập',
-        icon: Dumbbell,
-        matchPrefixes: ['/practice', '/homework'],
       },
     ],
   },
@@ -160,8 +147,6 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
         path: '/ai-tutor',
         label: 'Phòng luyện nói AI',
         icon: Sparkles,
-        badge: 'Live',
-        badgeType: 'ai',
         matchPrefixes: ['/ai-tutor', '/ai-analytics', '/ai-learning'],
       },
     ],

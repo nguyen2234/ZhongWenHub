@@ -247,88 +247,43 @@ export function adaptLessonDetailToPlayer(
 
   // 2. Grammar Step Presentation
   const primaryGrammar = lesson.grammars?.[0];
-  const primaryEx = primaryGrammar?.examples?.[0];
-  const fallbackQuickPractice = primaryEx
-    ? {
-        question: primaryEx.meaningVi || 'Chọn câu ví dụ đúng theo cấu trúc:',
-        pinyin: primaryEx.pinyin || '',
-        blankWordTranslation: primaryGrammar?.title || '',
-        options: [
-          primaryEx.zh,
-          ...((lesson.grammars || [])
-            .flatMap((g) => g.examples || [])
-            .map((e) => e.zh)
-            .filter((zh) => zh && zh !== primaryEx.zh)
-            .slice(0, 2)),
-        ],
-        correctIndex: 0,
-        explanation: primaryGrammar?.explanation || `Áp dụng công thức: ${primaryGrammar?.structureFormula || ''}`,
-      }
-    : {
-        question: 'Chọn câu vận dụng đúng cấu trúc ngữ pháp trọng tâm:',
-        pinyin: '',
-        blankWordTranslation: primaryGrammar?.title || 'Ngữ pháp bài học',
-        options: [
-          primaryGrammar?.structureFormula || 'Chủ ngữ + Động từ + Tân ngữ',
-          'Sai trật tự từ',
-        ],
-        correctIndex: 0,
-        explanation: primaryGrammar?.explanation || 'Xem giải thích ngữ pháp bài học.',
-      };
 
   const grammar: GrammarData = {
-    title: primaryGrammar?.title || 'Điểm ngữ pháp trọng tâm',
-    subtitle: primaryGrammar?.explanation || 'Cấu trúc bài học',
-    patternFormula: primaryGrammar?.structureFormula || 'S + V + O',
+    title: primaryGrammar?.title || '',
+    subtitle: primaryGrammar?.explanation || '',
+    patternFormula: primaryGrammar?.structureFormula || '',
     patternBlocks: [
       {
-        label: 'Cấu trúc',
-        sublabel: primaryGrammar?.code || lesson.hskLevel.code,
+        label: primaryGrammar?.code || '',
+        sublabel: primaryGrammar?.code || '',
         color: 'var(--primary)',
       },
       {
-        label: 'Công thức',
-        sublabel: primaryGrammar?.structureFormula || '',
+        label: primaryGrammar?.structureFormula || '',
+        sublabel: '',
         color: 'var(--xp)',
       },
     ],
     explanation:
-      primaryGrammar?.lessonNotes ||
-      primaryGrammar?.explanation ||
-      'Giải thích ngữ pháp chi tiết.',
+      primaryGrammar?.lessonNotes || primaryGrammar?.explanation || '',
     examples: (primaryGrammar?.examples || []).map((ex) => ({
       hanzi: ex.zh,
       pinyin: ex.pinyin,
       meaning: ex.meaningVi,
     })),
-    commonMistake: {
-      wrong:
-        primaryGrammar?.commonMistake?.wrong ||
-        'Lỗi đặt sai trật tự từ trong câu.',
-      right:
-        primaryGrammar?.commonMistake?.right ||
-        primaryEx?.zh ||
-        'Trật tự chuẩn xác theo ngữ pháp.',
-      note:
-        primaryGrammar?.commonMistake?.note ||
-        'Chú ý vị trí hư từ và trợ động từ.',
-    },
-    quickPractice: {
-      question:
-        primaryGrammar?.quickPractice?.question || fallbackQuickPractice.question,
-      pinyin: primaryGrammar?.quickPractice?.pinyin ?? fallbackQuickPractice.pinyin,
-      blankWordTranslation:
-        primaryGrammar?.quickPractice?.blankWordTranslation ||
-        fallbackQuickPractice.blankWordTranslation,
-      options:
-        primaryGrammar?.quickPractice?.options && primaryGrammar.quickPractice.options.length > 0
-          ? primaryGrammar.quickPractice.options
-          : fallbackQuickPractice.options,
-      correctIndex: primaryGrammar?.quickPractice?.correctIndex ?? 0,
-      explanation:
-        primaryGrammar?.quickPractice?.explanation ||
-        fallbackQuickPractice.explanation,
-    },
+    commonMistake: primaryGrammar?.commonMistake ? {
+      wrong: primaryGrammar.commonMistake.wrong,
+      right: primaryGrammar.commonMistake.right,
+      note: primaryGrammar.commonMistake.note,
+    } : { wrong: '', right: '', note: '' },
+    quickPractice: primaryGrammar?.quickPractice ? {
+      question: primaryGrammar.quickPractice.question,
+      pinyin: primaryGrammar.quickPractice.pinyin || '',
+      blankWordTranslation: primaryGrammar.quickPractice.blankWordTranslation || '',
+      options: primaryGrammar.quickPractice.options,
+      correctIndex: primaryGrammar.quickPractice.correctIndex,
+      explanation: primaryGrammar.quickPractice.explanation,
+    } : { question: '', pinyin: '', blankWordTranslation: '', options: [], correctIndex: 0, explanation: '' },
   };
 
   // 3. Dialogue Step Presentation
@@ -346,11 +301,11 @@ export function adaptLessonDetailToPlayer(
   );
 
   const dialogue = {
-    title: lesson.dialogue?.title || 'Hội thoại bài học',
+    title: lesson.dialogue?.title || '',
     situation:
       lesson.dialogue?.situationVi ||
       lesson.dialogue?.situationZh ||
-      'Bối cảnh giao tiếp',
+      '',
     lines: dialogueLines,
   };
 
@@ -363,14 +318,13 @@ export function adaptLessonDetailToPlayer(
     audioMeaning: primaryListening?.transcriptVi || '',
     prompt:
       primaryListening?.prompt ||
-      'Lắng nghe đoạn ghi âm sau và chọn đáp án chính xác:',
+      '',
     options: (primaryListening?.options || []).map((o, idx) => ({
       id: o.id || idx + 1,
       text: o.text,
       isCorrect: o.isCorrect,
     })),
-    explanation:
-      primaryListening?.explanation || 'Giải thích theo nội dung nghe.',
+      explanation: primaryListening?.explanation || '',
   };
 
   // 5. Practice Exercises (section: PRACTICE)
@@ -408,6 +362,7 @@ export function adaptLessonDetailToPlayer(
     listening,
     exercises: practiceExercises,
     quiz: quizQuestions,
+    readingPassage: lesson.readingPassage,
   };
 }
 

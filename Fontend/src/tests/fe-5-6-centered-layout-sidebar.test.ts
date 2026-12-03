@@ -4,10 +4,7 @@ import {
   HANBEEGO_STUDENT_NAV_GROUPS,
   STUDENT_MAIN_NAV_ITEMS,
 } from '../config/student-navigation.config';
-import {
-  HSK_LEVEL_TABS,
-  mapUnitToTopic,
-} from '../features/learning-path/components/HskCurriculumView';
+import { HSK_LEVEL_TABS } from '../features/learning-path/components/HskCurriculumView';
 import { HSK_CURRICULUM } from '../features/learning/data/curriculumData';
 import { LearningPathPage } from '../features/learning-path/pages/LearningPathPage';
 import { VocabularyPage } from '../features/vocabulary/pages/VocabularyPage';
@@ -26,29 +23,20 @@ describe('Phase FE-5.6: Centered Layout, Better Spacing & Invisible Sidebar Scro
       expect(groupIds).toEqual(['overview', 'courses', 'practice-zone', 'learn-with-teacher']);
     });
 
-    it('validates badges for AI Tutor and Lộ trình mới without SRS badge and keeps legacy modules in STUDENT_MAIN_NAV_ITEMS', () => {
+    it('keeps useful links and omits retired decorative navigation badges', () => {
       const allItems = HANBEEGO_STUDENT_NAV_GROUPS.flatMap((g) => g.items);
       const coursesItems = HANBEEGO_STUDENT_NAV_GROUPS.find((g) => g.id === 'courses')?.items ?? [];
-      const practiceZoneItems = HANBEEGO_STUDENT_NAV_GROUPS.find((g) => g.id === 'practice-zone')?.items ?? [];
-      const aiItem = allItems.find((i) => i.id === 'ai-tutor');
-      const beginnerItem = allItems.find((i) => i.id === 'beginner');
-      const vocabItem = allItems.find((i) => i.id === 'vocabulary');
-      const videoItem = allItems.find((i) => i.id === 'videos');
+      const personalPathItem = allItems.find((i) => i.id === 'beginner');
+      const curriculumItem = allItems.find((i) => i.id === 'curriculum');
       const legacyMockItem = STUDENT_MAIN_NAV_ITEMS.flatMap((i) => i.secondaryFeatures || []).find(
         (s) => s.id === 'mock-exams'
       );
 
-      expect(coursesItems.some((i) => i.path === '/practice' && i.label === 'Bài tập')).toBe(true);
-      expect(practiceZoneItems.some((i) => i.path === '/practice' || i.label === 'Bài tập')).toBe(false);
-      expect(aiItem).toBeDefined();
-      expect(aiItem?.badge).toBe('Live');
-      expect(beginnerItem).toBeDefined();
-      expect(beginnerItem?.badge).toBe('Mới');
-      expect(vocabItem).toBeDefined();
-      expect(vocabItem?.badge).toBeUndefined();
+      expect(personalPathItem?.path).toBe('/learning-path');
+      expect(curriculumItem?.path).toBe('/learning-path?mode=hsk');
+      expect(coursesItems.some((item) => item.path === '/learning-path?mode=beginner')).toBe(false);
       expect(legacyMockItem).toBeDefined();
-      expect(videoItem).toBeDefined();
-      expect(videoItem?.badge).toBe('Mới');
+      expect(allItems.every((item) => item.badge === undefined)).toBe(true);
     });
 
     it('ensures all sidebar items have valid paths and icon components', () => {
@@ -65,10 +53,8 @@ describe('Phase FE-5.6: Centered Layout, Better Spacing & Invisible Sidebar Scro
   });
 
   describe('2. Curriculum Topics & Compact Layout Integrity', () => {
-    it('defines 7 HSK level tabs covering HSK 1 to HSK 7-9', () => {
-      expect(HSK_LEVEL_TABS.length).toBe(7);
-      expect(HSK_LEVEL_TABS[0].level).toBe(1);
-      expect(HSK_LEVEL_TABS[6].level).toBe(7);
+    it('defines the six HSK levels supported by the learning-path API', () => {
+      expect(HSK_LEVEL_TABS.map((tab) => tab.level)).toEqual([1, 2, 3, 4, 5, 6]);
     });
 
     it('maps every curriculum unit to a topic with compact lessons', () => {
@@ -76,12 +62,11 @@ describe('Phase FE-5.6: Centered Layout, Better Spacing & Invisible Sidebar Scro
       expect(hsk1Units.length).toBeGreaterThan(0);
 
       hsk1Units.forEach((unit) => {
-        const topic = mapUnitToTopic(unit);
-        expect(topic.id).toBeDefined();
-        expect(topic.title.length).toBeGreaterThan(0);
-        expect(topic.lessons.length).toBeGreaterThan(0);
+        expect(unit.id).toBeDefined();
+        expect(unit.vietnameseTitle.length).toBeGreaterThan(0);
+        expect(unit.lessons.length).toBeGreaterThan(0);
 
-        topic.lessons.forEach((l) => {
+        unit.lessons.forEach((l) => {
           expect(l.hanzi.length).toBeGreaterThan(0);
           expect(l.pinyin.length).toBeGreaterThan(0);
           expect(l.meaning.length).toBeGreaterThan(0);

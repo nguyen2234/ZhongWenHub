@@ -608,10 +608,14 @@ class TeacherPortalService {
       headers: getAuthHeaders(),
     });
     if (!res.ok) {
-      return [];
+      const detail = await extractErrorDetail(res, 'Không thể tải lịch học.');
+      throw new Error(detail);
     }
     const data = await res.json();
-    return Array.isArray(data) ? data : [];
+    if (!Array.isArray(data)) {
+      throw new Error('Dữ liệu lịch học không đúng định dạng.');
+    }
+    return data;
   }
 
   async getMyEnrolledClassById(classId: string, _ignoredStudentId?: string): Promise<StudentEnrolledClassDTO> {

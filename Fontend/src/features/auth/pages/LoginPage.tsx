@@ -20,8 +20,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     if (onSuccessLogin) {
       onSuccessLogin(user);
     }
-    const role = (user.role || user.roles?.[0] || 'STUDENT') as UserRole;
-    const targetPath = ROLE_DEFAULT_PATHS[role] || '/dashboard';
+    const role = user.role as UserRole | undefined;
+    if (!role || !(role in ROLE_DEFAULT_PATHS)) {
+      routerNavigate('/login', { replace: true, state: { authError: 'Tài khoản chưa có vai trò hợp lệ.' } });
+      return;
+    }
+    const targetPath = ROLE_DEFAULT_PATHS[role];
     if (onNavigate && !targetPath.startsWith('/management')) {
       onNavigate('dashboard');
     } else {

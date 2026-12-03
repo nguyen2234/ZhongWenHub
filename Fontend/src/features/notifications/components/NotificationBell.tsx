@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { notificationService, type UserNotificationDto } from '../services/notification.service';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import { getSafeStudentNotificationPath } from '../utils/student-notification-link';
 
-export const NotificationBell: React.FC = () => {
+export const NotificationBell: React.FC<{ studentBrand?: boolean }> = ({ studentBrand = false }) => {
   const navigate = useNavigate();
   const { isLoading: authLoading, isAuthenticated } = useAuthContext();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<UserNotificationDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -33,12 +35,17 @@ export const NotificationBell: React.FC = () => {
         setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
         setUnreadCount((c) => Math.max(0, c - 1));
       } catch {
-        // ignore
+        if (studentBrand) {
+          setActionError('Không thể cập nhật trạng thái đã đọc. Vui lòng thử lại.');
+          return;
+        }
       }
     }
     setOpen(false);
     if (n.linkUrl) {
-      navigate(n.linkUrl);
+      const target = studentBrand ? getSafeStudentNotificationPath(n.linkUrl) : n.linkUrl;
+      if (target) navigate(target);
+      else setActionError('Liên kết trong thông báo không khả dụng.');
     }
   };
 
@@ -48,7 +55,7 @@ export const NotificationBell: React.FC = () => {
       setItems((prev) => prev.map((x) => ({ ...x, isRead: true })));
       setUnreadCount(0);
     } catch {
-      // ignore
+      if (studentBrand) setActionError('Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại.');
     }
   };
 
@@ -59,6 +66,7 @@ export const NotificationBell: React.FC = () => {
         onClick={() => {
           const next = !open;
           setOpen(next);
+          setActionError(null);
           if (next) void loadNotifications();
         }}
         aria-label="Thông báo"
@@ -87,7 +95,7 @@ export const NotificationBell: React.FC = () => {
               height: '16px',
               padding: '0 4px',
               borderRadius: '999px',
-              backgroundColor: '#ef4444',
+              backgroundColor: studentBrand ? 'var(--primary)' : '#ef4444',
               color: '#ffffff',
               fontSize: '10px',
               fontWeight: 700,
@@ -160,6 +168,16 @@ export const NotificationBell: React.FC = () => {
                 </button>
               ))}
             </div>
+          )}
+          {actionError && <div role="alert" style={{ padding: '8px 4px', color: 'var(--danger)', fontSize: '11px' }}>{actionError}</div>}
+          {studentBrand && (
+            <Link
+              to="/notifications"
+              onClick={() => setOpen(false)}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '36px', marginTop: '9px', borderTop: '1px solid var(--border)', color: 'var(--primary)', fontSize: '11px', fontWeight: 650, textDecoration: 'none' }}
+            >
+              Mở hộp thư thông báo
+            </Link>
           )}
         </div>
       )}

@@ -79,6 +79,7 @@ describe('Phase 2B.2 Student Runner Tests', () => {
 
     const saveResult1 = await studentAttemptService.saveAttemptAnswers(
       attempt.id,
+      studentId,
       {
         'aq-001': {
           questionId: 'aq-001',
@@ -94,6 +95,7 @@ describe('Phase 2B.2 Student Runner Tests', () => {
 
     const staleSave = await studentAttemptService.saveAttemptAnswers(
       attempt.id,
+      studentId,
       {
         'aq-001': {
           questionId: 'aq-001',
@@ -134,6 +136,7 @@ describe('Phase 2B.2 Student Runner Tests', () => {
     // Editing locked after submission
     const postSubmitSave = await studentAttemptService.saveAttemptAnswers(
       attempt.id,
+      studentId,
       {
         'aq-001': {
           questionId: 'aq-001',

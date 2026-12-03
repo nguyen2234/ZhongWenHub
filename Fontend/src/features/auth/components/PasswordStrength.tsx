@@ -34,7 +34,7 @@ export const PasswordStrength: React.FC<PasswordStrengthProps> = ({
     { label: 'Tối thiểu 8 ký tự', met: requirements.minLength },
     { label: 'Chữ hoa & chữ thường', met: requirements.hasUpperLower },
     { label: 'Ít nhất 1 chữ số', met: requirements.hasNumber },
-    { label: 'Ký tự đặc biệt (@, #, $, ...)', met: requirements.hasSpecial },
+    { label: 'Ký tự đặc biệt (khuyến khích)', met: requirements.hasSpecial },
   ];
 
   return (

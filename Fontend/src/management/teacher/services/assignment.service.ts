@@ -1,5 +1,6 @@
 import { hskRepositoryService } from '../../admin/content/services/hsk-repository.service';
 import type { SharedExerciseItem } from '../../../features/exercise-engine/types';
+import { mapBackendHomeworkQuestionType } from '../../../features/homework/homework.utils';
 import type { PaginatedResponse } from '../../shared/types';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
 import { CURRENT_TEACHER_ID, INITIAL_TEACHING_CLASSES } from '../data/mockTeacherPortalData';
@@ -896,62 +897,43 @@ class AssignmentService {
   async getAssignmentsForStudent(studentId: string): Promise<StudentHomeworkSummaryDTO[]> {
     const token = authTokenService.getAccessToken();
     if (token) {
-      try {
-        const res = await fetch(getApiUrl('/student/homework'), {
-          method: 'GET',
-          headers: getAuthHeaders(),
-        });
-        if (!res.ok) {
-          const detail = await extractErrorDetail(res, 'Không thể tải danh sách bài tập về nhà.');
-          throw new Error(detail);
-        }
-        const rawJson = await res.json();
-        const list = Array.isArray(rawJson) ? rawJson : rawJson?.items;
-        if (Array.isArray(list)) {
-          return list.map((item: any) => {
-            const hskMeta = resolveHskLevelMeta(item.hskLevelId);
-            const todayStr = new Date().toISOString().slice(0, 10);
-            const isOverdue = Boolean(item.dueDate && todayStr > item.dueDate);
-            const isClosed = item.status === 'CLOSED';
-            return {
-              assignmentId: item.assignmentId,
-              title: item.title,
-              description: item.description,
-              classId: item.classId,
-              className: item.className,
-              classCode: item.className,
-              hskLevelId: hskMeta.id,
-              hskLevelName: hskMeta.name,
-              hskLevelColor: hskMeta.colorToken,
-              status: item.status,
-              dueDate: item.dueDate,
-              closeDate: item.dueDate,
-              timeLimitMinutes: item.timeLimitMinutes,
-              maxAttempts: item.maxAttempts,
-              passingPoints: 60,
-              totalPoints: item.maxScore || 100,
-              questionCount: 0,
-              allowLateSubmission: true,
-              latePenaltyPercent: 0,
-              retakePolicy: 'HIGHEST_SCORE',
-              isOverdue,
-              isClosed,
-              canStartAttempt: !isClosed,
-              attemptsUsed: item.attemptsUsed || 0,
-              bestScore: item.bestScore,
-              lastSubmissionId: item.lastSubmissionId,
-              isPassed: item.isPassed,
-            };
-          });
-        }
-      } catch (err: any) {
-        if (!isIsolatedTestRuntime() || err?.message?.startsWith('Không thể')) {
-          throw err;
-        }
+      const res = await fetch(getApiUrl('/student/homework'), {
+        method: 'GET',
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) {
+        const detail = await extractErrorDetail(res, 'Không thể tải danh sách bài tập về nhà.');
+        throw new Error(detail);
       }
+      const rawJson = await res.json();
+      const list = Array.isArray(rawJson) ? rawJson : rawJson?.items;
+      if (!Array.isArray(list)) throw new Error('Dữ liệu bài tập không đúng định dạng.');
+      return list.map((item: any) => {
+        const hskMeta = resolveHskLevelMeta(item.hskLevelId);
+        return {
+          assignmentId: item.assignmentId,
+          title: item.title,
+          description: item.description,
+          classId: item.classId,
+          className: item.className,
+          hskLevelId: hskMeta.id,
+          hskLevelName: hskMeta.name,
+          hskLevelColor: hskMeta.colorToken,
+          status: item.status,
+          dueDate: item.dueDate,
+          timeLimitMinutes: item.timeLimitMinutes,
+          maxAttempts: item.maxAttempts,
+          totalPoints: item.maxScore,
+          attemptsUsed: item.attemptsUsed || 0,
+          bestScore: item.bestScore,
+          lastSubmissionId: item.lastSubmissionId,
+          isPassed: item.isPassed,
+        };
+      });
     }
 
     // Mock fallback for isolated test suites
+    if (!isIsolatedTestRuntime()) throw new Error('Vui lòng đăng nhập để tải bài tập được giao.');
     await new Promise((r) => setTimeout(r, 40));
     const activeClassIds = await teacherPortalService.getActiveClassIdsForStudentAsync(studentId);
     if (activeClassIds.length === 0) return [];
@@ -1035,7 +1017,7 @@ class AssignmentService {
       status: found.status,
       totalPoints: found.totalPoints,
       passingPoints: found.passingPoints,
-      questionCount: found.questionCount || 5,
+      questionCount: found.questionCount ?? 0,
       timeLimitMinutes: found.timeLimitMinutes,
       maxAttempts: found.maxAttempts,
       retakePolicy: found.retakePolicy,
@@ -1043,10 +1025,8 @@ class AssignmentService {
       latePenaltyPercent: found.latePenaltyPercent,
       dueDate: found.dueDate,
       closeDate: found.closeDate,
-      questionTypesOverview: [
-        { type: 'multiple-choice' as any, count: 5, points: found.totalPoints },
-      ],
-      canStartAttempt: found.canStartAttempt,
+      questionTypesOverview: [],
+      canStartAttempt: found.canStartAttempt ?? ['NOT_STARTED', 'IN_PROGRESS'].includes(found.status.toUpperCase()),
       reasonIfBlocked: found.isClosed ? 'Bài tập đã đóng.' : undefined,
       attemptsUsed: found.attemptsUsed || 0,
     };
@@ -1070,38 +1050,45 @@ class AssignmentService {
         throw new Error(detail);
       }
       const json = await res.json();
-      const questions: StudentRunnerQuestionDTO[] = (json.questions || []).map((q: any) => ({
-        id: q.id,
-        assignmentId: json.assignmentId,
-        questionBankId: q.id,
-        orderIndex: q.orderIndex,
-        points: q.points,
-        exerciseType: (q.questionType || 'SINGLE_CHOICE').toLowerCase().replace('_', '-') as any,
-        title: q.prompt,
-        instruction: '',
-        promptHanzi: q.prompt,
-        options: q.options || [],
-        isSupported: true,
-      }));
+      const questions: StudentRunnerQuestionDTO[] = (json.questions || []).map((q: any) => {
+        const mappedType = mapBackendHomeworkQuestionType(q.questionType);
+        return {
+          id: q.id,
+          assignmentId: json.assignmentId,
+          questionBankId: q.id,
+          orderIndex: q.orderIndex,
+          points: q.points,
+          exerciseType: mappedType.exerciseType,
+          title: q.prompt,
+          instruction: '',
+          promptHanzi: q.prompt,
+          options: q.options || [],
+          isSupported: mappedType.supported,
+          unsupportedReason: mappedType.reason,
+        };
+      });
 
       return {
+        submissionId: json.submissionId,
+        startedAt: json.startedAt,
+        attemptNumber: json.attemptNumber,
         assignmentId: json.assignmentId,
         title: json.title,
         description: json.description,
-        classId: '',
-        className: 'Lớp học',
-        classCode: 'CLASS',
-        hskLevelId: 'level-hsk-1',
-        hskLevelName: 'HSK',
-        hskLevelColor: 'var(--primary)',
+        classId: json.classId,
+        className: json.className,
+        classCode: json.classCode,
+        hskLevelId: json.hskLevelId,
+        hskLevelName: json.hskLevelName,
+        hskLevelColor: json.hskLevelColor,
         timeLimitMinutes: json.timeLimitMinutes,
         maxAttempts: json.maxAttempts,
         totalPoints: json.totalPoints,
-        passingPoints: 60,
-        shuffleQuestions: false,
         questions,
       };
     }
+
+    if (!isIsolatedTestRuntime()) throw new Error('Vui lòng đăng nhập để bắt đầu bài tập.');
 
     // Mock fallback for test suites
     await new Promise((r) => setTimeout(r, 40));

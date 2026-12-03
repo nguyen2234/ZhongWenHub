@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { formatLessonSource } from '../features/vocabulary/components/VocabularyBank';
+import { formatLessonSource, mapVocabularyDto } from '../features/vocabulary/vocabulary-utils';
 
 describe('Vocabulary Deduplication & Multi-Lesson Display Contracts', () => {
   test('formatLessonSource formats single linked lesson accurately instead of ambiguous levelLabel "1"', () => {
@@ -27,18 +27,28 @@ describe('Vocabulary Deduplication & Multi-Lesson Display Contracts', () => {
     expect(label).toBe('HSK 2 · Bài 1, Bài 14');
   });
 
-  test('formatLessonSource falls back to "HSK N chuẩn quốc tế" when no lesson or matching levelLabel exists', () => {
-    expect(formatLessonSource(1, [], '1')).toBe('HSK 1 chuẩn quốc tế');
-    expect(formatLessonSource(3, undefined, undefined)).toBe('HSK 3 chuẩn quốc tế');
+  test('formatLessonSource does not invent a source when Backend provides none', () => {
+    expect(formatLessonSource(1, [], '1')).toBe('HSK 1');
+    expect(formatLessonSource(3, undefined, undefined)).toBe('HSK 3');
+  });
+
+  test('vocabulary mapping carries the published pronunciation audio and actual example data', () => {
+    const vocabulary = mapVocabularyDto({
+      id: 'vocab-1', hskLevel: 2, hanzi: '你好', pinyin: 'nǐ hǎo', meaningVi: 'xin chào',
+      audioUrl: '/audio/ni-hao.mp3', examplesJson: '[{"zh":"你好！","pinyin":"Nǐ hǎo!","meaningVi":"Xin chào!"}]',
+    });
+    expect(vocabulary.audioUrl).toBe('/audio/ni-hao.mp3');
+    expect(vocabulary.examples).toEqual([{ hanzi: '你好！', pinyin: 'Nǐ hǎo!', meaning: 'Xin chào!' }]);
   });
 
   test('VocabularyCard & VocabularyDetailDrawer support multi-lesson indicator without hiding duplicates via CSS', () => {
     const cardSrc = readFileSync(resolve(import.meta.dir, '../features/vocabulary/components/VocabularyCard.tsx'), 'utf-8');
     const drawerSrc = readFileSync(resolve(import.meta.dir, '../features/vocabulary/components/VocabularyDetailDrawer.tsx'), 'utf-8');
 
-    expect(cardSrc).toContain('vocabulary.lessons.length > 1');
+    expect(cardSrc).toContain('vocabulary.lessonSource');
     expect(cardSrc).not.toContain('display: none');
-    expect(drawerSrc).toContain('Thuộc các bài học:');
+    expect(drawerSrc).toContain('vocabulary.lessonSource');
+    expect(drawerSrc).toContain('vocabulary.examples.length');
   });
 });
 

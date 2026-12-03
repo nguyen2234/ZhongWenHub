@@ -28,7 +28,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    const primaryRole = (authUser.role || authUser.roles?.[0] || 'STUDENT') as UserRole;
+    const primaryRole = authUser.role as UserRole;
 
     managementAuthService.setSession({
       id: authUser.id,

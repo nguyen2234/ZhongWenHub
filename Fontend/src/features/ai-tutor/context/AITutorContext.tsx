@@ -26,6 +26,7 @@ const AITutorFloatingButtonPortalGuard: React.FC<{
     const path = location?.pathname ? location.pathname.toLowerCase() : '';
     isManagementOrAuth =
       path.startsWith('/management') ||
+      path.startsWith('/ai-tutor') ||
       path.startsWith('/login') ||
       path.startsWith('/register');
   } catch {

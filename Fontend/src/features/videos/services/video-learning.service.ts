@@ -19,15 +19,6 @@ function getAuthHeaders(): HeadersInit {
   return headers;
 }
 
-export const STANDARD_VIDEO_TOPICS: string[] = [
-  'Giao tiếp hàng ngày',
-  'Ẩm thực & Mua sắm',
-  'Du lịch & Đời sống',
-  'Ngữ pháp thực dụng',
-  'Luyện thi HSK',
-  'Văn hóa & Phong tục',
-];
-
 export class VideoLearningService {
   /**
    * Fetch paginated list of published learning videos with search and filters
@@ -168,21 +159,16 @@ export class VideoLearningService {
    * Fetch available video topics
    */
   public async fetchTopics(): Promise<string[]> {
-    try {
-      const response = await fetch(getApiUrl('/videos/topics'), {
-        method: 'GET',
-        headers: getAuthHeaders(),
-      });
-
-      if (!response.ok) {
-        return STANDARD_VIDEO_TOPICS;
-      }
-
-      const list = await response.json();
-      return Array.isArray(list) && list.length > 0 ? list : STANDARD_VIDEO_TOPICS;
-    } catch {
-      return STANDARD_VIDEO_TOPICS;
+    const response = await fetch(getApiUrl('/videos/topics'), {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) throw new Error(`Lỗi tải chủ đề video (${response.status}).`);
+    const list = await response.json();
+    if (!Array.isArray(list) || list.some((topic) => typeof topic !== 'string')) {
+      throw new Error('Danh sách chủ đề video từ máy chủ không hợp lệ.');
     }
+    return list;
   }
 }
 

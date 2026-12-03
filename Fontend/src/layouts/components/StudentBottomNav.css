@@ -1,6 +1,6 @@
 /* ==========================================================================
    StudentBottomNav.css - Mobile First Bottom Navigation (FE-8)
-   Brand: Viettel Red #E60012
+   Brand: Student burgundy inherited from the scoped Design System
    Standards: Fixed bottom, safe-area-inset-bottom, 44px+ touch targets
    ========================================================================== */
 
@@ -98,28 +98,28 @@
   position: absolute;
   top: -4px;
   right: -8px;
-  background-color: var(--primary, #E60012);
+  background-color: var(--primary);
   color: #ffffff;
   font-size: 9px;
   font-weight: 800;
   padding: 1px 4px;
   border-radius: 999px;
   line-height: 1.1;
-  box-shadow: 0 1px 4px rgba(230, 0, 18, 0.3);
+  box-shadow: none;
 }
 
-/* Active State (Viettel Red) */
+/* Active State */
 .bottom-nav-item.active {
-  color: var(--primary, #E60012);
+  color: var(--primary);
 }
 
 .bottom-nav-item.active .bottom-nav-icon {
-  color: var(--primary, #E60012);
+  color: var(--primary);
   transform: translateY(-1px);
 }
 
 .bottom-nav-item.active .bottom-nav-label {
-  color: var(--primary, #E60012);
+  color: var(--primary);
   font-weight: 800;
 }
 
@@ -129,7 +129,7 @@
   left: 20%;
   right: 20%;
   height: 2.5px;
-  background-color: var(--primary, #E60012);
+  background-color: var(--primary);
   border-radius: 0 0 2px 2px;
 }
 

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, ArrowLeft, CheckCircle2, AlertCircle, Send } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Mail, Send } from 'lucide-react';
 import { AuthLayout } from '../components/AuthLayout';
 import { AuthCard } from '../components/AuthCard';
 import { AuthHeader } from '../components/AuthHeader';
@@ -11,206 +11,49 @@ export interface ForgotPasswordPageProps {
   onNavigate?: (route: 'login' | 'register' | 'forgot-password' | 'dashboard') => void;
 }
 
-export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({ onNavigate: customNav }) => {
-  const routerNavigate = useNavigate();
-  const onNavigate = customNav ?? ((r) => routerNavigate(`/${r}`));
+export function ForgotPasswordPage({ onNavigate: customNav }: ForgotPasswordPageProps) {
+  const navigate = useNavigate();
+  const onNavigate = customNav ?? ((route: string) => navigate(`/${route}`));
   const { isSubmitting, apiError, apiSuccess, forgotPassword } = useAuth();
-
   const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState<string | undefined>();
+  const [emailError, setEmailError] = useState<string>();
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) {
-      setEmailError('Vui lòng nhập email.');
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setEmailError('Nhập địa chỉ email có tên người dùng và tên miền hợp lệ.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setEmailError('Email không đúng định dạng.');
-      return;
-    }
-
-    forgotPassword(email, () => {
-      setSubmittedEmail(email);
-    });
+    setEmailError(undefined);
+    void forgotPassword(cleanEmail, () => setSubmittedEmail(cleanEmail));
   };
 
   return (
-    <AuthLayout
-      activeRoute="forgot-password"
-      onNavigate={(r) => onNavigate && onNavigate(r)}
-    >
+    <AuthLayout activeRoute="forgot-password" onNavigate={onNavigate}>
       <AuthCard>
-        {!submittedEmail ? (
-          <>
-            <AuthHeader
-              title="Quên mật khẩu"
-              subtitle="Nhập email đăng ký để nhận hướng dẫn đặt lại mật khẩu."
-            />
-
-            {apiError && (
-              <div
-                role="alert"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--space-2)',
-                  padding: '10px 14px',
-                  backgroundColor: 'var(--danger-bg)',
-                  border: '1px solid var(--danger-border)',
-                  borderRadius: 'var(--radius-lg)',
-                  color: 'var(--danger)',
-                  fontSize: 'var(--text-xs)',
-                  fontWeight: 500,
-                  marginBottom: 'var(--space-4)',
-                }}
-              >
-                <AlertCircle size={16} style={{ flexShrink: 0 }} />
-                <span>{apiError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} noValidate className="auth-fields">
-              <AuthInput
-                id="forgot-email"
-                label="Địa chỉ email đã đăng ký"
-                type="email"
-                isRequired
-                placeholder="ban@example.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (emailError) setEmailError(undefined);
-                }}
-                error={emailError}
-                iconLeft={<Mail size={16} />}
-                disabled={isSubmitting}
-                autoComplete="email"
-              />
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="ds-btn ds-btn-primary auth-submit"
-                style={{
-                  width: '100%',
-                  minHeight: '44px',
-                  fontSize: 'var(--text-sm)',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 'var(--space-2)',
-                  boxShadow: '0 2px 8px rgba(67, 56, 202, 0.25)',
-                }}
-              >
-                <span>{isSubmitting ? 'Đang gửi...' : 'Gửi liên kết khôi phục'}</span>
-                {!isSubmitting && <Send size={15} />}
-              </button>
-            </form>
-
-            <div style={{ marginTop: 'var(--space-5)', textAlign: 'center' }}>
-              <button
-                type="button"
-                onClick={() => onNavigate && onNavigate('login')}
-                className="ds-btn ds-btn-ghost"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 'var(--space-1-5)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--muted)',
-                  fontWeight: 600,
-                }}
-              >
-                <ArrowLeft size={16} />
-                <span>Quay lại đăng nhập</span>
-              </button>
-            </div>
-          </>
-        ) : (
-          /* SUCCESS STATE */
-          <div style={{ textAlign: 'center', padding: 'var(--space-2) 0' }}>
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: 'var(--radius-full)',
-                backgroundColor: 'var(--success-bg)',
-                border: '1px solid var(--success-border)',
-                color: 'var(--success)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto var(--space-4)',
-              }}
-            >
-              <CheckCircle2 size={32} />
-            </div>
-
-            <h2
-              style={{
-                fontSize: '1.35rem',
-                fontWeight: 700,
-                color: 'var(--foreground)',
-                margin: 0,
-                marginBottom: 'var(--space-2)',
-              }}
-            >
-              Kiểm tra email của bạn
-            </h2>
-
-            <p
-              style={{
-                fontSize: 'var(--text-sm)',
-                color: 'var(--muted)',
-                lineHeight: 1.5,
-                margin: '0 auto var(--space-5)',
-              }}
-            >
-              {apiSuccess || (
-                <>
-                  Chúng tôi đã gửi hướng dẫn đặt lại mật khẩu đến{' '}
-                  <strong style={{ color: 'var(--foreground)' }}>{submittedEmail}</strong>. Vui lòng kiểm tra hộp thư
-                  đến hoặc thư rác (spam).
-                </>
-              )}
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-              <button
-                type="button"
-                onClick={() => onNavigate && onNavigate('login')}
-                className="ds-btn ds-btn-primary auth-submit"
-                style={{
-                  width: '100%',
-                  minHeight: '44px',
-                  fontWeight: 700,
-                }}
-              >
-                Quay lại Đăng nhập
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSubmittedEmail(null);
-                  setEmail('');
-                }}
-                className="ds-btn ds-btn-outline"
-                style={{
-                  width: '100%',
-                  minHeight: '40px',
-                  color: 'var(--muted)',
-                }}
-              >
-                Gửi lại email khác
-              </button>
-            </div>
+        {!submittedEmail ? <>
+          <AuthHeader badge="KHÔI PHỤC TÀI KHOẢN" title="Quên mật khẩu" subtitle="Nhập email đã đăng ký. Nếu tài khoản tồn tại, Backend sẽ gửi hướng dẫn đặt lại mật khẩu." />
+          {apiError && <div className="auth-message auth-message-error" role="alert"><AlertCircle size={17} /><span>{apiError}</span></div>}
+          <form onSubmit={handleSubmit} noValidate className="auth-fields">
+            <AuthInput id="forgot-email" label="Email tài khoản" type="email" isRequired placeholder="ban@example.com" value={email}
+              onChange={(event) => { setEmail(event.target.value); setEmailError(undefined); }} error={emailError}
+              iconLeft={<Mail size={16} />} disabled={isSubmitting} autoComplete="email" autoCapitalize="none" spellCheck={false} />
+            <button type="submit" className="ds-btn ds-btn-primary auth-submit" disabled={isSubmitting}>
+              <span>{isSubmitting ? 'Đang gửi yêu cầu…' : 'Gửi hướng dẫn'}</span>{!isSubmitting && <Send size={16} aria-hidden="true" />}
+            </button>
+          </form>
+          <button className="auth-back-link" type="button" onClick={() => onNavigate('login')}><ArrowLeft size={16} />Quay lại đăng nhập</button>
+        </> : <section className="auth-success-state" aria-live="polite">
+          <span className="auth-success-icon"><CheckCircle2 size={23} /></span>
+          <AuthHeader badge="YÊU CẦU ĐÃ GỬI" title="Kiểm tra hộp thư" subtitle={apiSuccess || `Nếu ${submittedEmail} đã đăng ký, hướng dẫn khôi phục sẽ được gửi đến địa chỉ này.`} />
+          <div className="auth-actions">
+            <button type="button" className="ds-btn ds-btn-primary auth-submit" onClick={() => onNavigate('login')}>Quay lại đăng nhập</button>
+            <button type="button" className="ds-btn ds-btn-outline" onClick={() => { setSubmittedEmail(null); setEmail(''); }}>Dùng email khác</button>
           </div>
-        )}
+        </section>}
       </AuthCard>
     </AuthLayout>
   );
-};
+}

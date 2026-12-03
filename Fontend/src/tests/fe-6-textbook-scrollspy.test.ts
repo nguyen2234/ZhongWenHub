@@ -1,7 +1,9 @@
 // @ts-ignore
 import { describe, expect, it } from 'bun:test';
 import { hskTextbookService } from '../features/lesson/services/hsk-textbook.service';
-import { TOC_SECTIONS } from '../features/lesson/components/LessonTableOfContents';
+import { findLessonMetadata } from '../features/learning/data/curriculumData';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 describe('FE-6 & FE-6.1: HSK Digital Textbook & Sticky Scroll-Spy', () => {
   it('should load authentic textbook content for les-hsk1-1 (HSK 1 Lesson 1)', async () => {
@@ -46,43 +48,28 @@ describe('FE-6 & FE-6.1: HSK Digital Textbook & Sticky Scroll-Spy', () => {
     expect(lesson.vocabularies.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('should fallback gracefully for unknown lessonId without crashing or masking as another lesson', async () => {
-    const lesson = await hskTextbookService.getTextbookLesson('unknown-id-xyz');
-    expect(lesson).not.toBeNull();
-    if (!lesson) return;
-    expect(lesson.lessonId).toBe('unknown-id-xyz');
-    expect(lesson.titleVi).toContain('unknown-id-xyz');
-    expect(Array.isArray(lesson.vocabularies)).toBe(true);
-    expect(Array.isArray(lesson.grammars)).toBe(true);
-    expect(lesson.dialogue).toBeDefined();
+  it('rejects an unknown lesson key instead of showing a different lesson fixture', async () => {
+    await expect(hskTextbookService.getTextbookLesson('unknown-id-xyz')).rejects.toThrow('Không tìm thấy mã bài học');
   });
 
-  it('should have 6 defined scroll-spy TOC sections in exact order', () => {
-    const sectionIds = TOC_SECTIONS.map((s) => s.id);
-    expect(sectionIds).toEqual([
-      'overview',
-      'vocabulary',
-      'grammar',
-      'dialogue',
-      'practice',
-      'complete',
-    ]);
-
-    // Check section labels in Vietnamese
-    expect(TOC_SECTIONS[0].label).toBe('Tổng quan');
-    expect(TOC_SECTIONS[1].label).toBe('Từ vựng');
-    expect(TOC_SECTIONS[2].label).toBe('Ngữ pháp');
-    expect(TOC_SECTIONS[3].label).toBe('Hội thoại');
-    expect(TOC_SECTIONS[4].label).toBe('Luyện tập củng cố');
-    expect(TOC_SECTIONS[5].label).toBe('Kết quả');
+  it('builds the reading outline from loaded content and supports responsive navigation', () => {
+    const page = readFileSync(join(import.meta.dir, '../features/lesson/pages/HskTextbookLessonPage.tsx'), 'utf8');
+    const styles = readFileSync(join(import.meta.dir, '../features/lesson/pages/student-lesson-studio.css'), 'utf8');
+    expect(page).toContain('const sections = useMemo');
+    expect(page).toContain('data?.vocabularies.length');
+    expect(page).toContain('data?.grammars.length');
+    expect(page).toContain('data?.dialogue.lines.length');
+    expect(page).toContain('aria-current={activeSection === section.id ? \'location\' : undefined}');
+    expect(styles).toContain('@media (max-width:1050px)');
+    expect(styles).toContain('@media (max-width:640px)');
   });
 
   it('should get correct next and previous lesson navigation in curriculum order', () => {
     const next1 = hskTextbookService.getNextLessonId('les-hsk1-1');
-    expect(next1).toBe('les-hsk1-2');
+    expect(next1).toBe(findLessonMetadata('les-hsk1-2')?.dbId || 'les-hsk1-2');
 
     const prev2 = hskTextbookService.getPrevLessonId('les-hsk1-2');
-    expect(prev2).toBe('les-hsk1-1');
+    expect(prev2).toBe(findLessonMetadata('les-hsk1-1')?.dbId || 'les-hsk1-1');
 
     const prev1 = hskTextbookService.getPrevLessonId('les-hsk1-1');
     expect(prev1).toBeNull();

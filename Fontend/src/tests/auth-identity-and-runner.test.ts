@@ -57,17 +57,8 @@ describe('Auth, Identity Isolation, and Runner Protection Suite', () => {
       expect(res.user?.id).toBe('usr-admin-01');
     });
 
-    it('supports Google login in mock mode with a dedicated demo student account', async () => {
-      const res = await authService.loginWithGoogle();
-
-      expect(res.success).toBe(true);
-      expect(res.user?.id).toBe('usr-google-demo');
-      expect(res.user?.email).toBe('student.google@zhongwenhub.edu.vn');
-      expect(res.user?.role).toBe('STUDENT');
-
-      const current = getCurrentStudentIdentity();
-      expect(current.id).toBe('usr-google-demo');
-      expect(current.fullName).toBe('Học viên Google (Demo)');
+    it('does not expose an unsupported Google authentication flow', () => {
+      expect('loginWithGoogle' in authService).toBe(false);
     });
 
     it('handles forgot password and returns informative response', async () => {
@@ -156,7 +147,7 @@ describe('Auth, Identity Isolation, and Runner Protection Suite', () => {
       expect(attempt1.studentId).toBe(student1);
 
       // Save draft answer for student 1
-      await studentAttemptService.saveAttemptAnswers(attempt1.id, {
+      await studentAttemptService.saveAttemptAnswers(attempt1.id, student1, {
         'q-1': { questionId: 'q-1', selectedOptionId: 'opt-a' },
       });
 
