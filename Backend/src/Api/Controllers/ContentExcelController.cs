@@ -99,6 +99,7 @@ public class ContentExcelController : BaseApiController
     public async Task<IActionResult> ExportGet(
         string module,
         [FromQuery] int? hskLevel = null,
+        [FromQuery] string? contentType = null,
         [FromQuery] string? status = null,
         [FromQuery] string? search = null,
         [FromQuery] DateTime? from = null,
@@ -110,6 +111,7 @@ public class ContentExcelController : BaseApiController
             var bytes = await _excelService.ExportModuleAsync(module, new ContentExcelExportFilterDto
             {
                 HskLevel = hskLevel,
+                ContentType = contentType,
                 Status = status,
                 Search = search,
                 From = from,

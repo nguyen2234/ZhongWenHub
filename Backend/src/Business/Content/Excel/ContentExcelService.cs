@@ -82,6 +82,9 @@ public sealed class ContentExcelService : IContentExcelService
         var errorWorkbookRows = new List<IReadOnlyList<string?>>();
 
         var existingKeys = await LoadExistingKeysAsync(mod, cancellationToken);
+        var existingCourseCodes = mod == "lessons"
+            ? (await _dbContext.Courses.AsNoTracking().Select(c => c.Code).ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
         var seenInWorkbook = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         int rowCount = used.RowCount();
@@ -97,7 +100,7 @@ public sealed class ContentExcelService : IContentExcelService
             }
             if (allBlank) continue;
 
-            var (key, errors) = ValidateModuleRow(mod, rowValues);
+            var (key, errors) = ValidateModuleRow(mod, rowValues, existingCourseCodes);
             if (errors.Count > 0)
             {
                 previewRows.Add(new ExcelImportRowPreviewDto
@@ -296,6 +299,31 @@ public sealed class ContentExcelService : IContentExcelService
         CancellationToken cancellationToken = default)
     {
         var mod = (module ?? string.Empty).Trim().ToLowerInvariant();
+        if (filter.HskLevel.HasValue && (filter.HskLevel.Value < 1 || filter.HskLevel.Value > 6))
+        {
+            throw new ArgumentException("HskLevel phải từ 1 đến 6.");
+        }
+
+        var normStatus = string.IsNullOrWhiteSpace(filter.Status) || filter.Status.Equals("ALL", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : filter.Status.Trim().ToUpperInvariant();
+        if (normStatus != null && normStatus is not ("DRAFT" or "PUBLISHED" or "PENDING_REVIEW" or "ARCHIVED"))
+        {
+            throw new ArgumentException($"Status '{filter.Status}' không hợp lệ.");
+        }
+
+        var normContentType = string.IsNullOrWhiteSpace(filter.ContentType) || filter.ContentType.Equals("ALL", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : filter.ContentType.Trim().ToUpperInvariant();
+
+        DateTime? fromUtc = filter.From?.ToUniversalTime();
+        DateTime? toUtc = filter.To?.ToUniversalTime();
+        if (fromUtc.HasValue && toUtc.HasValue && fromUtc.Value > toUtc.Value)
+        {
+            throw new ArgumentException("Khoảng thời gian không hợp lệ (From phải <= To).");
+        }
+
+        var search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim();
         var selected = filter.SelectedIds?.ToHashSet();
 
         switch (mod)
@@ -304,8 +332,14 @@ public sealed class ContentExcelService : IContentExcelService
             {
                 var q = _dbContext.Vocabularies.AsNoTracking().AsQueryable();
                 if (filter.HskLevel.HasValue) q = q.Where(x => x.HskLevel == filter.HskLevel.Value);
-                if (!string.IsNullOrWhiteSpace(filter.Status) && filter.Status != "ALL") q = q.Where(x => x.Status == filter.Status);
+                if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
                 if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                if (search != null)
+                {
+                    q = q.Where(x => x.Hanzi.Contains(search) || x.Pinyin.Contains(search) || (x.MeaningVi != null && x.MeaningVi.Contains(search)) || (x.MeaningEn != null && x.MeaningEn.Contains(search)));
+                }
                 var list = await q.OrderBy(x => x.HskLevel).ThenBy(x => x.Hanzi).ToListAsync(cancellationToken);
                 return ExcelWorkbookSecurity.BuildWorkbookBytes(
                     "Vocabularies",
@@ -316,8 +350,14 @@ public sealed class ContentExcelService : IContentExcelService
             {
                 var q = _dbContext.GrammarPoints.AsNoTracking().AsQueryable();
                 if (filter.HskLevel.HasValue) q = q.Where(x => x.HskLevel == filter.HskLevel.Value);
-                if (!string.IsNullOrWhiteSpace(filter.Status) && filter.Status != "ALL") q = q.Where(x => x.Status == filter.Status);
+                if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
                 if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                if (search != null)
+                {
+                    q = q.Where(x => x.Code.Contains(search) || x.Title.Contains(search) || x.StructureFormula.Contains(search));
+                }
                 var list = await q.OrderBy(x => x.HskLevel).ThenBy(x => x.Code).ToListAsync(cancellationToken);
                 return ExcelWorkbookSecurity.BuildWorkbookBytes(
                     "Grammar",
@@ -328,8 +368,14 @@ public sealed class ContentExcelService : IContentExcelService
             {
                 var q = _dbContext.Exercises.AsNoTracking().AsQueryable();
                 if (filter.HskLevel.HasValue) q = q.Where(x => x.HskLevel == filter.HskLevel.Value);
-                if (!string.IsNullOrWhiteSpace(filter.Status) && filter.Status != "ALL") q = q.Where(x => x.Status == filter.Status);
+                if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
                 if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                if (search != null)
+                {
+                    q = q.Where(x => x.Title.Contains(search) || (x.PromptHanzi != null && x.PromptHanzi.Contains(search)) || (x.CorrectAnswer != null && x.CorrectAnswer.Contains(search)));
+                }
                 var list = await q.OrderBy(x => x.HskLevel).ThenBy(x => x.Title).ToListAsync(cancellationToken);
                 return ExcelWorkbookSecurity.BuildWorkbookBytes(
                     "QuestionBank",
@@ -340,8 +386,14 @@ public sealed class ContentExcelService : IContentExcelService
             {
                 var q = _dbContext.Lessons.AsNoTracking().Include(l => l.Course).AsQueryable();
                 if (filter.HskLevel.HasValue) q = q.Where(l => l.Course != null && l.Course.HskLevel == filter.HskLevel.Value);
-                if (!string.IsNullOrWhiteSpace(filter.Status) && filter.Status != "ALL") q = q.Where(l => l.Status == filter.Status);
+                if (normStatus != null) q = q.Where(l => l.Status == normStatus);
+                if (fromUtc.HasValue) q = q.Where(l => l.CreatedAt >= fromUtc.Value);
+                if (toUtc.HasValue) q = q.Where(l => l.CreatedAt <= toUtc.Value);
                 if (selected is { Count: > 0 }) q = q.Where(l => selected.Contains(l.Id));
+                if (search != null)
+                {
+                    q = q.Where(l => l.TitleZh.Contains(search) || l.TitleVi.Contains(search) || (l.Course != null && l.Course.Code.Contains(search)));
+                }
                 var list = await q.OrderBy(l => l.CourseId).ThenBy(l => l.LessonNumber).ToListAsync(cancellationToken);
                 return ExcelWorkbookSecurity.BuildWorkbookBytes(
                     "Lessons",
@@ -352,8 +404,14 @@ public sealed class ContentExcelService : IContentExcelService
             {
                 var q = _dbContext.Courses.AsNoTracking().AsQueryable();
                 if (filter.HskLevel.HasValue) q = q.Where(c => c.HskLevel == filter.HskLevel.Value);
-                if (!string.IsNullOrWhiteSpace(filter.Status) && filter.Status != "ALL") q = q.Where(c => c.Status == filter.Status);
+                if (normStatus != null) q = q.Where(c => c.Status == normStatus);
+                if (fromUtc.HasValue) q = q.Where(c => c.CreatedAt >= fromUtc.Value);
+                if (toUtc.HasValue) q = q.Where(c => c.CreatedAt <= toUtc.Value);
                 if (selected is { Count: > 0 }) q = q.Where(c => selected.Contains(c.Id));
+                if (search != null)
+                {
+                    q = q.Where(c => c.Code.Contains(search) || c.Title.Contains(search));
+                }
                 var list = await q.OrderBy(c => c.OrderIndex).ToListAsync(cancellationToken);
                 return ExcelWorkbookSecurity.BuildWorkbookBytes(
                     "Curriculum",
@@ -364,8 +422,14 @@ public sealed class ContentExcelService : IContentExcelService
             {
                 var q = _dbContext.Exams.AsNoTracking().AsQueryable();
                 if (filter.HskLevel.HasValue) q = q.Where(e => e.HskLevel == filter.HskLevel.Value);
-                if (!string.IsNullOrWhiteSpace(filter.Status) && filter.Status != "ALL") q = q.Where(e => e.Status == filter.Status);
+                if (normStatus != null) q = q.Where(e => e.Status == normStatus);
+                if (fromUtc.HasValue) q = q.Where(e => e.CreatedAt >= fromUtc.Value);
+                if (toUtc.HasValue) q = q.Where(e => e.CreatedAt <= toUtc.Value);
                 if (selected is { Count: > 0 }) q = q.Where(e => selected.Contains(e.Id));
+                if (search != null)
+                {
+                    q = q.Where(e => e.Code.Contains(search) || e.Title.Contains(search));
+                }
                 var list = await q.OrderBy(e => e.HskLevel).ThenBy(e => e.Code).ToListAsync(cancellationToken);
                 return ExcelWorkbookSecurity.BuildWorkbookBytes(
                     "Exams",
@@ -374,20 +438,100 @@ public sealed class ContentExcelService : IContentExcelService
             }
             case "moderation":
             {
-                var lessonItems = await _dbContext.Lessons.AsNoTracking()
-                    .Where(l => filter.Status == null || filter.Status == "ALL" || l.Status == filter.Status)
-                    .Select(l => new { l.Id, l.TitleZh, l.Status, l.ReviewedAt })
-                    .ToListAsync(cancellationToken);
-                var lessons = lessonItems
-                    .Select(l => (IReadOnlyList<string?>)["LESSON", l.Id.ToString(), l.TitleZh, l.Status, l.ReviewedAt.HasValue ? l.ReviewedAt.Value.ToString("O") : ""])
-                    .ToList();
-                return ExcelWorkbookSecurity.BuildWorkbookBytes("Moderation", ["Type", "Id", "Title", "Status", "ReviewedAt"], lessons);
+                var rows = new List<IReadOnlyList<string?>>();
+                bool IncludeType(string t) => normContentType == null || normContentType == t;
+
+                if (IncludeType("COURSE"))
+                {
+                    var q = _dbContext.Courses.AsNoTracking().AsQueryable();
+                    if (filter.HskLevel.HasValue) q = q.Where(x => x.HskLevel == filter.HskLevel.Value);
+                    if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                    if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                    if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
+                    if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                    if (search != null) q = q.Where(x => x.Code.Contains(search) || x.Title.Contains(search));
+                    var items = await q.Select(x => new { x.Id, Title = x.Title, x.HskLevel, x.Status, x.UpdatedAt }).ToListAsync(cancellationToken);
+                    rows.AddRange(items.Select(x => (IReadOnlyList<string?>)["COURSE", x.Id.ToString(), x.Title, x.HskLevel.ToString(), x.Status, x.UpdatedAt?.ToString("O") ?? ""]));
+                }
+
+                if (IncludeType("LESSON"))
+                {
+                    var q = _dbContext.Lessons.AsNoTracking().Include(l => l.Course).AsQueryable();
+                    if (filter.HskLevel.HasValue) q = q.Where(x => x.Course != null && x.Course.HskLevel == filter.HskLevel.Value);
+                    if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                    if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                    if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
+                    if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                    if (search != null) q = q.Where(x => x.TitleZh.Contains(search) || x.TitleVi.Contains(search));
+                    var items = await q.Select(x => new { x.Id, x.TitleZh, HskLevel = x.Course != null ? x.Course.HskLevel : 1, x.Status, x.ReviewedAt }).ToListAsync(cancellationToken);
+                    rows.AddRange(items.Select(x => (IReadOnlyList<string?>)["LESSON", x.Id.ToString(), x.TitleZh, x.HskLevel.ToString(), x.Status, x.ReviewedAt?.ToString("O") ?? ""]));
+                }
+
+                if (IncludeType("VOCABULARY"))
+                {
+                    var q = _dbContext.Vocabularies.AsNoTracking().AsQueryable();
+                    if (filter.HskLevel.HasValue) q = q.Where(x => x.HskLevel == filter.HskLevel.Value);
+                    if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                    if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                    if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
+                    if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                    if (search != null) q = q.Where(x => x.Hanzi.Contains(search) || x.Pinyin.Contains(search) || (x.MeaningVi != null && x.MeaningVi.Contains(search)));
+                    var items = await q.Select(x => new { x.Id, Title = x.Hanzi, x.HskLevel, x.Status, x.UpdatedAt }).ToListAsync(cancellationToken);
+                    rows.AddRange(items.Select(x => (IReadOnlyList<string?>)["VOCABULARY", x.Id.ToString(), x.Title, x.HskLevel.ToString(), x.Status, x.UpdatedAt?.ToString("O") ?? ""]));
+                }
+
+                if (IncludeType("GRAMMAR"))
+                {
+                    var q = _dbContext.GrammarPoints.AsNoTracking().AsQueryable();
+                    if (filter.HskLevel.HasValue) q = q.Where(x => x.HskLevel == filter.HskLevel.Value);
+                    if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                    if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                    if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
+                    if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                    if (search != null) q = q.Where(x => x.Code.Contains(search) || x.Title.Contains(search));
+                    var items = await q.Select(x => new { x.Id, x.Title, x.HskLevel, x.Status, x.UpdatedAt }).ToListAsync(cancellationToken);
+                    rows.AddRange(items.Select(x => (IReadOnlyList<string?>)["GRAMMAR", x.Id.ToString(), x.Title, x.HskLevel.ToString(), x.Status, x.UpdatedAt?.ToString("O") ?? ""]));
+                }
+
+                if (IncludeType("EXERCISE"))
+                {
+                    var q = _dbContext.Exercises.AsNoTracking().AsQueryable();
+                    if (filter.HskLevel.HasValue) q = q.Where(x => x.HskLevel == filter.HskLevel.Value);
+                    if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                    if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                    if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
+                    if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                    if (search != null) q = q.Where(x => x.Title.Contains(search));
+                    var items = await q.Select(x => new { x.Id, x.Title, x.HskLevel, x.Status, x.ReviewedAt }).ToListAsync(cancellationToken);
+                    rows.AddRange(items.Select(x => (IReadOnlyList<string?>)["EXERCISE", x.Id.ToString(), x.Title, x.HskLevel.ToString(), x.Status, x.ReviewedAt?.ToString("O") ?? ""]));
+                }
+
+                if (IncludeType("EXAM"))
+                {
+                    var q = _dbContext.Exams.AsNoTracking().AsQueryable();
+                    if (filter.HskLevel.HasValue) q = q.Where(x => x.HskLevel == filter.HskLevel.Value);
+                    if (normStatus != null) q = q.Where(x => x.Status == normStatus);
+                    if (fromUtc.HasValue) q = q.Where(x => x.CreatedAt >= fromUtc.Value);
+                    if (toUtc.HasValue) q = q.Where(x => x.CreatedAt <= toUtc.Value);
+                    if (selected is { Count: > 0 }) q = q.Where(x => selected.Contains(x.Id));
+                    if (search != null) q = q.Where(x => x.Code.Contains(search) || x.Title.Contains(search));
+                    var items = await q.Select(x => new { x.Id, x.Title, x.HskLevel, x.Status, x.UpdatedAt }).ToListAsync(cancellationToken);
+                    rows.AddRange(items.Select(x => (IReadOnlyList<string?>)["EXAM", x.Id.ToString(), x.Title, x.HskLevel.ToString(), x.Status, x.UpdatedAt?.ToString("O") ?? ""]));
+                }
+
+                return ExcelWorkbookSecurity.BuildWorkbookBytes("Moderation", ["Type", "Id", "Title", "HskLevel", "Status", "ReviewedOrUpdatedAt"], rows);
             }
             case "quality-metrics":
             {
-                var m = await _contentService.GetQualityMetricsAsync(filter.HskLevel, null, filter.Status, filter.From, filter.To, cancellationToken);
+                var m = await _contentService.GetQualityMetricsAsync(filter.HskLevel, normContentType, normStatus, filter.From, filter.To, cancellationToken);
                 IReadOnlyList<IReadOnlyList<string?>> rows =
                 [
+                    ["TotalCourses", m.TotalCourses.ToString()],
+                    ["TotalLessons", m.TotalLessons.ToString()],
+                    ["TotalVocabularies", m.TotalVocabularies.ToString()],
+                    ["TotalGrammarPoints", m.TotalGrammarPoints.ToString()],
+                    ["TotalExercises", m.TotalExercises.ToString()],
+                    ["TotalExams", m.TotalExams.ToString()],
                     ["TotalContentItems", m.TotalContentItems.ToString()],
                     ["PublishedCount", m.PublishedCount.ToString()],
                     ["DraftCount", m.DraftCount.ToString()],
@@ -448,7 +592,31 @@ public sealed class ContentExcelService : IContentExcelService
         }
     }
 
-    private static (string Key, List<string> Errors) ValidateModuleRow(string mod, Dictionary<string, string> row)
+    private static readonly HashSet<string> AllowedQuestionTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "multiple-choice", "fill-blank", "true-false", "matching", "ordering",
+        "sentence-order", "listen-choice", "listen-fill-blank", "chinese-to-vietnamese", "vietnamese-to-chinese"
+    };
+
+    private static readonly HashSet<string> ChoiceQuestionTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "multiple-choice", "listen-choice", "chinese-to-vietnamese", "vietnamese-to-chinese"
+    };
+
+    private static readonly HashSet<string> AllowedQuestionSkills = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "listening", "reading", "writing", "speaking", "vocabulary", "grammar"
+    };
+
+    private static readonly HashSet<string> AllowedQuestionDifficulties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "EASY", "MEDIUM", "HARD"
+    };
+
+    private static (string Key, List<string> Errors) ValidateModuleRow(
+        string mod,
+        Dictionary<string, string> row,
+        HashSet<string>? existingCourseCodes = null)
     {
         var errors = new List<string>();
         static string Get(Dictionary<string, string> r, string k) => r.TryGetValue(k, out var v) ? v.Trim() : string.Empty;
@@ -487,12 +655,68 @@ public sealed class ContentExcelService : IContentExcelService
             case "question-bank":
             {
                 var title = Get(row, "Title");
+                var type = Get(row, "Type");
+                var skill = Get(row, "Skill");
+                var difficulty = Get(row, "Difficulty");
                 var hskStr = Get(row, "HskLevel");
                 var ans = Get(row, "CorrectAnswer");
                 var idxStr = Get(row, "CorrectOptionIndex");
+                var optsRaw = Get(row, "OptionsPipe");
+
                 if (string.IsNullOrWhiteSpace(title)) errors.Add("Thiếu Title.");
                 if (!int.TryParse(hskStr, out var hsk) || hsk < 1 || hsk > 6) errors.Add("HskLevel phải từ 1 đến 6.");
-                if (string.IsNullOrWhiteSpace(ans) && !int.TryParse(idxStr, out _)) errors.Add("Thiếu đáp án hợp lệ (CorrectAnswer hoặc CorrectOptionIndex).");
+
+                var effType = string.IsNullOrWhiteSpace(type) ? "multiple-choice" : type;
+                if (!AllowedQuestionTypes.Contains(effType)) errors.Add($"Type '{type}' không hợp lệ.");
+                if (!string.IsNullOrWhiteSpace(skill) && !AllowedQuestionSkills.Contains(skill)) errors.Add($"Skill '{skill}' không hợp lệ.");
+                if (!string.IsNullOrWhiteSpace(difficulty) && !AllowedQuestionDifficulties.Contains(difficulty)) errors.Add($"Difficulty '{difficulty}' phải là EASY, MEDIUM hoặc HARD.");
+
+                var options = string.IsNullOrWhiteSpace(optsRaw)
+                    ? []
+                    : optsRaw.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+                bool hasIdx = !string.IsNullOrWhiteSpace(idxStr);
+                int parsedIdx = -1;
+                if (hasIdx && !int.TryParse(idxStr, out parsedIdx))
+                {
+                    errors.Add("CorrectOptionIndex phải là số nguyên.");
+                }
+
+                if (ChoiceQuestionTypes.Contains(effType))
+                {
+                    if (options.Length < 2)
+                    {
+                        errors.Add("Câu hỏi trắc nghiệm phải có ít nhất 2 lựa chọn trong OptionsPipe.");
+                    }
+
+                    if (!hasIdx && string.IsNullOrWhiteSpace(ans))
+                    {
+                        errors.Add("Thiếu đáp án hợp lệ (CorrectAnswer hoặc CorrectOptionIndex).");
+                    }
+                    else if (options.Length >= 2)
+                    {
+                        if (hasIdx && (parsedIdx < 0 || parsedIdx >= options.Length))
+                        {
+                            errors.Add($"CorrectOptionIndex ({parsedIdx}) nằm ngoài phạm vi OptionsPipe (0..{options.Length - 1}).");
+                        }
+                        else if (hasIdx && !string.IsNullOrWhiteSpace(ans) && !string.Equals(ans, options[parsedIdx], StringComparison.OrdinalIgnoreCase))
+                        {
+                            errors.Add("CorrectAnswer không khớp với lựa chọn tại CorrectOptionIndex.");
+                        }
+                        else if (!hasIdx && !string.IsNullOrWhiteSpace(ans) && !options.Any(o => string.Equals(o, ans, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            errors.Add("CorrectAnswer không nằm trong danh sách OptionsPipe.");
+                        }
+                    }
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(ans) && !hasIdx)
+                    {
+                        errors.Add("Thiếu đáp án hợp lệ (CorrectAnswer hoặc CorrectOptionIndex).");
+                    }
+                }
+
                 var key = int.TryParse(hskStr, out var parsedHsk)
                     ? BuildQuestionBankKey(parsedHsk, title)
                     : $"{hskStr}|{title.ToUpperInvariant()}";
@@ -504,7 +728,15 @@ public sealed class ContentExcelService : IContentExcelService
                 var numStr = Get(row, "LessonNumber");
                 var titleZh = Get(row, "TitleZh");
                 var titleVi = Get(row, "TitleVi");
-                if (string.IsNullOrWhiteSpace(courseCode)) errors.Add("Thiếu CourseCode.");
+                if (string.IsNullOrWhiteSpace(courseCode))
+                {
+                    errors.Add("Thiếu CourseCode.");
+                }
+                else if (existingCourseCodes != null && !existingCourseCodes.Contains(courseCode))
+                {
+                    errors.Add($"Không tìm thấy giáo trình mã '{courseCode}'.");
+                }
+
                 if (!int.TryParse(numStr, out var num) || num < 1) errors.Add("LessonNumber phải >= 1.");
                 if (string.IsNullOrWhiteSpace(titleZh)) errors.Add("Thiếu TitleZh.");
                 if (string.IsNullOrWhiteSpace(titleVi)) errors.Add("Thiếu TitleVi.");

@@ -29,6 +29,16 @@ public class ContentService : IContentService
 
     #region Courses
 
+    private static readonly HashSet<string> AllowedQualityContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "COURSE", "LESSON", "VOCABULARY", "GRAMMAR", "EXERCISE", "EXAM"
+    };
+
+    private static readonly HashSet<string> AllowedQualityStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "DRAFT", "PUBLISHED", "PENDING_REVIEW", "ARCHIVED"
+    };
+
     public async Task<ContentQualityMetricsDto> GetQualityMetricsAsync(
         int? hskLevel = null,
         string? contentType = null,
@@ -37,12 +47,33 @@ public class ContentService : IContentService
         DateTime? to = null,
         CancellationToken cancellationToken = default)
     {
+        if (hskLevel.HasValue && (hskLevel.Value < 1 || hskLevel.Value > 6))
+        {
+            throw new ArgumentException("hskLevel phải nằm trong khoảng từ 1 đến 6.");
+        }
+
         var normType = string.IsNullOrWhiteSpace(contentType) || contentType.Equals("ALL", StringComparison.OrdinalIgnoreCase)
             ? null
             : contentType.Trim().ToUpperInvariant();
+        if (normType != null && !AllowedQualityContentTypes.Contains(normType))
+        {
+            throw new ArgumentException($"contentType '{contentType}' không hợp lệ. Chỉ chấp nhận: ALL, COURSE, LESSON, VOCABULARY, GRAMMAR, EXERCISE, EXAM.");
+        }
+
         var normStatus = string.IsNullOrWhiteSpace(status) || status.Equals("ALL", StringComparison.OrdinalIgnoreCase)
             ? null
             : status.Trim().ToUpperInvariant();
+        if (normStatus != null && !AllowedQualityStatuses.Contains(normStatus))
+        {
+            throw new ArgumentException($"status '{status}' không hợp lệ. Chỉ chấp nhận: ALL, DRAFT, PUBLISHED, PENDING_REVIEW, ARCHIVED.");
+        }
+
+        DateTime? fromUtc = from?.ToUniversalTime();
+        DateTime? toUtc = to?.ToUniversalTime();
+        if (fromUtc.HasValue && toUtc.HasValue && fromUtc.Value > toUtc.Value)
+        {
+            throw new ArgumentException("Khoảng thời gian không hợp lệ (from phải nhỏ hơn hoặc bằng to).");
+        }
 
         bool Include(string type) => normType == null || normType == type;
 
@@ -74,9 +105,9 @@ public class ContentService : IContentService
             examsQ = examsQ.Where(x => x.Status == normStatus);
         }
 
-        if (from.HasValue)
+        if (fromUtc.HasValue)
         {
-            var f = from.Value.ToUniversalTime();
+            var f = fromUtc.Value;
             coursesQ = coursesQ.Where(x => x.CreatedAt >= f);
             lessonsQ = lessonsQ.Where(x => x.CreatedAt >= f);
             vocabsQ = vocabsQ.Where(x => x.CreatedAt >= f);
@@ -85,9 +116,9 @@ public class ContentService : IContentService
             examsQ = examsQ.Where(x => x.CreatedAt >= f);
         }
 
-        if (to.HasValue)
+        if (toUtc.HasValue)
         {
-            var t = to.Value.ToUniversalTime();
+            var t = toUtc.Value;
             coursesQ = coursesQ.Where(x => x.CreatedAt <= t);
             lessonsQ = lessonsQ.Where(x => x.CreatedAt <= t);
             vocabsQ = vocabsQ.Where(x => x.CreatedAt <= t);
@@ -96,71 +127,138 @@ public class ContentService : IContentService
             examsQ = examsQ.Where(x => x.CreatedAt <= t);
         }
 
-        var courses = Include("COURSE") ? await coursesQ.Select(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Title) }).ToListAsync(cancellationToken) : [];
-        var lessons = Include("LESSON") ? await lessonsQ.Select(x => new { HskLevel = x.Course != null ? x.Course.HskLevel : 1, x.Status, Missing = string.IsNullOrWhiteSpace(x.TitleZh) || string.IsNullOrWhiteSpace(x.TitleVi) }).ToListAsync(cancellationToken) : [];
-        var vocabs = Include("VOCABULARY") ? await vocabsQ.Select(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Hanzi) || string.IsNullOrWhiteSpace(x.Pinyin) || string.IsNullOrWhiteSpace(x.MeaningVi) }).ToListAsync(cancellationToken) : [];
-        var grammars = Include("GRAMMAR") ? await grammarQ.Select(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Title) || string.IsNullOrWhiteSpace(x.StructureFormula) || string.IsNullOrWhiteSpace(x.Explanation) }).ToListAsync(cancellationToken) : [];
-        var exercises = Include("EXERCISE") ? await exercisesQ.Select(x => new { x.HskLevel, x.Status, MissingText = string.IsNullOrWhiteSpace(x.Title) && string.IsNullOrWhiteSpace(x.PromptHanzi), InvalidAnswer = string.IsNullOrWhiteSpace(x.CorrectAnswer) && !x.CorrectOptionIndex.HasValue }).ToListAsync(cancellationToken) : [];
-        var exams = Include("EXAM") ? await examsQ.Select(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Title) }).ToListAsync(cancellationToken) : [];
+        var courseBuckets = Include("COURSE")
+            ? await coursesQ
+                .GroupBy(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Title) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
 
-        var allStatuses = courses.Select(x => (x.HskLevel, x.Status))
-            .Concat(lessons.Select(x => (x.HskLevel, x.Status)))
-            .Concat(vocabs.Select(x => (x.HskLevel, x.Status)))
-            .Concat(grammars.Select(x => (x.HskLevel, x.Status)))
-            .Concat(exercises.Select(x => (x.HskLevel, x.Status)))
-            .Concat(exams.Select(x => (x.HskLevel, x.Status)))
+        var lessonBuckets = Include("LESSON")
+            ? await lessonsQ
+                .GroupBy(x => new { HskLevel = x.Course != null ? x.Course.HskLevel : 1, x.Status, Missing = string.IsNullOrWhiteSpace(x.TitleZh) || string.IsNullOrWhiteSpace(x.TitleVi) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var vocabBuckets = Include("VOCABULARY")
+            ? await vocabsQ
+                .GroupBy(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Hanzi) || string.IsNullOrWhiteSpace(x.Pinyin) || string.IsNullOrWhiteSpace(x.MeaningVi) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var grammarBuckets = Include("GRAMMAR")
+            ? await grammarQ
+                .GroupBy(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Title) || string.IsNullOrWhiteSpace(x.StructureFormula) || string.IsNullOrWhiteSpace(x.Explanation) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var exerciseBuckets = Include("EXERCISE")
+            ? await exercisesQ
+                .GroupBy(x => new
+                {
+                    x.HskLevel,
+                    x.Status,
+                    MissingText = string.IsNullOrWhiteSpace(x.Title) && string.IsNullOrWhiteSpace(x.PromptHanzi),
+                    InvalidAnswer = string.IsNullOrWhiteSpace(x.CorrectAnswer) && !x.CorrectOptionIndex.HasValue
+                })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.MissingText, g.Key.InvalidAnswer, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var examBuckets = Include("EXAM")
+            ? await examsQ
+                .GroupBy(x => new { x.HskLevel, x.Status, Missing = string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Title) })
+                .Select(g => new { g.Key.HskLevel, g.Key.Status, g.Key.Missing, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var statusBuckets = courseBuckets.Select(b => (b.HskLevel, b.Status, b.Count))
+            .Concat(lessonBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .Concat(vocabBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .Concat(grammarBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .Concat(exerciseBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
+            .Concat(examBuckets.Select(b => (b.HskLevel, b.Status, b.Count)))
             .ToList();
 
-        var totalItems = allStatuses.Count;
-        var missingRequired = courses.Count(x => x.Missing)
-            + lessons.Count(x => x.Missing)
-            + vocabs.Count(x => x.Missing)
-            + grammars.Count(x => x.Missing)
-            + exercises.Count(x => x.MissingText)
-            + exams.Count(x => x.Missing);
-        var invalidAnswers = exercises.Count(x => x.InvalidAnswer);
-        var incomplete = missingRequired + exercises.Count(x => !x.MissingText && x.InvalidAnswer);
+        var totalCourses = courseBuckets.Sum(b => b.Count);
+        var totalLessons = lessonBuckets.Sum(b => b.Count);
+        var totalVocabs = vocabBuckets.Sum(b => b.Count);
+        var totalGrammars = grammarBuckets.Sum(b => b.Count);
+        var totalExercises = exerciseBuckets.Sum(b => b.Count);
+        var totalExams = examBuckets.Sum(b => b.Count);
+        var totalItems = totalCourses + totalLessons + totalVocabs + totalGrammars + totalExercises + totalExams;
 
-        var escalatedTickets = await _dbContext.SupportTickets
+        var missingRequired = courseBuckets.Where(b => b.Missing).Sum(b => b.Count)
+            + lessonBuckets.Where(b => b.Missing).Sum(b => b.Count)
+            + vocabBuckets.Where(b => b.Missing).Sum(b => b.Count)
+            + grammarBuckets.Where(b => b.Missing).Sum(b => b.Count)
+            + exerciseBuckets.Where(b => b.MissingText).Sum(b => b.Count)
+            + examBuckets.Where(b => b.Missing).Sum(b => b.Count);
+
+        var invalidAnswers = exerciseBuckets.Where(b => b.InvalidAnswer).Sum(b => b.Count);
+        var incomplete = missingRequired + exerciseBuckets.Where(b => !b.MissingText && b.InvalidAnswer).Sum(b => b.Count);
+
+        // Escalated support tickets are operational issues for CONTENT_MANAGER; date filters (from/to) apply when supplied.
+        var ticketsQ = _dbContext.SupportTickets
             .AsNoTracking()
-            .Where(t => t.EscalatedToRole == "CONTENT_MANAGER")
-            .Select(t => new { t.Status, t.SlaDeadline, t.CreatedAt, t.ResolvedAt })
-            .ToListAsync(cancellationToken);
+            .Where(t => t.EscalatedToRole == "CONTENT_MANAGER");
+        if (fromUtc.HasValue) ticketsQ = ticketsQ.Where(t => t.CreatedAt >= fromUtc.Value);
+        if (toUtc.HasValue) ticketsQ = ticketsQ.Where(t => t.CreatedAt <= toUtc.Value);
 
         var now = DateTime.UtcNow;
-        var openIssues = escalatedTickets.Count(t => t.Status != "RESOLVED" && t.Status != "CLOSED");
-        var overdueIssues = escalatedTickets.Count(t => t.Status != "RESOLVED" && t.Status != "CLOSED" && t.SlaDeadline < now);
-        var resolvedTickets = escalatedTickets.Where(t => t.Status == "RESOLVED" || t.Status == "CLOSED").ToList();
-        var avgResolution = resolvedTickets.Any(t => t.ResolvedAt.HasValue)
-            ? Math.Round(resolvedTickets.Where(t => t.ResolvedAt.HasValue).Average(t => Math.Max(0, (t.ResolvedAt!.Value - t.CreatedAt).TotalHours)), 1)
-            : 0.0;
+        var openIssues = await ticketsQ.CountAsync(t => t.Status != "RESOLVED" && t.Status != "CLOSED", cancellationToken);
+        var overdueIssues = await ticketsQ.CountAsync(t => t.Status != "RESOLVED" && t.Status != "CLOSED" && t.SlaDeadline < now, cancellationToken);
+        var resolvedTicketsCount = await ticketsQ.CountAsync(t => t.Status == "RESOLVED" || t.Status == "CLOSED", cancellationToken);
+        var resolvedWithTimestamp = ticketsQ.Where(t => (t.Status == "RESOLVED" || t.Status == "CLOSED") && t.ResolvedAt.HasValue);
+        double avgResolution = 0.0;
+        if (await resolvedWithTimestamp.AnyAsync(cancellationToken))
+        {
+            if (_dbContext.Database.IsRelational())
+            {
+                avgResolution = Math.Round(
+                    await resolvedWithTimestamp.AverageAsync(t => Math.Max(0, EF.Functions.DateDiffHour(t.CreatedAt, t.ResolvedAt!.Value)), cancellationToken),
+                    1);
+            }
+            else
+            {
+                var timestamps = await resolvedWithTimestamp
+                    .Select(t => new { t.CreatedAt, ResolvedAt = t.ResolvedAt!.Value })
+                    .ToListAsync(cancellationToken);
+                avgResolution = Math.Round(timestamps.Average(t => Math.Max(0.0, (t.ResolvedAt - t.CreatedAt).TotalHours)), 1);
+            }
+        }
 
         var hskDistribution = Enumerable.Range(1, 6).Select(lvl =>
         {
-            var items = allStatuses.Where(x => x.HskLevel == lvl).ToList();
-            var pub = items.Count(x => string.Equals(x.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase));
+            var totalForLevel = statusBuckets.Where(x => x.HskLevel == lvl).Sum(x => x.Count);
+            var pubForLevel = statusBuckets
+                .Where(x => x.HskLevel == lvl && string.Equals(x.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase))
+                .Sum(x => x.Count);
             return new HskQualityDistributionDto
             {
                 HskLevel = lvl,
-                TotalCount = items.Count,
-                PublishedCount = pub,
-                VerifiedPercent = items.Count > 0 ? Math.Round((double)pub / items.Count * 100.0, 1) : null
+                TotalCount = totalForLevel,
+                PublishedCount = pubForLevel,
+                VerifiedPercent = totalForLevel > 0 ? Math.Round((double)pubForLevel / totalForLevel * 100.0, 1) : null
             };
         }).ToList();
 
         return new ContentQualityMetricsDto
         {
-            TotalCourses = courses.Count,
-            TotalLessons = lessons.Count,
-            TotalVocabularies = vocabs.Count,
-            TotalGrammarPoints = grammars.Count,
-            TotalExercises = exercises.Count,
-            TotalExams = exams.Count,
+            TotalCourses = totalCourses,
+            TotalLessons = totalLessons,
+            TotalVocabularies = totalVocabs,
+            TotalGrammarPoints = totalGrammars,
+            TotalExercises = totalExercises,
+            TotalExams = totalExams,
             TotalContentItems = totalItems,
-            PublishedCount = allStatuses.Count(x => string.Equals(x.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase)),
-            DraftCount = allStatuses.Count(x => string.Equals(x.Status, "DRAFT", StringComparison.OrdinalIgnoreCase)),
-            PendingReviewCount = allStatuses.Count(x => string.Equals(x.Status, "PENDING_REVIEW", StringComparison.OrdinalIgnoreCase)),
-            ArchivedCount = allStatuses.Count(x => string.Equals(x.Status, "ARCHIVED", StringComparison.OrdinalIgnoreCase)),
+            PublishedCount = statusBuckets.Where(x => string.Equals(x.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Count),
+            DraftCount = statusBuckets.Where(x => string.Equals(x.Status, "DRAFT", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Count),
+            PendingReviewCount = statusBuckets.Where(x => string.Equals(x.Status, "PENDING_REVIEW", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Count),
+            ArchivedCount = statusBuckets.Where(x => string.Equals(x.Status, "ARCHIVED", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Count),
             IncompleteCount = incomplete,
             MissingRequiredFieldsCount = missingRequired,
             InvalidAnswerExercisesCount = invalidAnswers,
@@ -168,7 +266,7 @@ public class ContentService : IContentService
             QualityStatus = totalItems > 0 ? "READY" : "NO_DATA",
             EscalatedIssuesOpenCount = openIssues,
             EscalatedIssuesOverdueCount = overdueIssues,
-            EscalatedIssuesResolvedCount = resolvedTickets.Count,
+            EscalatedIssuesResolvedCount = resolvedTicketsCount,
             AvgIssueResolutionHours = avgResolution,
             HskDistribution = hskDistribution
         };

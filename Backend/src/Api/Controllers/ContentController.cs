@@ -50,7 +50,14 @@ public class ContentController : BaseApiController
         [FromQuery] DateTime? to = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await _contentService.GetQualityMetricsAsync(hskLevel, contentType, status, from, to, cancellationToken));
+        try
+        {
+            return Ok(await _contentService.GetQualityMetricsAsync(hskLevel, contentType, status, from, to, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     // ==========================================

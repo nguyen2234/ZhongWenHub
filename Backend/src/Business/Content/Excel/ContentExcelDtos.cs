@@ -46,6 +46,7 @@ public sealed class ExcelImportCommitResultDto
 public sealed class ContentExcelExportFilterDto
 {
     public int? HskLevel { get; set; }
+    public string? ContentType { get; set; }
     public string? Status { get; set; }
     public string? Search { get; set; }
     public DateTime? From { get; set; }
