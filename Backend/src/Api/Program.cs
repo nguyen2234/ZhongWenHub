@@ -352,6 +352,7 @@ if (app.Environment.IsDevelopment() || (app.Environment.IsEnvironment("Testing")
     });
 }
 
+app.UseStaticFiles();
 app.UseRouting();
 app.UseCors("DefaultCorsPolicy");
 app.UseRateLimiter();
