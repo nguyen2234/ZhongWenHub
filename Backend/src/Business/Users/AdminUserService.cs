@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.Common.DTOs;
 
 using ZhongWenHub.Business.Users.DTOs;
+using ZhongWenHub.Business.Wallet;
 
 
 
@@ -38,6 +39,8 @@ public class AdminUserService : IAdminUserService
 
     private readonly ILogger<AdminUserService> _logger;
 
+    private readonly IWalletService? _walletService;
+
 
 
     public AdminUserService(
@@ -48,7 +51,9 @@ public class AdminUserService : IAdminUserService
 
         ApplicationDbContext dbContext,
 
-        ILogger<AdminUserService> logger)
+        ILogger<AdminUserService> logger,
+
+        IWalletService? walletService = null)
 
     {
 
@@ -59,6 +64,8 @@ public class AdminUserService : IAdminUserService
         _dbContext = dbContext;
 
         _logger = logger;
+
+        _walletService = walletService;
 
     }
 
@@ -1869,58 +1876,38 @@ public class AdminUserService : IAdminUserService
             return (false, null, "Chỉ có thể quản lý số dư cho học viên (STUDENT) hoặc giáo viên (TEACHER).", 400);
         }
 
+        if (_walletService == null)
+        {
+            return (false, null, "WalletService chưa được cấu hình.", 500);
+        }
+
+        try
+        {
+            await _walletService.AdminAdjustBalanceAsync(
+                currentUserId,
+                new AdminWalletAdjustRequestDto(user.Id, dto.Amount, dto.Reason),
+                ipAddress,
+                cancellationToken);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return (false, null, ex.Message, 404);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            return (false, null, ex.Message, 400);
+        }
+
         var wallet = await _dbContext.UserWallets
-            .Include(w => w.Transactions)
+            .AsNoTracking()
             .FirstOrDefaultAsync(w => w.UserId == user.Id, cancellationToken);
 
-        if (wallet == null)
-        {
-            wallet = new UserWallet
-            {
-                Id = Guid.NewGuid(),
-                UserId = user.Id,
-                Balance = 0m,
-                Currency = "VND",
-                CreatedAt = DateTime.UtcNow
-            };
-            _dbContext.UserWallets.Add(wallet);
-        }
-
-        var balanceBefore = wallet.Balance;
-        var balanceAfter = balanceBefore + dto.Amount;
-
-        if (balanceAfter < 0)
-        {
-            return (false, null, $"Số dư không thể âm sau khi điều chỉnh. Hiện tại: {balanceBefore:N0} VND, số tiền trừ: {Math.Abs(dto.Amount):N0} VND.", 400);
-        }
-
-        wallet.Balance = balanceAfter;
-        wallet.UpdatedAt = DateTime.UtcNow;
-
-        var transaction = new WalletTransaction
-        {
-            Id = Guid.NewGuid(),
-            WalletId = wallet.Id,
-            UserId = user.Id,
-            Amount = dto.Amount,
-            BalanceBefore = balanceBefore,
-            BalanceAfter = balanceAfter,
-            TransactionType = "ADMIN_ADJUST",
-            Reason = dto.Reason,
-            PerformedByAdminId = currentUserId,
-            CreatedAt = DateTime.UtcNow
-        };
-        _dbContext.WalletTransactions.Add(transaction);
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        await RecordAuditAsync(currentUserId, user.UserName, "WALLET_ADJUST", ipAddress, null, true,
-            $"Điều chỉnh số dư {dto.Amount:N0} VND cho {user.Email}. Lý do: {dto.Reason}", cancellationToken);
-
         var subscription = await _dbContext.UserSubscriptions
+            .AsNoTracking()
             .FirstOrDefaultAsync(s => s.UserId == user.Id, cancellationToken);
 
         var allTransactions = await _dbContext.WalletTransactions
+            .AsNoTracking()
             .Where(t => t.UserId == user.Id)
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync(cancellationToken);

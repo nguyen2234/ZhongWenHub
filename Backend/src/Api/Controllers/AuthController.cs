@@ -2,6 +2,11 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Webp;
 using ZhongWenHub.Business.Authentication;
 using ZhongWenHub.Business.Authentication.DTOs;
 using ZhongWenHub.Business.Users;
@@ -253,24 +258,47 @@ public class AuthController : BaseApiController
             return ProblemDetailsResult(StatusCodes.Status400BadRequest, "MIME không hợp lệ", "Content-Type của ảnh không hợp lệ.");
         }
 
-        byte[] header = new byte[12];
-        await using (var stream = file.OpenReadStream())
+        const int maxWidth = 4096;
+        const int maxHeight = 4096;
+        const long maxPixels = 16_777_216;
+
+        await using var memoryStream = new MemoryStream();
+        await file.CopyToAsync(memoryStream, cancellationToken);
+        memoryStream.Position = 0;
+
+        ImageInfo? imageInfo;
+        IImageFormat? detectedFormat;
+        try
         {
-            var read = await stream.ReadAsync(header.AsMemory(0, header.Length), cancellationToken);
-            if (!IsValidImageSignature(header, read, ext))
-            {
-                return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Nội dung tệp không hợp lệ", "Nội dung tệp không khớp chữ ký ảnh hợp lệ.");
-            }
+            detectedFormat = await Image.DetectFormatAsync(memoryStream, cancellationToken);
+            memoryStream.Position = 0;
+            imageInfo = await Image.IdentifyAsync(memoryStream, cancellationToken);
+        }
+        catch (Exception)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Nội dung tệp không hợp lệ", "Không thể nhận diện định dạng ảnh hợp lệ.");
         }
 
-        var safeDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "avatars", userId.Value.ToString("N"));
-        Directory.CreateDirectory(safeDir);
-        var fileName = $"{Guid.NewGuid():N}{ext}";
-        var fullPath = Path.Combine(safeDir, fileName);
-
-        await using (var fs = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        if (imageInfo == null || detectedFormat == null || !IsFormatMatchingExtensionAndMime(detectedFormat, ext, contentType))
         {
-            await file.CopyToAsync(fs, cancellationToken);
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Nội dung tệp không hợp lệ", "Định dạng ảnh thực tế không khớp với phần mở rộng hoặc Content-Type.");
+        }
+
+        if (imageInfo.Width <= 0 || imageInfo.Height <= 0
+            || imageInfo.Width > maxWidth || imageInfo.Height > maxHeight
+            || (long)imageInfo.Width * imageInfo.Height > maxPixels)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Kích thước ảnh vượt giới hạn", "Ảnh đại diện không được vượt quá 4096x4096 pixel.");
+        }
+
+        memoryStream.Position = 0;
+        try
+        {
+            using var decodedImage = await Image.LoadAsync(memoryStream, cancellationToken);
+        }
+        catch (Exception)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Ảnh bị lỗi", "Không thể giải mã tệp ảnh. Vui lòng chọn ảnh hợp lệ.");
         }
 
         var current = await _authService.GetCurrentUserProfileAsync(userId.Value, cancellationToken);
@@ -279,33 +307,94 @@ public class AuthController : BaseApiController
             return ProblemDetailsResult(StatusCodes.Status404NotFound, "Không tìm thấy", "Thông tin tài khoản không tồn tại.");
         }
 
-        var avatarUrl = $"/uploads/avatars/{userId.Value:N}/{fileName}";
-        var updated = await _authService.UpdateCurrentUserProfileAsync(userId.Value, new UpdateProfileRequestDto
+        var userFolder = userId.Value.ToString("N");
+        var safeDir = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "avatars", userFolder));
+        Directory.CreateDirectory(safeDir);
+        var fileName = $"{Guid.NewGuid():N}{ext}";
+        var fullPath = Path.GetFullPath(Path.Combine(safeDir, fileName));
+        if (!fullPath.StartsWith(safeDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
         {
-            DisplayName = current.DisplayName,
-            AvatarUrl = avatarUrl
-        }, cancellationToken);
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Đường dẫn không hợp lệ", "Đường dẫn lưu ảnh không hợp lệ.");
+        }
+
+        memoryStream.Position = 0;
+        await using (var fs = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            await memoryStream.CopyToAsync(fs, cancellationToken);
+        }
+
+        var avatarUrl = $"/uploads/avatars/{userFolder}/{fileName}";
+        object updated;
+        try
+        {
+            updated = await _authService.UpdateCurrentUserProfileAsync(userId.Value, new UpdateProfileRequestDto
+            {
+                DisplayName = current.DisplayName,
+                AvatarUrl = avatarUrl
+            }, cancellationToken);
+        }
+        catch
+        {
+            TryDeleteFileSafe(fullPath, safeDir);
+            throw;
+        }
+
+        if (!string.IsNullOrWhiteSpace(current.AvatarUrl))
+        {
+            var expectedPrefix = $"/uploads/avatars/{userFolder}/";
+            if (current.AvatarUrl.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var oldFileName = Path.GetFileName(current.AvatarUrl);
+                if (!string.IsNullOrWhiteSpace(oldFileName))
+                {
+                    var oldFullPath = Path.GetFullPath(Path.Combine(safeDir, oldFileName));
+                    if (!string.Equals(oldFullPath, fullPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        TryDeleteFileSafe(oldFullPath, safeDir);
+                    }
+                }
+            }
+        }
 
         return Ok(updated);
     }
 
-    private static bool IsValidImageSignature(byte[] header, int length, string ext)
+    private static bool IsFormatMatchingExtensionAndMime(IImageFormat format, string ext, string contentType)
     {
-        if (ext is ".jpg" or ".jpeg")
+        if (format is JpegFormat)
         {
-            return length >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+            return ext is ".jpg" or ".jpeg" && contentType == "image/jpeg";
         }
-        if (ext == ".png")
+        if (format is PngFormat)
         {
-            return length >= 8 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47
-                   && header[4] == 0x0D && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A;
+            return ext == ".png" && contentType == "image/png";
         }
-        if (ext == ".webp")
+        if (format is WebpFormat)
         {
-            return length >= 12 && header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F'
-                   && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P';
+            return ext == ".webp" && contentType == "image/webp";
         }
         return false;
+    }
+
+    private static void TryDeleteFileSafe(string targetPath, string allowedDir)
+    {
+        try
+        {
+            var fullTarget = Path.GetFullPath(targetPath);
+            var fullAllowed = Path.GetFullPath(allowedDir);
+            if (!fullTarget.StartsWith(fullAllowed + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            if (System.IO.File.Exists(fullTarget))
+            {
+                System.IO.File.Delete(fullTarget);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup
+        }
     }
 
     [HttpPost("change-password")]

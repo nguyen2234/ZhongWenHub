@@ -625,14 +625,18 @@ class AdminUserService {
       throw new Error('Yêu cầu phiên đăng nhập quản trị viên.');
     }
 
-    const res = await fetch(getApiUrl(`admin/users/${id}/wallet/adjust`), {
+    const res = await fetch(getApiUrl('admin/wallet/adjust'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
       credentials: 'include',
-      body: JSON.stringify(dto),
+      body: JSON.stringify({
+        userId: id,
+        amountVnd: dto.amount,
+        reason: dto.reason,
+      }),
     });
 
     if (!res.ok) {

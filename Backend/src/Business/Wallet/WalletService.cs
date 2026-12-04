@@ -311,13 +311,13 @@ public sealed class WalletService : IWalletService
         var providerTxId = dto.ProviderTransactionId.Trim();
         var corr = string.IsNullOrWhiteSpace(correlationId) ? Guid.NewGuid().ToString("N") : correlationId.Trim();
 
-        async Task<WalletTransactionDetailDto> ExecuteCoreAsync()
+        async Task<(WalletTransactionDetailDto? Detail, string? ExpiredError)> ExecuteCoreAsync()
         {
             var existingByProviderTx = await _dbContext.WalletTransactions
                 .FirstOrDefaultAsync(t => t.ProviderTransactionId == providerTxId, cancellationToken);
             if (existingByProviderTx != null)
             {
-                return MapDetail(existingByProviderTx);
+                return (MapDetail(existingByProviderTx), null);
             }
 
             var tx = await _dbContext.WalletTransactions
@@ -326,7 +326,7 @@ public sealed class WalletService : IWalletService
 
             if (tx.Status == "COMPLETED")
             {
-                return MapDetail(tx);
+                return (MapDetail(tx), null);
             }
 
             // WAL-FIX-02: State machine enforcement
@@ -375,7 +375,7 @@ public sealed class WalletService : IWalletService
                 });
 
                 await _dbContext.SaveChangesAsync(cancellationToken);
-                throw new InvalidOperationException($"Giao dịch '{refCode}' đã hết hạn thanh toán, cần đối soát thủ công.");
+                return (null, $"Giao dịch '{refCode}' đã hết hạn thanh toán, cần đối soát thủ công.");
             }
 
             if (dto.AmountVnd != tx.Amount)
@@ -391,7 +391,7 @@ public sealed class WalletService : IWalletService
                 tx.MetadataJson = dto.RawPayloadJson;
                 tx.UpdatedAt = now;
                 await _dbContext.SaveChangesAsync(cancellationToken);
-                return MapDetail(tx);
+                return (MapDetail(tx), null);
             }
 
             var wallet = await _dbContext.UserWallets
@@ -432,30 +432,40 @@ public sealed class WalletService : IWalletService
             });
 
             await _dbContext.SaveChangesAsync(cancellationToken);
-            return MapDetail(tx);
+            return (MapDetail(tx), null);
         }
 
+        (WalletTransactionDetailDto? Detail, string? ExpiredError) outcome;
         if (!_dbContext.Database.IsRelational())
         {
-            return await ExecuteCoreAsync();
+            outcome = await ExecuteCoreAsync();
+        }
+        else
+        {
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            outcome = await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                try
+                {
+                    var result = await ExecuteCoreAsync();
+                    await transaction.CommitAsync(cancellationToken);
+                    return result;
+                }
+                catch
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    throw;
+                }
+            });
         }
 
-        var strategy = _dbContext.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        if (outcome.ExpiredError != null)
         {
-            await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            try
-            {
-                var result = await ExecuteCoreAsync();
-                await transaction.CommitAsync(cancellationToken);
-                return result;
-            }
-            catch
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                throw;
-            }
-        });
+            throw new InvalidOperationException(outcome.ExpiredError);
+        }
+
+        return outcome.Detail!;
     }
 
     public async Task<PagedResponse<AdminWalletTransactionListItemDto>> GetAdminTransactionsAsync(

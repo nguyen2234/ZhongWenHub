@@ -94,10 +94,21 @@ public class WalletAccountCompanionIntegrationTests : IClassFixture<CustomWebApp
         var badRes = await _client.SendAsync(badReq);
         Assert.Equal(HttpStatusCode.BadRequest, badRes.StatusCode);
 
-        // 2. Valid PNG signature -> 200
-        using var goodForm = new MultipartFormDataContent();
+        // 2. Header-only 12-byte PNG -> 400 (FR-04: real image decode required)
+        using var headerOnlyForm = new MultipartFormDataContent();
         var pngHeader = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
-        var goodBytes = new ByteArrayContent(pngHeader);
+        var headerOnlyBytes = new ByteArrayContent(pngHeader);
+        headerOnlyBytes.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        headerOnlyForm.Add(headerOnlyBytes, "file", "header-only.png");
+        using var headerOnlyReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/me/avatar") { Content = headerOnlyForm };
+        headerOnlyReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
+        var headerOnlyRes = await _client.SendAsync(headerOnlyReq);
+        Assert.Equal(HttpStatusCode.BadRequest, headerOnlyRes.StatusCode);
+
+        // 3. Valid 1x1 PNG -> 200
+        using var goodForm = new MultipartFormDataContent();
+        var validPng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        var goodBytes = new ByteArrayContent(validPng);
         goodBytes.Headers.ContentType = new MediaTypeHeaderValue("image/png");
         goodForm.Add(goodBytes, "file", "avatar.png");
         using var goodReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/me/avatar") { Content = goodForm };

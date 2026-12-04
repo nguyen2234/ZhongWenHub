@@ -21,6 +21,20 @@ export interface AdminWalletTransaction {
   completedAt: string | null;
 }
 
+export interface AdminWalletAuditLog {
+  id: string;
+  actorId: string | null;
+  targetUserId: string | null;
+  targetUserEmail: string;
+  transactionId: string | null;
+  action: string;
+  reason: string;
+  beforeBalance: number | null;
+  afterBalance: number | null;
+  timestampUtc: string;
+  correlationId: string;
+}
+
 export interface WalletReconciliationItem {
   walletId: string;
   userId: string;
@@ -61,6 +75,6 @@ export const adminWalletService = {
     return httpClient.get<WalletReconciliationReport>('/admin/wallet/reconciliation', { params: { userId } });
   },
   getAuditLogs(page = 1, pageSize = 20, userId?: string) {
-    return httpClient.get<WalletPage<AdminWalletTransaction>>('/admin/wallet/audit-logs', { params: { page, pageSize, userId } });
+    return httpClient.get<WalletPage<AdminWalletAuditLog>>('/admin/wallet/audit-logs', { params: { page, pageSize, userId } });
   },
 };

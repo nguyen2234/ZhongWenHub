@@ -6,7 +6,12 @@ export interface WalletSummary {
   currency: string;
   totalDepositedVnd: number;
   totalSpentVnd: number;
+  totalRefundedVnd: number;
+  totalAdjustedUpVnd: number;
+  totalAdjustedDownVnd: number;
   pendingDepositsCount: number;
+  failedDepositsCount: number;
+  expiredDepositsCount: number;
   hasConfiguredPaymentProvider: boolean;
   configuredPaymentProvider: string | null;
 }
