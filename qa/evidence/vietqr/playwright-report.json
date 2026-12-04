@@ -1,0 +1,315 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "D:\\ZhongWenHub\\Fontend\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "e2e/vietqr-payment-e2e.spec.ts",
+      "--project=desktop-1440",
+      "--reporter=list,json"
+    ],
+    "configFile": "D:\\ZhongWenHub\\Fontend\\playwright.config.ts",
+    "rootDir": "D:/ZhongWenHub/Fontend/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": true,
+    "globalSetup": "D:\\ZhongWenHub\\Fontend\\e2e\\global-setup.ts",
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "D:/ZhongWenHub/Fontend/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "desktop-1440",
+        "name": "desktop-1440",
+        "testDir": "D:/ZhongWenHub/Fontend/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      },
+      {
+        "outputDir": "D:/ZhongWenHub/Fontend/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "mobile-390",
+        "name": "mobile-390",
+        "testDir": "D:/ZhongWenHub/Fontend/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "D:\\ZhongWenHub\\Fontend\\test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "desktop-1440",
+        "testDir": "D:\\ZhongWenHub\\Fontend\\e2e",
+        "snapshotDir": "D:\\ZhongWenHub\\Fontend\\e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5173",
+          "trace": "on-first-retry",
+          "screenshot": "only-on-failure",
+          "video": "off",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "browserName": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "desktop-1440"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.64.1",
+    "workers": 4,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "vietqr-payment-e2e.spec.ts",
+      "file": "vietqr-payment-e2e.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Simple VietQR Real Backend E2E (ZhongWenHub_Test)",
+          "file": "vietqr-payment-e2e.spec.ts",
+          "line": 7,
+          "column": 6,
+          "specs": [
+            {
+              "title": "1. Admin configures VietQR bank account",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                        "line": 7,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop-1440",
+                  "projectName": "desktop-1440",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6535,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-04T15:30:34.388Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                            "line": 7,
+                            "column": 6
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "795433d1c691cfd65034-89239f35fbdbf2a5a971",
+              "file": "vietqr-payment-e2e.spec.ts",
+              "line": 17,
+              "column": 3
+            },
+            {
+              "title": "2. Student creates VIP VietQR order, verifies QR amount, marks transferred, and cannot self-confirm",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                        "line": 7,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop-1440",
+                  "projectName": "desktop-1440",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 30127,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 30000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 30000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 30000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                            "column": 35,
+                            "line": 51
+                          },
+                          "message": "Error: page.waitForResponse: Test timeout of 30000ms exceeded.\n\n  49 |     await expect(qrBtn).toBeVisible({ timeout: 10000 });\n  50 |\n> 51 |     const createResPromise = page.waitForResponse(\n     |                                   ^\n  52 |       (res) => res.url().includes('/api/v1/payments/vietqr/orders') && res.request().method() === 'POST'\n  53 |     );\n  54 |     await qrBtn.click();\n    at D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts:51:35"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-04T15:30:41.238Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                            "line": 7,
+                            "column": 6
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "D:\\ZhongWenHub\\Fontend\\test-results\\vietqr-payment-e2e-Simple--c3b51-red-and-cannot-self-confirm-desktop-1440\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\ZhongWenHub\\Fontend\\test-results\\vietqr-payment-e2e-Simple--c3b51-red-and-cannot-self-confirm-desktop-1440\\error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "795433d1c691cfd65034-9eaa4999042d0228ead2",
+              "file": "vietqr-payment-e2e.spec.ts",
+              "line": 39,
+              "column": 3
+            },
+            {
+              "title": "3. Admin confirms VietQR order with BankTransactionReference and Teacher views revenue",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                        "line": 7,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop-1440",
+                  "projectName": "desktop-1440",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-04T15:31:11.550Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "795433d1c691cfd65034-d376bf2c6441ed2cb4f5",
+              "file": "vietqr-payment-e2e.spec.ts",
+              "line": 85,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-04T15:30:33.327Z",
+    "duration": 38271.498,
+    "expected": 1,
+    "skipped": 1,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}

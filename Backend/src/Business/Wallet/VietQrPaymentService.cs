@@ -294,10 +294,34 @@ public class VietQrPaymentService : IVietQrPaymentService
         ReviewVietQrOrderDto dto,
         CancellationToken cancellationToken = default)
     {
-        var isRelational = _context.Database.IsRelational();
-        using var tx = isRelational
-            ? await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
-            : null;
+        var bankRef = dto.BankTransactionReference?.Trim();
+        if (string.IsNullOrWhiteSpace(bankRef))
+        {
+            throw new ArgumentException("Vui lòng nhập mã giao dịch ngân hàng khi xác nhận thanh toán.");
+        }
+
+        if (!_context.Database.IsRelational())
+        {
+            return await ConfirmOrderCoreAsync(adminId, orderId, bankRef, dto.AdminNote, cancellationToken);
+        }
+
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var result = await ConfirmOrderCoreAsync(adminId, orderId, bankRef, dto.AdminNote, cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return result;
+        });
+    }
+
+    private async Task<VietQrOrderDto> ConfirmOrderCoreAsync(
+        Guid adminId,
+        Guid orderId,
+        string bankRef,
+        string? adminNote,
+        CancellationToken cancellationToken)
+    {
 
         var order = await _context.VietQrPaymentOrders
             .Include(o => o.User)
@@ -309,11 +333,20 @@ public class VietQrPaymentService : IVietQrPaymentService
             throw new InvalidOperationException($"Đơn thanh toán đã ở trạng thái {order.Status}, không thể xác nhận trùng.");
         }
 
+        var duplicateRef = await _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .AnyAsync(o => o.Id != orderId && o.BankTransactionReference == bankRef, cancellationToken);
+        if (duplicateRef)
+        {
+            throw new InvalidOperationException("Mã giao dịch ngân hàng này đã được sử dụng cho một đơn thanh toán khác.");
+        }
+
         var now = DateTime.UtcNow;
         order.Status = "CONFIRMED";
+        order.BankTransactionReference = bankRef;
         order.ReviewedByAdminId = adminId;
         order.ReviewedAt = now;
-        order.AdminNote = string.IsNullOrWhiteSpace(dto.AdminNote) ? null : dto.AdminNote.Trim();
+        order.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? null : adminNote.Trim();
         order.UpdatedAt = now;
 
         // 1. Fulfill target business action (without double-charging UserWallet.Balance)
@@ -409,8 +442,18 @@ public class VietQrPaymentService : IVietQrPaymentService
             Details = JsonSerializer.Serialize(new { ActorId = adminId, order.OrderCode, order.AmountVnd, LedgerTxId = ledgerTx.Id, Note = order.AdminNote ?? "Đối chiếu sao kê hợp lệ" }),
         });
 
-        await _context.SaveChangesAsync(cancellationToken);
-        if (tx != null) await tx.CommitAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Đơn thanh toán vừa được xử lý đồng thời bởi một yêu cầu khác.");
+        }
+        catch (DbUpdateException)
+        {
+            throw new InvalidOperationException("Mã giao dịch ngân hàng bị trùng hoặc không hợp lệ.");
+        }
 
         return MapToDto(order);
     }
@@ -443,6 +486,55 @@ public class VietQrPaymentService : IVietQrPaymentService
             UserId = order.UserId,
             Action = "VIETQR_PAYMENT_REJECTED",
             Details = JsonSerializer.Serialize(new { ActorId = adminId, order.OrderCode, Reason = order.AdminNote }),
+        });
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return MapToDto(order);
+    }
+
+    public async Task<VietQrOrderDto> MarkRefundedAsync(
+        Guid adminId,
+        Guid orderId,
+        RefundVietQrOrderDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var refundRef = dto.RefundReference?.Trim();
+        if (string.IsNullOrWhiteSpace(refundRef))
+        {
+            throw new ArgumentException("Vui lòng nhập mã tham chiếu hoàn tiền.");
+        }
+
+        var order = await _context.VietQrPaymentOrders
+            .Include(o => o.User)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+
+        if (!string.Equals(order.Status, "REFUND_REQUIRED", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Chỉ có thể xác nhận hoàn tiền cho đơn ở trạng thái REFUND_REQUIRED (hiện tại: {order.Status}).");
+        }
+
+        var duplicateRefundRef = await _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .AnyAsync(o => o.Id != orderId && o.RefundReference == refundRef, cancellationToken);
+        if (duplicateRefundRef)
+        {
+            throw new InvalidOperationException("Mã tham chiếu hoàn tiền này đã được sử dụng cho một đơn khác.");
+        }
+
+        var now = DateTime.UtcNow;
+        order.Status = "REFUNDED";
+        order.RefundReference = refundRef;
+        order.RefundedByAdminId = adminId;
+        order.RefundedAt = now;
+        order.RefundNote = string.IsNullOrWhiteSpace(dto.RefundNote) ? "Đã hoàn tiền thủ công cho học viên." : dto.RefundNote.Trim();
+        order.UpdatedAt = now;
+
+        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        {
+            UserId = order.UserId,
+            Action = "VIETQR_PAYMENT_REFUNDED",
+            Details = JsonSerializer.Serialize(new { ActorId = adminId, order.OrderCode, order.AmountVnd, RefundReference = refundRef, Note = order.RefundNote }),
         });
 
         await _context.SaveChangesAsync(cancellationToken);
@@ -501,6 +593,10 @@ public class VietQrPaymentService : IVietQrPaymentService
             AwaitingVerificationCount = items.Count(x => x.Status == "AWAITING_VERIFICATION"),
             PendingCount = items.Count(x => x.Status == "PENDING"),
             RejectedCount = items.Count(x => x.Status == "REJECTED"),
+            RefundRequiredCount = items.Count(x => x.Status == "REFUND_REQUIRED"),
+            RefundRequiredAmountVnd = items.Where(x => x.Status == "REFUND_REQUIRED").Sum(x => x.AmountVnd),
+            RefundedCount = items.Count(x => x.Status == "REFUNDED"),
+            RefundedAmountVnd = items.Where(x => x.Status == "REFUNDED").Sum(x => x.AmountVnd),
             VipRevenueVnd = items.Where(x => x.Status == "CONFIRMED" && x.TargetType == "VIP_PLAN").Sum(x => x.AmountVnd),
             TeachingPackageRevenueVnd = items.Where(x => x.Status == "CONFIRMED" && x.TargetType == "TEACHING_PACKAGE").Sum(x => x.AmountVnd),
         };
@@ -572,6 +668,11 @@ public class VietQrPaymentService : IVietQrPaymentService
         ReviewedByAdminId = o.ReviewedByAdminId,
         ReviewedAt = o.ReviewedAt,
         AdminNote = o.AdminNote,
+        BankTransactionReference = o.BankTransactionReference,
+        RefundReference = o.RefundReference,
+        RefundedByAdminId = o.RefundedByAdminId,
+        RefundedAt = o.RefundedAt,
+        RefundNote = o.RefundNote,
         WalletTransactionId = o.WalletTransactionId,
         CreatedAt = o.CreatedAt,
         UpdatedAt = o.UpdatedAt,

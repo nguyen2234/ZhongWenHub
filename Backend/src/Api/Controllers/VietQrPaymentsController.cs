@@ -8,6 +8,7 @@ using ZhongWenHub.Business.Wallet;
 namespace ZhongWenHub.Api.Controllers;
 
 [ApiController]
+[Route("")]
 public class VietQrPaymentsController : BaseApiController
 {
     private readonly IVietQrPaymentService _vietQrService;
@@ -169,6 +170,7 @@ public class VietQrPaymentsController : BaseApiController
     [HttpPost("api/v1/admin/payments/vietqr/orders/{orderId:guid}/confirm")]
     [Authorize(Policy = PolicyConstants.AdminAccess)]
     [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ConfirmOrder(
@@ -182,6 +184,10 @@ public class VietQrPaymentsController : BaseApiController
         try
         {
             return Ok(await _vietQrService.ConfirmOrderAsync(adminId.Value, orderId, dto ?? new ReviewVietQrOrderDto(), cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
         catch (KeyNotFoundException ex)
         {
@@ -209,6 +215,38 @@ public class VietQrPaymentsController : BaseApiController
         try
         {
             return Ok(await _vietQrService.RejectOrderAsync(adminId.Value, orderId, dto ?? new ReviewVietQrOrderDto(), cancellationToken));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("api/v1/admin/payments/vietqr/orders/{orderId:guid}/refund")]
+    [Authorize(Policy = PolicyConstants.AdminAccess)]
+    [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> MarkRefunded(
+        Guid orderId,
+        [FromBody] RefundVietQrOrderDto dto,
+        CancellationToken cancellationToken)
+    {
+        var adminId = GetCurrentUserId();
+        if (adminId == null) return Unauthorized();
+
+        try
+        {
+            return Ok(await _vietQrService.MarkRefundedAsync(adminId.Value, orderId, dto, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
         catch (KeyNotFoundException ex)
         {

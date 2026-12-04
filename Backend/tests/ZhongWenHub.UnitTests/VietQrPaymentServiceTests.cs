@@ -73,8 +73,9 @@ public class VietQrPaymentServiceTests
         var transferred = await service.MarkTransferredAsync(studentId, order.Id, new SubmitVietQrTransferProofDto { StudentNote = "Đã CK" });
         Assert.Equal("AWAITING_VERIFICATION", transferred.Status);
 
-        var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { AdminNote = "Khớp sao kê" });
+        var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { BankTransactionReference = "FT-UNIT-001", AdminNote = "Khớp sao kê" });
         Assert.Equal("CONFIRMED", confirmed.Status);
+        Assert.Equal("FT-UNIT-001", confirmed.BankTransactionReference);
         Assert.NotNull(confirmed.WalletTransactionId);
 
         // Wallet balance untouched (no double charge), ledger entry recorded with Amount = 0
@@ -91,7 +92,12 @@ public class VietQrPaymentServiceTests
 
         // Duplicate confirm blocked
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto()));
+            service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { BankTransactionReference = "FT-UNIT-002" }));
+
+        // Duplicate bank reference across another order blocked
+        var order2 = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ConfirmOrderAsync(adminId, order2.Id, new ReviewVietQrOrderDto { BankTransactionReference = "FT-UNIT-001" }));
     }
 
     [Fact]
@@ -129,7 +135,7 @@ public class VietQrPaymentServiceTests
             TargetId = pkg.Id.ToString(),
         });
 
-        var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto());
+        var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { BankTransactionReference = "FT-UNIT-PKG-001" });
         Assert.Equal("CONFIRMED", confirmed.Status);
         Assert.NotNull(confirmed.EnrollmentId);
 

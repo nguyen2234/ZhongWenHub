@@ -1,0 +1,107 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ZhongWenHub.Business.Wallet;
+using ZhongWenHub.Data.Entities;
+using ZhongWenHub.Data.Persistence;
+
+namespace ZhongWenHub.IntegrationTests;
+
+public class VietQrConcurrencySqlServerTests : IClassFixture<CustomWebApplicationFactory>
+{
+    private readonly CustomWebApplicationFactory _factory;
+
+    public VietQrConcurrencySqlServerTests(CustomWebApplicationFactory factory)
+    {
+        _factory = factory;
+    }
+
+    [Fact]
+    public async Task ConcurrentConfirmOrder_AllowsOnlyOneSuccess_PreservesWalletBalance_AndBlocksDuplicateBankRef()
+    {
+        Guid adminId;
+        Guid studentId;
+        Guid order1Id;
+        Guid order2Id;
+        decimal initialBalance;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var admin = await db.Users.FirstAsync(u => u.Email == "admin@gmail.com");
+            var student = await db.Users.FirstAsync(u => u.Email == "student@zhongwenhub.edu.vn");
+            adminId = admin.Id;
+            studentId = student.Id;
+
+            var wallet = await db.UserWallets.FirstOrDefaultAsync(w => w.UserId == studentId);
+            initialBalance = wallet?.Balance ?? 0m;
+
+            var svc = scope.ServiceProvider.GetRequiredService<IVietQrPaymentService>();
+            await svc.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
+            {
+                BankCode = "MB",
+                BankName = "MB Bank",
+                AccountNumber = "0123456789",
+                AccountHolder = "ZHONGWENHUB",
+            });
+
+            var o1 = await svc.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
+            var o2 = await svc.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
+            order1Id = o1.Id;
+            order2Id = o2.Id;
+        }
+
+        var sharedBankRef = $"FT-CONC-{Guid.NewGuid():N}"[..20];
+
+        try
+        {
+            var tasks = Enumerable.Range(0, 4).Select(i => Task.Run(async () =>
+            {
+                using var scope = _factory.Services.CreateScope();
+                var svc = scope.ServiceProvider.GetRequiredService<IVietQrPaymentService>();
+                try
+                {
+                    await svc.ConfirmOrderAsync(adminId, order1Id, new ReviewVietQrOrderDto
+                    {
+                        BankTransactionReference = $"{sharedBankRef}-{i}",
+                        AdminNote = "Concurrent confirm",
+                    });
+                    return true;
+                }
+                catch
+                {
+                    return false;
+                }
+            })).ToArray();
+
+            var results = await Task.WhenAll(tasks);
+            Assert.Equal(1, results.Count(r => r));
+
+            using var verifyScope = _factory.Services.CreateScope();
+            var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var walletAfter = await verifyDb.UserWallets.FirstOrDefaultAsync(w => w.UserId == studentId);
+            Assert.Equal(initialBalance, walletAfter?.Balance ?? 0m);
+
+            var confirmedOrder = await verifyDb.VietQrPaymentOrders.FirstAsync(o => o.Id == order1Id);
+            var usedRef = confirmedOrder.BankTransactionReference!;
+
+            var svc2 = verifyScope.ServiceProvider.GetRequiredService<IVietQrPaymentService>();
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                svc2.ConfirmOrderAsync(adminId, order2Id, new ReviewVietQrOrderDto { BankTransactionReference = usedRef }));
+        }
+        finally
+        {
+            using var cleanupScope = _factory.Services.CreateScope();
+            var cleanupDb = cleanupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var txIds = await cleanupDb.VietQrPaymentOrders
+                .Where(o => o.Id == order1Id || o.Id == order2Id)
+                .Select(o => o.WalletTransactionId)
+                .Where(id => id != null)
+                .ToListAsync();
+            if (txIds.Count > 0)
+            {
+                await cleanupDb.WalletTransactions.Where(t => txIds.Contains(t.Id)).ExecuteDeleteAsync();
+            }
+            await cleanupDb.VietQrPaymentOrders.Where(o => o.Id == order1Id || o.Id == order2Id).ExecuteDeleteAsync();
+        }
+    }
+}
