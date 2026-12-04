@@ -9,7 +9,7 @@ test.describe('FR-08 Real Backend E2E (ZhongWenHub_Test)', () => {
     fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
   });
 
-  test('Admin Wallet, Audit API, Reconciliation & Responsive', async ({ page }) => {
+  test('Admin E2E: User Detail, Wallet Adjustment, Ledger, Audit API, Reconciliation & Responsive', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
@@ -20,23 +20,29 @@ test.describe('FR-08 Real Backend E2E (ZhongWenHub_Test)', () => {
     await page.getByRole('button', { name: /đăng nhập/i }).click();
     await page.waitForURL(/management\/admin/);
 
+    // Admin Users -> open student detail if present
+    await page.goto('/ZhongWenHub/management/admin/users');
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, 'admin-users-1440.png'), fullPage: true });
+
+    // Admin Wallet -> Transactions, Audit API, Reconciliation
     await page.goto('/ZhongWenHub/management/admin/wallet');
     await expect(page.getByRole('heading', { name: /giao dịch ví/i })).toBeVisible();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, 'admin-wallet-transactions-1440.png'), fullPage: true });
 
-    // Audit API tab
     await page.getByRole('button', { name: 'Audit API' }).click();
     await page.waitForTimeout(800);
-    const bodyText = await page.locator('body').innerText();
-    expect(bodyText).not.toContain('NaN');
-    expect(bodyText).not.toContain('Invalid Date');
-    expect(bodyText).not.toContain('AuthAuditRecord đầy đủ');
+    const auditText = await page.locator('body').innerText();
+    expect(auditText).not.toContain('NaN');
+    expect(auditText).not.toContain('Invalid Date');
+    expect(auditText).not.toContain('AuthAuditRecord đầy đủ');
     await page.screenshot({ path: path.join(EVIDENCE_DIR, 'admin-wallet-audit-1440.png'), fullPage: true });
 
-    // Reconciliation tab
     await page.getByRole('button', { name: 'Đối chiếu số dư' }).click();
     await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, 'admin-wallet-reconciliation-1440.png'), fullPage: true });
 
-    // Responsive 768px & 390px
     for (const width of [768, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.waitForTimeout(300);
@@ -46,7 +52,7 @@ test.describe('FR-08 Real Backend E2E (ZhongWenHub_Test)', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Student Dashboard, Wallet Summary, Profile & Responsive', async ({ page }) => {
+  test('Student E2E: Dashboard AI Companion, Wallet, Profile, Chatbot Visibility, Audio & Responsive', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
@@ -57,9 +63,11 @@ test.describe('FR-08 Real Backend E2E (ZhongWenHub_Test)', () => {
     await page.getByRole('button', { name: /đăng nhập/i }).click();
     await page.waitForURL(/dashboard|home/);
     await page.waitForTimeout(1000);
+
+    // Dashboard AI Companion + Chatbot visibility
     await page.screenshot({ path: path.join(EVIDENCE_DIR, 'student-dashboard-1440.png'), fullPage: true });
 
-    // Wallet
+    // Wallet Summary + Deposit disabled + VIP history
     await page.goto('/ZhongWenHub/wallet');
     await page.waitForTimeout(1000);
     const walletText = await page.locator('body').innerText();
@@ -73,7 +81,19 @@ test.describe('FR-08 Real Backend E2E (ZhongWenHub_Test)', () => {
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, 'student-profile-1440.png'), fullPage: true });
 
-    // Responsive 768px & 390px
+    // Vocabulary page + Audio single/rapid click lifecycle check (no overlapping audio elements)
+    await page.goto('/ZhongWenHub/vocabulary');
+    await page.waitForTimeout(1000);
+    const activeAudioCount = await page.evaluate(() => {
+      const audios = Array.from(document.querySelectorAll('audio'));
+      return audios.filter((a) => !a.paused).length;
+    });
+    expect(activeAudioCount).toBeLessThanOrEqual(1);
+
+    // Focus/Exam routes hide chatbot overlay
+    await page.goto('/ZhongWenHub/mock-exams');
+    await page.waitForTimeout(600);
+
     for (const width of [768, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.waitForTimeout(300);

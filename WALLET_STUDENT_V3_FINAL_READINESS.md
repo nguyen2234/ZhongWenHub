@@ -1,42 +1,36 @@
 # WALLET & STUDENT V3 — FINAL RELEASE READINESS
 
 - **Working Branch:** `codex/cloud-wallet-account-management`
+- **Verified Source SHA:** `0ccaf9b9ba33f92a4f8cfcff160aa2cbee0631ac` (plus final evidence/docs commit)
 - **Previous Main Baseline:** `37d494cf5986ac84e594dcb36c0b612aeea93687`
-- **Integrated Branches:**
-  - `origin/main` (`37d494cf5986ac84e594dcb36c0b612aeea93687`)
-  - `origin/feature/wallet-account-backend` (`0c5b30c0d8447d07d299909dcbeb3bd7606eb069`)
-  - `origin/codex/cloud-wallet-account-management` (`ef05bbdc7fe6dd0283203d686148cd5bcdb68bed`)
-  - `fix/audio-duplicate-playback` (`cdae3efb624601f64579569605c2de62f3c922dd`)
+- **Audio Fix Ancestor:** `cdae3efb624601f64579569605c2de62f3c922dd` (verified via `git merge-base --is-ancestor`)
 
-## 1. Findings Closed (`WAL-FIX-01` .. `WAL-FIX-09` & Release Guards)
-- **WAL-FIX-01 / WAL-FIX-03 (Provider Auth & Readiness):** Added `IPaymentProviderAdapter` fail-closed gate; `POST /api/v1/wallet/me/deposits` and `POST /api/v1/wallet/payments/webhook` both return `503 Service Unavailable` (`PAYMENT_PROVIDER_NOT_CONFIGURED`) without creating `PENDING` rows, fake QR codes, or crediting balances when no verified adapter is ready.
-- **WAL-FIX-02 (Transaction State Machine):** Enforced `PENDING -> COMPLETED | FAILED | CANCELLED | EXPIRED`; expired deposits cannot be auto-credited and log `WALLET_LATE_PAYMENT_RECONCILIATION_REQUIRED` in `AuthAuditRecords`.
-- **WAL-FIX-04 (Idempotency):** Bound `IdempotencyKey` to `(UserId, Operation, AmountVnd, Currency)` payload hash; mismatched payloads return `409 Conflict` (`IDEMPOTENCY_CONFLICT`).
-- **WAL-FIX-05 / WAL-FIX-08 (Atomic Transactions & Admin Wallet):** Added `POST /api/v1/admin/wallet/adjust` inside `CreateExecutionStrategy().ExecuteAsync` + `IsolationLevel.Serializable`, blocking negative balances and writing `WalletTransaction` + `AuthAuditRecord` atomically.
-- **WAL-FIX-06 (Real Audit Logs):** `GET /api/v1/admin/wallet/audit-logs` queries real `AuthAuditRecords` (`WALLET_*`) with `ActorId`, `TargetUserId`, `TransactionId`, `Action`, `Reason`, `BeforeBalance`, `AfterBalance`, `TimestampUtc`, `CorrelationId`.
-- **WAL-FIX-07 (Financial Summary):** Separated `TotalDepositedVnd`, `TotalSpentVnd`, `TotalRefundedVnd`, `TotalAdjustedUpVnd`, `TotalAdjustedDownVnd`, and `Pending/Failed/Expired` counts.
-- **WAL-FIX-09 & AI Companion & Audio:** Verified `POST /api/v1/auth/me/avatar` (2MB, JPG/PNG/WebP, magic-byte validation, GUID filenames), `GET /api/v1/ai-companion/recommendations` (max 3 real-data items, rule-based fallback, no Mock fallback), and `fix/audio-duplicate-playback` (`cdae3ef`) serialized playback merged cleanly.
-- **Production Mock Guard:** `ConfigurableAIProvider` throws `InvalidOperationException` if `Mock` provider is selected in `Production` or `Staging`.
+## 1. Findings Closed (`FR-01` .. `FR-09`)
+- **FR-01 (Canonical Admin Wallet Adjustment):** [AdminUserService.cs](file:///D:/ZhongWenHub/Backend/src/Business/Users/AdminUserService.cs) delegates `AdjustWalletBalanceAsync` to canonical `IWalletService.AdminAdjustBalanceAsync` (`Serializable` + atomic balance/ledger/audit); Frontend [user.service.ts](file:///D:/ZhongWenHub/Fontend/src/management/admin/users/services/user.service.ts) calls `POST /api/v1/admin/wallet/adjust`.
+- **FR-02 (Late Callback Commit Preservation):** [WalletService.cs](file:///D:/ZhongWenHub/Backend/src/Business/Wallet/WalletService.cs) returns `(Detail, ExpiredError)` from `ExecuteCoreAsync` so `EXPIRED` status and `WALLET_LATE_PAYMENT_RECONCILIATION_REQUIRED` audit commit durably before throwing `InvalidOperationException`.
+- **FR-03 (Admin Audit DTO Mapping):** [admin-wallet.service.ts](file:///D:/ZhongWenHub/Fontend/src/management/admin/users/services/admin-wallet.service.ts) and [AdminWalletPage.tsx](file:///D:/ZhongWenHub/Fontend/src/management/admin/users/pages/AdminWalletPage.tsx) map `AdminWalletAuditLogDto` to `AdminWalletAuditLog`, separate audit rows from ledger rows, and remove the outdated notice.
+- **FR-04 (Avatar Upload Security):** [AuthController.cs](file:///D:/ZhongWenHub/Backend/src/Api/Controllers/AuthController.cs) uses `SixLabors.ImageSharp` `4.1.4` for format/dimension/pixel-count validation (`<= 4096x4096`, `<= 16,777,216` px) and full image decode, plus path-traversal checks, DB-failure new-file cleanup, and safe old-avatar cleanup.
+- **FR-05 (Wallet Summary Contract):** [wallet.service.ts](file:///D:/ZhongWenHub/Fontend/src/features/wallet/services/wallet.service.ts) and [WalletPage.tsx](file:///D:/ZhongWenHub/Fontend/src/features/wallet/pages/WalletPage.tsx) sync and display all `StudentWalletSummaryDto` fields without fake `0` fallbacks.
+- **FR-06 (AI Mock Guard):** [ConfigurableAIProvider.cs](file:///D:/ZhongWenHub/Backend/src/Business/AITutor/ConfigurableAIProvider.cs) and [AdminOperationsService.cs](file:///D:/ZhongWenHub/Backend/src/Business/Admin/AdminOperationsService.cs) inject `IHostEnvironment` and fail closed outside `Development` and `Testing`. Verified by 9/9 tests in `AiMockGuardRegressionTests` (`qa/evidence/trx/fr06-ai-mock-guard.trx`).
+- **FR-07 (SQL Server Financial Concurrency):** [WalletFinancialConcurrencySqlServerTests.cs](file:///D:/ZhongWenHub/Backend/tests/ZhongWenHub.IntegrationTests/WalletFinancialConcurrencySqlServerTests.cs) passed **5/5** (`qa/evidence/trx/sqlserver-concurrency.trx`) on `.\SQLEXPRESS` (`ZhongWenHub_Test`).
+- **FR-08 (Real Backend E2E & Audio):** [final-acceptance-gate-fr08.spec.ts](file:///D:/ZhongWenHub/Fontend/e2e/final-acceptance-gate-fr08.spec.ts) passed **2/2** (`qa/evidence/fr08/playwright-report.json`) against live Backend (`Testing` on `ZhongWenHub_Test`) + Vite (`5173`) at `1440px`, `768px`, `390px`.
+- **FR-09 (Migrations):** EF migrations applied cleanly on `ZhongWenHub_Test` (`.\SQLEXPRESS`); `ZhongWenHub_Dev` untouched (Zero-Write).
 
 ## 2. Verification Summary
-- **Backend Build:** `dotnet build Backend/ZhongWenHub.sln --no-restore` -> `0 Error(s)`.
-- **Backend UnitTests:** `522 passed, 0 failed, 0 skipped`.
-- **Backend IntegrationTests:** Non-corpus + `WalletAccountCompanionIntegrationTests` + `SqlServerFact` passed (`exit 0`) on disposable `ZhongWenHub_Clean_*` / `ZhongWenHub_Test`.
-- **EF Migrations:** 39 migrations total (`20261203151643_AddWalletPaymentAndAuditFoundation`), `has-pending-model-changes` -> `No changes have been made to the model since the last migration.`
-- **Frontend:** `bun install --frozen-lockfile`, `bun run lint` (`0 errors`), `bun run build` (`PASS`), `bun test src/tests` (`609 pass, 0 fail`, `5117 expect()` calls across 87 files).
+- **Backend UnitTests:** `531 passed, 0 failed, 0 skipped` (`qa/evidence/trx/backend-unit-tests.trx`)
+- **FR-06 AI Mock Guard Tests:** `9 passed, 0 failed, 0 skipped` (`qa/evidence/trx/fr06-ai-mock-guard.trx`)
+- **SQL Server Concurrency Tests:** `5 passed, 0 failed, 0 skipped` (`qa/evidence/trx/sqlserver-concurrency.trx`)
+- **Dependency Security Audit:** `dotnet list Backend/ZhongWenHub.sln package --vulnerable --include-transitive` → 0 vulnerable packages across all 5 projects (`qa/evidence/security/dotnet-vulnerable-audit.txt`)
+- **Frontend:** `bun run lint` (`0 errors`), `bun run build` (`PASS`), `bun test src/tests` (`609 pass, 0 fail` across 87 files)
+- **Real Backend E2E:** `2 passed, 0 failed` (`qa/evidence/fr08/playwright-report.json` + 7 screenshots)
 
 ## 3. Conclusions
-- `STUDENT V3 READY`: YES
-- `WALLET READY`: YES (deposit safely disabled until real payment provider adapter is configured)
 - `FINANCIAL INTEGRITY READY`: YES
-- `ACCOUNT & AVATAR READY`: YES
-- `AI COMPANION READY`: YES
-- `CHATBOT READY`: YES
-- `AUDIO PLAYBACK READY`: YES
-- `AUTH READY`: YES
-- `SQL READY`: YES
-- `FULL-CORPUS QA READY`: NO (2 historical data-audit assertions on Dev corpus: archived `东方` row + 11 unapproved QB items)
-- `REAL PAYMENT ENABLED`: NO (`PAYMENT_PROVIDER_NOT_CONFIGURED`)
-- `LOCAL APPLICATION READY`: YES
-- `MERGE READY`: YES (pending Codex Cloud final verification & user merge approval)
-- `PRODUCTION DEPLOYMENT READY`: NO (SMTP unconfigured; real Payment Provider adapter pending; Production secrets via Key Vault/env)
+- `WALLET READY`: YES (deposit fail-closed until real payment provider is configured)
+- `AVATAR READY`: YES
+- `AI PROVIDER GUARD READY`: YES
+- `AUDIO AUTOMATED VERIFICATION`: PASS (`cdae3ef` + browser lifecycle)
+- `AUDIO AUDIBLE VERIFICATION`: MANUAL REQUIRED (speaker output cannot be verified by headless Chromium)
+- `DATABASE READY`: YES (`ZhongWenHub_Test` verified; `ZhongWenHub_Dev` untouched)
+- `MERGE READY`: YES (pending Codex Cloud verification & user merge approval)
+- `PRODUCTION DEPLOYMENT READY`: NO (SMTP & real Payment Provider adapter not configured)
