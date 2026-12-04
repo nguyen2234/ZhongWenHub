@@ -237,4 +237,52 @@ public class WalletFinancialConcurrencySqlServerTests
         Assert.Equal("EXPIRED", tx.Status);
         Assert.Equal(1, auditCount);
     }
+
+    [SqlServerFact]
+    public async Task Idempotency_SameKeyDifferentPayload_ShouldThrowConflict_AndPreserveState()
+    {
+        var (_, userId, walletId) = await SeedUsersAndWalletAsync(100_000m);
+        var key = $"idem-{Guid.NewGuid():N}";
+
+        await using var db1 = CreateSqlServerContext();
+        var svc1 = new WalletService(db1, new[] { new TestPaymentProviderAdapter() });
+        var first = await svc1.CreateDepositRequestAsync(userId, new CreateDepositRequestDto(50_000m, key, "First"));
+
+        await using var db2 = CreateSqlServerContext();
+        var svc2 = new WalletService(db2, new[] { new TestPaymentProviderAdapter() });
+        var replay = await svc2.CreateDepositRequestAsync(userId, new CreateDepositRequestDto(50_000m, key, "Replay"));
+        Assert.Equal(first.TransactionId, replay.TransactionId);
+
+        await using var db3 = CreateSqlServerContext();
+        var svc3 = new WalletService(db3, new[] { new TestPaymentProviderAdapter() });
+        await Assert.ThrowsAsync<IdempotencyConflictException>(() =>
+            svc3.CreateDepositRequestAsync(userId, new CreateDepositRequestDto(75_000m, key, "Mismatch")));
+
+        await using var verifyDb = CreateSqlServerContext();
+        var wallet = await verifyDb.UserWallets.AsNoTracking().FirstAsync(w => w.Id == walletId);
+        var txCount = await verifyDb.WalletTransactions.AsNoTracking().CountAsync(t => t.WalletId == walletId);
+        Assert.Equal(100_000m, wallet.Balance);
+        Assert.Equal(1, txCount);
+    }
+
+    [SqlServerFact]
+    public async Task Reconciliation_AfterConcurrentOperations_ShouldHaveZeroDiscrepancy()
+    {
+        var (adminId, userId, walletId) = await SeedUsersAndWalletAsync(0m);
+
+        await using (var db = CreateSqlServerContext())
+        {
+            var svc = new WalletService(db, new[] { new TestPaymentProviderAdapter() });
+            await svc.AdminAdjustBalanceAsync(adminId, new AdminWalletAdjustRequestDto(userId, 150_000m, "Credit"));
+            await svc.AdminAdjustBalanceAsync(adminId, new AdminWalletAdjustRequestDto(userId, -40_000m, "Debit"));
+        }
+
+        await using var verifyDb = CreateSqlServerContext();
+        var verifySvc = new WalletService(verifyDb, new[] { new TestPaymentProviderAdapter() });
+        var report = await verifySvc.GetReconciliationReportAsync(userId);
+        var item = Assert.Single(report.Items);
+        Assert.Equal(110_000m, item.WalletBalance);
+        Assert.Equal(0m, item.Discrepancy);
+        Assert.True(item.IsBalanced);
+    }
 }
