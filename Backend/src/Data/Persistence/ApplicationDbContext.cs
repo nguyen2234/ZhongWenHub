@@ -91,6 +91,17 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     {
         base.OnModelCreating(builder);
 
+        builder.Entity<VietQrPaymentOrder>(entity =>
+        {
+            entity.HasIndex(e => e.OrderCode).IsUnique();
+            entity.HasIndex(e => e.BankTransactionReference)
+                .IsUnique()
+                .HasFilter("[BankTransactionReference] IS NOT NULL");
+            entity.HasIndex(e => e.RefundReference)
+                .IsUnique()
+                .HasFilter("[RefundReference] IS NOT NULL");
+        });
+
         // Customize Identity Table Names for SQL Server
         builder.Entity<ApplicationUser>(b =>
         {

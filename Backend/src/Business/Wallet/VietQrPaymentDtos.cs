@@ -57,8 +57,21 @@ public class SubmitVietQrTransferProofDto
 
 public class ReviewVietQrOrderDto
 {
+    [MaxLength(128)]
+    public string? BankTransactionReference { get; set; }
+
     [MaxLength(500)]
     public string? AdminNote { get; set; }
+}
+
+public class RefundVietQrOrderDto
+{
+    [Required]
+    [MaxLength(128)]
+    public string RefundReference { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? RefundNote { get; set; }
 }
 
 public class VietQrOrderDto
@@ -86,6 +99,11 @@ public class VietQrOrderDto
     public Guid? ReviewedByAdminId { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public string? AdminNote { get; set; }
+    public string? BankTransactionReference { get; set; }
+    public string? RefundReference { get; set; }
+    public Guid? RefundedByAdminId { get; set; }
+    public DateTime? RefundedAt { get; set; }
+    public string? RefundNote { get; set; }
     public Guid? WalletTransactionId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
@@ -98,6 +116,10 @@ public class VietQrRevenueSummaryDto
     public int AwaitingVerificationCount { get; set; }
     public int PendingCount { get; set; }
     public int RejectedCount { get; set; }
+    public int RefundRequiredCount { get; set; }
+    public decimal RefundRequiredAmountVnd { get; set; }
+    public int RefundedCount { get; set; }
+    public decimal RefundedAmountVnd { get; set; }
     public decimal VipRevenueVnd { get; set; }
     public decimal TeachingPackageRevenueVnd { get; set; }
 }

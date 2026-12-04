@@ -771,6 +771,32 @@ public sealed class TeachingPackageService : ITeachingPackageService
         enrollment.ReviewedAt = now;
         enrollment.UpdatedAt = now;
 
+        // If the student already paid via VietQR (CONFIRMED), mark the order as REFUND_REQUIRED for Admin manual refund
+        var paidOrder = await _dbContext.VietQrPaymentOrders
+            .FirstOrDefaultAsync(o =>
+                o.Status == "CONFIRMED" &&
+                (o.EnrollmentId == enrollment.Id ||
+                 (o.TargetType == "TEACHING_PACKAGE" && o.TargetId == enrollment.PackageId.ToString() && o.UserId == enrollment.StudentId)),
+                cancellationToken);
+
+        if (paidOrder != null)
+        {
+            paidOrder.Status = "REFUND_REQUIRED";
+            paidOrder.UpdatedAt = now;
+            _dbContext.AuthAuditRecords.Add(new Data.Entities.AuthAuditRecord
+            {
+                UserId = enrollment.StudentId,
+                Action = "VIETQR_PAYMENT_REFUND_REQUIRED",
+                Details = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    paidOrder.OrderCode,
+                    paidOrder.AmountVnd,
+                    EnrollmentId = enrollment.Id,
+                    TeacherNote = teacherNote,
+                }),
+            });
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         if (_notificationService != null && enrollment.Package != null)

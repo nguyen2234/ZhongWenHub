@@ -26,12 +26,15 @@
 - `GET /api/v1/admin/payments/vietqr/orders?page=1&pageSize=20&status=&targetType=&search=`
 - `GET /api/v1/admin/payments/vietqr/orders/{orderId}`
 - `POST /api/v1/admin/payments/vietqr/orders/{orderId}/confirm`
-  - Body: `{ adminNote?: string }`
-  - Effect: Marks `CONFIRMED` (409 if already reviewed), activates VIP or creates `PENDING` `TeachingPackageEnrollment`, records `Amount = 0` `WalletTransaction` (`VIETQR_VIP_PAYMENT` / `VIETQR_PACKAGE_PAYMENT`) + `AdminAuditLog`.
+  - Body: `{ bankTransactionReference: string, adminNote?: string }` (`bankTransactionReference` is required and unique across all orders)
+  - Effect: Marks `CONFIRMED` (400 if `bankTransactionReference` missing, 409 if already reviewed or duplicate `bankTransactionReference`), activates VIP or creates `PENDING` `TeachingPackageEnrollment`, records `Amount = 0` `WalletTransaction` (`VIETQR_VIP_PAYMENT` / `VIETQR_PACKAGE_PAYMENT`) + `AuthAuditRecord`.
 - `POST /api/v1/admin/payments/vietqr/orders/{orderId}/reject`
   - Body: `{ adminNote?: string }`
+- `POST /api/v1/admin/payments/vietqr/orders/{orderId}/refund`
+  - Body: `{ refundReference: string, refundNote?: string }` (`refundReference` is required and unique; only allowed when `status == "REFUND_REQUIRED"`, e.g. after Teacher rejects a paid enrollment)
+  - Effect: Marks `REFUNDED`, records `refundedByAdminId`, `refundedAt`, `refundReference`, and `AuthAuditRecord`.
 - `GET /api/v1/admin/payments/vietqr/revenue`
-  - Response: `{ totalConfirmedRevenueVnd, confirmedOrdersCount, awaitingVerificationCount, pendingCount, rejectedCount, vipRevenueVnd, teachingPackageRevenueVnd }`
+  - Response: `{ totalConfirmedRevenueVnd, confirmedOrdersCount, awaitingVerificationCount, pendingCount, rejectedCount, refundRequiredCount, refundRequiredAmountVnd, refundedCount, refundedAmountVnd, vipRevenueVnd, teachingPackageRevenueVnd }` (Note: `totalConfirmedRevenueVnd` excludes `REFUND_REQUIRED` and `REFUNDED` orders)
 
 ## 3. Teacher Endpoints (`TeacherAccess`)
 - `GET /api/v1/teacher/payments/vietqr/orders?page=1&pageSize=20&status=`

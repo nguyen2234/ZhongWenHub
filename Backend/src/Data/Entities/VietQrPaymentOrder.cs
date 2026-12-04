@@ -72,6 +72,19 @@ public class VietQrPaymentOrder : BaseEntity
     [MaxLength(500)]
     public string? AdminNote { get; set; }
 
+    [MaxLength(128)]
+    public string? BankTransactionReference { get; set; }
+
+    [MaxLength(128)]
+    public string? RefundReference { get; set; }
+
+    public Guid? RefundedByAdminId { get; set; }
+
+    public DateTime? RefundedAt { get; set; }
+
+    [MaxLength(500)]
+    public string? RefundNote { get; set; }
+
     public Guid? WalletTransactionId { get; set; }
 
     [Timestamp]
