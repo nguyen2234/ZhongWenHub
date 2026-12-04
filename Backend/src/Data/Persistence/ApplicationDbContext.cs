@@ -53,6 +53,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     // Wallet & Subscription DbSets
     public DbSet<UserWallet> UserWallets => Set<UserWallet>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+    public DbSet<VietQrPaymentOrder> VietQrPaymentOrders => Set<VietQrPaymentOrder>();
     public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
 
     // AI Learning Engine DbSets

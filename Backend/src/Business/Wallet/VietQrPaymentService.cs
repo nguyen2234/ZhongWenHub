@@ -1,0 +1,579 @@
+using System.Data;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using ZhongWenHub.Business.Common.DTOs;
+using ZhongWenHub.Business.Subscriptions;
+using ZhongWenHub.Data.Entities;
+using ZhongWenHub.Data.Entities.Teacher;
+using ZhongWenHub.Data.Persistence;
+
+namespace ZhongWenHub.Business.Wallet;
+
+public class VietQrPaymentService : IVietQrPaymentService
+{
+    private const string BankConfigSettingKey = "vietqr_bank_config";
+    private readonly ApplicationDbContext _context;
+    private readonly ISubscriptionService _subscriptionService;
+
+    public VietQrPaymentService(ApplicationDbContext context, ISubscriptionService subscriptionService)
+    {
+        _context = context;
+        _subscriptionService = subscriptionService;
+    }
+
+    public async Task<VietQrBankConfigDto> GetBankConfigAsync(CancellationToken cancellationToken = default)
+    {
+        var setting = await _context.SystemSettings
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Key == BankConfigSettingKey, cancellationToken);
+
+        if (setting == null || string.IsNullOrWhiteSpace(setting.Value))
+        {
+            return new VietQrBankConfigDto { IsConfigured = false };
+        }
+
+        try
+        {
+            var cfg = JsonSerializer.Deserialize<VietQrBankConfigDto>(setting.Value) ?? new VietQrBankConfigDto();
+            cfg.IsConfigured = !string.IsNullOrWhiteSpace(cfg.BankCode)
+                && !string.IsNullOrWhiteSpace(cfg.AccountNumber)
+                && !string.IsNullOrWhiteSpace(cfg.AccountHolder);
+            if (string.IsNullOrWhiteSpace(cfg.QrTemplate)) cfg.QrTemplate = "compact2";
+            return cfg;
+        }
+        catch
+        {
+            return new VietQrBankConfigDto { IsConfigured = false };
+        }
+    }
+
+    public async Task<VietQrBankConfigDto> UpdateBankConfigAsync(
+        Guid adminId,
+        UpdateVietQrBankConfigDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var config = new VietQrBankConfigDto
+        {
+            BankCode = dto.BankCode.Trim().ToUpperInvariant(),
+            BankName = dto.BankName.Trim(),
+            AccountNumber = dto.AccountNumber.Trim(),
+            AccountHolder = dto.AccountHolder.Trim(),
+            QrTemplate = string.IsNullOrWhiteSpace(dto.QrTemplate) ? "compact2" : dto.QrTemplate.Trim(),
+            IsConfigured = true,
+        };
+
+        var json = JsonSerializer.Serialize(config);
+        var setting = await _context.SystemSettings
+            .FirstOrDefaultAsync(s => s.Key == BankConfigSettingKey, cancellationToken);
+
+        if (setting == null)
+        {
+            _context.SystemSettings.Add(new SystemSetting
+            {
+                Key = BankConfigSettingKey,
+                Value = json,
+                Description = "Cấu hình tài khoản ngân hàng nhận thanh toán VietQR",
+            });
+        }
+        else
+        {
+            setting.Value = json;
+            setting.UpdatedAt = DateTime.UtcNow;
+        }
+
+        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        {
+            UserId = adminId,
+            Action = "VIETQR_BANK_CONFIG_UPDATED",
+            Details = JsonSerializer.Serialize(new { ActorId = adminId, config.BankCode, config.AccountNumber, config.AccountHolder }),
+        });
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return config;
+    }
+
+    public async Task<VietQrOrderDto> CreateOrderAsync(
+        Guid studentId,
+        CreateVietQrOrderRequestDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var bank = await GetBankConfigAsync(cancellationToken);
+        if (!bank.IsConfigured)
+        {
+            throw new InvalidOperationException("Hệ thống chưa cấu hình tài khoản ngân hàng VietQR.");
+        }
+
+        var targetType = dto.TargetType.Trim().ToUpperInvariant();
+        var targetId = dto.TargetId.Trim();
+        decimal amountVnd;
+        string targetTitle;
+        Guid? teacherId = null;
+
+        if (targetType == "VIP_PLAN")
+        {
+            var plans = await _subscriptionService.GetPlansAsync(includeInactive: false, cancellationToken);
+            var plan = plans.FirstOrDefault(p => string.Equals(p.Code, targetId, StringComparison.OrdinalIgnoreCase) && p.IsActive);
+
+            if (plan == null || plan.MonthlyPriceVnd <= 0)
+            {
+                throw new InvalidOperationException("Gói VIP không tồn tại hoặc không hợp lệ để thanh toán.");
+            }
+
+            amountVnd = plan.MonthlyPriceVnd;
+            targetTitle = plan.Name;
+            targetId = plan.Code;
+        }
+        else if (targetType == "TEACHING_PACKAGE")
+        {
+            if (!Guid.TryParse(targetId, out var packageGuid))
+            {
+                throw new ArgumentException("Mã gói giảng dạy không hợp lệ.");
+            }
+
+            var pkg = await _context.TeachingPackages
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == packageGuid && (p.Status == "PUBLISHED" || p.Status == "APPROVED"), cancellationToken);
+
+            if (pkg == null || pkg.FeeVnd <= 0)
+            {
+                throw new InvalidOperationException("Gói giảng dạy không tồn tại hoặc chưa mở đăng ký.");
+            }
+
+            amountVnd = pkg.FeeVnd;
+            targetTitle = pkg.Title;
+            teacherId = pkg.TeacherId;
+        }
+        else
+        {
+            throw new ArgumentException("Loại thanh toán phải là VIP_PLAN hoặc TEACHING_PACKAGE.");
+        }
+
+        var orderCode = $"ZWHQR{DateTime.UtcNow:yyyyMMdd}{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var transferContent = orderCode;
+        var qrImageUrl =
+            $"https://img.vietqr.io/image/{Uri.EscapeDataString(bank.BankCode)}-{Uri.EscapeDataString(bank.AccountNumber)}-{Uri.EscapeDataString(bank.QrTemplate)}.png" +
+            $"?amount={(long)Math.Round(amountVnd, MidpointRounding.AwayFromZero)}&addInfo={Uri.EscapeDataString(transferContent)}&accountName={Uri.EscapeDataString(bank.AccountHolder)}";
+
+        var order = new VietQrPaymentOrder
+        {
+            OrderCode = orderCode,
+            UserId = studentId,
+            TargetType = targetType,
+            TargetId = targetId,
+            TargetTitle = targetTitle,
+            TeacherId = teacherId,
+            AmountVnd = amountVnd,
+            Status = "PENDING",
+            BankCode = bank.BankCode,
+            BankName = bank.BankName,
+            AccountNumber = bank.AccountNumber,
+            AccountHolder = bank.AccountHolder,
+            TransferContent = transferContent,
+            QrImageUrl = qrImageUrl,
+            StudentNote = string.IsNullOrWhiteSpace(dto.StudentNote) ? null : dto.StudentNote.Trim(),
+        };
+
+        _context.VietQrPaymentOrders.Add(order);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return await MapOrderAsync(order, cancellationToken);
+    }
+
+    public async Task<VietQrOrderDto> MarkTransferredAsync(
+        Guid studentId,
+        Guid orderId,
+        SubmitVietQrTransferProofDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _context.VietQrPaymentOrders
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == studentId, cancellationToken)
+            ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+
+        if (order.Status is "CONFIRMED" or "REJECTED" or "CANCELLED")
+        {
+            throw new InvalidOperationException($"Đơn thanh toán đang ở trạng thái {order.Status}, không thể gửi xác minh.");
+        }
+
+        order.Status = "AWAITING_VERIFICATION";
+        order.StudentTransferredAt = DateTime.UtcNow;
+        if (!string.IsNullOrWhiteSpace(dto.StudentNote))
+        {
+            order.StudentNote = dto.StudentNote.Trim();
+        }
+        order.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return await MapOrderAsync(order, cancellationToken);
+    }
+
+    public async Task<PagedResponse<VietQrOrderDto>> GetMyOrdersAsync(
+        Guid studentId,
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .Include(o => o.User)
+            .Where(o => o.UserId == studentId);
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = status.Trim().ToUpperInvariant();
+            query = query.Where(o => o.Status == normalized);
+        }
+
+        return await ToPagedAsync(query, page, pageSize, cancellationToken);
+    }
+
+    public async Task<VietQrOrderDto?> GetMyOrderByIdAsync(
+        Guid studentId,
+        Guid orderId,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .Include(o => o.User)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == studentId, cancellationToken);
+
+        return order == null ? null : MapToDto(order);
+    }
+
+    public async Task<PagedResponse<VietQrOrderDto>> GetAdminOrdersAsync(
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        string? targetType = null,
+        string? search = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .Include(o => o.User)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = status.Trim().ToUpperInvariant();
+            query = query.Where(o => o.Status == normalized);
+        }
+
+        if (!string.IsNullOrWhiteSpace(targetType))
+        {
+            var normalizedType = targetType.Trim().ToUpperInvariant();
+            query = query.Where(o => o.TargetType == normalizedType);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(o =>
+                o.OrderCode.ToLower().Contains(term) ||
+                o.TargetTitle.ToLower().Contains(term) ||
+                (o.User.Email != null && o.User.Email.ToLower().Contains(term)) ||
+                o.User.DisplayName.ToLower().Contains(term));
+        }
+
+        return await ToPagedAsync(query, page, pageSize, cancellationToken);
+    }
+
+    public async Task<VietQrOrderDto?> GetAdminOrderByIdAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var order = await _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .Include(o => o.User)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+
+        return order == null ? null : MapToDto(order);
+    }
+
+    public async Task<VietQrOrderDto> ConfirmOrderAsync(
+        Guid adminId,
+        Guid orderId,
+        ReviewVietQrOrderDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var isRelational = _context.Database.IsRelational();
+        using var tx = isRelational
+            ? await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
+
+        var order = await _context.VietQrPaymentOrders
+            .Include(o => o.User)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+
+        if (order.Status is not ("PENDING" or "AWAITING_VERIFICATION"))
+        {
+            throw new InvalidOperationException($"Đơn thanh toán đã ở trạng thái {order.Status}, không thể xác nhận trùng.");
+        }
+
+        var now = DateTime.UtcNow;
+        order.Status = "CONFIRMED";
+        order.ReviewedByAdminId = adminId;
+        order.ReviewedAt = now;
+        order.AdminNote = string.IsNullOrWhiteSpace(dto.AdminNote) ? null : dto.AdminNote.Trim();
+        order.UpdatedAt = now;
+
+        // 1. Fulfill target business action (without double-charging UserWallet.Balance)
+        if (order.TargetType == "VIP_PLAN")
+        {
+            var plans = await _subscriptionService.GetPlansAsync(includeInactive: true, cancellationToken);
+            var plan = plans.FirstOrDefault(p => string.Equals(p.Code, order.TargetId, StringComparison.OrdinalIgnoreCase));
+
+            var durationDays = (plan?.DefaultDurationMonths > 0 ? plan.DefaultDurationMonths : 1) * 30;
+            var activeSub = await _context.UserSubscriptions
+                .Where(s => s.UserId == order.UserId && s.Status == "Active")
+                .OrderByDescending(s => s.EndDate)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (activeSub != null && activeSub.Plan == order.TargetId && activeSub.EndDate.HasValue && activeSub.EndDate.Value > now)
+            {
+                activeSub.EndDate = activeSub.EndDate.Value.AddDays(durationDays);
+                activeSub.UpdatedAt = now;
+            }
+            else
+            {
+                if (activeSub != null)
+                {
+                    activeSub.Status = "Replaced";
+                    activeSub.UpdatedAt = now;
+                }
+
+                _context.UserSubscriptions.Add(new UserSubscription
+                {
+                    UserId = order.UserId,
+                    Plan = order.TargetId,
+                    Status = "Active",
+                    StartDate = now,
+                    EndDate = now.AddDays(durationDays),
+                });
+            }
+        }
+        else if (order.TargetType == "TEACHING_PACKAGE" && Guid.TryParse(order.TargetId, out var packageId))
+        {
+            var existingEnrollment = await _context.TeachingPackageEnrollments
+                .FirstOrDefaultAsync(e => e.PackageId == packageId && e.StudentId == order.UserId && e.Status == "PENDING", cancellationToken);
+
+            if (existingEnrollment == null)
+            {
+                var enrollment = new TeachingPackageEnrollment
+                {
+                    PackageId = packageId,
+                    StudentId = order.UserId,
+                    Status = "PENDING",
+                    StudentNote = $"Đã thanh toán VietQR ({order.OrderCode})",
+                };
+                _context.TeachingPackageEnrollments.Add(enrollment);
+                order.EnrollmentId = enrollment.Id;
+            }
+            else
+            {
+                order.EnrollmentId = existingEnrollment.Id;
+            }
+        }
+
+        // 2. Reuse wallet_transactions ledger with Amount=0 so wallet balance is NOT debited twice
+        var wallet = await _context.UserWallets.FirstOrDefaultAsync(w => w.UserId == order.UserId, cancellationToken);
+        if (wallet == null)
+        {
+            wallet = new UserWallet { UserId = order.UserId, Balance = 0m, Currency = "VND" };
+            _context.UserWallets.Add(wallet);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        var ledgerTx = new WalletTransaction
+        {
+            WalletId = wallet.Id,
+            UserId = order.UserId,
+            Amount = 0m,
+            BalanceBefore = wallet.Balance,
+            BalanceAfter = wallet.Balance,
+            TransactionType = order.TargetType == "VIP_PLAN" ? "VIETQR_VIP_PAYMENT" : "VIETQR_PACKAGE_PAYMENT",
+            Status = "COMPLETED",
+            PaymentProvider = "VIETQR",
+            ReferenceCode = order.OrderCode,
+            CompletedAt = now,
+            PerformedByAdminId = adminId,
+            Reason = $"Xác nhận VietQR {order.AmountVnd:N0} ₫ cho {order.TargetTitle}",
+            MetadataJson = JsonSerializer.Serialize(new { order.OrderCode, order.TargetType, order.TargetId, order.AmountVnd }),
+        };
+        _context.WalletTransactions.Add(ledgerTx);
+        order.WalletTransactionId = ledgerTx.Id;
+
+        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        {
+            UserId = order.UserId,
+            Action = "VIETQR_PAYMENT_CONFIRMED",
+            Details = JsonSerializer.Serialize(new { ActorId = adminId, order.OrderCode, order.AmountVnd, LedgerTxId = ledgerTx.Id, Note = order.AdminNote ?? "Đối chiếu sao kê hợp lệ" }),
+        });
+
+        await _context.SaveChangesAsync(cancellationToken);
+        if (tx != null) await tx.CommitAsync(cancellationToken);
+
+        return MapToDto(order);
+    }
+
+    public async Task<VietQrOrderDto> RejectOrderAsync(
+        Guid adminId,
+        Guid orderId,
+        ReviewVietQrOrderDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _context.VietQrPaymentOrders
+            .Include(o => o.User)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+
+        if (order.Status is not ("PENDING" or "AWAITING_VERIFICATION"))
+        {
+            throw new InvalidOperationException($"Đơn thanh toán đã ở trạng thái {order.Status}, không thể từ chối.");
+        }
+
+        var now = DateTime.UtcNow;
+        order.Status = "REJECTED";
+        order.ReviewedByAdminId = adminId;
+        order.ReviewedAt = now;
+        order.AdminNote = string.IsNullOrWhiteSpace(dto.AdminNote) ? "Không khớp sao kê ngân hàng." : dto.AdminNote.Trim();
+        order.UpdatedAt = now;
+
+        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        {
+            UserId = order.UserId,
+            Action = "VIETQR_PAYMENT_REJECTED",
+            Details = JsonSerializer.Serialize(new { ActorId = adminId, order.OrderCode, Reason = order.AdminNote }),
+        });
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return MapToDto(order);
+    }
+
+    public Task<VietQrRevenueSummaryDto> GetAdminRevenueSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        return BuildRevenueSummaryAsync(_context.VietQrPaymentOrders.AsNoTracking(), cancellationToken);
+    }
+
+    public async Task<PagedResponse<VietQrOrderDto>> GetTeacherPackageOrdersAsync(
+        Guid teacherId,
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .Include(o => o.User)
+            .Where(o => o.TargetType == "TEACHING_PACKAGE" && o.TeacherId == teacherId);
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = status.Trim().ToUpperInvariant();
+            query = query.Where(o => o.Status == normalized);
+        }
+
+        return await ToPagedAsync(query, page, pageSize, cancellationToken);
+    }
+
+    public Task<VietQrRevenueSummaryDto> GetTeacherRevenueSummaryAsync(
+        Guid teacherId,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .Where(o => o.TargetType == "TEACHING_PACKAGE" && o.TeacherId == teacherId);
+
+        return BuildRevenueSummaryAsync(query, cancellationToken);
+    }
+
+    private static async Task<VietQrRevenueSummaryDto> BuildRevenueSummaryAsync(
+        IQueryable<VietQrPaymentOrder> query,
+        CancellationToken cancellationToken)
+    {
+        var items = await query
+            .Select(o => new { o.Status, o.TargetType, o.AmountVnd })
+            .ToListAsync(cancellationToken);
+
+        return new VietQrRevenueSummaryDto
+        {
+            TotalConfirmedRevenueVnd = items.Where(x => x.Status == "CONFIRMED").Sum(x => x.AmountVnd),
+            ConfirmedOrdersCount = items.Count(x => x.Status == "CONFIRMED"),
+            AwaitingVerificationCount = items.Count(x => x.Status == "AWAITING_VERIFICATION"),
+            PendingCount = items.Count(x => x.Status == "PENDING"),
+            RejectedCount = items.Count(x => x.Status == "REJECTED"),
+            VipRevenueVnd = items.Where(x => x.Status == "CONFIRMED" && x.TargetType == "VIP_PLAN").Sum(x => x.AmountVnd),
+            TeachingPackageRevenueVnd = items.Where(x => x.Status == "CONFIRMED" && x.TargetType == "TEACHING_PACKAGE").Sum(x => x.AmountVnd),
+        };
+    }
+
+    private async Task<VietQrOrderDto> MapOrderAsync(VietQrPaymentOrder order, CancellationToken cancellationToken)
+    {
+        var user = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == order.UserId)
+            .Select(u => new { u.Email, u.DisplayName })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var dto = MapToDto(order);
+        if (user != null)
+        {
+            dto.UserEmail = user.Email ?? string.Empty;
+            dto.UserDisplayName = user.DisplayName ?? string.Empty;
+        }
+        return dto;
+    }
+
+    private static async Task<PagedResponse<VietQrOrderDto>> ToPagedAsync(
+        IQueryable<VietQrPaymentOrder> query,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query
+            .OrderByDescending(o => o.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResponse<VietQrOrderDto>
+        {
+            Items = rows.Select(MapToDto).ToList(),
+            PageNumber = page,
+            PageSize = pageSize,
+            TotalItems = total,
+        };
+    }
+
+    private static VietQrOrderDto MapToDto(VietQrPaymentOrder o) => new()
+    {
+        Id = o.Id,
+        OrderCode = o.OrderCode,
+        UserId = o.UserId,
+        UserEmail = o.User?.Email ?? string.Empty,
+        UserDisplayName = o.User?.DisplayName ?? string.Empty,
+        TargetType = o.TargetType,
+        TargetId = o.TargetId,
+        TargetTitle = o.TargetTitle,
+        TeacherId = o.TeacherId,
+        EnrollmentId = o.EnrollmentId,
+        AmountVnd = o.AmountVnd,
+        Status = o.Status,
+        BankCode = o.BankCode,
+        BankName = o.BankName,
+        AccountNumber = o.AccountNumber,
+        AccountHolder = o.AccountHolder,
+        TransferContent = o.TransferContent,
+        QrImageUrl = o.QrImageUrl,
+        StudentTransferredAt = o.StudentTransferredAt,
+        StudentNote = o.StudentNote,
+        ReviewedByAdminId = o.ReviewedByAdminId,
+        ReviewedAt = o.ReviewedAt,
+        AdminNote = o.AdminNote,
+        WalletTransactionId = o.WalletTransactionId,
+        CreatedAt = o.CreatedAt,
+        UpdatedAt = o.UpdatedAt,
+    };
+}

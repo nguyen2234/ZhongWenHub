@@ -1,0 +1,146 @@
+using Microsoft.EntityFrameworkCore;
+using ZhongWenHub.Business.Subscriptions;
+using ZhongWenHub.Business.Wallet;
+using ZhongWenHub.Data.Entities;
+using ZhongWenHub.Data.Entities.Teacher;
+using ZhongWenHub.Data.Persistence;
+
+namespace ZhongWenHub.UnitTests;
+
+public class VietQrPaymentServiceTests
+{
+    private class FakeSubscriptionService : ISubscriptionService
+    {
+        public IReadOnlyList<SubscriptionPlanDto> GetPlans() => new List<SubscriptionPlanDto>
+        {
+            new SubscriptionPlanDto("Premium", "Gói Premium", "VIP", 199000m, 100, 10, true, true, true, Array.Empty<string>(), 1, true),
+        };
+
+        public Task<IReadOnlyList<SubscriptionPlanDto>> GetPlansAsync(bool includeInactive = false, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SubscriptionPlanDto>>(new List<SubscriptionPlanDto>
+            {
+                new SubscriptionPlanDto("Premium", "Gói Premium", "VIP", 199000m, 100, 10, true, true, true, Array.Empty<string>(), 1, true),
+            });
+
+        public Task<SubscriptionPlanDto> UpdateAdminPlanAsync(string planCode, UpdateAdminSubscriptionPlanDto dto, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<UserSubscriptionSummaryDto> GetMySubscriptionAsync(Guid userId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<SubscriptionEntitlementsDto> GetEntitlementsAsync(Guid userId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<SubscriptionActionResultDto> UpgradeAsync(Guid userId, UpgradeSubscriptionRequestDto request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<SubscriptionActionResultDto> RenewAsync(Guid userId, RenewSubscriptionRequestDto request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<SubscriptionActionResultDto> CancelAsync(Guid userId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<AdminSubscriberItemDto>> GetAdminSubscribersAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<UserSubscriptionSummaryDto> GrantAdminSubscriptionAsync(AdminGrantSubscriptionDto dto, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    }
+
+    private static ApplicationDbContext CreateDb()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        return new ApplicationDbContext(options);
+    }
+
+    [Fact]
+    public async Task VipOrder_FullFlow_ActivatesVip_RecordsLedgerZeroAmount_AndBlocksDuplicateConfirm()
+    {
+        using var db = CreateDb();
+        var adminId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "stu@test.local", UserName = "stu@test.local", DisplayName = "Student" });
+        db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 50000m, Currency = "VND" });
+        await db.SaveChangesAsync();
+
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
+        {
+            BankCode = "MB",
+            BankName = "MB Bank",
+            AccountNumber = "0123456789",
+            AccountHolder = "ZHONGWENHUB",
+        });
+
+        var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto
+        {
+            TargetType = "VIP_PLAN",
+            TargetId = "Premium",
+        });
+
+        Assert.Equal(199000m, order.AmountVnd);
+        Assert.Equal("PENDING", order.Status);
+        Assert.Contains("amount=199000", order.QrImageUrl);
+
+        var transferred = await service.MarkTransferredAsync(studentId, order.Id, new SubmitVietQrTransferProofDto { StudentNote = "Đã CK" });
+        Assert.Equal("AWAITING_VERIFICATION", transferred.Status);
+
+        var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { AdminNote = "Khớp sao kê" });
+        Assert.Equal("CONFIRMED", confirmed.Status);
+        Assert.NotNull(confirmed.WalletTransactionId);
+
+        // Wallet balance untouched (no double charge), ledger entry recorded with Amount = 0
+        var wallet = await db.UserWallets.FirstAsync(w => w.UserId == studentId);
+        Assert.Equal(50000m, wallet.Balance);
+        var ledger = await db.WalletTransactions.FirstAsync(t => t.Id == confirmed.WalletTransactionId);
+        Assert.Equal(0m, ledger.Amount);
+        Assert.Equal("VIETQR_VIP_PAYMENT", ledger.TransactionType);
+
+        // VIP activated
+        var sub = await db.UserSubscriptions.FirstOrDefaultAsync(s => s.UserId == studentId && s.Status == "Active");
+        Assert.NotNull(sub);
+        Assert.Equal("Premium", sub!.Plan);
+
+        // Duplicate confirm blocked
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto()));
+    }
+
+    [Fact]
+    public async Task TeachingPackageOrder_ConfirmCreatesPendingEnrollment_AndScopesTeacherRevenue()
+    {
+        using var db = CreateDb();
+        var adminId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var otherTeacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "stu2@test.local", UserName = "stu2@test.local", DisplayName = "Student 2" });
+        var pkg = new TeachingPackage
+        {
+            TeacherId = teacherId,
+            Title = "Lớp HSK 1 Cấp tốc",
+            FeeVnd = 1200000m,
+            Status = "PUBLISHED",
+        };
+        db.TeachingPackages.Add(pkg);
+        await db.SaveChangesAsync();
+
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
+        {
+            BankCode = "VCB",
+            BankName = "Vietcombank",
+            AccountNumber = "999888777",
+            AccountHolder = "ZHONGWENHUB",
+        });
+
+        var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto
+        {
+            TargetType = "TEACHING_PACKAGE",
+            TargetId = pkg.Id.ToString(),
+        });
+
+        var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto());
+        Assert.Equal("CONFIRMED", confirmed.Status);
+        Assert.NotNull(confirmed.EnrollmentId);
+
+        var enrollment = await db.TeachingPackageEnrollments.FirstAsync(e => e.Id == confirmed.EnrollmentId);
+        Assert.Equal("PENDING", enrollment.Status);
+
+        var teacherRev = await service.GetTeacherRevenueSummaryAsync(teacherId);
+        Assert.Equal(1200000m, teacherRev.TotalConfirmedRevenueVnd);
+        Assert.Equal(1, teacherRev.ConfirmedOrdersCount);
+
+        var otherRev = await service.GetTeacherRevenueSummaryAsync(otherTeacherId);
+        Assert.Equal(0m, otherRev.TotalConfirmedRevenueVnd);
+    }
+}
