@@ -10,6 +10,7 @@ import {
   TeacherAssignmentsPage,
 } from '../../management/teacher';
 import { TeacherPackagesPage } from '../../management/teacher/pages/TeacherPackagesPage';
+import { TeacherVietQrRevenuePage } from '../../management/teacher/pages/TeacherVietQrRevenuePage';
 import { TeacherCalendarPage } from '../../management/teacher/pages/TeacherCalendarPage';
 import { TeacherStudentsPage } from '../../management/teacher/pages/TeacherStudentsPage';
 import { TeacherStudentDetailPage } from '../../management/teacher/pages/TeacherStudentDetailPage';
@@ -26,6 +27,7 @@ import {
   AdminUserEditPage,
 } from '../../management/admin/users';
 import { AdminWalletPage } from '../../management/admin/users/pages/AdminWalletPage';
+import { AdminVietQrPaymentsPage } from '../../management/admin/pages/AdminVietQrPaymentsPage';
 import { AdminTeachersPage } from '../../management/admin/teachers/pages/AdminTeachersPage';
 import { AdminRolesPage } from '../../management/admin/roles/pages/AdminRolesPage';
 import { AdminHskRepositoryPage } from '../../management/admin/content/pages/AdminHskRepositoryPage';
@@ -91,6 +93,14 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole="ADMIN">
                 <AdminWalletPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'payments',
+            element: (
+              <ManagementRouteGuard requiredRole="ADMIN">
+                <AdminVietQrPaymentsPage />
               </ManagementRouteGuard>
             ),
           },
@@ -314,6 +324,14 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
                 <TeacherPackagesPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'payments',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherVietQrRevenuePage />
               </ManagementRouteGuard>
             ),
           },

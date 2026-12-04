@@ -5,7 +5,7 @@ import { managementRoutes } from '../app/router/management.routes';
 import { EMPTY_LESSON_SECTIONS } from '../management/teacher/services/teacher-lesson.service';
 
 describe('Teacher Role Workspace Upgrades Contracts (TEACHER-01..12)', () => {
-  it('1. TEACHER_NAV_GROUPS exposes the exact 5 groups and 12 menu items', () => {
+  it('1. TEACHER_NAV_GROUPS exposes the 5 groups including revenue & payment navigation', () => {
     expect(TEACHER_NAV_GROUPS.map((g) => g.title)).toEqual([
       'TỔNG QUAN',
       'QUẢN LÝ GIẢNG DẠY',
@@ -21,6 +21,7 @@ describe('Teacher Role Workspace Upgrades Contracts (TEACHER-01..12)', () => {
       '/management/teacher/classes',
       '/management/teacher/students',
       '/management/teacher/packages',
+      '/management/teacher/payments',
       '/management/teacher/curricula',
       '/management/teacher/lessons',
       '/management/teacher/assignments',

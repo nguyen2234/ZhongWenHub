@@ -1,0 +1,44 @@
+import { httpClient } from '../../../core/api/client/http-client';
+import type { PagedResponse } from '../../../types/api/common.dto';
+
+export type VietQrOrderStatus = 'PENDING' | 'AWAITING_VERIFICATION' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED' | string;
+export interface VietQrBankConfig {
+  bankCode: string; bankName: string; accountNumber: string; accountHolder: string; qrTemplate: string; isConfigured: boolean;
+}
+export interface VietQrOrder {
+  id: string; orderCode: string; userId: string; userEmail: string; userDisplayName: string;
+  targetType: 'VIP_PLAN' | 'TEACHING_PACKAGE' | string; targetId: string; targetTitle: string;
+  teacherId?: string | null; enrollmentId?: string | null; amountVnd: number; status: VietQrOrderStatus;
+  bankCode: string; bankName: string; accountNumber: string; accountHolder: string; transferContent: string;
+  qrImageUrl: string; studentTransferredAt?: string | null; studentNote?: string | null;
+  reviewedByAdminId?: string | null; reviewedAt?: string | null; adminNote?: string | null;
+  walletTransactionId?: string | null; createdAt: string; updatedAt?: string | null;
+}
+export interface VietQrRevenue {
+  totalConfirmedRevenueVnd: number; confirmedOrdersCount: number; awaitingVerificationCount: number;
+  pendingCount: number; rejectedCount: number; vipRevenueVnd: number; teachingPackageRevenueVnd: number;
+}
+export interface CreateVietQrOrder { targetType: 'VIP_PLAN' | 'TEACHING_PACKAGE'; targetId: string; studentNote?: string }
+
+export const vietQrPaymentService = {
+  getPublicBankConfig: () => httpClient.get<VietQrBankConfig>('/payments/vietqr/bank-config'),
+  createOrder: (payload: CreateVietQrOrder) => httpClient.post<VietQrOrder>('/payments/vietqr/orders', payload),
+  markTransferred: (id: string, studentNote?: string) => httpClient.post<VietQrOrder>(`/payments/vietqr/orders/${encodeURIComponent(id)}/mark-transferred`, { studentNote: studentNote || null }),
+  getMyOrders: (page = 1, pageSize = 20, status?: string) => httpClient.get<PagedResponse<VietQrOrder>>(`/payments/vietqr/orders/me?page=${page}&pageSize=${pageSize}${status ? `&status=${encodeURIComponent(status)}` : ''}`),
+  getAdminBankConfig: () => httpClient.get<VietQrBankConfig>('/admin/payments/vietqr/bank-config'),
+  updateAdminBankConfig: (payload: Omit<VietQrBankConfig, 'isConfigured'>) => httpClient.put<VietQrBankConfig>('/admin/payments/vietqr/bank-config', payload),
+  getAdminOrders: (page = 1, pageSize = 20, status?: string, targetType?: string, search?: string) => {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (status) params.set('status', status); if (targetType) params.set('targetType', targetType); if (search) params.set('search', search);
+    return httpClient.get<PagedResponse<VietQrOrder>>(`/admin/payments/vietqr/orders?${params}`);
+  },
+  getAdminOrder: (id: string) => httpClient.get<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}`),
+  confirmAdminOrder: (id: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/confirm`, { adminNote: adminNote || null }),
+  rejectAdminOrder: (id: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/reject`, { adminNote: adminNote || null }),
+  getAdminRevenue: () => httpClient.get<VietQrRevenue>('/admin/payments/vietqr/revenue'),
+  getTeacherOrders: (page = 1, pageSize = 20, status?: string) => httpClient.get<PagedResponse<VietQrOrder>>(`/teacher/payments/vietqr/orders?page=${page}&pageSize=${pageSize}${status ? `&status=${encodeURIComponent(status)}` : ''}`),
+  getTeacherRevenue: () => httpClient.get<VietQrRevenue>('/teacher/payments/vietqr/revenue'),
+};
+
+export const formatVnd = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`;
+export const vietQrStatusLabel: Record<string, string> = { PENDING: 'Chờ chuyển khoản', AWAITING_VERIFICATION: 'Chờ xác minh', CONFIRMED: 'Đã xác nhận', REJECTED: 'Bị từ chối', CANCELLED: 'Đã hủy' };

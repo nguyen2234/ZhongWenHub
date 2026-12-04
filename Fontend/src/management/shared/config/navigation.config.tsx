@@ -19,6 +19,7 @@ import {
   ClipboardList,
   LifeBuoy,
   Wallet,
+  Banknote,
 } from 'lucide-react';
 import type { ManagementNavGroup } from '../types';
 
@@ -52,6 +53,13 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Giao dịch ví',
         path: '/management/admin/wallet',
         icon: <Wallet size={17} />,
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'admin-vietqr-payments',
+        label: 'Quản lý thanh toán',
+        path: '/management/admin/payments',
+        icon: <Banknote size={17} />,
         roles: ['ADMIN'],
       },
       {
@@ -164,6 +172,13 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Gói dạy học',
         path: '/management/teacher/packages',
         icon: <Package size={17} />,
+        roles: ['TEACHER'],
+      },
+      {
+        id: 'teacher-payments',
+        label: 'Doanh thu & Thanh toán',
+        path: '/management/teacher/payments',
+        icon: <Banknote size={17} />,
         roles: ['TEACHER'],
       },
     ],

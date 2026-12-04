@@ -13,6 +13,8 @@ import {
   studentTeachingPackagesService,
 } from '../services/student-teaching-packages.service';
 import './student-packages-page.css';
+import { PaymentOrderDialog } from '../../payments/vietqr/PaymentOrderDialog';
+import { vietQrPaymentService, type VietQrOrder } from '../../payments/vietqr/vietqr-payment.service';
 
 type View = 'catalog' | 'enrollments';
 
@@ -49,7 +51,12 @@ export const StudentPackagesPage = () => {
   const [studentNote, setStudentNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+  const [paymentOrders, setPaymentOrders] = useState<VietQrOrder[]>([]);
+  const [paymentOrder, setPaymentOrder] = useState<VietQrOrder | null>(null);
+  const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false);
+  const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
+  const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
+  const [paymentOrdersReady, setPaymentOrdersReady] = useState(false);
   const submittingRef = useRef(false);
 
   const loadPackages = useCallback(async () => {
@@ -79,6 +86,7 @@ export const StudentPackagesPage = () => {
   useEffect(() => {
     void loadPackages();
     void loadEnrollments();
+    void vietQrPaymentService.getMyOrders().then((response) => { setPaymentOrders(response.items); setPaymentOrdersReady(true); }).catch(() => { setPaymentOrders([]); setPaymentOrdersReady(false); });
   }, [loadPackages, loadEnrollments]);
 
   const openPackage = (packageId: string) => {
@@ -87,7 +95,6 @@ export const StudentPackagesPage = () => {
     setDetailError(null);
     setStudentNote('');
     setSubmitError(null);
-    setSubmitSuccess(null);
   };
 
   const closePackage = useCallback(() => {
@@ -134,23 +141,30 @@ export const StudentPackagesPage = () => {
   const levels = useMemo(() => [...new Set(packages.map((item) => item.hskLevelId).filter(Boolean))], [packages]);
   const activeEnrollment = detail ? findActivePackageEnrollment(enrollments, detail.id) : null;
 
-  const submitEnrollment = async () => {
+  const createPackagePayment = async () => {
     if (!detail || submittingRef.current || enrollmentsLoading || enrollmentsError || activeEnrollment) return;
-    submittingRef.current = true;
-    setSubmitting(true);
-    setSubmitError(null);
-    setSubmitSuccess(null);
+    if (!paymentOrdersReady) { setSubmitError('Chưa kiểm tra được lệnh thanh toán hiện có. Hãy tải lại trang trước khi tiếp tục.'); return; }
+    const activePayment = paymentOrders.find((item) => item.targetType === 'TEACHING_PACKAGE' && item.targetId === detail.id && ['PENDING', 'AWAITING_VERIFICATION'].includes(item.status));
+    if (activePayment) { setPaymentOrder(activePayment); return; }
+    submittingRef.current = true; setSubmitting(true); setSubmitError(null);
     try {
-      const created = await studentTeachingPackagesService.enroll(detail.id, { note: studentNote });
-      setEnrollments((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
-      setSubmitSuccess('Yêu cầu đã được gửi. Trạng thái sẽ cập nhật sau khi giảng viên phản hồi.');
-      setStudentNote('');
-    } catch (error) {
-      setSubmitError(errorMessage(error, 'Không thể gửi yêu cầu. Nội dung bạn nhập vẫn được giữ lại.'));
-    } finally {
-      submittingRef.current = false;
-      setSubmitting(false);
-    }
+      const created = await vietQrPaymentService.createOrder({ targetType: 'TEACHING_PACKAGE', targetId: detail.id, studentNote: studentNote.trim() || undefined });
+      setPaymentOrder(created); setPaymentOrders((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
+    } catch (error) { setSubmitError(errorMessage(error, 'Không thể tạo lệnh thanh toán. Nội dung bạn nhập vẫn được giữ lại.')); }
+    finally { submittingRef.current = false; setSubmitting(false); }
+  };
+
+  const markPaymentTransferred = async (id: string) => {
+    const updated = await vietQrPaymentService.markTransferred(id);
+    setPaymentOrder(updated); setPaymentOrders((previous) => previous.map((item) => item.id === updated.id ? updated : item));
+  };
+
+  const openPaymentHistory = async () => {
+    setPaymentHistoryOpen(true);
+    setPaymentHistoryLoading(true); setPaymentHistoryError(null);
+    try { setPaymentOrders((await vietQrPaymentService.getMyOrders()).items); setPaymentOrdersReady(true); }
+    catch (error) { setPaymentHistoryError(errorMessage(error, 'Không thể tải lịch sử thanh toán.')); }
+    finally { setPaymentHistoryLoading(false); }
   };
 
   return (
@@ -163,6 +177,7 @@ export const StudentPackagesPage = () => {
         </div>
         <div className="packages-count" aria-live="polite">
           <strong>{packages.length}</strong><span>gói đang mở</span>
+          <button type="button" className="packages-button packages-button-secondary" onClick={() => void openPaymentHistory()}>Lịch sử thanh toán</button>
         </div>
       </header>
 
@@ -267,11 +282,11 @@ export const StudentPackagesPage = () => {
                   <p className="package-detail-description">{detail.description?.trim() || 'Giảng viên chưa thêm mô tả cho gói học này.'}</p>
                   <div className="package-detail-facts"><div><BookOpen size={17} /><span>Giáo trình</span><strong>{detail.courseTitle || 'Chưa liên kết'}</strong></div><div><Clock3 size={17} /><span>Số buổi</span><strong>{detail.totalSessions} buổi</strong></div><div><CalendarDays size={17} /><span>Lịch dự kiến</span><strong>{detail.scheduleSummary || 'Trao đổi với giảng viên'}</strong></div><div><PackageOpen size={17} /><span>Học phí</span><strong>{formatMoney(detail.feeVnd)} ₫</strong></div></div>
                   {detail.assignmentTemplates.length > 0 && <section className="package-program"><h2>Nội dung chương trình</h2><p>Các nội dung được giảng viên đính kèm trong gói.</p><ol>{detail.assignmentTemplates.map((entry, index) => <li key={`${entry.title}-${index}`}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{entry.title}</strong>{entry.description && <p>{entry.description}</p>}<small>{entry.durationMinutes} phút <span aria-hidden="true">·</span> Điểm đạt {entry.passScore}</small></div></li>)}</ol></section>}
-                  <p className="package-payment-note">Gửi yêu cầu không thu học phí ngay. Giảng viên sẽ phản hồi và xác nhận bước tiếp theo.</p>
+                  <p className="package-payment-note">Thanh toán được Admin đối chiếu trước. Sau đó yêu cầu ghi danh vẫn chờ giảng viên duyệt theo quy trình hiện có.</p>
                 </div>
                 <footer className="package-dialog-footer">
-                  {enrollmentsLoading ? <p className="package-form-note">Đang kiểm tra yêu cầu đăng ký hiện có…</p> : enrollmentsError ? <div className="package-form-error">Không kiểm tra được yêu cầu hiện có. <button type="button" onClick={() => void loadEnrollments()}>Thử lại</button></div> : activeEnrollment ? <div className="package-enrolled-state"><Check size={17} />{enrollmentLabel[activeEnrollment.status]}{activeEnrollment.status === 'APPROVED' && activeEnrollment.targetClassId && <Link to={`/classes/${encodeURIComponent(activeEnrollment.targetClassId)}`}>Mở lớp học</Link>}</div> : submitSuccess ? <div className="package-enrolled-state" role="status"><Check size={17} />{submitSuccess}</div> : (
-                    <div className="package-enroll-form"><label htmlFor="package-student-note">Lời nhắn cho giảng viên <span>(không bắt buộc)</span></label><textarea id="package-student-note" value={studentNote} maxLength={500} onChange={(event) => setStudentNote(event.target.value)} placeholder="Chia sẻ khung giờ hoặc mục tiêu học tập của bạn" rows={3} /><div className="package-enroll-form-bottom"><span>{studentNote.length}/500</span><button className="packages-button packages-button-primary" type="button" disabled={submitting || detail.status !== 'PUBLISHED'} onClick={() => void submitEnrollment()}>{submitting ? <><LoaderCircle size={16} className="packages-spin" />Đang gửi</> : <>Gửi yêu cầu đăng ký <ArrowRight size={16} /></>}</button></div>{detail.status !== 'PUBLISHED' && <p className="package-form-error">Gói học này hiện không còn nhận đăng ký.</p>}{submitError && <p className="package-form-error" role="alert">{submitError}</p>}</div>
+                  {enrollmentsLoading ? <p className="package-form-note">Đang kiểm tra yêu cầu đăng ký hiện có…</p> : enrollmentsError ? <div className="package-form-error">Không kiểm tra được yêu cầu hiện có. <button type="button" onClick={() => void loadEnrollments()}>Thử lại</button></div> : activeEnrollment ? <div className="package-enrolled-state"><Check size={17} />{enrollmentLabel[activeEnrollment.status]}{activeEnrollment.status === 'APPROVED' && activeEnrollment.targetClassId && <Link to={`/classes/${encodeURIComponent(activeEnrollment.targetClassId)}`}>Mở lớp học</Link>}</div> : (
+                    <div className="package-enroll-form"><label htmlFor="package-student-note">Lời nhắn kèm đơn <span>(không bắt buộc)</span></label><textarea id="package-student-note" value={studentNote} maxLength={500} onChange={(event) => setStudentNote(event.target.value)} placeholder="Chia sẻ mục tiêu hoặc lưu ý cho giảng viên" rows={3} /><div className="package-enroll-form-bottom"><span>{studentNote.length}/500</span><button className="packages-button packages-button-primary" type="button" disabled={submitting || detail.status !== 'PUBLISHED'} onClick={() => void createPackagePayment()}>{submitting ? <><LoaderCircle size={16} className="packages-spin" />Đang tạo lệnh</> : <>Thanh toán VietQR <ArrowRight size={16} /></>}</button></div>{detail.status !== 'PUBLISHED' && <p className="package-form-error">Gói học này hiện không còn nhận đăng ký.</p>}{submitError && <p className="package-form-error" role="alert">{submitError}</p>}</div>
                   )}
                 </footer>
               </>
@@ -279,6 +294,7 @@ export const StudentPackagesPage = () => {
           </section>
         </div>
       )}
+      <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { setPaymentOrder(null); setPaymentHistoryOpen(false); }} onMarkTransferred={markPaymentTransferred} onSelectOrder={(order) => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
     </main>
   );
 };
