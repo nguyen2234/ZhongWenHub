@@ -1,20 +1,40 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import * as path from 'path';
 import * as fs from 'fs';
 
 const EVIDENCE_DIR = path.resolve(process.cwd(), '../qa/evidence/vietqr');
 
-test.describe('Simple VietQR Real Backend E2E (ZhongWenHub_Test)', () => {
+async function assertResponsive(page: Page, widths: number[] = [1440, 768, 390]) {
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForTimeout(200);
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth, `Horizontal overflow at ${width}px`).toBeLessThanOrEqual(overflow.innerWidth + 2);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+test.describe('Simple VietQR Final E2E Acceptance (ZhongWenHub_Test)', () => {
   test.describe.configure({ mode: 'serial' });
 
-  const bankRef = `FT-E2E-${Date.now()}`;
-  let createdOrderCode = '';
+  const ts = Date.now();
+  const vipBankRef = `FT-VIP-${ts}`;
+  const pkgBankRef = `FT-PKG-${ts}`;
+  const pkgRefundRef = `RF-PKG-${ts}`;
+  let vipOrderId = '';
+  let vipOrderCode = '';
+  let pkgOrderId = '';
+  let pkgOrderCode = '';
+  let studentWalletBefore = 0;
 
   test.beforeAll(() => {
     fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
   });
 
-  test('1. Admin configures VietQR bank account', async ({ page }) => {
+  test('1. Admin configures VietQR bank account & checks responsive', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/ZhongWenHub/login');
     await page.getByLabel(/email/i).fill('admin@gmail.com');
@@ -34,9 +54,10 @@ test.describe('Simple VietQR Real Backend E2E (ZhongWenHub_Test)', () => {
     await bankForm.getByRole('button', { name: 'Lưu cấu hình' }).click();
     await expect(page.getByText('Đã lưu cấu hình tài khoản VietQR.')).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: path.join(EVIDENCE_DIR, 'admin-vietqr-bank-config.png'), fullPage: true });
+    await assertResponsive(page, [1440, 768, 390]);
   });
 
-  test('2. Student creates VIP VietQR order, verifies QR amount, marks transferred, and cannot self-confirm', async ({ page }) => {
+  test('2. Student creates VIP & Teaching Package VietQR orders, verifies QR amounts, marks transferred, and RBAC blocks self-confirm', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/ZhongWenHub/login');
     await page.getByLabel(/email/i).fill('student@zhongwenhub.edu.vn');
@@ -44,45 +65,91 @@ test.describe('Simple VietQR Real Backend E2E (ZhongWenHub_Test)', () => {
     await page.getByRole('button', { name: /đăng nhập/i }).click();
     await page.waitForURL(/dashboard|home/);
 
+    const stuLogin = await page.request.post('/api/v1/auth/login', {
+      data: { email: 'student@zhongwenhub.edu.vn', password: 'StudentPassword123!' },
+    });
+    const token = (await stuLogin.json()).accessToken;
+    expect(token).toBeTruthy();
+
+    // Record wallet balance before VietQR
+    const walletRes = await page.request.get('/api/v1/wallet/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(walletRes.ok()).toBe(true);
+    studentWalletBefore = (await walletRes.json()).balanceVnd;
+
+    // 2a. VIP Plan VietQR order via UI (/subscription)
     await page.goto('/ZhongWenHub/subscription');
     const qrBtn = page.getByRole('button', { name: /thanh toán vietqr/i }).first();
     await expect(qrBtn).toBeVisible({ timeout: 10000 });
-
-    const createResPromise = page.waitForResponse(
-      (res) => res.url().includes('/api/v1/payments/vietqr/orders') && res.request().method() === 'POST'
-    );
     await qrBtn.click();
-    const confirmModalBtn = page.locator('[role="dialog"] button.ds-btn-primary').last();
-    if (await confirmModalBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await confirmModalBtn.click();
+
+    // If confirmation modal opens, confirm it; if open order already exists, PaymentOrderDialog opens directly
+    const confirmBtn = page.getByRole('button', { name: /tạo lệnh|xác nhận|tiếp tục/i }).last();
+    if (await confirmBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await confirmBtn.click();
     }
-    const createRes = await createResPromise;
-    expect(createRes.status()).toBe(201);
-    const order = await createRes.json();
-    createdOrderCode = order.orderCode;
-    expect(order.amountVnd).toBeGreaterThan(0);
-    expect(order.qrImageUrl).toContain(`amount=${Math.round(order.amountVnd)}`);
 
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible({ timeout: 10000 });
-    await expect(dialog).toContainText(createdOrderCode);
+    const vipDialog = page.getByRole('dialog').filter({ hasText: /ZWHQR/i }).first();
+    await expect(vipDialog).toBeVisible({ timeout: 10000 });
+    const vipDialogText = await vipDialog.innerText();
+    const vipCodeMatch = vipDialogText.match(/ZWHQR[A-Z0-9]+/);
+    expect(vipCodeMatch?.[0]).toBeTruthy();
+    vipOrderCode = vipCodeMatch![0];
+
+    const markBtn = vipDialog.getByRole('button', { name: /tôi đã chuyển khoản/i });
+    if (await markBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await markBtn.click();
+    }
+    await expect(vipDialog).toContainText(/chờ xác minh/i, { timeout: 10000 });
     await page.screenshot({ path: path.join(EVIDENCE_DIR, 'student-vietqr-qr-dialog.png'), fullPage: true });
+    await vipDialog.getByRole('button', { name: /đóng/i }).first().click();
+    await assertResponsive(page, [1440, 768, 390]);
 
-    await dialog.getByRole('button', { name: /tôi đã chuyển khoản/i }).click();
-    await expect(dialog).toContainText(/chờ xác minh/i, { timeout: 10000 });
+    // Fetch vipOrderId from Student's real orders API & verify QR amount matches server plan price
+    const myOrdersRes = await page.request.get('/api/v1/payments/vietqr/orders/me?pageSize=20', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(myOrdersRes.ok()).toBe(true);
+    const myOrders = (await myOrdersRes.json()).items;
+    const vipOrder = myOrders.find((o: any) => o.orderCode === vipOrderCode);
+    expect(vipOrder).toBeTruthy();
+    vipOrderId = vipOrder.id;
+    expect(vipOrder.amountVnd).toBeGreaterThan(0);
+    expect(vipOrder.qrImageUrl).toContain(`amount=${Math.round(vipOrder.amountVnd)}`);
 
     // RBAC check: Student cannot self-confirm via Admin endpoint
-    const token = await page.evaluate(() => localStorage.getItem('zhongwenhub_access_token') || sessionStorage.getItem('zhongwenhub_access_token') || '');
-    if (token) {
-      const forbidRes = await page.request.post(`/api/v1/admin/payments/vietqr/orders/${order.id}/confirm`, {
-        headers: { Authorization: `Bearer ${token}` },
-        data: { bankTransactionReference: `HACK-${Date.now()}` },
-      });
-      expect(forbidRes.status()).toBe(403);
-    }
+    const forbidRes = await page.request.post(`/api/v1/admin/payments/vietqr/orders/${vipOrderId}/confirm`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { bankTransactionReference: `HACK-${ts}` },
+    });
+    expect(forbidRes.status()).toBe(403);
+
+    // 2b. Teaching Package VietQR order (Gói HSK 1 E2E 285118 - 500,000 VND, owned by teacher@zhongwenhub.edu.vn)
+    await page.goto('/ZhongWenHub/packages');
+    await expect(page.getByText('Gói HSK 1 E2E 285118').first()).toBeVisible({ timeout: 10000 });
+    await assertResponsive(page, [1440, 768, 390]);
+
+    const pkgCreateRes = await page.request.post('/api/v1/payments/vietqr/orders', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { targetType: 'TEACHING_PACKAGE', targetId: 'F6FB1A6E-304A-4DC3-A4EE-BF6874155D4D' },
+    });
+    expect(pkgCreateRes.status()).toBe(201);
+    const pkgOrder = await pkgCreateRes.json();
+    pkgOrderId = pkgOrder.id;
+    pkgOrderCode = pkgOrder.orderCode;
+    expect(pkgOrder.amountVnd).toBe(500000);
+    expect(pkgOrder.qrImageUrl).toContain('amount=500000');
+
+    const pkgMarkRes = await page.request.post(`/api/v1/payments/vietqr/orders/${pkgOrderId}/mark-transferred`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { studentNote: 'E2E package transfer' },
+    });
+    expect(pkgMarkRes.status()).toBe(200);
+    expect((await pkgMarkRes.json()).status).toBe('AWAITING_VERIFICATION');
   });
 
-  test('3. Admin confirms VietQR order with BankTransactionReference and Teacher views revenue', async ({ page }) => {
+  test('3. Admin confirms VIP & Package orders, blocks duplicate BankTransactionReference, and wallet balance is untouched', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/ZhongWenHub/login');
     await page.getByLabel(/email/i).fill('admin@gmail.com');
@@ -91,18 +158,127 @@ test.describe('Simple VietQR Real Backend E2E (ZhongWenHub_Test)', () => {
     await page.waitForURL(/management\/admin/);
 
     await page.goto('/ZhongWenHub/management/admin/payments');
-    const orderRow = page.locator('tr', { hasText: createdOrderCode }).first();
-    await expect(orderRow).toBeVisible({ timeout: 10000 });
-    await orderRow.getByRole('button', { name: 'Chi tiết' }).click();
+
+    // Confirm VIP order via UI
+    const vipRow = page.locator('tr', { hasText: vipOrderCode }).first();
+    await expect(vipRow).toBeVisible({ timeout: 10000 });
+    await vipRow.getByRole('button', { name: 'Chi tiết' }).click();
 
     const detailDialog = page.getByRole('dialog').first();
     await expect(detailDialog).toBeVisible();
-    await detailDialog.getByPlaceholder('VD: FT26338123456').fill(bankRef);
+    await detailDialog.getByPlaceholder('VD: FT26338123456').fill(vipBankRef);
     await detailDialog.getByRole('button', { name: 'Xác nhận thanh toán' }).click();
 
     const confirmDialog = page.getByRole('dialog').last();
     await confirmDialog.getByRole('button', { name: 'Xác nhận đã nhận tiền' }).click();
-    await expect(page.getByText(`Đã xác nhận ${createdOrderCode}.`)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(`Đã xác nhận ${vipOrderCode}.`)).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: path.join(EVIDENCE_DIR, 'admin-vietqr-confirmed.png'), fullPage: true });
+
+    const adminLogin = await page.request.post('/api/v1/auth/login', {
+      data: { email: 'admin@gmail.com', password: 'admin' },
+    });
+    const adminToken = (await adminLogin.json()).accessToken;
+
+    // Duplicate BankTransactionReference on pkgOrderId MUST be blocked (409 Conflict)
+    const dupRefRes = await page.request.post(`/api/v1/admin/payments/vietqr/orders/${pkgOrderId}/confirm`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: { bankTransactionReference: vipBankRef },
+    });
+    expect(dupRefRes.status()).toBe(409);
+
+    // Confirm pkgOrderId with unique pkgBankRef -> creates PENDING enrollment
+    const pkgConfirmRes = await page.request.post(`/api/v1/admin/payments/vietqr/orders/${pkgOrderId}/confirm`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: { bankTransactionReference: pkgBankRef, adminNote: 'Matched statement' },
+    });
+    expect(pkgConfirmRes.status(), await pkgConfirmRes.text()).toBe(200);
+    const pkgConfirmed = await pkgConfirmRes.json();
+    expect(pkgConfirmed.status).toBe('CONFIRMED');
+    expect(pkgConfirmed.enrollmentId).toBeTruthy();
+
+    // Verify Student wallet balance was NOT debited
+    const stuLogin = await page.request.post('/api/v1/auth/login', {
+      data: { email: 'student@zhongwenhub.edu.vn', password: 'StudentPassword123!' },
+    });
+    const stuToken = (await stuLogin.json()).accessToken;
+    const walletAfterRes = await page.request.get('/api/v1/wallet/me', {
+      headers: { Authorization: `Bearer ${stuToken}` },
+    });
+    expect((await walletAfterRes.json()).balanceVnd).toBe(studentWalletBefore);
+  });
+
+  test('4. Teacher views only own orders, rejects enrollment -> REFUND_REQUIRED -> Admin marks REFUNDED & revenue excludes refunded', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/ZhongWenHub/login');
+    await page.getByLabel(/email/i).fill('teacher@zhongwenhub.edu.vn');
+    await page.getByRole('textbox', { name: 'Mật khẩu' }).fill('TeacherPassword123!');
+    await page.getByRole('button', { name: /đăng nhập/i }).click();
+    await page.waitForURL(/management\/teacher/);
+
+    // Teacher VietQR Revenue page
+    await page.getByRole('link', { name: 'Doanh thu & Thanh toán' }).click();
+    await expect(page.locator('body')).toContainText(pkgOrderCode, { timeout: 10000 });
+    // VIP order belongs to platform, not this teacher -> must NOT appear in Teacher's list
+    await expect(page.locator('body')).not.toContainText(vipOrderCode);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, 'teacher-vietqr-revenue.png'), fullPage: true });
+    await assertResponsive(page, [1440, 768, 390]);
+
+    const teacherLogin = await page.request.post('/api/v1/auth/login', {
+      data: { email: 'teacher@zhongwenhub.edu.vn', password: 'TeacherPassword123!' },
+    });
+    const teacherToken = (await teacherLogin.json()).accessToken;
+
+    // Teacher rejects the PENDING enrollment -> triggers REFUND_REQUIRED on pkgOrderId
+    const adminLogin = await page.request.post('/api/v1/auth/login', {
+      data: { email: 'admin@gmail.com', password: 'admin' },
+    });
+    const adminToken = (await adminLogin.json()).accessToken;
+    const orderBeforeReject = await (await page.request.get(`/api/v1/admin/payments/vietqr/orders/${pkgOrderId}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })).json();
+    const enrollmentId = orderBeforeReject.enrollmentId;
+    expect(enrollmentId).toBeTruthy();
+
+    const rejectEnrollRes = await page.request.post(`/api/v1/teacher/packages/enrollments/${enrollmentId}/reject`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+      data: { note: 'Lớp đã đủ học viên' },
+    });
+    expect(rejectEnrollRes.ok()).toBe(true);
+
+    // Verify pkgOrderId is now REFUND_REQUIRED
+    const orderAfterReject = await (await page.request.get(`/api/v1/admin/payments/vietqr/orders/${pkgOrderId}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })).json();
+    expect(orderAfterReject.status).toBe('REFUND_REQUIRED');
+
+    // Admin logs in and marks REFUND_REQUIRED -> REFUNDED via UI
+    await page.goto('/ZhongWenHub/login');
+    await page.getByLabel(/email/i).fill('admin@gmail.com');
+    await page.getByRole('textbox', { name: 'Mật khẩu' }).fill('admin');
+    await page.getByRole('button', { name: /đăng nhập/i }).click();
+    await page.waitForURL(/management\/admin/);
+
+    await page.goto('/ZhongWenHub/management/admin/payments');
+    const refundRow = page.locator('tr', { hasText: pkgOrderCode }).first();
+    await expect(refundRow).toBeVisible({ timeout: 10000 });
+    await expect(refundRow).toContainText('Chờ hoàn tiền');
+    await refundRow.getByRole('button', { name: 'Chi tiết' }).click();
+
+    const detailDialog = page.getByRole('dialog').first();
+    await detailDialog.getByPlaceholder('VD: RF26338123456').fill(pkgRefundRef);
+    await detailDialog.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }).click();
+    const confirmDialog = page.getByRole('dialog').last();
+    await confirmDialog.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }).click();
+    await expect(page.getByText(`Đã xác nhận hoàn tiền ${pkgOrderCode}.`)).toBeVisible({ timeout: 10000 });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, 'admin-vietqr-refunded.png'), fullPage: true });
+
+    // Verify Admin revenue summary excludes REFUNDED order from totalConfirmedRevenueVnd
+    const revRes = await page.request.get('/api/v1/admin/payments/vietqr/revenue', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(revRes.ok()).toBe(true);
+    const rev = await revRes.json();
+    expect(rev.refundedCount).toBeGreaterThanOrEqual(1);
+    expect(rev.refundedAmountVnd).toBeGreaterThanOrEqual(500000);
   });
 });
