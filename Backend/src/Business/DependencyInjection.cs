@@ -226,3 +226,7 @@ public static class DependencyInjection
         return services;
     }
 }
+
+        services.AddScoped<ZhongWenHub.Business.Wallet.IWalletService, ZhongWenHub.Business.Wallet.WalletService>();
+        services.AddScoped<ZhongWenHub.Business.Wallet.IVietQrPaymentService, ZhongWenHub.Business.Wallet.VietQrPaymentService>();
+
