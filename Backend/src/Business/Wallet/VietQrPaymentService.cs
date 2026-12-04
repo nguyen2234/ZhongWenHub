@@ -387,7 +387,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         else if (order.TargetType == "TEACHING_PACKAGE" && Guid.TryParse(order.TargetId, out var packageId))
         {
             var existingEnrollment = await _context.TeachingPackageEnrollments
-                .FirstOrDefaultAsync(e => e.PackageId == packageId && e.StudentId == order.UserId && e.Status == "PENDING", cancellationToken);
+                .FirstOrDefaultAsync(e => e.PackageId == packageId && e.StudentId == order.UserId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken);
 
             if (existingEnrollment == null)
             {
