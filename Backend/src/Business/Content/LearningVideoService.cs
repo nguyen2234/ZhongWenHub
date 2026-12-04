@@ -936,4 +936,30 @@ public class LearningVideoService : ILearningVideoService
             UpdatedAt = v.UpdatedAt
         };
     }
+
+    public async Task<bool> CanPublicAccessLocalMediaAsync(
+        string relativePath,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = (relativePath ?? string.Empty).Replace('\\', '/').TrimStart('/');
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return false;
+        }
+
+        var localPrefixed = Helpers.StoragePathSecurity.FormatWithProvider(VideoStorageProviders.Local, normalized);
+        var publicUrl = $"/uploads/{normalized}";
+
+        return await _context.LearningVideos
+            .AsNoTracking()
+            .AnyAsync(v =>
+                v.Status == "Published" &&
+                (v.StoragePath == normalized ||
+                 v.StoragePath == localPrefixed ||
+                 v.TranscriptPdfPath == normalized ||
+                 v.TranscriptPdfPath == localPrefixed ||
+                 v.ThumbnailUrl == publicUrl ||
+                 v.ThumbnailUrl == normalized),
+                cancellationToken);
+    }
 }

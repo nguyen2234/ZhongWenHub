@@ -20,7 +20,7 @@
     "grepInvert": null,
     "maxFailures": 0,
     "metadata": {
-      "actualWorkers": 2
+      "actualWorkers": 1
     },
     "preserveOutput": "always",
     "projects": [
@@ -29,7 +29,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 2
+          "actualWorkers": 1
         },
         "id": "desktop-1440",
         "name": "desktop-1440",
@@ -45,7 +45,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 2
+          "actualWorkers": 1
         },
         "id": "mobile-390",
         "name": "mobile-390",
@@ -65,7 +65,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 2
+          "actualWorkers": 1
         },
         "name": "desktop-1440",
         "testDir": "D:\\ZhongWenHub\\Fontend\\e2e",
@@ -121,17 +121,26 @@
         {
           "title": "FR-08 Real Backend E2E (ZhongWenHub_Test)",
           "file": "final-acceptance-gate-fr08.spec.ts",
-          "line": 7,
+          "line": 47,
           "column": 6,
           "specs": [
             {
-              "title": "Admin E2E: User Detail, Wallet Adjustment, Ledger, Audit API, Reconciliation & Responsive",
+              "title": "Admin E2E: User Detail, Wallet Adjustment (Before/After), Ledger, Audit API, Reconciliation & Responsive",
               "ok": true,
               "tags": [],
               "tests": [
                 {
                   "timeout": 30000,
-                  "annotations": [],
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\ZhongWenHub\\Fontend\\e2e\\final-acceptance-gate-fr08.spec.ts",
+                        "line": 47,
+                        "column": 6
+                      }
+                    }
+                  ],
                   "expectedStatus": "passed",
                   "projectId": "desktop-1440",
                   "projectName": "desktop-1440",
@@ -140,56 +149,83 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 13582,
+                      "duration": 11568,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-04T03:51:35.889Z",
-                      "annotations": [],
+                      "startTime": "2026-12-04T08:07:20.837Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "D:\\ZhongWenHub\\Fontend\\e2e\\final-acceptance-gate-fr08.spec.ts",
+                            "line": 47,
+                            "column": 6
+                          }
+                        }
+                      ],
                       "attachments": []
                     }
                   ],
                   "status": "expected"
                 }
               ],
-              "id": "1ac225f2dfd84a190419-082a24c628b0f755f266",
+              "id": "1ac225f2dfd84a190419-a2126e1017f08c164960",
               "file": "final-acceptance-gate-fr08.spec.ts",
-              "line": 12,
+              "line": 59,
               "column": 3
             },
             {
-              "title": "Student E2E: Dashboard AI Companion, Wallet, Profile, Chatbot Visibility, Audio & Responsive",
+              "title": "Student E2E: Wallet Transactions, Avatar Upload, Chatbot Show/Hide (incl. Runners), Audio & Responsive",
               "ok": true,
               "tags": [],
               "tests": [
                 {
                   "timeout": 30000,
-                  "annotations": [],
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\ZhongWenHub\\Fontend\\e2e\\final-acceptance-gate-fr08.spec.ts",
+                        "line": 47,
+                        "column": 6
+                      }
+                    }
+                  ],
                   "expectedStatus": "passed",
                   "projectId": "desktop-1440",
                   "projectName": "desktop-1440",
                   "results": [
                     {
-                      "workerIndex": 1,
-                      "parallelIndex": 1,
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 15699,
+                      "duration": 20012,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-04T03:51:35.880Z",
-                      "annotations": [],
+                      "startTime": "2026-12-04T08:07:32.627Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "D:\\ZhongWenHub\\Fontend\\e2e\\final-acceptance-gate-fr08.spec.ts",
+                            "line": 47,
+                            "column": 6
+                          }
+                        }
+                      ],
                       "attachments": []
                     }
                   ],
                   "status": "expected"
                 }
               ],
-              "id": "1ac225f2dfd84a190419-fb00ec25431944975263",
+              "id": "1ac225f2dfd84a190419-99d19ab2633b06a0a883",
               "file": "final-acceptance-gate-fr08.spec.ts",
-              "line": 55,
+              "line": 176,
               "column": 3
             }
           ]
@@ -199,8 +235,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-04T03:51:34.742Z",
-    "duration": 17342.098,
+    "startTime": "2026-12-04T08:07:19.985Z",
+    "duration": 32869.848999999995,
     "expected": 2,
     "skipped": 0,
     "unexpected": 0,

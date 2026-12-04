@@ -44,5 +44,9 @@ public interface ILearningVideoService
         CancellationToken cancellationToken = default);
 
     VideoStorageStatusDto GetStorageStatus();
+
+    Task<bool> CanPublicAccessLocalMediaAsync(
+        string relativePath,
+        CancellationToken cancellationToken = default);
 }
 
