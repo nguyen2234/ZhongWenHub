@@ -23,6 +23,7 @@ import { getDashboardDecorationUrls } from '../dashboard-assets';
 import { learningCompanionService, safeCompanionRoute, type LearningCompanionResponse } from '../learning-companion.service';
 import '../dashboard.css';
 import { pronunciationPlayback } from '../../lesson/audio-playback';
+import { CompetencyOverviewCard } from '../../ai/components/CompetencyOverviewCard';
 
 export interface DashboardProps {
   onStartReviewSession?: () => void;
@@ -263,6 +264,7 @@ export const DashboardPage: React.FC<DashboardProps> = ({
         <article className="dashboard-summary-item"><span className="dashboard-summary-icon"><Clock size={18} /></span><div><span className="dashboard-summary-label">Mục tiêu hôm nay</span><strong>{dailyGoal.currentMinutes}/{dailyGoal.targetMinutes} phút</strong></div></article>
         <article className="dashboard-summary-item"><span className="dashboard-summary-icon"><Languages size={18} /></span><div><span className="dashboard-summary-label">Kinh nghiệm</span><strong>{xpTotal} XP</strong></div></article>
       </section>
+      <div className="dashboard-insight-grid">
       <section className="dashboard-companion" aria-labelledby="dashboard-companion-title">
         <div className="dashboard-companion-heading">
           <span className="dashboard-companion-mark" aria-hidden="true"><Sparkles size={17} /></span>
@@ -293,6 +295,8 @@ export const DashboardPage: React.FC<DashboardProps> = ({
           </>
         ) : <div className="dashboard-companion-summary"><strong>{companion?.greeting || 'Chưa có gợi ý học tập'}</strong><p>{companion?.adviceSummary || 'Tiếp tục học theo lộ trình của bạn.'}</p><small>{companion?.source === 'RULE_BASED' ? 'Gợi ý dựa trên tiến độ học tập của bạn.' : ''}</small></div>}
       </section>
+      <CompetencyOverviewCard variant="dashboard" />
+      </div>
       <div className="dashboard-content-grid">
         <div className="dashboard-main-column">
           <section className="dashboard-panel dashboard-current-lesson" aria-labelledby="dashboard-current-title">

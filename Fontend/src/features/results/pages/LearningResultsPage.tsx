@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { studentHomeworkService } from '../../homework/services/student-homework.service';
 import { mockExamReadService } from '../../mock-exams/services/mock-exam.service';
+import { CompetencyAssessmentSection } from '../../ai/components/CompetencyAssessmentSection';
 import '../student-results-page.css';
 
 interface ResultItem {
@@ -40,6 +41,8 @@ function formatDate(value?: string | null): string {
 
 export const LearningResultsPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'competency' ? 'competency' : 'results';
   const [items, setItems] = useState<ResultItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,8 +119,26 @@ export const LearningResultsPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (activeTab !== 'results') return;
     void loadResults();
-  }, [loadResults]);
+  }, [activeTab, loadResults]);
+
+  const selectTab = (tab: 'results' | 'competency') => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (tab === 'competency') next.set('tab', tab);
+      else next.delete('tab');
+      return next;
+    });
+  };
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, tab: 'results' | 'competency') => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const nextTab = tab === 'results' ? 'competency' : 'results';
+    selectTab(nextTab);
+    document.getElementById(`${nextTab}-tab`)?.focus();
+  };
 
   const summary = useMemo(() => {
     if (items.length === 0) {
@@ -141,11 +162,11 @@ export const LearningResultsPage: React.FC = () => {
           </span>
           <h1>Kết quả học tập</h1>
           <p>
-            Tổng hợp điểm số các bài tập về nhà đã công bố và lịch sử bài thi thử HSK chính thức từ hệ thống.
+            Theo dõi kết quả hoạt động học tập và đánh giá năng lực tiếng Trung của bạn.
           </p>
         </div>
 
-        <div className="student-results-kpis">
+        {activeTab === 'results' && <div className="student-results-kpis">
           <div className="student-results-kpi">
             <strong>{summary.averagePercent !== null ? `${summary.averagePercent}%` : '—'}</strong>
             <span>Điểm trung bình</span>
@@ -158,9 +179,19 @@ export const LearningResultsPage: React.FC = () => {
             <strong>{items.length}</strong>
             <span>Bài đã công bố</span>
           </div>
-        </div>
+        </div>}
       </header>
 
+      <nav className="student-results-tabs" role="tablist" aria-label="Nội dung kết quả học tập">
+        <button id="results-tab" role="tab" aria-selected={activeTab === 'results'} tabIndex={activeTab === 'results' ? 0 : -1} type="button" onKeyDown={(event) => handleTabKeyDown(event, 'results')} onClick={() => selectTab('results')}>Kết quả học tập</button>
+        <button id="competency-tab" role="tab" aria-selected={activeTab === 'competency'} tabIndex={activeTab === 'competency' ? 0 : -1} type="button" onKeyDown={(event) => handleTabKeyDown(event, 'competency')} onClick={() => selectTab('competency')}>Đánh giá năng lực</button>
+      </nav>
+
+      {activeTab === 'competency' ? (
+        <div id="competency-panel" className="student-results-tabpanel" role="tabpanel" aria-labelledby="competency-tab">
+          <CompetencyAssessmentSection />
+        </div>
+      ) : <div id="results-panel" className="student-results-tabpanel" role="tabpanel" aria-labelledby="results-tab">
       {loading ? (
         <div className="student-results-state" role="status">
           <LoaderCircle size={18} className="student-results-spin" />
@@ -233,6 +264,7 @@ export const LearningResultsPage: React.FC = () => {
           ))}
         </div>
       )}
+      </div>}
     </div>
   );
 };

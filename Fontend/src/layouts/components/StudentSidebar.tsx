@@ -10,6 +10,7 @@ import {
   HANBEEGO_STUDENT_NAV_GROUPS,
   type StudentNavGroupItem,
 } from '../../config/student-navigation.config';
+import { StudentBrandLockup } from './StudentBrandLockup';
 
 export interface StudentSidebarProps {
   onNavigate?: () => void;
@@ -163,6 +164,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
               }}
               title="Về Trang chủ ZhongWenHub"
               aria-label="Về Trang chủ ZhongWenHub"
+              className="student-sidebar-brand-button"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -177,55 +179,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 textAlign: 'left',
               }}
             >
-              <div
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '10px',
-                  background: 'var(--primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ffffff',
-                  fontFamily: 'var(--font-hanzi)',
-                  fontWeight: 700,
-                  fontSize: '18px',
-                  boxShadow: 'none',
-                  flexShrink: 0,
-                }}
-              >
-                华
-              </div>
-              {!isCollapsed && (
-                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
-                  <span
-                    style={{
-                      fontSize: '15px',
-                      fontWeight: 800,
-                      color: 'var(--foreground)',
-                      lineHeight: 1.15,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    ZhongWenHub
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      color: 'var(--student-muted)',
-                      fontWeight: 500,
-                      lineHeight: 1.2,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    Học tiếng Trung dễ dàng
-                  </span>
-                </div>
-              )}
+              <StudentBrandLockup compact={isCollapsed} />
             </button>
           ) : (
             !isCollapsed && (

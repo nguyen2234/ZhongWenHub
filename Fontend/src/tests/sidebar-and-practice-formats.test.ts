@@ -133,8 +133,14 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
     expect(sidebarSrc).not.toContain('Luyện phản xạ ngay');
     expect(sidebarSrc).not.toContain('Luyện nói AI Live Kippy');
     expect(sidebarSrc).toContain('student-sidebar-brand-header');
-    expect(sidebarSrc).toContain('ZhongWenHub');
-    expect(sidebarSrc).toContain('Học tiếng Trung dễ dàng');
+    expect(sidebarSrc).toContain('StudentBrandLockup');
+    const brandSrc = readFileSync(
+      resolve(import.meta.dir, '../layouts/components/StudentBrandLockup.tsx'),
+      'utf-8'
+    );
+    expect(brandSrc).toContain('ZhongWenHub');
+    expect(brandSrc).toContain('Học tiếng Trung dễ dàng');
+    expect(brandSrc).toContain('student-brand-mark');
     expect(sidebarSrc).toContain('showBrandHeader');
     expect(sidebarSrc).toContain('scrollContainerRef');
     expect(sidebarSrc).toContain('[aria-current="page"]');
