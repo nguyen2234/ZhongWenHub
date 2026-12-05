@@ -6,6 +6,7 @@ import { httpClient } from '../core/api/client/http-client';
 describe('Curriculum Service — Live Sync Pagination & Safe DRAFT Lesson Creation', () => {
   const originalGet = httpClient.get.bind(httpClient);
   const originalPost = httpClient.post.bind(httpClient);
+  const originalDelete = httpClient.delete.bind(httpClient);
 
   beforeEach(() => {
     curriculumService.loadFixturesForTesting();
@@ -14,6 +15,7 @@ describe('Curriculum Service — Live Sync Pagination & Safe DRAFT Lesson Creati
   afterEach(() => {
     httpClient.get = originalGet;
     httpClient.post = originalPost;
+    httpClient.delete = originalDelete;
     curriculumService.loadFixturesForTesting();
   });
 
@@ -99,6 +101,28 @@ describe('Curriculum Service — Live Sync Pagination & Safe DRAFT Lesson Creati
     expect(synced.length).toBe(140);
     expect(synced[0].pinyin).toBe('Dì 1 kè');
     expect(synced[0].courseId).toBe('c-1');
+  });
+
+
+  it('archives courses through the preservation endpoint and uses hard delete only on explicit request', async () => {
+    const calls: Array<{ method: string; url: string }> = [];
+    httpClient.post = (async (url: string) => {
+      calls.push({ method: 'POST', url });
+      return { status: 'ARCHIVED' };
+    }) as any;
+    httpClient.delete = (async (url: string) => {
+      calls.push({ method: 'DELETE', url });
+      return undefined;
+    }) as any;
+
+    const course = curriculumService.getCourses()[0];
+    const archived = await curriculumService.archiveCourse(course.id);
+    expect(archived.status).toBe('ARCHIVED');
+    expect(calls[0]).toEqual({ method: 'POST', url: `/content/courses/${course.id}/archive` });
+
+    await curriculumService.deleteCourse(course.id);
+    expect(calls[1]).toEqual({ method: 'DELETE', url: `/content/courses/${course.id}` });
+    expect(curriculumService.getCourseById(course.id)).toBeUndefined();
   });
 
   it('always forces status=DRAFT when creating a lesson and returns server Guid ID', async () => {

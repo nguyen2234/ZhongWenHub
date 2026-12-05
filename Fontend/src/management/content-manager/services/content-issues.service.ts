@@ -91,9 +91,14 @@ class ContentIssuesService {
     priority?: ContentPriority;
     search?: string;
   }): Promise<ContentIssue[]> {
-    const tickets = await httpClient.get<SupportTicketDto[]>('/support/tickets/escalated/content-manager');
-    this.issues = (Array.isArray(tickets) ? tickets : []).map(mapTicketToIssue);
-    return this.getIssues(filters);
+    try {
+      const tickets = await httpClient.get<SupportTicketDto[]>('/support/tickets/escalated/content-manager');
+      this.issues = (Array.isArray(tickets) ? tickets : []).map(mapTicketToIssue);
+      return this.getIssues(filters);
+    } catch (error) {
+      this.issues = [];
+      throw error;
+    }
   }
 
   getIssues(filters?: {

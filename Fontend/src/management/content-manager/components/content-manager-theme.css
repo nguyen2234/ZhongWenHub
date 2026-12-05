@@ -1,0 +1,66 @@
+/* This role-scoped bridge overrides legacy global brand tokens only inside the Content Manager shell. */
+.management-layout-root[data-management-role='CONTENT_MANAGER'] {
+  --primary: #681c35;
+  --primary-hover: #4f1428;
+  --primary-light: #f7edf0;
+  --primary-foreground: #ffffff;
+  --border-focus: #863447;
+  --ring-focus: rgba(104, 28, 53, 0.2);
+  --background: #faf9f7;
+  --surface: #ffffff;
+  --foreground: #292527;
+  --muted: #625a5d;
+  --item-hover: #f7edf0;
+  --button-hover: #f7edf0;
+  --button-hover-page: #f2e6ea;
+}
+
+@media (max-width: 640px) {
+  .management-layout-root[data-management-role='CONTENT_MANAGER'] .management-header-root {
+    gap: 6px;
+    padding: 0 12px !important;
+  }
+  .management-layout-root[data-management-role='CONTENT_MANAGER'] .management-header-leading {
+    flex: 1 1 auto;
+    gap: 4px !important;
+    overflow: hidden;
+  }
+  .management-layout-root[data-management-role='CONTENT_MANAGER'] .management-breadcrumb {
+    flex: 1 1 auto;
+    gap: 4px !important;
+    overflow: hidden;
+  }
+  .management-layout-root[data-management-role='CONTENT_MANAGER'] .management-breadcrumb .breadcrumb-current {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .management-layout-root[data-management-role='CONTENT_MANAGER'] .management-header-actions {
+    flex: 0 0 auto;
+    gap: 6px !important;
+  }
+  .management-layout-root[data-management-role='CONTENT_MANAGER'] .management-header-report {
+    width: 36px;
+    min-width: 36px;
+    justify-content: center;
+    padding: 0 !important;
+  }
+  .management-layout-root[data-management-role='CONTENT_MANAGER'] .management-header-report-label {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .cm-container .cm-priority-actions {
+    width: calc(100% - 56px);
+    min-width: 0;
+    margin-left: 56px;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 560px) {
+  .cm-container .cm-priority-actions {
+    width: calc(100% - 45px);
+    margin-left: 45px;
+  }
+}

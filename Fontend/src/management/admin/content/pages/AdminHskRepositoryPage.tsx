@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { UploadCloud, Plus, AlertCircle, RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../../shared/components';
+import { ExcelImportExport } from '../../../content-manager/components/ExcelImportExport';
 import {
   CharacterDetailDrawer,
   CharacterTab,
@@ -31,6 +33,8 @@ import '../components/learning-content.css';
 type ContentTab = 'VOCABULARY' | 'CHARACTER' | 'GRAMMAR' | 'HSK_LEVEL';
 
 export const AdminHskRepositoryPage: React.FC = () => {
+  const location = useLocation();
+  const isContentManager = location.pathname.startsWith('/management/content-manager/');
   const [dataVersion, setDataVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -303,14 +307,15 @@ export const AdminHskRepositoryPage: React.FC = () => {
         subtitle="Quản lý kho từ vựng, chữ Hán và ngữ pháp chuẩn hóa."
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <button
+            {isContentManager && (activeTab === 'VOCABULARY' || activeTab === 'GRAMMAR') && <ExcelImportExport module={activeTab === 'VOCABULARY' ? 'vocabularies' : 'grammar'} />}
+            {!isContentManager && <button
               type="button"
               className="ds-btn ds-btn-outline ds-btn-sm"
               onClick={() => setIsImportModalOpen(true)}
               style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
               <UploadCloud size={14} /> Import Excel / CSV
-            </button>
+            </button>}
             <button
               type="button"
               className="ds-btn ds-btn-primary ds-btn-sm"

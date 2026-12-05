@@ -8,11 +8,13 @@ import { useAuthContext } from '../../../features/auth/context/AuthContext';
 
 export interface ManagementRouteGuardProps {
   requiredRole?: UserRole | UserRole[];
+  strictRole?: boolean;
   children: React.ReactNode;
 }
 
 export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
   requiredRole,
+  strictRole = false,
   children,
 }) => {
   const location = useLocation();
@@ -30,15 +32,17 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
     user.roles.forEach((r) => userRoles.add(r));
   }
   const isSuperOrAdmin = userRoles.has('ADMIN');
+  const hasTeacherRole = userRoles.has('TEACHER');
+  const hasContentManagerRole = userRoles.has('CONTENT_MANAGER');
 
   // Synchronize active management portal view in an effect (never during render)
   useEffect(() => {
     if (isLoading || !isAuthenticated || !user || !session) return;
     const path = location.pathname;
     let targetPortalRole: UserRole | undefined;
-    if (path.startsWith('/management/teacher') && (userRoles.has('TEACHER') || isSuperOrAdmin)) {
+    if (path.startsWith('/management/teacher') && (hasTeacherRole || isSuperOrAdmin)) {
       targetPortalRole = 'TEACHER';
-    } else if (path.startsWith('/management/content-manager') && (userRoles.has('CONTENT_MANAGER') || isSuperOrAdmin)) {
+    } else if (path.startsWith('/management/content-manager') && hasContentManagerRole) {
       targetPortalRole = 'CONTENT_MANAGER';
     } else if (path.startsWith('/management/admin') && isSuperOrAdmin) {
       targetPortalRole = 'ADMIN';
@@ -50,7 +54,7 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
         role: targetPortalRole,
       });
     }
-  }, [isLoading, isAuthenticated, user, session, location.pathname, isSuperOrAdmin]);
+  }, [isLoading, isAuthenticated, user, session, location.pathname, isSuperOrAdmin, hasTeacherRole, hasContentManagerRole]);
 
   // 1. Wait until initial session restoration finishes
   if (isLoading) {
@@ -80,9 +84,7 @@ export const ManagementRouteGuard: React.FC<ManagementRouteGuardProps> = ({
   // 3. Strict RBAC validation
   if (requiredRole) {
     const roles = Array.isArray(requiredRole) ? requiredRole : [requiredRole];
-    const isRoleAllowed =
-      isSuperOrAdmin ||
-      roles.some((r) => userRoles.has(r));
+    const isRoleAllowed = roles.some((r) => userRoles.has(r)) || (!strictRole && isSuperOrAdmin);
 
     if (!isRoleAllowed) {
       return (

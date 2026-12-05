@@ -81,7 +81,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     if (path.includes('/content-manager/videos')) return { group: 'Học liệu & Biên tập', title: 'Học liệu video', link: '/management/content-manager/videos' };
     if (path.includes('/content-manager/moderation')) return { group: 'Kiểm duyệt & Vận hành', title: 'Kiểm duyệt & Xuất bản', link: '/management/content-manager/moderation' };
     if (path.includes('/content-manager/issues')) return { group: 'Kiểm duyệt & Vận hành', title: 'Báo cáo lỗi học liệu', link: '/management/content-manager/issues' };
-    if (path.includes('/content-manager/audit-history')) return { group: 'Kiểm duyệt & Vận hành', title: 'Lịch sử phiên bản', link: '/management/content-manager/audit-history' };
     if (path.includes('/content-manager/quality-metrics')) return { group: 'Kiểm duyệt & Vận hành', title: 'Thống kê chất lượng', link: '/management/content-manager/quality-metrics' };
 
     // Group: Người dùng & Tổ chức (Admin)
@@ -113,6 +112,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
 
   return (
     <header
+      className="management-header-root"
       style={{
         height: 'var(--app-header-height)',
         backgroundColor: 'var(--surface)',
@@ -130,7 +130,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
       {/* =====================================================================
           LEFT: SIDEBAR TOGGLE & BREADCRUMB HIERARCHY
           ===================================================================== */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
+      <div className="management-header-leading" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
         {/* Mobile Hamburger Trigger (< 1024px) */}
         <button
           type="button"
@@ -176,6 +176,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
 
         {/* Structured Breadcrumb */}
         <nav
+          className="management-breadcrumb"
           aria-label="Breadcrumb"
           style={{
             display: 'flex',
@@ -186,12 +187,12 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           }}
         >
           <span
+            className="breadcrumb-current"
             style={{
               color: 'var(--muted)',
               whiteSpace: 'nowrap',
               fontWeight: 500,
             }}
-            className="breadcrumb-prefix"
           >
             Quản trị {currentRole}
           </span>
@@ -226,7 +227,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
       {/* =====================================================================
           RIGHT: ENVIRONMENT BADGE, SEARCH, NOTIFICATIONS, USER MENU
           ===================================================================== */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+      <div className="management-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
 
         {/* Search Shortcut */}
         <div
@@ -268,6 +269,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
         {/* Support Report Entry (All Management Roles) */}
         <button
           type="button"
+          className="management-header-report"
           onClick={() => navigate('/support')}
           title="Gửi báo cáo sự cố & xem phản hồi"
           style={{
@@ -286,7 +288,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           }}
         >
           <LifeBuoy size={14} />
-          <span className="hidden md:inline">Báo cáo sự cố</span>
+          <span className="management-header-report-label">Báo cáo sự cố</span>
         </button>
 
         {/* Real-time Notifications Bell */}

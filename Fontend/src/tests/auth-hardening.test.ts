@@ -30,11 +30,10 @@ describe('Auth Hardening & No-Mock Regression Guards (AUTH-001..003, CM-REAL)', 
     const files = [
       'management/content-manager/services/content-moderation.service.ts',
       'management/content-manager/services/content-issues.service.ts',
-      'management/content-manager/services/content-audit.service.ts',
+      'management/content-manager/services/quality-metrics.service.ts',
       'management/content-manager/pages/ContentManagerDashboardPage.tsx',
       'management/content-manager/pages/ContentModerationPage.tsx',
       'management/content-manager/pages/ContentIssuesPage.tsx',
-      'management/content-manager/pages/ContentAuditHistoryPage.tsx',
       'management/content-manager/pages/ContentQualityMetricsPage.tsx',
     ];
     for (const file of files) {

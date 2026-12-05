@@ -20,17 +20,6 @@ export type ContentIssueStatus =
 
 export type ContentPriority = 'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW';
 
-export interface ContentAuditLogEntry {
-  id: string;
-  action: 'CREATE' | 'UPDATE' | 'SUBMIT' | 'APPROVE' | 'REJECT' | 'PUBLISH' | 'UNPUBLISH' | 'ARCHIVE' | 'RESTORE' | 'ISSUE_RESOLVED';
-  actorName: string;
-  actorRole: string;
-  timestamp: string;
-  notes?: string;
-  previousVersion?: number;
-  newVersion?: number;
-}
-
 export interface ModerationItem {
   id: string;
   contentId: string;
@@ -41,7 +30,6 @@ export interface ModerationItem {
   authorRole: 'TEACHER' | 'CONTENT_MANAGER';
   status: ModerationStatus;
   priority: ContentPriority;
-  version: number;
   submittedAt: string;
   updatedAt: string;
   publishedAt?: string;
@@ -49,11 +37,6 @@ export interface ModerationItem {
   reviewNotes?: string;
   rejectionReason?: string;
   changesSummary: string;
-  diffSummary?: {
-    field: string;
-    oldValue: string;
-    newValue: string;
-  }[];
   previewData: {
     title: string;
     subtitle?: string;
@@ -99,42 +82,6 @@ export interface ContentIssue {
   updatedAt: string;
   resolvedAt?: string;
   closedAt?: string;
-  resolutionNotes?: string;
-  resolutionVersion?: number;
-  feedbackToSupport?: string;
   isOverdue?: boolean;
   history: ContentIssueActivity[];
-}
-
-export interface VersionSnapshot {
-  id: string;
-  contentId: string;
-  contentType: ModerationContentType;
-  contentTitle: string;
-  version: number;
-  status: ModerationStatus;
-  changedBy: string;
-  changedByRole: string;
-  changeType: 'CREATE' | 'UPDATE' | 'PUBLISH' | 'UNPUBLISH' | 'RESTORE' | 'ISSUE_FIX';
-  summary: string;
-  timestamp: string;
-  snapshotPayload: Record<string, any>;
-}
-
-export interface QualityMetrics {
-  totalItems: number;
-  pendingReviewCount: number;
-  publishedCount: number;
-  archivedCount: number;
-  newIssuesCount: number;
-  inProgressIssuesCount: number;
-  overdueIssuesCount: number;
-  resolvedIssuesCount: number;
-  accuracyRate: number; // e.g. 98.4%
-  avgResolutionHours: number; // e.g. 3.2 hours
-  hskDistribution: {
-    level: number;
-    count: number;
-    verifiedPercent: number;
-  }[];
 }
