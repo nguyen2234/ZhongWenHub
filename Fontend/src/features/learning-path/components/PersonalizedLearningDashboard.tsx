@@ -5,6 +5,7 @@ import type { LearningGoal, PersonalizedLearningPath, DailyPlan, PersonalizedLea
 import { TodayPlanSection } from './TodayPlanSection';
 import { MyPathSection } from './MyPathSection';
 import { GoalSetupCard } from './GoalSetupCard';
+import { CompetencyOverviewCard } from '../../ai/components/CompetencyOverviewCard';
 import './learning-path-studio.css';
 
 export const PersonalizedLearningDashboard: React.FC = () => {
@@ -139,6 +140,7 @@ export const PersonalizedLearningDashboard: React.FC = () => {
         {activeTab === 'path' && <MyPathSection path={path} selectedHskLevel={progress?.selectedHskLevel || goal?.targetHskLevel || 1} onGeneratePath={handleGeneratePath} isGenerating={isGenerating} />}
         {activeTab === 'goal' && <GoalSetupCard initialGoal={goal} selectedHskLevel={progress?.selectedHskLevel || 1} onSaveGoal={handleSaveGoal} isLoading={isSavingGoal} />}
       </div>
+      <CompetencyOverviewCard variant="path" targetHskLevel={goal?.targetHskLevel ?? path?.targetHskLevel} />
     </section>
   );
 };

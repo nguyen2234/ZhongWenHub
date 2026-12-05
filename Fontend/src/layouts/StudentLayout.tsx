@@ -9,6 +9,8 @@ import {
   LogOut,
 } from 'lucide-react';
 import { StudentSidebar } from './components/StudentSidebar';
+import { StudentBrandLockup } from './components/StudentBrandLockup';
+import { StudentCompetencyProvider } from '../features/ai/context/StudentCompetencyContext';
 import { StudentSearchModal } from './components/StudentSearchModal';
 import { NotificationBell } from '../features/notifications/components/NotificationBell';
 import { StudentBottomNav } from './components/StudentBottomNav';
@@ -242,6 +244,7 @@ export const StudentLayout: React.FC = () => {
             aria-label="Điều hướng học viên"
           >
             <div
+              className="student-mobile-drawer-brand"
               style={{
                 padding: '14px 16px',
                 borderBottom: '1.5px solid var(--student-border)',
@@ -251,26 +254,7 @@ export const StudentLayout: React.FC = () => {
                 flexShrink: 0,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--primary)',
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontFamily: 'var(--font-hanzi)',
-                    fontWeight: 700,
-                    fontSize: '16px',
-                  }}
-                >
-                  华
-                </div>
-                <span style={{ fontSize: 'var(--text-sm)', fontWeight: 800 }}>ZhongWenHub</span>
-              </div>
+              <StudentBrandLockup />
               <button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
@@ -348,36 +332,9 @@ export const StudentLayout: React.FC = () => {
           </button>
 
           {/* Mobile Logo & Brand text */}
-          <div
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', userSelect: 'none' }}
-            onClick={() => navigate('/dashboard')}
-            title="Về Trang chủ ZhongWenHub"
-          >
-            <div
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '10px',
-                backgroundColor: 'var(--primary)',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: 'var(--font-hanzi)',
-                fontWeight: 700,
-                fontSize: '18px',
-                boxShadow: 'none',
-                flexShrink: 0,
-              }}
-            >
-              华
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column' }} className="header-brand-title">
-              <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--student-text)', letterSpacing: '-0.3px', lineHeight: 1.1 }}>
-                ZhongWen<span style={{ color: 'var(--primary)' }}>Hub</span>
-              </span>
-            </div>
-          </div>
+          <button type="button" className="student-brand-mobile-header" onClick={() => navigate('/dashboard')} title="Về Trang chủ ZhongWenHub" aria-label="Về Trang chủ ZhongWenHub">
+            <StudentBrandLockup />
+          </button>
         </div>
 
         {/* Center / Search Input Trigger */}
@@ -785,7 +742,9 @@ export const StudentLayout: React.FC = () => {
         }}
       >
         <main className="student-main-viewport" style={{ flex: '1 0 auto', width: '100%', boxSizing: 'border-box' }}>
-          <Outlet />
+          <StudentCompetencyProvider key={user?.id || 'anonymous'}>
+            <Outlet />
+          </StudentCompetencyProvider>
         </main>
 
         {/* Clean Responsive Footer */}

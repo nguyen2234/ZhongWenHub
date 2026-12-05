@@ -166,13 +166,24 @@ body:has(.auth-split-layout) {
     height: 64px !important;
     padding-inline: 4px;
   }
+  .student-brand-mobile-header .student-brand-tagline { display: none; }
+  .student-brand-mobile-header .student-brand-lockup { gap: 7px; }
+  .student-brand-mobile-header .student-brand-name { font-size: 13px; }
 }
 
-.student-sidebar-brand-header > button > div {
-  border-radius: 9px !important;
-  background: var(--student-wine) !important;
-  box-shadow: none !important;
-}
+.student-brand-lockup { display: inline-flex; min-width: 0; align-items: center; gap: 10px; text-align: left; }
+.student-brand-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; overflow: hidden; }
+.student-brand-mark { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 9px; background: #641c2b; color: #fff; font-family: var(--font-hanzi); font-size: 18px; font-weight: 700; line-height: 1; box-shadow: none; }
+.student-brand-name { overflow: hidden; color: #641c2b; font-size: 15px; font-weight: 750; letter-spacing: -.01em; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.student-brand-tagline { overflow: hidden; color: #777176; font-size: 11px; font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.student-sidebar-brand-button { flex: 1 1 auto; }
+.student-sidebar-brand-button .student-brand-lockup { flex: 1 1 auto; }
+.student-brand-mobile-header { display: inline-flex; min-width: 0; align-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.student-brand-mobile-header .student-brand-mark { width: 34px; height: 34px; flex-basis: 34px; }
+.student-mobile-drawer-brand .student-brand-mark { width: 34px; height: 34px; flex-basis: 34px; }
+.student-mobile-drawer-brand .student-brand-copy { max-width: 210px; }
+.student-mobile-drawer-brand .student-brand-name { font-size: 14px; }
+.student-mobile-drawer-brand .student-brand-tagline { font-size: 10px; }
 
 .student-sidebar-scroll > div > button {
   color: var(--student-muted) !important;

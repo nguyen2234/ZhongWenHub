@@ -14,7 +14,7 @@ import {
   StudentAssignmentRunnerPage,
   StudentHomeworkResultPage,
 } from '../../features/homework';
-import { StudentAIWorkspacePage, AIExerciseGeneratorPage, DiagnosticAssessmentPage } from '../../features/ai';
+import { AIExerciseGeneratorPage, DiagnosticAssessmentPage } from '../../features/ai';
 import { AITutorWorkspacePage } from '../../features/ai-tutor';
 import { GrammarPage } from '../../features/grammar';
 import { MockExamsPage } from '../../features/mock-exams';
@@ -188,7 +188,7 @@ export const studentRoutes: RouteObject[] = [
       },
       {
         path: 'ai-learning',
-        element: <StudentAIWorkspacePage />,
+        element: <Navigate to="/learning-results?tab=competency" replace />,
       },
       {
         path: 'ai-exercises',
