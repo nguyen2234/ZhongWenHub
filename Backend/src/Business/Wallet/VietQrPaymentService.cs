@@ -239,7 +239,7 @@ public class VietQrPaymentService : IVietQrPaymentService
             .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == studentId, cancellationToken)
             ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
 
-        if (order.Status is "CONFIRMED" or "REJECTED" or "CANCELLED")
+        if (order.Status != "PENDING")
         {
             throw new InvalidOperationException($"Đơn thanh toán đang ở trạng thái {order.Status}, không thể gửi xác minh.");
         }
@@ -410,6 +410,39 @@ public class VietQrPaymentService : IVietQrPaymentService
                 .Where(s => s.UserId == order.UserId && s.Status == "Active")
                 .OrderByDescending(s => s.EndDate)
                 .FirstOrDefaultAsync(cancellationToken);
+
+            // If a same-plan term was granted after this order was created, this order belongs
+            // to an earlier open-order window (commonly a legacy duplicate). This temporal
+            // check also catches terms that have since expired or been replaced. A fresh order
+            // created after the prior term began remains a valid renewal.
+            var laterSamePlanGrant = await _context.UserSubscriptions
+                .AsNoTracking()
+                .Where(s => s.UserId == order.UserId && s.Plan == order.TargetId && s.StartDate >= order.CreatedAt)
+                .OrderByDescending(s => s.StartDate)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (laterSamePlanGrant != null)
+            {
+                order.Status = "REFUND_REQUIRED";
+                order.AdminNote = string.IsNullOrWhiteSpace(adminNote)
+                    ? "Đơn VietQR trùng: gói VIP đã được kích hoạt từ một lệnh tạo trước đó; cần hoàn tiền thủ công."
+                    : adminNote.Trim();
+                _context.AuthAuditRecords.Add(new AuthAuditRecord
+                {
+                    UserId = order.UserId,
+                    Action = "VIETQR_VIP_DUPLICATE_TO_REFUND_REQUIRED",
+                    Details = JsonSerializer.Serialize(new
+                    {
+                        ActorId = adminId,
+                        order.OrderCode,
+                        order.AmountVnd,
+                        BankTransactionReference = bankRef,
+                        ExistingSubscriptionId = laterSamePlanGrant.Id,
+                        order.AdminNote,
+                    }),
+                });
+                await _context.SaveChangesAsync(cancellationToken);
+                return MapToDto(order);
+            }
 
             if (activeSub != null && activeSub.Plan == order.TargetId && activeSub.EndDate.HasValue && activeSub.EndDate.Value > now)
             {

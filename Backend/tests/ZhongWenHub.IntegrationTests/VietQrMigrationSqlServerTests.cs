@@ -9,12 +9,24 @@ namespace ZhongWenHub.IntegrationTests;
 
 public class VietQrMigrationSqlServerTests
 {
+    private sealed record LedgerSnapshot(Guid Id, decimal Amount, decimal BalanceBefore, decimal BalanceAfter, string TransactionType, string Status, string? ReferenceCode);
+
     [Fact]
     public async Task EnforceVietQrSingleOpenOrderIndex_DeduplicatesSafely_PreservesReportedTransfers_AndSupportsRollbackReapply()
     {
         var dbName = $"ZhongWenHub_Clean_{Guid.NewGuid():N}";
-        var connStr = $"Server=.\\SQLEXPRESS;Database={dbName};Trusted_Connection=True;TrustServerCertificate=True;";
-        var masterConnStr = "Server=.\\SQLEXPRESS;Database=master;Trusted_Connection=True;TrustServerCertificate=True;";
+        var testConnection = new SqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
+            ?? "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;");
+        if (!string.Equals(testConnection.InitialCatalog, "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("VietQR migration test only accepts a ZhongWenHub_Test SQL Server connection.");
+        }
+
+        var masterConnection = new SqlConnectionStringBuilder(testConnection.ConnectionString) { InitialCatalog = "master" };
+        testConnection.InitialCatalog = dbName;
+        var connStr = testConnection.ConnectionString;
+        var masterConnStr = masterConnection.ConnectionString;
 
         DatabaseSafetyGuard.ValidateRuntimeConnection(connStr, "Testing");
 
@@ -37,6 +49,26 @@ public class VietQrMigrationSqlServerTests
                     UserName = "migtest@zhongwenhub.test",
                     DisplayName = "Migration Test Student",
                 });
+                var wallet = new UserWallet { UserId = studentId, Balance = 123456m, Currency = "VND" };
+                db.UserWallets.Add(wallet);
+                db.WalletTransactions.Add(new WalletTransaction
+                {
+                    Wallet = wallet,
+                    UserId = studentId,
+                    Amount = 23456m,
+                    BalanceBefore = 100000m,
+                    BalanceAfter = 123456m,
+                    TransactionType = "ADMIN_ADJUST",
+                    Status = "COMPLETED",
+                    Reason = "VietQR migration invariant test",
+                    ReferenceCode = "VQR-MIGRATION-LEDGER",
+                });
+                await db.SaveChangesAsync();
+
+                var balanceBefore = await db.UserWallets.AsNoTracking().Where(w => w.UserId == studentId).Select(w => w.Balance).SingleAsync();
+                var ledgerBefore = await db.WalletTransactions.AsNoTracking().Where(t => t.UserId == studentId)
+                    .Select(t => new LedgerSnapshot(t.Id, t.Amount, t.BalanceBefore, t.BalanceAfter, t.TransactionType, t.Status, t.ReferenceCode))
+                    .ToListAsync();
 
                 var now = DateTime.UtcNow;
                 var orderPendingOld = new VietQrPaymentOrder
@@ -108,6 +140,7 @@ public class VietQrMigrationSqlServerTests
                 Assert.Equal("AWAITING_VERIFICATION", allOrders.Single(o => o.OrderCode == "ZWHQRMIG03").Status);
                 Assert.Equal("RECONCILE_DUPLICATE", allOrders.Single(o => o.OrderCode == "ZWHQRMIG02").Status);
                 Assert.Equal("RECONCILE_DUPLICATE", allOrders.Single(o => o.OrderCode == "ZWHQRMIG01").Status);
+                await AssertWalletAndLedgerUnchangedAsync(db, studentId, balanceBefore, ledgerBefore);
 
                 // Unique index blocks inserting another open order for same (UserId, TargetType, TargetId)
                 db.VietQrPaymentOrders.Add(new VietQrPaymentOrder
@@ -131,7 +164,30 @@ public class VietQrMigrationSqlServerTests
 
                 // Verify rollback and reapply
                 await migrator.MigrateAsync("20261204150304_AddVietQrBankAndRefundReferences");
+                await AssertWalletAndLedgerUnchangedAsync(db, studentId, balanceBefore, ledgerBefore);
+                await db.Database.ExecuteSqlRawAsync(@"
+UPDATE vietqr_payment_orders
+SET Status = 'CANCELLED', AdminNote = N'Đơn PENDING trùng tự động đóng khi migrate.'
+WHERE OrderCode = 'ZWHQRMIG01';");
+                await migrator.MigrateAsync("20261205003904_EnforceVietQrSingleOpenOrderIndex");
+                Assert.Equal("CANCELLED", await db.VietQrPaymentOrders.AsNoTracking().Where(o => o.OrderCode == "ZWHQRMIG01").Select(o => o.Status).SingleAsync());
                 await migrator.MigrateAsync();
+
+                var afterReapplyOrders = await db.VietQrPaymentOrders.AsNoTracking().Where(o => o.UserId == studentId).ToListAsync();
+                Assert.Equal(3, afterReapplyOrders.Count);
+                Assert.Equal("AWAITING_VERIFICATION", afterReapplyOrders.Single(order => order.OrderCode == "ZWHQRMIG03").Status);
+                Assert.All(afterReapplyOrders.Where(order => order.OrderCode != "ZWHQRMIG03"), order => Assert.Equal("RECONCILE_DUPLICATE", order.Status));
+                await AssertWalletAndLedgerUnchangedAsync(db, studentId, balanceBefore, ledgerBefore);
+
+                db.VietQrPaymentOrders.Add(new VietQrPaymentOrder
+                {
+                    OrderCode = "ZWHQRMIG05", UserId = studentId, TargetType = "VIP_PLAN", TargetId = "Premium",
+                    TargetTitle = "Premium", AmountVnd = 199000m, Status = "PENDING", BankCode = "MB", BankName = "MB Bank",
+                    AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB", TransferContent = "ZWHQRMIG05",
+                    QrImageUrl = "https://img.vietqr.io/5.png",
+                });
+                await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+                db.ChangeTracker.Clear();
 
                 Assert.False(db.Database.HasPendingModelChanges());
             }
@@ -143,6 +199,28 @@ public class VietQrMigrationSqlServerTests
             await using var cmd = masterConn.CreateCommand();
             cmd.CommandText = $"IF DB_ID(N'{dbName}') IS NOT NULL BEGIN ALTER DATABASE [{dbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{dbName}]; END";
             await cmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    private static async Task AssertWalletAndLedgerUnchangedAsync(
+        ApplicationDbContext db,
+        Guid studentId,
+        decimal expectedBalance,
+        IReadOnlyCollection<LedgerSnapshot> expectedLedger)
+    {
+        var balanceAfter = await db.UserWallets.AsNoTracking().Where(w => w.UserId == studentId).Select(w => w.Balance).SingleAsync();
+        Assert.Equal(expectedBalance, balanceAfter);
+
+        var ledgerAfter = await db.WalletTransactions.AsNoTracking().Where(t => t.UserId == studentId)
+            .Select(t => new { t.Id, t.Amount, t.BalanceBefore, t.BalanceAfter, t.TransactionType, t.Status, t.ReferenceCode })
+            .ToListAsync();
+        Assert.Equal(expectedLedger.Count, ledgerAfter.Count);
+        foreach (var before in expectedLedger)
+        {
+            Assert.Contains(ledgerAfter, after => after.Id == before.Id && after.Amount == before.Amount
+                && after.BalanceBefore == before.BalanceBefore && after.BalanceAfter == before.BalanceAfter
+                && after.TransactionType == before.TransactionType && after.Status == before.Status
+                && after.ReferenceCode == before.ReferenceCode);
         }
     }
 }

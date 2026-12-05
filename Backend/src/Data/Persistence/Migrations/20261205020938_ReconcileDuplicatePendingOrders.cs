@@ -10,6 +10,8 @@ namespace ZhongWenHub.Data.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Repair rows written by the previously deployed version of the index migration,
+            // which closed duplicate PENDING orders before the transfer history could be checked.
             migrationBuilder.Sql(@"
 UPDATE vietqr_payment_orders
 SET
@@ -24,7 +26,8 @@ WHERE Status = 'CANCELLED'
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-
+            // Intentionally keep the reconciliation state on rollback; restoring CANCELLED
+            // would hide orders that may have received a late bank transfer.
         }
     }
 }

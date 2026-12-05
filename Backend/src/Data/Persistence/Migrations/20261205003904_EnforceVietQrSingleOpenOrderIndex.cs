@@ -10,9 +10,9 @@ namespace ZhongWenHub.Data.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Preserve all rows and transaction history; prioritize AWAITING_VERIFICATION / reported transfers.
-            // Duplicate AWAITING_VERIFICATION orders are marked RECONCILE_DUPLICATE for Admin review;
-            // duplicate un-transferred PENDING orders are marked CANCELLED.
+            // Preserve every row and transaction detail. Keep the most credible open order active;
+            // route every duplicate open order to Admin reconciliation because a PENDING status
+            // alone does not prove that the student never transferred money.
             migrationBuilder.Sql(@"
 WITH RankedOpenOrders AS (
     SELECT

@@ -101,6 +101,65 @@ public class VietQrPaymentServiceTests
     }
 
     [Fact]
+    public async Task VipDuplicateOrder_RequiresRefund_WhileLaterRenewalExtendsSubscription()
+    {
+        using var db = CreateDb();
+        var adminId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "vip-renewal@test.local", UserName = "vip-renewal@test.local", DisplayName = "VIP Student" });
+        db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 250000m, Currency = "VND" });
+        await db.SaveChangesAsync();
+
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
+        {
+            BankCode = "MB", BankName = "MB Bank", AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB",
+        });
+
+        var firstOrder = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
+        Assert.Equal("CONFIRMED", (await service.ConfirmOrderAsync(adminId, firstOrder.Id,
+            new ReviewVietQrOrderDto { BankTransactionReference = "FT-VIP-FIRST" })).Status);
+
+        var subscription = await db.UserSubscriptions.SingleAsync(s => s.UserId == studentId && s.Status == "Active");
+        var firstEndDate = subscription.EndDate;
+        var ledgerCountAfterFirst = await db.WalletTransactions.CountAsync(t => t.UserId == studentId);
+
+        var legacyDuplicate = new VietQrPaymentOrder
+        {
+            OrderCode = "ZWHQRVIPDUP01", UserId = studentId, TargetType = "VIP_PLAN", TargetId = "Premium",
+            TargetTitle = "Gói Premium", AmountVnd = 199000m, Status = "RECONCILE_DUPLICATE",
+            BankCode = "MB", BankName = "MB Bank", AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB",
+            TransferContent = "ZWHQRVIPDUP01", QrImageUrl = "https://img.vietqr.io/test.png",
+            CreatedAt = subscription.StartDate.AddSeconds(-1),
+        };
+        db.VietQrPaymentOrders.Add(legacyDuplicate);
+        await db.SaveChangesAsync();
+        // ApplicationDbContext intentionally stamps CreatedAt for newly added BaseEntity
+        // instances. Set the historical timestamp after insertion to model a legacy order.
+        legacyDuplicate.CreatedAt = subscription.StartDate.AddSeconds(-1);
+        await db.SaveChangesAsync();
+
+        var duplicateResult = await service.ConfirmOrderAsync(adminId, legacyDuplicate.Id,
+            new ReviewVietQrOrderDto { BankTransactionReference = "FT-VIP-DUPLICATE" });
+        Assert.Equal("REFUND_REQUIRED", duplicateResult.Status);
+        Assert.Equal("FT-VIP-DUPLICATE", duplicateResult.BankTransactionReference);
+        Assert.Equal(firstEndDate, (await db.UserSubscriptions.SingleAsync(s => s.Id == subscription.Id)).EndDate);
+        Assert.Equal(ledgerCountAfterFirst, await db.WalletTransactions.CountAsync(t => t.UserId == studentId));
+        Assert.Contains(await db.AuthAuditRecords.ToListAsync(), audit => audit.Action == "VIETQR_VIP_DUPLICATE_TO_REFUND_REQUIRED");
+
+        // A fresh order created after the current term started is a legitimate renewal.
+        var renewalOrder = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
+        var renewalResult = await service.ConfirmOrderAsync(adminId, renewalOrder.Id,
+            new ReviewVietQrOrderDto { BankTransactionReference = "FT-VIP-RENEWAL" });
+        Assert.Equal("CONFIRMED", renewalResult.Status);
+        Assert.Equal(firstEndDate!.Value.AddDays(30), (await db.UserSubscriptions.SingleAsync(s => s.Id == subscription.Id)).EndDate);
+        Assert.Equal(ledgerCountAfterFirst + 1, await db.WalletTransactions.CountAsync(t => t.UserId == studentId));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.MarkTransferredAsync(studentId, legacyDuplicate.Id, new SubmitVietQrTransferProofDto()));
+    }
+
+    [Fact]
     public async Task TeachingPackageOrder_ConfirmCreatesPendingEnrollment_AndScopesTeacherRevenue()
     {
         using var db = CreateDb();
