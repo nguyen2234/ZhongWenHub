@@ -125,28 +125,40 @@ test.describe('Simple VietQR Final E2E Acceptance (ZhongWenHub_Test)', () => {
     });
     expect(forbidRes.status()).toBe(403);
 
-    // 2b. Teaching Package VietQR order (Gói HSK 1 E2E 285118 - 500,000 VND, owned by teacher@zhongwenhub.edu.vn)
+    // 2b. Teaching Package VietQR order via UI (/packages -> Gói HSK 1 E2E 285118 -> Tìm hiểu & đăng ký -> QR -> Tôi đã chuyển khoản)
     await page.goto('/ZhongWenHub/packages');
-    await expect(page.getByText('Gói HSK 1 E2E 285118').first()).toBeVisible({ timeout: 10000 });
+    const pkgCard = page.locator('article', { hasText: 'Gói HSK 1 E2E 285118' }).first();
+    await expect(pkgCard).toBeVisible({ timeout: 10000 });
     await assertResponsive(page, [1440, 768, 390]);
 
-    const pkgCreateRes = await page.request.post('/api/v1/payments/vietqr/orders', {
+    await pkgCard.getByRole('button', { name: /tìm hiểu & đăng ký/i }).click();
+    const pkgFormSubmit = page.getByRole('dialog').getByRole('button', { name: /thanh toán|tạo lệnh|đăng ký|xác nhận/i }).last();
+    await expect(pkgFormSubmit).toBeVisible({ timeout: 10000 });
+    await pkgFormSubmit.click();
+
+    const pkgDialog = page.getByRole('dialog').filter({ hasText: /ZWHQR/i }).first();
+    await expect(pkgDialog).toBeVisible({ timeout: 10000 });
+    const pkgDialogText = await pkgDialog.innerText();
+    const pkgCodeMatch = pkgDialogText.match(/ZWHQR[A-Z0-9]+/);
+    expect(pkgCodeMatch?.[0]).toBeTruthy();
+    pkgOrderCode = pkgCodeMatch![0];
+
+    const pkgMarkBtn = pkgDialog.getByRole('button', { name: /tôi đã chuyển khoản/i });
+    if (await pkgMarkBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await pkgMarkBtn.click();
+    }
+    await expect(pkgDialog).toContainText(/chờ xác minh/i, { timeout: 10000 });
+    await pkgDialog.getByRole('button', { name: /đóng/i }).first().click();
+
+    const myOrdersAfterPkgRes = await page.request.get('/api/v1/payments/vietqr/orders/me?pageSize=20', {
       headers: { Authorization: `Bearer ${token}` },
-      data: { targetType: 'TEACHING_PACKAGE', targetId: 'F6FB1A6E-304A-4DC3-A4EE-BF6874155D4D' },
     });
-    expect(pkgCreateRes.status()).toBe(201);
-    const pkgOrder = await pkgCreateRes.json();
+    expect(myOrdersAfterPkgRes.ok()).toBe(true);
+    const pkgOrder = (await myOrdersAfterPkgRes.json()).items.find((o: any) => o.orderCode === pkgOrderCode);
+    expect(pkgOrder).toBeTruthy();
     pkgOrderId = pkgOrder.id;
-    pkgOrderCode = pkgOrder.orderCode;
     expect(pkgOrder.amountVnd).toBe(500000);
     expect(pkgOrder.qrImageUrl).toContain('amount=500000');
-
-    const pkgMarkRes = await page.request.post(`/api/v1/payments/vietqr/orders/${pkgOrderId}/mark-transferred`, {
-      headers: { Authorization: `Bearer ${token}` },
-      data: { studentNote: 'E2E package transfer' },
-    });
-    expect(pkgMarkRes.status()).toBe(200);
-    expect((await pkgMarkRes.json()).status).toBe('AWAITING_VERIFICATION');
   });
 
   test('3. Admin confirms VIP & Package orders, blocks duplicate BankTransactionReference, and wallet balance is untouched', async ({ page }) => {

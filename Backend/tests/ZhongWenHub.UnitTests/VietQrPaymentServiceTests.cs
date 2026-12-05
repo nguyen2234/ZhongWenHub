@@ -148,5 +148,62 @@ public class VietQrPaymentServiceTests
 
         var otherRev = await service.GetTeacherRevenueSummaryAsync(otherTeacherId);
         Assert.Equal(0m, otherRev.TotalConfirmedRevenueVnd);
+
+        // Blocking new order when PENDING/APPROVED enrollment or CONFIRMED order exists
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto
+            {
+                TargetType = "TEACHING_PACKAGE",
+                TargetId = pkg.Id.ToString(),
+            }));
+
+        // Duplicate paid order confirmed -> routed to REFUND_REQUIRED without re-activating enrollment
+        var dupOrder = new VietQrPaymentOrder
+        {
+            OrderCode = "ZWHQRDUP001",
+            UserId = studentId,
+            TargetType = "TEACHING_PACKAGE",
+            TargetId = pkg.Id.ToString(),
+            TargetTitle = pkg.Title,
+            TeacherId = teacherId,
+            AmountVnd = pkg.FeeVnd,
+            Status = "AWAITING_VERIFICATION",
+            BankCode = "VCB",
+            BankName = "Vietcombank",
+            AccountNumber = "999888777",
+            AccountHolder = "ZHONGWENHUB",
+            TransferContent = "ZWHQRDUP001",
+            QrImageUrl = "https://img.vietqr.io/test.png",
+        };
+        db.VietQrPaymentOrders.Add(dupOrder);
+        await db.SaveChangesAsync();
+
+        var dupConfirmed = await service.ConfirmOrderAsync(adminId, dupOrder.Id, new ReviewVietQrOrderDto { BankTransactionReference = "FT-UNIT-DUP-REF" });
+        Assert.Equal("REFUND_REQUIRED", dupConfirmed.Status);
+        Assert.Null(dupConfirmed.EnrollmentId);
+    }
+
+    [Fact]
+    public async Task CreateOrder_ReusesOpenOrder_ForSameStudentAndTarget()
+    {
+        using var db = CreateDb();
+        var adminId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "stu3@test.local", UserName = "stu3@test.local", DisplayName = "Student 3" });
+        await db.SaveChangesAsync();
+
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
+        {
+            BankCode = "MB",
+            BankName = "MB Bank",
+            AccountNumber = "0123456789",
+            AccountHolder = "ZHONGWENHUB",
+        });
+
+        var first = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
+        var second = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
+        Assert.Equal(first.Id, second.Id);
+        Assert.Equal(first.OrderCode, second.OrderCode);
     }
 }

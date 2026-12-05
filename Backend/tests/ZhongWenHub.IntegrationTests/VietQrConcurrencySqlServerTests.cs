@@ -45,8 +45,35 @@ public class VietQrConcurrencySqlServerTests : IClassFixture<CustomWebApplicatio
             });
 
             var o1 = await svc.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
-            var o2 = await svc.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
             order1Id = o1.Id;
+            // Create a second distinct order for another plan or after closing o1, or test concurrent CreateOrderAsync reuse
+            var concurrentCreateIds = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(async () =>
+            {
+                using var s2 = _factory.Services.CreateScope();
+                var v2 = s2.ServiceProvider.GetRequiredService<IVietQrPaymentService>();
+                var res = await v2.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
+                return res.Id;
+            })));
+            Assert.All(concurrentCreateIds, id => Assert.Equal(order1Id, id));
+
+            var o2 = new VietQrPaymentOrder
+            {
+                OrderCode = $"ZWHQRCONC{Guid.NewGuid():N}"[..16],
+                UserId = studentId,
+                TargetType = "VIP_PLAN",
+                TargetId = "Basic",
+                TargetTitle = "Basic",
+                AmountVnd = 99000m,
+                Status = "AWAITING_VERIFICATION",
+                BankCode = "MB",
+                BankName = "MB Bank",
+                AccountNumber = "0123456789",
+                AccountHolder = "ZHONGWENHUB",
+                TransferContent = "CONC",
+                QrImageUrl = "https://img.vietqr.io/conc.png",
+            };
+            db.VietQrPaymentOrders.Add(o2);
+            await db.SaveChangesAsync();
             order2Id = o2.Id;
         }
 

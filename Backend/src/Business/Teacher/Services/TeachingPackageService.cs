@@ -911,15 +911,15 @@ public sealed class TeachingPackageService : ITeachingPackageService
         enrollment.ReviewedAt = now;
         enrollment.UpdatedAt = now;
 
-        // If the student already paid via VietQR (CONFIRMED), mark the order as REFUND_REQUIRED for Admin manual refund
-        var paidOrder = await _dbContext.VietQrPaymentOrders
-            .FirstOrDefaultAsync(o =>
+        // If the student already paid via VietQR (CONFIRMED), mark ALL related orders as REFUND_REQUIRED for Admin manual refund
+        var paidOrders = await _dbContext.VietQrPaymentOrders
+            .Where(o =>
                 o.Status == "CONFIRMED" &&
                 (o.EnrollmentId == enrollment.Id ||
-                 (o.TargetType == "TEACHING_PACKAGE" && o.TargetId == enrollment.PackageId.ToString() && o.UserId == enrollment.StudentId)),
-                cancellationToken);
+                 (o.TargetType == "TEACHING_PACKAGE" && o.TargetId == enrollment.PackageId.ToString() && o.UserId == enrollment.StudentId)))
+            .ToListAsync(cancellationToken);
 
-        if (paidOrder != null)
+        foreach (var paidOrder in paidOrders)
         {
             paidOrder.Status = "REFUND_REQUIRED";
             paidOrder.UpdatedAt = now;
