@@ -7,7 +7,6 @@
       "e2e/vietqr-payment-e2e.spec.ts",
       "--project=desktop-1440",
       "--workers=1",
-      "--retries=1",
       "--reporter=list,json"
     ],
     "configFile": "D:\\ZhongWenHub\\Fontend\\playwright.config.ts",
@@ -29,7 +28,7 @@
       {
         "outputDir": "D:/ZhongWenHub/Fontend/test-results",
         "repeatEach": 1,
-        "retries": 1,
+        "retries": 0,
         "metadata": {
           "actualWorkers": 1
         },
@@ -45,7 +44,7 @@
       {
         "outputDir": "D:/ZhongWenHub/Fontend/test-results",
         "repeatEach": 1,
-        "retries": 1,
+        "retries": 0,
         "metadata": {
           "actualWorkers": 1
         },
@@ -65,7 +64,7 @@
         "grepInvert": null,
         "outputDir": "D:\\ZhongWenHub\\Fontend\\test-results",
         "repeatEach": 1,
-        "retries": 1,
+        "retries": 0,
         "metadata": {
           "actualWorkers": 1
         },
@@ -123,7 +122,7 @@
         {
           "title": "Simple VietQR Final E2E Acceptance (ZhongWenHub_Test)",
           "file": "vietqr-payment-e2e.spec.ts",
-          "line": 20,
+          "line": 21,
           "column": 6,
           "specs": [
             {
@@ -138,7 +137,7 @@
                       "type": "serial",
                       "location": {
                         "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
-                        "line": 20,
+                        "line": 21,
                         "column": 6
                       }
                     }
@@ -151,18 +150,18 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5328,
+                      "duration": 11672,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-05T02:18:13.386Z",
+                      "startTime": "2026-12-05T15:12:07.627Z",
                       "annotations": [
                         {
                           "type": "serial",
                           "location": {
                             "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
-                            "line": 20,
+                            "line": 21,
                             "column": 6
                           }
                         }
@@ -175,7 +174,7 @@
               ],
               "id": "795433d1c691cfd65034-8f925ce5a7e3984d08cc",
               "file": "vietqr-payment-e2e.spec.ts",
-              "line": 37,
+              "line": 38,
               "column": 3
             },
             {
@@ -190,7 +189,7 @@
                       "type": "serial",
                       "location": {
                         "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
-                        "line": 20,
+                        "line": 21,
                         "column": 6
                       }
                     }
@@ -203,18 +202,18 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 8051,
+                      "duration": 13505,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-05T02:18:18.893Z",
+                      "startTime": "2026-12-05T15:12:20.621Z",
                       "annotations": [
                         {
                           "type": "serial",
                           "location": {
                             "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
-                            "line": 20,
+                            "line": 21,
                             "column": 6
                           }
                         }
@@ -227,7 +226,7 @@
               ],
               "id": "795433d1c691cfd65034-4c58719ea13c3ac93daf",
               "file": "vietqr-payment-e2e.spec.ts",
-              "line": 60,
+              "line": 61,
               "column": 3
             },
             {
@@ -242,7 +241,7 @@
                       "type": "serial",
                       "location": {
                         "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
-                        "line": 20,
+                        "line": 21,
                         "column": 6
                       }
                     }
@@ -255,18 +254,18 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5327,
+                      "duration": 8042,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-05T02:18:26.963Z",
+                      "startTime": "2026-12-05T15:12:34.186Z",
                       "annotations": [
                         {
                           "type": "serial",
                           "location": {
                             "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
-                            "line": 20,
+                            "line": 21,
                             "column": 6
                           }
                         }
@@ -279,7 +278,7 @@
               ],
               "id": "795433d1c691cfd65034-6dd4acceae91ab6f2f1d",
               "file": "vietqr-payment-e2e.spec.ts",
-              "line": 164,
+              "line": 165,
               "column": 3
             },
             {
@@ -294,7 +293,7 @@
                       "type": "serial",
                       "location": {
                         "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
-                        "line": 20,
+                        "line": 21,
                         "column": 6
                       }
                     }
@@ -307,18 +306,18 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 9129,
+                      "duration": 12195,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-05T02:18:32.319Z",
+                      "startTime": "2026-12-05T15:12:42.277Z",
                       "annotations": [
                         {
                           "type": "serial",
                           "location": {
                             "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
-                            "line": 20,
+                            "line": 21,
                             "column": 6
                           }
                         }
@@ -331,7 +330,86 @@
               ],
               "id": "795433d1c691cfd65034-e91d04c2599396e7b9d3",
               "file": "vietqr-payment-e2e.spec.ts",
-              "line": 222,
+              "line": 223,
+              "column": 3
+            },
+            {
+              "title": "5. Admin reconciles legacy duplicates: cancel, refund, confirm once and refund the second VIP order",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                        "line": 21,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop-1440",
+                  "projectName": "desktop-1440",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 30199,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 30000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 30000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 30000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                            "column": 16,
+                            "line": 305
+                          },
+                          "message": "Error: page.waitForURL: Test timeout of 30000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation until \"load\"\n============================================================\n\n  303 |     await page.getByRole('textbox', { name: 'Mật khẩu' }).fill('admin');\n  304 |     await page.getByRole('button', { name: /đăng nhập/i }).click();\n> 305 |     await page.waitForURL(/management\\/admin/);\n      |                ^\n  306 |\n  307 |     const login = await page.request.post('/api/v1/auth/login', {\n  308 |       data: { email: 'admin@gmail.com', password: 'admin' },\n    at D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts:305:16"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T15:12:54.497Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "D:\\ZhongWenHub\\Fontend\\e2e\\vietqr-payment-e2e.spec.ts",
+                            "line": 21,
+                            "column": 6
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "D:\\ZhongWenHub\\Fontend\\test-results\\vietqr-payment-e2e-Simple--abab7-refund-the-second-VIP-order-desktop-1440\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\ZhongWenHub\\Fontend\\test-results\\vietqr-payment-e2e-Simple--abab7-refund-the-second-VIP-order-desktop-1440\\error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "795433d1c691cfd65034-7e5fc5a43b7c6eef287a",
+              "file": "vietqr-payment-e2e.spec.ts",
+              "line": 298,
               "column": 3
             }
           ]
@@ -341,11 +419,11 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-05T02:18:12.635Z",
-    "duration": 28989.505999999998,
+    "startTime": "2026-12-05T15:12:04.505Z",
+    "duration": 81102.579,
     "expected": 4,
     "skipped": 0,
-    "unexpected": 0,
+    "unexpected": 1,
     "flaky": 0
   }
 }
