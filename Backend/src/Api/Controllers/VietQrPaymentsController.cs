@@ -258,6 +258,65 @@ public class VietQrPaymentsController : BaseApiController
         }
     }
 
+    [HttpPost("api/v1/admin/payments/vietqr/orders/{orderId:guid}/reconcile-cancel")]
+    [Authorize(Policy = PolicyConstants.AdminAccess)]
+    [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ReconcileDuplicateCancel(
+        Guid orderId,
+        [FromBody] ReviewVietQrOrderDto dto,
+        CancellationToken cancellationToken)
+    {
+        var adminId = GetCurrentUserId();
+        if (adminId == null) return Unauthorized();
+
+        try
+        {
+            return Ok(await _vietQrService.ReconcileDuplicateCancelAsync(adminId.Value, orderId, dto, cancellationToken));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("api/v1/admin/payments/vietqr/orders/{orderId:guid}/reconcile-refund-required")]
+    [Authorize(Policy = PolicyConstants.AdminAccess)]
+    [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ReconcileDuplicateToRefundRequired(
+        Guid orderId,
+        [FromBody] ReviewVietQrOrderDto dto,
+        CancellationToken cancellationToken)
+    {
+        var adminId = GetCurrentUserId();
+        if (adminId == null) return Unauthorized();
+
+        try
+        {
+            return Ok(await _vietQrService.ReconcileDuplicateToRefundRequiredAsync(adminId.Value, orderId, dto, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
     [HttpGet("api/v1/admin/payments/vietqr/revenue")]
     [Authorize(Policy = PolicyConstants.AdminAccess)]
     [ProducesResponseType(typeof(VietQrRevenueSummaryDto), StatusCodes.Status200OK)]

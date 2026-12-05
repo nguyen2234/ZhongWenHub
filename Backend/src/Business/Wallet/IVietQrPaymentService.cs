@@ -16,6 +16,8 @@ public interface IVietQrPaymentService
     Task<VietQrOrderDto?> GetAdminOrderByIdAsync(Guid orderId, CancellationToken cancellationToken = default);
     Task<VietQrOrderDto> ConfirmOrderAsync(Guid adminId, Guid orderId, ReviewVietQrOrderDto dto, CancellationToken cancellationToken = default);
     Task<VietQrOrderDto> RejectOrderAsync(Guid adminId, Guid orderId, ReviewVietQrOrderDto dto, CancellationToken cancellationToken = default);
+    Task<VietQrOrderDto> ReconcileDuplicateCancelAsync(Guid adminId, Guid orderId, ReviewVietQrOrderDto dto, CancellationToken cancellationToken = default);
+    Task<VietQrOrderDto> ReconcileDuplicateToRefundRequiredAsync(Guid adminId, Guid orderId, ReviewVietQrOrderDto dto, CancellationToken cancellationToken = default);
     Task<VietQrOrderDto> MarkRefundedAsync(Guid adminId, Guid orderId, RefundVietQrOrderDto dto, CancellationToken cancellationToken = default);
     Task<VietQrRevenueSummaryDto> GetAdminRevenueSummaryAsync(CancellationToken cancellationToken = default);
 

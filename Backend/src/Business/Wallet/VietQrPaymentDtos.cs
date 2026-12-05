@@ -120,6 +120,8 @@ public class VietQrRevenueSummaryDto
     public decimal RefundRequiredAmountVnd { get; set; }
     public int RefundedCount { get; set; }
     public decimal RefundedAmountVnd { get; set; }
+    public int ReconcileDuplicateCount { get; set; }
+    public decimal ReconcileDuplicateAmountVnd { get; set; }
     public decimal VipRevenueVnd { get; set; }
     public decimal TeachingPackageRevenueVnd { get; set; }
 }
