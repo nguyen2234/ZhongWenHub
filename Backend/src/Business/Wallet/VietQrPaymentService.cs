@@ -378,7 +378,7 @@ public class VietQrPaymentService : IVietQrPaymentService
             .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
             ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
 
-        if (order.Status is not ("PENDING" or "AWAITING_VERIFICATION"))
+        if (order.Status is not ("PENDING" or "AWAITING_VERIFICATION" or "RECONCILE_DUPLICATE"))
         {
             throw new InvalidOperationException($"Đơn thanh toán đã ở trạng thái {order.Status}, không thể xác nhận trùng.");
         }
@@ -562,6 +562,106 @@ public class VietQrPaymentService : IVietQrPaymentService
         return MapToDto(order);
     }
 
+    public async Task<VietQrOrderDto> ReconcileDuplicateCancelAsync(
+        Guid adminId,
+        Guid orderId,
+        ReviewVietQrOrderDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _context.VietQrPaymentOrders
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+
+        if (order.Status != "RECONCILE_DUPLICATE")
+        {
+            throw new InvalidOperationException($"Chỉ đơn ở trạng thái RECONCILE_DUPLICATE mới có thể hủy đối soát (hiện tại: {order.Status}).");
+        }
+
+        var now = DateTime.UtcNow;
+        order.Status = "CANCELLED";
+        order.ReviewedByAdminId = adminId;
+        order.ReviewedAt = now;
+        order.AdminNote = string.IsNullOrWhiteSpace(dto.AdminNote)
+            ? "Admin đối soát: xác minh chưa nhận được tiền, đóng đơn trùng."
+            : dto.AdminNote.Trim();
+        order.UpdatedAt = now;
+
+        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        {
+            UserId = adminId,
+            Action = "VIETQR_DUPLICATE_CANCELLED",
+            Details = JsonSerializer.Serialize(new
+            {
+                orderId = order.Id,
+                order.OrderCode,
+                studentUserId = order.UserId,
+                order.AmountVnd,
+                order.AdminNote,
+            }),
+        });
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return await MapOrderAsync(order, cancellationToken);
+    }
+
+    public async Task<VietQrOrderDto> ReconcileDuplicateToRefundRequiredAsync(
+        Guid adminId,
+        Guid orderId,
+        ReviewVietQrOrderDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(dto.BankTransactionReference))
+        {
+            throw new ArgumentException("Vui lòng nhập mã giao dịch ngân hàng khi ghi nhận đã nhận tiền trùng.");
+        }
+
+        var bankRef = dto.BankTransactionReference.Trim();
+        var order = await _context.VietQrPaymentOrders
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+
+        if (order.Status != "RECONCILE_DUPLICATE")
+        {
+            throw new InvalidOperationException($"Chỉ đơn ở trạng thái RECONCILE_DUPLICATE mới có thể chuyển chờ hoàn tiền (hiện tại: {order.Status}).");
+        }
+
+        var duplicateRef = await _context.VietQrPaymentOrders
+            .AsNoTracking()
+            .AnyAsync(o => o.Id != orderId && o.BankTransactionReference == bankRef, cancellationToken);
+        if (duplicateRef)
+        {
+            throw new InvalidOperationException("Mã giao dịch ngân hàng này đã được sử dụng cho một đơn thanh toán khác.");
+        }
+
+        var now = DateTime.UtcNow;
+        order.Status = "REFUND_REQUIRED";
+        order.BankTransactionReference = bankRef;
+        order.ReviewedByAdminId = adminId;
+        order.ReviewedAt = now;
+        order.AdminNote = string.IsNullOrWhiteSpace(dto.AdminNote)
+            ? "Admin đối soát: đã nhận tiền trùng, chuyển quy trình hoàn tiền thủ công."
+            : dto.AdminNote.Trim();
+        order.UpdatedAt = now;
+
+        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        {
+            UserId = adminId,
+            Action = "VIETQR_DUPLICATE_TO_REFUND_REQUIRED",
+            Details = JsonSerializer.Serialize(new
+            {
+                orderId = order.Id,
+                order.OrderCode,
+                studentUserId = order.UserId,
+                order.AmountVnd,
+                bankTransactionReference = bankRef,
+                order.AdminNote,
+            }),
+        });
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return await MapOrderAsync(order, cancellationToken);
+    }
+
     public async Task<VietQrOrderDto> MarkRefundedAsync(
         Guid adminId,
         Guid orderId,
@@ -667,6 +767,8 @@ public class VietQrPaymentService : IVietQrPaymentService
             RefundRequiredAmountVnd = items.Where(x => x.Status == "REFUND_REQUIRED").Sum(x => x.AmountVnd),
             RefundedCount = items.Count(x => x.Status == "REFUNDED"),
             RefundedAmountVnd = items.Where(x => x.Status == "REFUNDED").Sum(x => x.AmountVnd),
+            ReconcileDuplicateCount = items.Count(x => x.Status == "RECONCILE_DUPLICATE"),
+            ReconcileDuplicateAmountVnd = items.Where(x => x.Status == "RECONCILE_DUPLICATE").Sum(x => x.AmountVnd),
             VipRevenueVnd = items.Where(x => x.Status == "CONFIRMED" && x.TargetType == "VIP_PLAN").Sum(x => x.AmountVnd),
             TeachingPackageRevenueVnd = items.Where(x => x.Status == "CONFIRMED" && x.TargetType == "TEACHING_PACKAGE").Sum(x => x.AmountVnd),
         };

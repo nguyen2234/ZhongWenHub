@@ -6,6 +6,8 @@
       "test",
       "e2e/vietqr-payment-e2e.spec.ts",
       "--project=desktop-1440",
+      "--workers=1",
+      "--retries=1",
       "--reporter=list,json"
     ],
     "configFile": "D:\\ZhongWenHub\\Fontend\\playwright.config.ts",
@@ -27,7 +29,7 @@
       {
         "outputDir": "D:/ZhongWenHub/Fontend/test-results",
         "repeatEach": 1,
-        "retries": 0,
+        "retries": 1,
         "metadata": {
           "actualWorkers": 1
         },
@@ -43,7 +45,7 @@
       {
         "outputDir": "D:/ZhongWenHub/Fontend/test-results",
         "repeatEach": 1,
-        "retries": 0,
+        "retries": 1,
         "metadata": {
           "actualWorkers": 1
         },
@@ -63,7 +65,7 @@
         "grepInvert": null,
         "outputDir": "D:\\ZhongWenHub\\Fontend\\test-results",
         "repeatEach": 1,
-        "retries": 0,
+        "retries": 1,
         "metadata": {
           "actualWorkers": 1
         },
@@ -107,7 +109,7 @@
     "updateSnapshots": "default",
     "updateSourceMethod": "patch",
     "version": "1.64.1",
-    "workers": 4,
+    "workers": 1,
     "webServer": null
   },
   "suites": [
@@ -149,12 +151,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 6238,
+                      "duration": 5328,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-05T00:46:38.548Z",
+                      "startTime": "2026-12-05T02:18:13.386Z",
                       "annotations": [
                         {
                           "type": "serial",
@@ -201,12 +203,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 8998,
+                      "duration": 8051,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-05T00:46:45.091Z",
+                      "startTime": "2026-12-05T02:18:18.893Z",
                       "annotations": [
                         {
                           "type": "serial",
@@ -253,12 +255,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5819,
+                      "duration": 5327,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-05T00:46:54.114Z",
+                      "startTime": "2026-12-05T02:18:26.963Z",
                       "annotations": [
                         {
                           "type": "serial",
@@ -305,12 +307,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 9525,
+                      "duration": 9129,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-05T00:46:59.965Z",
+                      "startTime": "2026-12-05T02:18:32.319Z",
                       "annotations": [
                         {
                           "type": "serial",
@@ -339,8 +341,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-05T00:46:37.565Z",
-    "duration": 32113.431000000004,
+    "startTime": "2026-12-05T02:18:12.635Z",
+    "duration": 28989.505999999998,
     "expected": 4,
     "skipped": 0,
     "unexpected": 0,

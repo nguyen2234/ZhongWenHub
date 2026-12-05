@@ -33,15 +33,8 @@ WITH RankedOpenOrders AS (
 )
 UPDATE v
 SET
-    Status = CASE
-        WHEN v.Status = 'AWAITING_VERIFICATION' OR v.StudentTransferredAt IS NOT NULL THEN 'RECONCILE_DUPLICATE'
-        ELSE 'CANCELLED'
-    END,
-    AdminNote = CASE
-        WHEN v.Status = 'AWAITING_VERIFICATION' OR v.StudentTransferredAt IS NOT NULL
-            THEN COALESCE(NULLIF(v.AdminNote, '') + N' | ', N'') + N'Đơn trùng phát hiện khi migrate; giữ lại để Admin đối soát.'
-        ELSE COALESCE(NULLIF(v.AdminNote, '') + N' | ', N'') + N'Đơn PENDING trùng tự động đóng khi migrate.'
-    END,
+    Status = 'RECONCILE_DUPLICATE',
+    AdminNote = COALESCE(NULLIF(v.AdminNote, '') + N' | ', N'') + N'Đơn trùng phát hiện khi migrate; giữ lại để Admin đối soát.',
     UpdatedAt = SYSUTCDATETIME()
 FROM vietqr_payment_orders v
 INNER JOIN RankedOpenOrders r ON v.Id = r.Id

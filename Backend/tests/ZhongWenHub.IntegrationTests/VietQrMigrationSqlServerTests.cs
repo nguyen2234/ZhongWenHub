@@ -107,7 +107,7 @@ public class VietQrMigrationSqlServerTests
                 Assert.Equal(3, allOrders.Count);
                 Assert.Equal("AWAITING_VERIFICATION", allOrders.Single(o => o.OrderCode == "ZWHQRMIG03").Status);
                 Assert.Equal("RECONCILE_DUPLICATE", allOrders.Single(o => o.OrderCode == "ZWHQRMIG02").Status);
-                Assert.Equal("CANCELLED", allOrders.Single(o => o.OrderCode == "ZWHQRMIG01").Status);
+                Assert.Equal("RECONCILE_DUPLICATE", allOrders.Single(o => o.OrderCode == "ZWHQRMIG01").Status);
 
                 // Unique index blocks inserting another open order for same (UserId, TargetType, TargetId)
                 db.VietQrPaymentOrders.Add(new VietQrPaymentOrder

@@ -1,7 +1,7 @@
 import { httpClient } from '../../../core/api/client/http-client';
 import type { PagedResponse } from '../../../types/api/common.dto';
 
-export type VietQrOrderStatus = 'PENDING' | 'AWAITING_VERIFICATION' | 'CONFIRMED' | 'REJECTED' | 'REFUND_REQUIRED' | 'REFUNDED' | 'CANCELLED' | string;
+export type VietQrOrderStatus = 'PENDING' | 'AWAITING_VERIFICATION' | 'RECONCILE_DUPLICATE' | 'CONFIRMED' | 'REJECTED' | 'REFUND_REQUIRED' | 'REFUNDED' | 'CANCELLED' | string;
 export interface VietQrBankConfig {
   bankCode: string; bankName: string; accountNumber: string; accountHolder: string; qrTemplate: string; isConfigured: boolean;
 }
@@ -21,6 +21,7 @@ export interface VietQrRevenue {
   pendingCount: number; rejectedCount: number;
   refundRequiredCount?: number; refundRequiredAmountVnd?: number;
   refundedCount?: number; refundedAmountVnd?: number;
+  reconcileDuplicateCount?: number; reconcileDuplicateAmountVnd?: number;
   vipRevenueVnd: number; teachingPackageRevenueVnd: number;
 }
 export interface CreateVietQrOrder { targetType: 'VIP_PLAN' | 'TEACHING_PACKAGE'; targetId: string; studentNote?: string }
@@ -40,6 +41,8 @@ export const vietQrPaymentService = {
   getAdminOrder: (id: string) => httpClient.get<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}`),
   confirmAdminOrder: (id: string, bankTransactionReference: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/confirm`, { bankTransactionReference, adminNote: adminNote || null }),
   rejectAdminOrder: (id: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/reject`, { adminNote: adminNote || null }),
+  reconcileDuplicateCancel: (id: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/reconcile-cancel`, { adminNote: adminNote || null }),
+  reconcileDuplicateToRefundRequired: (id: string, bankTransactionReference: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/reconcile-refund-required`, { bankTransactionReference, adminNote: adminNote || null }),
   refundAdminOrder: (id: string, refundReference: string, refundNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/refund`, { refundReference, refundNote: refundNote || null }),
   getAdminRevenue: () => httpClient.get<VietQrRevenue>('/admin/payments/vietqr/revenue'),
   getTeacherOrders: (page = 1, pageSize = 20, status?: string) => httpClient.get<PagedResponse<VietQrOrder>>(`/teacher/payments/vietqr/orders?page=${page}&pageSize=${pageSize}${status ? `&status=${encodeURIComponent(status)}` : ''}`),
@@ -47,4 +50,4 @@ export const vietQrPaymentService = {
 };
 
 export const formatVnd = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`;
-export const vietQrStatusLabel: Record<string, string> = { PENDING: 'Chờ chuyển khoản', AWAITING_VERIFICATION: 'Chờ xác minh', CONFIRMED: 'Đã xác nhận', REJECTED: 'Bị từ chối', REFUND_REQUIRED: 'Chờ hoàn tiền', REFUNDED: 'Đã hoàn tiền', CANCELLED: 'Đã hủy' };
+export const vietQrStatusLabel: Record<string, string> = { PENDING: 'Chờ chuyển khoản', AWAITING_VERIFICATION: 'Chờ xác minh', RECONCILE_DUPLICATE: 'Chờ đối soát trùng', CONFIRMED: 'Đã xác nhận', REJECTED: 'Bị từ chối', REFUND_REQUIRED: 'Chờ hoàn tiền', REFUNDED: 'Đã hoàn tiền', CANCELLED: 'Đã hủy' };
