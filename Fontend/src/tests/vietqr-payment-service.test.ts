@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { authTokenService } from '../core/api/client/auth-token.service';
-import { vietQrPaymentService, type VietQrOrder } from '../features/payments/vietqr/vietqr-payment.service';
+import { getVietQrOrderGuidance, vietQrPaymentService, type VietQrOrder } from '../features/payments/vietqr/vietqr-payment.service';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; authTokenService.clearTokens(); });
@@ -12,6 +12,16 @@ const order: VietQrOrder = {
 };
 
 describe('Simple VietQR API behavior', () => {
+  it('shows transfer instructions only for an unpaid order', () => {
+    expect(getVietQrOrderGuidance('PENDING').showPaymentDetails).toBe(true);
+    for (const status of ['AWAITING_VERIFICATION', 'RECONCILE_DUPLICATE', 'CONFIRMED', 'REFUND_REQUIRED', 'REFUNDED', 'REJECTED', 'CANCELLED']) {
+      const guidance = getVietQrOrderGuidance(status);
+      expect(guidance.showPaymentDetails).toBe(false);
+      expect(guidance.message).toBeTruthy();
+    }
+    expect(getVietQrOrderGuidance('RECONCILE_DUPLICATE').message).toContain('không chuyển tiền');
+  });
+
   it('creates a server-priced order, marks transfer only on explicit student action, and maps history', async () => {
     const requests: Array<{ url: string; method: string; body: unknown }> = [];
     globalThis.fetch = async (input, init) => {

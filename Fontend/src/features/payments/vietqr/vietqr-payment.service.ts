@@ -51,3 +51,17 @@ export const vietQrPaymentService = {
 
 export const formatVnd = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`;
 export const vietQrStatusLabel: Record<string, string> = { PENDING: 'Chờ chuyển khoản', AWAITING_VERIFICATION: 'Chờ xác minh', RECONCILE_DUPLICATE: 'Chờ đối soát trùng', CONFIRMED: 'Đã xác nhận', REJECTED: 'Bị từ chối', REFUND_REQUIRED: 'Chờ hoàn tiền', REFUNDED: 'Đã hoàn tiền', CANCELLED: 'Đã hủy' };
+
+export function getVietQrOrderGuidance(status: VietQrOrderStatus): { showPaymentDetails: boolean; message: string | null } {
+  switch (status) {
+    case 'PENDING': return { showPaymentDetails: true, message: null };
+    case 'AWAITING_VERIFICATION': return { showPaymentDetails: false, message: 'Bạn đã báo chuyển khoản. Admin đang đối chiếu sao kê; vui lòng không chuyển thêm cho đơn này.' };
+    case 'RECONCILE_DUPLICATE': return { showPaymentDetails: false, message: 'Đơn đang được Admin đối soát trùng. Vui lòng không chuyển tiền theo thông tin của đơn này; Admin sẽ cập nhật kết quả tại lịch sử thanh toán.' };
+    case 'CONFIRMED': return { showPaymentDetails: false, message: 'Thanh toán đã được xác nhận.' };
+    case 'REFUND_REQUIRED': return { showPaymentDetails: false, message: 'Khoản thanh toán đang chờ Admin hoàn tiền thủ công.' };
+    case 'REFUNDED': return { showPaymentDetails: false, message: 'Khoản thanh toán đã được hoàn tiền.' };
+    case 'REJECTED': return { showPaymentDetails: false, message: 'Đơn thanh toán đã bị từ chối. Hãy xem ghi chú xử lý trước khi tạo đơn mới.' };
+    case 'CANCELLED': return { showPaymentDetails: false, message: 'Đơn thanh toán đã đóng và không còn nhận chuyển khoản.' };
+    default: return { showPaymentDetails: false, message: 'Đơn thanh toán đang ở trạng thái không thể chuyển khoản.' };
+  }
+}

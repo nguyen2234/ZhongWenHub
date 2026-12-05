@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 
 const EVIDENCE_DIR = path.resolve(process.cwd(), '../qa/evidence/vietqr');
+const reconciliationRunId = process.env.VIETQR_E2E_RUN_ID || '';
 
 async function assertResponsive(page: Page, widths: number[] = [1440, 768, 390]) {
   for (const width of widths) {
@@ -292,5 +293,88 @@ test.describe('Simple VietQR Final E2E Acceptance (ZhongWenHub_Test)', () => {
     const rev = await revRes.json();
     expect(rev.refundedCount).toBeGreaterThanOrEqual(1);
     expect(rev.refundedAmountVnd).toBeGreaterThanOrEqual(500000);
+  });
+
+  test('5. Admin reconciles legacy duplicates: cancel, refund, confirm once and refund the second VIP order', async ({ page }) => {
+    expect(reconciliationRunId).toMatch(/^[A-Z0-9]{8,24}$/);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/ZhongWenHub/login');
+    await page.getByLabel(/email/i).fill('admin@gmail.com');
+    await page.getByRole('textbox', { name: 'Mật khẩu' }).fill('admin');
+    await page.getByRole('button', { name: /đăng nhập/i }).click();
+    await page.waitForURL(/management\/admin/);
+
+    const login = await page.request.post('/api/v1/auth/login', {
+      data: { email: 'admin@gmail.com', password: 'admin' },
+    });
+    expect(login.ok()).toBe(true);
+    const adminToken = (await login.json()).accessToken as string;
+    const auth = { Authorization: `Bearer ${adminToken}` };
+    const code = (suffix: string) => `ZWHQRRECON${reconciliationRunId}${suffix}`;
+    const getOrder = async (orderCode: string) => {
+      const list = await page.request.get(`/api/v1/admin/payments/vietqr/orders?page=1&pageSize=100&search=${encodeURIComponent(orderCode)}`, { headers: auth });
+      expect(list.ok()).toBe(true);
+      const item = (await list.json()).items.find((candidate: { orderCode: string }) => candidate.orderCode === orderCode);
+      expect(item, `Seeded order ${orderCode} should exist`).toBeTruthy();
+      const detail = await page.request.get(`/api/v1/admin/payments/vietqr/orders/${item.id}`, { headers: auth });
+      expect(detail.ok()).toBe(true);
+      return detail.json();
+    };
+    const openOrder = async (orderCode: string) => {
+      await page.getByLabel('Tìm mã đơn, tên hoặc email').fill(orderCode);
+      const row = page.locator('tr', { hasText: orderCode }).first();
+      await expect(row).toBeVisible({ timeout: 10000 });
+      await row.getByRole('button', { name: 'Chi tiết' }).click();
+      return page.getByRole('dialog').first();
+    };
+    const approveDialog = async (buttonName: string) => {
+      const confirmDialog = page.getByRole('dialog').last();
+      await confirmDialog.getByRole('button', { name: buttonName }).click();
+    };
+
+    await page.goto('/ZhongWenHub/management/admin/payments');
+    await expect(page.getByText('Chờ đối soát trùng')).toBeVisible();
+    const initialRevenue = await (await page.request.get('/api/v1/admin/payments/vietqr/revenue', { headers: auth })).json();
+    expect(initialRevenue.reconcileDuplicateCount).toBeGreaterThanOrEqual(3);
+
+    // Outcome 1: verified not received, close the reconciled order.
+    let detail = await openOrder(code('CNL'));
+    await detail.getByRole('button', { name: 'Hủy (chưa nhận tiền)' }).click();
+    await approveDialog('Hủy đơn trùng');
+    expect((await getOrder(code('CNL'))).status).toBe('CANCELLED');
+
+    // Outcome 2: transfer was received twice; route to refund, then record the manual refund.
+    const duplicateBankRef = `E2E-DUP-${reconciliationRunId}`;
+    detail = await openOrder(code('RFN'));
+    await detail.getByLabel(/Mã giao dịch ngân hàng/).fill(duplicateBankRef);
+    await detail.getByRole('button', { name: 'Đã nhận tiền trùng → Hoàn tiền' }).click();
+    await approveDialog('Chuyển chờ hoàn tiền');
+    expect((await getOrder(code('RFN'))).status).toBe('REFUND_REQUIRED');
+    detail = await openOrder(code('RFN'));
+    await detail.getByLabel(/Mã tham chiếu hoàn tiền/).fill(`E2E-REF-${reconciliationRunId}`);
+    await detail.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }).click();
+    await approveDialog('Xác nhận đã hoàn tiền');
+    expect((await getOrder(code('RFN'))).status).toBe('REFUNDED');
+
+    // Outcome 3: only one duplicate VIP order may grant a term; the sibling is refunded.
+    detail = await openOrder(code('CNF'));
+    await detail.getByLabel(/Mã giao dịch ngân hàng/).fill(`E2E-CNF-${reconciliationRunId}`);
+    await detail.getByRole('button', { name: 'Xác nhận thanh toán' }).click();
+    await approveDialog('Xác nhận đã nhận tiền');
+    expect((await getOrder(code('CNF'))).status).toBe('CONFIRMED');
+
+    detail = await openOrder(code('CAN'));
+    await detail.getByLabel(/Mã giao dịch ngân hàng/).fill(`E2E-SECOND-${reconciliationRunId}`);
+    await detail.getByRole('button', { name: 'Xác nhận thanh toán' }).click();
+    await approveDialog('Xác nhận đã nhận tiền');
+    expect((await getOrder(code('CAN'))).status).toBe('REFUND_REQUIRED');
+
+    detail = await openOrder(code('CAN'));
+    await detail.getByLabel(/Mã tham chiếu hoàn tiền/).fill(`E2E-SECOND-REF-${reconciliationRunId}`);
+    await detail.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }).click();
+    await approveDialog('Xác nhận đã hoàn tiền');
+    expect((await getOrder(code('CAN'))).status).toBe('REFUNDED');
+
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, 'admin-vietqr-reconciliation.png'), fullPage: true });
   });
 });

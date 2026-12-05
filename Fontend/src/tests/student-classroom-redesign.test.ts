@@ -80,7 +80,7 @@ describe('Student classroom API and presentation behavior', () => {
   it('orders events by server date/time, picks the next scheduled session and groups by owned class ID', () => {
     const sessions = [event({ id: 'late', sessionDate: '2026-12-06' }), event({ id: 'cancelled', status: 'CANCELLED', sessionDate: '2026-12-04' }), event({ id: 'early', sessionDate: '2026-12-05', startTime: '08:00' })];
     expect(sortClassSessions(sessions).map((item) => item.id)).toEqual(['cancelled', 'early', 'late']);
-    expect(getNextClassSession(sessions, '2026-12-04')?.id).toBe('early');
+    expect(getNextClassSession(sessions, '2026-12-04', Date.parse('2026-12-04T12:00:00+07:00'))?.id).toBe('early');
     expect(getHcmSessionTimestamp(event({ sessionDate: '2026-12-05', startTime: '19:00' }))).toBe(Date.parse('2026-12-05T19:00:00+07:00'));
     expect(groupSessionsByClass(sessions).get('class-1')).toHaveLength(3);
     const afterEveningSession = Date.parse('2026-12-05T20:00:00+07:00');
