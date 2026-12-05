@@ -4248,7 +4248,9 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[RefundReference] IS NOT NULL");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "TargetType", "TargetId")
+                        .IsUnique()
+                        .HasFilter("[Status] IN ('PENDING', 'AWAITING_VERIFICATION')");
 
                     b.ToTable("vietqr_payment_orders");
                 });

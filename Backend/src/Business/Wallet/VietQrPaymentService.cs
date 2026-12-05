@@ -97,6 +97,26 @@ public class VietQrPaymentService : IVietQrPaymentService
         CreateVietQrOrderRequestDto dto,
         CancellationToken cancellationToken = default)
     {
+        if (!_context.Database.IsRelational())
+        {
+            return await CreateOrderCoreAsync(studentId, dto, cancellationToken);
+        }
+
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var result = await CreateOrderCoreAsync(studentId, dto, cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return result;
+        });
+    }
+
+    private async Task<VietQrOrderDto> CreateOrderCoreAsync(
+        Guid studentId,
+        CreateVietQrOrderRequestDto dto,
+        CancellationToken cancellationToken)
+    {
         var bank = await GetBankConfigAsync(cancellationToken);
         if (!bank.IsConfigured)
         {
@@ -142,10 +162,40 @@ public class VietQrPaymentService : IVietQrPaymentService
             amountVnd = pkg.FeeVnd;
             targetTitle = pkg.Title;
             teacherId = pkg.TeacherId;
+            targetId = pkg.Id.ToString();
+
+            var hasActiveEnrollment = await _context.TeachingPackageEnrollments
+                .AsNoTracking()
+                .AnyAsync(e => e.PackageId == packageGuid && e.StudentId == studentId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken);
+            if (hasActiveEnrollment)
+            {
+                throw new InvalidOperationException("Bạn đã có yêu cầu đăng ký đang chờ duyệt hoặc đã được duyệt cho gói giảng dạy này.");
+            }
+
+            var hasConfirmedOrder = await _context.VietQrPaymentOrders
+                .AsNoTracking()
+                .AnyAsync(o => o.UserId == studentId && o.TargetType == "TEACHING_PACKAGE" && o.TargetId == targetId && o.Status == "CONFIRMED", cancellationToken);
+            if (hasConfirmedOrder)
+            {
+                throw new InvalidOperationException("Bạn đã thanh toán cho gói giảng dạy này.");
+            }
         }
         else
         {
             throw new ArgumentException("Loại thanh toán phải là VIP_PLAN hoặc TEACHING_PACKAGE.");
+        }
+
+        // Reuse existing open order (PENDING or AWAITING_VERIFICATION) for same student & target
+        var existingOpenOrder = await _context.VietQrPaymentOrders
+            .FirstOrDefaultAsync(o =>
+                o.UserId == studentId &&
+                o.TargetType == targetType &&
+                o.TargetId == targetId &&
+                (o.Status == "PENDING" || o.Status == "AWAITING_VERIFICATION"),
+                cancellationToken);
+        if (existingOpenOrder != null)
+        {
+            return await MapOrderAsync(existingOpenOrder, cancellationToken);
         }
 
         var orderCode = $"ZWHQR{DateTime.UtcNow:yyyyMMdd}{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
@@ -389,22 +439,42 @@ public class VietQrPaymentService : IVietQrPaymentService
             var existingEnrollment = await _context.TeachingPackageEnrollments
                 .FirstOrDefaultAsync(e => e.PackageId == packageId && e.StudentId == order.UserId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken);
 
-            if (existingEnrollment == null)
+            var hasOtherConfirmedOrder = await _context.VietQrPaymentOrders
+                .AsNoTracking()
+                .AnyAsync(o =>
+                    o.Id != order.Id &&
+                    o.UserId == order.UserId &&
+                    o.TargetType == "TEACHING_PACKAGE" &&
+                    o.TargetId == order.TargetId &&
+                    o.Status == "CONFIRMED",
+                    cancellationToken);
+
+            if (existingEnrollment != null || hasOtherConfirmedOrder)
             {
-                var enrollment = new TeachingPackageEnrollment
+                // Duplicate paid order: route to REFUND_REQUIRED, do NOT re-activate enrollment
+                order.Status = "REFUND_REQUIRED";
+                order.AdminNote = string.IsNullOrWhiteSpace(adminNote)
+                    ? "Đơn trùng: học viên đã có đăng ký hoặc thanh toán hợp lệ trước đó, chuyển hoàn tiền."
+                    : adminNote.Trim();
+                _context.AuthAuditRecords.Add(new AuthAuditRecord
                 {
-                    PackageId = packageId,
-                    StudentId = order.UserId,
-                    Status = "PENDING",
-                    StudentNote = $"Đã thanh toán VietQR ({order.OrderCode})",
-                };
-                _context.TeachingPackageEnrollments.Add(enrollment);
-                order.EnrollmentId = enrollment.Id;
+                    UserId = order.UserId,
+                    Action = "VIETQR_PAYMENT_DUPLICATE_TO_REFUND_REQUIRED",
+                    Details = JsonSerializer.Serialize(new { ActorId = adminId, order.OrderCode, order.AmountVnd, BankTransactionReference = bankRef }),
+                });
+                await _context.SaveChangesAsync(cancellationToken);
+                return MapToDto(order);
             }
-            else
+
+            var enrollment = new TeachingPackageEnrollment
             {
-                order.EnrollmentId = existingEnrollment.Id;
-            }
+                PackageId = packageId,
+                StudentId = order.UserId,
+                Status = "PENDING",
+                StudentNote = $"Đã thanh toán VietQR ({order.OrderCode})",
+            };
+            _context.TeachingPackageEnrollments.Add(enrollment);
+            order.EnrollmentId = enrollment.Id;
         }
 
         // 2. Reuse wallet_transactions ledger with Amount=0 so wallet balance is NOT debited twice

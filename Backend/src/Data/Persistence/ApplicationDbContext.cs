@@ -100,6 +100,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             entity.HasIndex(e => e.RefundReference)
                 .IsUnique()
                 .HasFilter("[RefundReference] IS NOT NULL");
+            entity.HasIndex(e => new { e.UserId, e.TargetType, e.TargetId })
+                .IsUnique()
+                .HasFilter("[Status] IN ('PENDING', 'AWAITING_VERIFICATION')");
         });
 
         // Customize Identity Table Names for SQL Server
