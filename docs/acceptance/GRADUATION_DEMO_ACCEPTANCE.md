@@ -165,3 +165,41 @@ Phần này thay thế thứ tự thực hiện N00–N06 ở trên cho các phi
 - Thực hiện F01→F06 từng phần, tự chọn xử lý prerequisite hoặc blocker bảo mật sớm hơn nếu cần, không dừng toàn bộ vì một phần blocked. Không hỏi quyết định kỹ thuật thông thường. Không tạo worktree, không ghi ZhongWenHub_Dev, không merge main, không force push, không commit rỗng. Commit/push từng thay đổi thực tế đã được kiểm chứng; báo cáo chat ngắn gọn. Không tạo hàng loạt tài liệu.
 
 Prompt: Đồng bộ nhánh hiện tại, đọc AGENTS.md và HANDOFF TIẾP TỤC mới nhất trong tài liệu này. Tự chủ thực hiện F01–F06, sửa lỗi, kiểm thử, commit/push từng phần; không nghiệm thu lại từ đầu, không dừng chỉ vì một blocker độc lập.
+
+
+---
+
+# HANDOFF CẬP NHẬT — 2026-12-10 21:53 ICT
+Tiếp tục F01–F06 từ mốc dưới đây, không nghiệm thu lại từ đầu. Ưu tiên hoàn thành các công việc độc lập với tiến trình browser đang bị chặn.
+
+## Baseline đã đối chiếu
+- Remote HEAD trước cập nhật tài liệu: cc8f6b19c522aeba97c5ac69201dd6679add8137. So sánh 81dc37c...HEAD: 2 commit ahead, 0 behind. 221dac1 bỏ qua artifact Playwright; cc8f6b1 thêm EF execution strategy bao quanh transaction ghi danh và TeacherEnrollmentRetryTests.cs. Test mới kiểm tra ghi danh khi bật retry và chặn ghi danh trùng; không chứng minh đã mô phỏng lỗi transient/replay thực tế.
+- Theo báo cáo Codex: FE lint/build PASS (còn warnings), 525/525 FE tests, 433/433 BE unit, 1/1 SQL enrollment regression. NuGet không còn advisory package; runtime .NET 10.0.14/10.0.15 còn cần cập nhật bản vá phù hợp, xác minh nguồn Microsoft trước cài đặt. Không coi số liệu cũ 98/121 integration là kết quả hiện tại.
+- Browser vẫn dùng backend cũ. Bộ xét duyệt trả "blocked by policy" khi khởi chạy backend thứ hai. Chưa xác minh browser bản sửa. .tmp/test-results/failures.txt là danh sách 23 lỗi baseline cũ trên máy local, không commit artifact hoặc dữ liệu nhạy cảm.
+- VietQR nạp ví chưa hoàn tất; full integration, E2E liên vai trò và final regression chưa đạt; Gemini thật thiếu API key. Verdict NOT READY.
+
+## G01 — Xử lý điều kiện Browser QA (F01/F05)
+- Không thử lách policy, đổi cách gọi lệnh để vượt từ chối, tự nâng quyền hoặc tắt cơ chế xét duyệt. Không tiếp tục browser trên backend cũ rồi ghi PASS cho mã mới.
+- Xác định PID/port, phiên bản build và DB target bằng thao tác đọc được phép. Nếu người dùng đang chạy server, giao rõ một bước thủ công: dừng backend demo cũ bằng Ctrl+C ở terminal của họ, khởi động lại đúng project và cấu hình demo/Testing đã xác minh, dùng DB cô lập, không dùng Dev; nếu cần đưa lệnh chính xác theo cấu hình repo đã kiểm tra, không in connection string/secret. Chỉ yêu cầu thao tác này khi cần browser. Không tự dừng tiến trình không thuộc quyền quản lý.
+- Sau khi server được khởi động hợp lệ, xác minh health, DB_NAME và bản build tương ứng HEAD; kiểm tra lại Teacher enrollment và các luồng browser còn thiếu. Nếu vẫn bị chặn, ghi BLOCKED và tiếp tục G02–G04 ngay.
+
+## G02 — Đóng integration (F02, làm ngay nếu G01 blocked)
+- Đọc .tmp/test-results/failures.txt tại workspace, giữ nguyên file; dùng log/TRX tương ứng nếu có. Lập ma trận từng test, lỗi gốc, nhóm sửa, targeted test, trạng thái. Baseline 23 lỗi chỉ là đầu vào, không giả định số còn lại. Nếu log không đủ, chạy full suite một lần trên DB cô lập đúng fixture để lấy danh sách mới.
+- Sửa nhóm HSK/hanzi/grammar/question bank, lesson/progress, auth/role fixture, import duplicate và contract legacy dựa trên bằng chứng. Fixture độc lập, deterministic; dùng nguồn học liệu thật. Không xóa/skip test hoặc hạ assertion để che lỗi.
+- Kiểm tra upgrade migration có dữ liệu điểm danh, lớp, ví/ledger, FK và số dư; fresh install và EF pending changes. Không sửa lịch sử migration để che mismatch.
+- Rà transaction ghi danh cc8f6b1 về replay/idempotency và trạng thái DbContext khi retry; bổ sung targeted test nếu có rủi ro thực tế, không làm lại test đã đạt vô ích.
+- Chạy full integration sau khi xử lý từng nhóm; lưu TRX local, báo số pass/fail/skip và lý do rõ ràng.
+
+## G03 — Hoàn thiện nạp ví VietQR (F03)
+- Đối chiếu API/service/entity và nhánh feat/simple-vietqr-payment, triển khai tối thiểu phần còn thiếu theo yêu cầu đồ án. Không mở rộng sản phẩm thanh toán.
+- Student tạo đơn nạp, nhận QR, báo chuyển, xem trạng thái/lịch sử; Admin xác nhận dựa trên đối soát, cộng số dư và ghi ledger đúng một lần trong transaction. Kiểm tra sai số tiền, ownership, idempotency, concurrency, expiry/cancel và audit. Không dùng tiền thật, không tự xác nhận từ Student, không fake thành công.
+- Chạy unit/integration/SQL trên DB cô lập trước; browser khi G01 được giải quyết. Gemini thật vẫn là blocker cấu hình riêng, không cản các phần khác.
+
+## G04 — Bảo mật và chuẩn bị demo (F04/F05)
+- Xác minh runtime patch chính thức, nếu việc cập nhật hệ thống cần quyền hoặc bị policy từ chối thì ghi hướng dẫn cho người dùng, không lách quyền. Không tắt audit. Giữ .tmp và Playwright artifacts ngoài tracking; không xóa file local của người dùng.
+- Chuẩn bị kịch bản demo 10–15 phút theo bốn role và dữ liệu đã có; xác định rule chặn thực tế, đơn giản hóa hợp lệ và giữ bảo mật/RBAC/dữ liệu/tài chính. Không cần đợi browser để soạn kịch bản và chuẩn bị test data.
+- Khi G01 sẵn sàng, chạy E2E liên vai trò thật, xác minh UI/API/SQL và lưu bằng chứng ngoài Git.
+
+## G05 — Final regression (F06)
+- FE lint/build/full tests, BE build/unit/full integration, migration fresh/upgrade/pending, browser/E2E. Chốt theo bằng chứng HEAD cuối, không tuyên bố PASS khi còn blocker chính. Ghi APPROVED FOR DEMO / APPROVED WITH CONDITIONS / NOT READY đúng tiêu chí đã nêu.
+- Thực hiện G01 một lần để xác định điều kiện; nếu blocked chuyển G02 rồi G03, G04, G05 phần khả thi. Quay lại browser khi người dùng đã khởi động đúng backend hợp lệ. Không chờ hoặc lặp retry vô ích. Commit/push từng sửa thực tế lên branch hiện tại; không commit rỗng, không tạo worktree, không merge main, không ghi ZhongWenHub_Dev, không giả lập kết quả. Báo cáo ngắn theo nhiệm vụ, test, commit, blocker và bước tiếp theo.
