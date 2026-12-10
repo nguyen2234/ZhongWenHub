@@ -5,11 +5,11 @@ Nghiệm thu website học tiếng Trung theo tiêu chí bảo vệ đồ án tr
 
 ## Quy trình chung
 - Workspace duy nhất D:\ZhongWenHub; không tạo worktree. Xác minh branch, HEAD, git status, cấu hình thực tế và AGENTS.md trước khi làm; không reset/merge/ghi đè thay đổi của người khác.
-- Codex kiểm tra độc lập, lập findings và kế hoạch sửa; nếu AGENTS.md vẫn giới hạn Codex read-only thì giao Antigravity chạy test/thực hiện thay đổi, không lách quyền sandbox. Không tự sửa AGENTS.md, provider, quota hoặc cấu hình global.
+- Codex là agent trực tiếp nghiệm thu, toàn quyền quyết định kỹ thuật và sửa FE/BE/SQL/test/cấu hình dự án theo nhiệm vụ người dùng đã giao. Được cập nhật quy tắc dự án lỗi thời khi cần; không lách sandbox, không đổi provider hoặc cấu hình global.
 - Đọc code theo phạm vi; không quét node_modules, bin, obj, dist, backup hoặc lịch sử không liên quan. Thư mục FE là Fontend/.
 - Dùng dữ liệu thật từ API/SQL; không giả lập thành công, không hardcode kết quả. Nếu thiếu key/provider/SQL, đánh dấu BLOCKED hoặc PARTIAL, ghi rõ nguyên nhân.
 - ZhongWenHub_Dev tuyệt đối zero-write. Chỉ test ghi dữ liệu trên ZhongWenHub_Test, ZhongWenHub_FreshTest hoặc ZhongWenHub_Clean_{GUID}; kiểm tra tên DB và môi trường trước mọi thao tác ghi, migration, seed, E2E. Không thao tác Study_AI. Không xuất secret hoặc dữ liệu cá nhân.
-- Mặc định audit-only, không sửa source, không commit/push/merge ngoài yêu cầu được duyệt. Báo cáo trực tiếp trong chat; tài liệu này là ngoại lệ do người dùng yêu cầu lưu GitHub.
+- Thực hiện audit → fix → targeted tests → regression → commit/push thay đổi thực tế lên nhánh tích hợp. Không merge main, không force push, không tạo commit rỗng. Không cần chờ duyệt quyết định kỹ thuật thông thường. Báo cáo trực tiếp trong chat; không tạo nhiều tài liệu.
 - Ưu tiên P0 (mất dữ liệu, lỗ hổng nghiêm trọng), P1 (luồng demo chính không chạy), P2 (gây chậm/vướng), P3 (cải thiện). Không biến thiếu tính năng ngoài phạm vi thành lỗi chặn đồ án.
 
 ## Các vùng nghiệm thu (thực hiện độc lập theo thứ tự)
@@ -50,10 +50,75 @@ Với mỗi rule: ID, role/route, file:line, điều kiện kích hoạt, expect
 - Kết quả PASS / FAIL / PARTIAL / BLOCKED, lệnh và số test pass/fail/skip; bằng chứng browser/API/SQL khi có.
 - Findings P0–P3, file:line, nguyên nhân, bước tái hiện, tác động demo.
 - Danh sách quy tắc chặn (nếu có) và phân loại; đề xuất sửa tối thiểu, không sửa ngoài phạm vi.
-- Điều chưa kiểm chứng, blocker môi trường, bước tiếp theo. Dừng sau QA ID hiện tại.
+- Điều chưa kiểm chứng, blocker môi trường, bước tiếp theo. Chuyển sang vùng tiếp theo theo kế hoạch tiếp tục ở cuối tài liệu; nếu có blocker, ghi nhận và tiếp tục vùng độc lập.
 
 ## Tiêu chí chốt
 APPROVED FOR DEMO: các luồng demo chính chạy thật, không còn P0/P1 chưa xử lý, FE/BE build được, schema phù hợp, quyền và toàn vẹn dữ liệu được bảo toàn; P2/P3 có ghi nhận. APPROVED WITH CONDITIONS: có điều kiện cụ thể nhưng không phá luồng demo, phải ghi rõ phần chưa kiểm chứng. NOT READY: còn lỗi nghiêm trọng hoặc luồng chính không chạy. Không tuyên bố production-ready chỉ dựa trên nghiệm thu đồ án.
 
 ## Prompt ngắn dùng cho từng phiên Codex
-Đọc AGENTS.md và docs/acceptance/GRADUATION_DEMO_ACCEPTANCE.md. Thực hiện duy nhất [QA ID] trên workspace chính, xác minh branch và phạm vi thật. Audit, kiểm chứng và báo cáo findings + rule chặn demo theo tài liệu; tuân thủ phân quyền agent và an toàn DB. Không tự sửa code, commit, push hoặc chuyển vùng. Dừng sau khi báo cáo.
+Đọc AGENTS.md và phần kế hoạch tiếp tục nghiệm thu ở cuối tài liệu này. Thực hiện từng nhiệm vụ theo thứ tự ưu tiên, tự quyết định, trực tiếp sửa, kiểm thử, commit/push và chuyển vùng; không chỉ audit rồi dừng. Tuân thủ an toàn DB, Git và bảo mật.
+
+
+---
+
+# KẾ HOẠCH TIẾP TỤC NGHIỆM THU — 2026-12-10
+Phần này là handoff hiện hành, ưu tiên hơn trình tự QA ban đầu và các chỉ dẫn audit-only cũ. Không khởi động lại QA00–QA10. Codex được người dùng trao toàn quyền quyết định kỹ thuật trong phạm vi đồ án, sửa trực tiếp, kiểm thử, commit và push từng phần có thay đổi thực tế.
+
+## Mốc đã đối chiếu
+- Repository nguyen2234/ZhongWenHub, branch integration/zhongwenhub-consolidated.
+- Remote HEAD trước khi ghi handoff: c9b4ce12f485021f4b6d1251cb15e3dd54ed4fe4, "Align EF snapshot with existing migration schema". Đã xác minh diff: ApplicationDbContext đổi Attendance -> TeachingClass từ Cascade sang NoAction, snapshot bổ sung các trường/index wallet. Không coi đây là thay đổi chưa commit nữa.
+- Các mốc báo cáo: 4690f0d fixture, f6be83f Learning/HSK, 2c5dd75 VietQR backend, 88fdbdd và 69b3ccb sửa test host/SQL cascade. So sánh 4690f0d...c9b4ce12 xác nhận 15 commit phía trước, có VietQR controller/service/DTO/entity, migrations và tests. Thay đổi FE trong khoảng so sánh chỉ có Fontend/e2e/vietqr-payment-e2e.spec.ts; chưa đủ bằng chứng UI VietQR hiện có hoặc hoạt động.
+- Phát hiện qua diff: 20261115170022_AddAiPersonalizationPhase3And4 và 20261119091411_AddTeacherAssignmentAndAttendanceEntities (cả Designer) bị sửa. Phải kiểm tra schema nâng cấp DB đã áp dụng bản cũ, không chỉ DB mới. Có file runtime avatar được thêm: Backend/src/Api/wwwroot/uploads/avatars/ebe22344aa004f0fb00e65731c475fc6/d0aa4ab824e040349dd8a31fe495b1f4.png. Xác định nguồn gốc và loại khỏi tracking nếu là artifact test; không xóa ảnh người dùng thật hoặc rewrite Git history.
+
+## Baseline kiểm thử do Codex báo cáo (chưa chạy lại từ GitHub)
+| Vùng | Kết quả gần nhất | Trạng thái |
+| --- | --- | --- |
+| R01 môi trường | EF 10 tool/runtime hoạt động | PASS |
+| QA01 FE | lint/build và 522/522 tests ở mốc trước tích hợp | PASS lịch sử; regression cuối cần chạy lại |
+| QA02 BE | 433/433 unit tests | PASS theo báo cáo |
+| R02 SQL/integration | 98 pass, 23 fail / 121; Learning/HSK 19/19 và import HSK1 1/1 ở lần targeted trước | PARTIAL |
+| R03 VietQR | migration 1/1, concurrency PASS, payment unit 4/4 ở lần trước; EF không còn pending model changes | PARTIAL; UI và upgrade chưa chứng minh |
+| R03 Gemini | thiếu API key; provider test đã chạy, chưa gọi provider thật | BLOCKED cấu hình |
+| Dependency | cảnh báo High Microsoft.Bcl.Cryptography theo báo cáo; chưa xác định advisory/phiên bản | OPEN |
+| R04–R07 | chưa có browser QA thực tế, E2E liên vai trò hoặc full regression đạt | PENDING |
+Verdict hiện tại: NOT READY. Không suy diễn test targeted thành full suite PASS.
+
+## Nhiệm vụ ưu tiên mới (từng phần, không lặp vô ích)
+### N00 — Đồng bộ và chuẩn bị môi trường demo (P1)
+- git fetch origin, kiểm tra status/branch/HEAD và bảo toàn mọi local change; đồng bộ fast-forward hoặc xử lý divergence có kiểm soát; không reset, force push hay tạo worktree.
+- Đọc AGENTS.md và handoff này. Xác minh c9b4ce12 hoặc commit kế tiếp là ancestor; không làm lại phần đã đạt nếu không có regression.
+- Chuẩn bị DB demo cô lập ZhongWenHub_Clean_{GUID} hợp lệ với guard; dùng dữ liệu HSK hiện có, seed chính thống hoặc restore bản sao được phép, chỉ đọc Dev, ưu tiên loại dữ liệu cá nhân/secrets khỏi bản sao demo. Chuẩn bị bốn role và dữ liệu demo đủ, không cấp quyền sai; tách DB browser demo khỏi DB integration để không nhiễm dữ liệu.
+- Khởi động FE/BE trên cấu hình test/demo; xác minh DB_NAME, health, login và API thật. Không để thiếu Gemini/QR chặn luồng độc lập.
+
+### N01 — R04/R05 Browser QA + quy tắc chặn (P1, bắt đầu sớm)
+- Thứ tự Admin -> Content Manager -> Teacher -> Student; mỗi role audit, thao tác thật, sửa lỗi, kiểm thử rồi chuyển role. Dùng Playwright/Chromium nếu có, kiểm tra console, network, HTTP status, DB read-back. Desktop 1440; mobile 375/tablet 768 cho các màn hình chính.
+- Admin: users, roles, support, AI config, ví và gói học. Content: HSK, curriculum, lesson, vocab/grammar/question bank, import/publish. Teacher: lớp, lịch, điểm danh, thành viên, giao/chấm bài. Student: học HSK, làm bài, kết quả, tiến độ, AI, lớp/gói, ví. Xác minh chức năng thực tế, không giả định menu chưa có.
+- Với mỗi blocker ghi file:line, điều kiện, tái hiện, ảnh hưởng demo, KEEP/SIMPLIFY/DEMO-ONLY/REMOVE-LEGACY/NEED-DECISION. Chủ động sửa validation/điều kiện dư thừa, trạng thái không retry, bước duyệt rườm rà nếu có bằng chứng. Không gỡ auth, RBAC/ownership, publish integrity, quota/cost protection thiết yếu, transaction/idempotency hoặc DB safety. Không hạ chuẩn chỉ để demo. Không redesign/mở rộng scope.
+- Nếu một luồng vướng dữ liệu/SQL thì ghi blocker và thử các luồng độc lập; không dừng toàn bộ. Không fake API hoặc ghi DB Dev.
+
+### N02 — R02 đóng 23 integration failures + migration upgrade (P1)
+- Thu TRX/log chi tiết từ lần chạy gần nhất; nếu không có thì baseline một lần trên DB sạch. Lập danh sách từng test và nhóm nguyên nhân thật; không giả định mọi lỗi đều do fixture.
+- Nhóm HSK/hanzi/grammar/question bank, lesson/progress, tài khoản/role, import duplicate, legacy contract, VietQR; chạy targeted tests sau từng sửa. Fixture xác định, tái chạy được, không phụ thuộc thứ tự hoặc trạng thái DB dùng lại. Chỉ chỉnh assertion legacy khi có bằng chứng contract đã đổi đúng yêu cầu, kèm test bảo vệ nghiệp vụ.
+- Đối chiếu lịch sử migrations đã sửa với schema DB đã áp dụng phiên bản cũ. Nếu cần tạo corrective migration tiến về trước thay vì tiếp tục sửa lịch sử; bảo toàn dữ liệu và điểm danh, không sửa migration history giả. Test fresh install và upgrade từ schema cũ trên hai DB cô lập; kiểm tra FK thực tế sys.foreign_keys, deletion behavior, wallet fields/indexes, EF pending changes, dữ liệu trước/sau. Không suppress warning.
+- Chỉ chạy full integration sau khi các nhóm đã được xử lý. Không xóa/skip test để đạt PASS. Không chạy E2E seeder thiếu run ID như test thông thường; xác định cơ chế opt-in riêng và chứng minh chạy thành công khi được cấu hình.
+
+### N03 — R03 hoàn thiện VietQR FE/BE/SQL và AI (P1)
+- Đối chiếu nhánh feat/simple-vietqr-payment và nhánh hiện tại, ưu tiên reuse có chọn lọc. Kiểm tra UI student nạp tiền/QR/trạng thái/lịch sử và admin cấu hình ngân hàng/xác nhận/đối soát; bổ sung phần còn thiếu, giữ design system và API contract.
+- Kiểm tra route/DI, số tiền, nội dung chuyển khoản, hết hạn/hủy, cập nhật ledger/số dư, idempotency, concurrent confirmation, RBAC và audit. Cấu hình nhận tiền chỉ trong DB cô lập, không dùng tài khoản ngân hàng thật ngoài phép. Không chuyển tiền thật để test phần mềm, không tuyên bố đã xác minh giao dịch ngân hàng. Chạy payment unit/migration/concurrency và Playwright VietQR bằng run ID hợp lệ; verify SQL trước/sau.
+- Gemini: dùng config hợp lệ đã được người dùng cấp nếu có, kiểm tra phản hồi tiếng Trung tối thiểu trong phạm vi chi phí được phép. Nếu thiếu key, chứng minh UI lỗi/retry an toàn và ghi BLOCKED provider thật; test provider không thay thế nghiệm thu thật.
+
+### N04 — Dependency security và vệ sinh repository (P1; làm sớm nếu cảnh báo High ảnh hưởng runtime)
+- Xác minh Microsoft.Bcl.Cryptography và các advisory bằng dotnet list package --vulnerable --include-transitive (hoặc cú pháp SDK tương ứng), NuGet advisory và version thực tế; kiểm tra FE audit bằng công cụ package manager phù hợp. Nâng cấp bản vá tương thích, chạy targeted regression; không tắt cảnh báo. Ghi mức độ/khả năng ảnh hưởng nếu chưa thể vá.
+- Kiểm tra ảnh avatar runtime nói trên, uploads/test artifacts, secrets tracked; nếu artifact test thì untrack đúng file, bổ sung ignore thích hợp và không xóa dữ liệu thật. Không in secret hoặc commit thông tin cá nhân.
+
+### N05 — R06 E2E liên vai trò (P1)
+- Admin quản lý tài khoản → Content publish bài học và bài tập → Student học/làm bài → Teacher giao/chấm bài → Student xem kết quả. Dùng tài khoản bốn role và dữ liệu hợp lệ trên DB demo cô lập, xác minh DB/API/UI sau mỗi bước.
+- Thêm VietQR và Gemini theo khả năng cấu hình, ghi rõ phần nào blocked. Chuẩn bị kịch bản trình diễn 10–15 phút, tài khoản và dữ liệu sẵn sàng; lưu bằng chứng browser/test logs ngoài tracked runtime uploads.
+
+### N06 — R07 Final regression và chốt
+- FE lint/build/full tests; BE build/full unit/full integration; EF pending/fresh/upgrade; browser/E2E. Ghi số pass/fail/skip thực tế và commit tương ứng. Không dùng baseline cũ thay kết quả cuối.
+- APPROVED FOR DEMO chỉ khi luồng chính chạy thật, không còn P0/P1 ảnh hưởng demo, migration và integration đạt yêu cầu. APPROVED WITH CONDITIONS nếu chỉ còn phụ thuộc cấu hình không phá luồng chính, ghi rõ giới hạn. NOT READY nếu còn lỗi nghiêm trọng hoặc chưa có bằng chứng luồng chính. Không nhận production-ready.
+- Commit/push từng phần có thay đổi thực, chỉ staging file đúng phạm vi. Báo cáo chat ngắn: nhiệm vụ, commit, test, blocker, bước tiếp theo. Không commit rỗng. Không tạo hàng loạt báo cáo.
+
+## Cách vận hành
+Thứ tự ưu tiên N00 → N01 → N02 → N03 → N04 → N05 → N06, có thể xử lý dependency High hoặc blocker prerequisite sớm hơn nếu cần; luôn chỉ sửa một vùng tại một thời điểm. Nếu blocker không thể giải quyết, đánh dấu rõ và tiếp tục vùng không phụ thuộc. Không chờ người dùng duyệt kỹ thuật thông thường, nhưng không được vượt an toàn DB, sandbox, bảo mật, chi phí hoặc thực hiện thanh toán thật. Không dừng ở báo cáo phát hiện nếu còn việc khả thi. Không tạo worktree, không ghi ZhongWenHub_Dev, không merge main.
