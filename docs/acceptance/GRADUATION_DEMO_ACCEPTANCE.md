@@ -243,3 +243,28 @@ Chạy targeted tests từng nhóm trên DB cô lập. Sau khi xử lý, chạy 
 - Làm C01 → C02 ngay; nếu C03 bị policy chặn, hoàn tất mọi phần C04 không phụ thuộc browser và ghi đúng phần chưa nghiệm thu. Sau khi người dùng restart hợp lệ, tiếp tục C03 và regression bị ảnh hưởng. Không lặp lại phần đã có bằng chứng không bị thay đổi. Không tạo worktree, không ghi ZhongWenHub_Dev, không merge main, không force push, không commit rỗng, không commit .tmp/ hoặc dữ liệu nhạy cảm. Commit/push từng phần thực tế, báo cáo ngắn.
 
 Prompt: Đồng bộ branch hiện tại, đọc FINAL CLOSURE HANDOFF mới nhất và INTEGRATION_G02.md, tự chủ hoàn tất C01–C04. Ưu tiên năm lỗi integration và VietQR cancel/expiry/upgrade; browser chỉ khi backend đúng build và DB cô lập được khởi động hợp lệ. Không nghiệm thu lại từ đầu.
+
+
+---
+
+# C01.1 — FIXTURE REPRODUCIBILITY & FINAL CLOSURE
+Mốc tiếp tục: f5147aecd10a44e3c6a888394aed77a7dd7ae83a (đã xác minh trên GitHub). Không quay lại nghiệm thu từ đầu. Người dùng trao quyền trực tiếp sửa, kiểm thử, commit/push từng phần trong phạm vi đồ án.
+
+## Baseline
+- INTEGRATION_G02.md ghi 118/123 trên bản restore có học liệu; lần C01 mới trên DB sạch 108 pass/14 fail/0 skip/122 ordinary tests, VietQrE2ESeed tách riêng và targeted PASS. Hai dataset khác nhau, không suy diễn 9 regression mới hoặc tất cả lỗi đều do dữ liệu.
+- Targeted bulk approval, VietQR seeder, Gemini missing configuration và Support lifecycle PASS theo báo cáo. Diff xác nhận AI tests thay IAIProvider bằng MissingConfigurationAIProvider; đây là kiểm tra xử lý lỗi API, không xác minh cấu hình provider thực. Bổ sung test cấu hình DI/provider thật với credential rỗng cô lập và transport kiểm thử không gọi mạng nếu chưa có, không in key/đổi global. Không coi provider test là Gemini thật.
+- DB sạch chỉ có 151 vocab HSK1, 2 grammar points và thiếu HSK2–4/hanzi/curriculum/question bank. Audit vocab chưa vượt tiền điều kiện >=300; lỗi 东方 trên dataset restore cũ chưa được xác định. Không loại archived, không hạ ngưỡng, không dùng backup Dev chứa dữ liệu người dùng hoặc credentials. Báo cáo cuối INTEGRATION_G02.md nói chưa commit/push nhưng commit f5147ae đã tồn tại; sửa ghi nhận khi cập nhật kết quả.
+
+## H01 — Fixture sạch, tái lập (C01.1)
+- Đọc 14 failure/TRX local và các precondition chính xác, kiểm tra inventory tracked data/hsk30, data/hsk20, scripts/hsk30, bootstrap/import hiện có và các nguồn học liệu được phép. Chỉ mở phạm vi cần thiết. Không tạo lại hàng nghìn record bằng tay hoặc tự sinh nội dung học liệu giả nhằm vượt audit.
+- Xây một entry point test-only có guard, nhận DB cô lập hợp lệ, chạy migration thật rồi seed/import từ nguồn staging chính thống có trong repo hoặc nguồn học liệu được phép; không trỏ script cố định vào DB Dev, không copy credentials/PII, không sửa migration history giả. Tận dụng script hiện hữu, sửa tối thiểu tham số/guard nếu cần; không nới guard.
+- Tách reference corpus HSK1–4, hanzi, grammar, curriculum/lesson/exercise và question bank theo yêu cầu thực của test; dùng fixture nghiệp vụ riêng có ID xác định cho các test CRUD/performance, không giả mạo corpus học liệu. Nếu nguồn dữ liệu thiếu thật, chỉ ra chính xác dataset/file/điều kiện và cách bổ sung hợp lệ; không tạo dữ liệu bịa hoặc âm thầm đổi scope.
+- Kiểm tra manifest/count, liên kết FK, metadata, duplicate, trạng thái publish/archive, và idempotency của quy trình seed. Chạy bootstrap trên DB mới và chạy lại seed để chứng minh không nhân đôi. Test không phụ thuộc thứ tự, không dùng lại trạng thái từ lần chạy trước.
+- Chạy targeted 14 failures theo nhóm sau khi fixture đạt preflight, xác minh 东方 trên dữ liệu có thật (bao gồm archived theo contract hiện tại), không sửa audit để che sai. Chạy full ordinary suite một lần trên DB cô lập mới đã bootstrap; ghi mẫu số chính xác và E2E seeder riêng. Không skip/xóa/hạ assertion để lấy PASS. Nếu thiếu dataset thật, ghi blocker và tiếp tục H02 ngay.
+- Cập nhật INTEGRATION_G02.md (không tạo báo cáo mới) với lệnh tái lập, nguồn, số liệu, danh sách từng lỗi, phần chưa kiểm chứng; commit/push code và fixture an toàn, không commit DB backup hoặc TRX/secret.
+
+## H02 — C02 VietQR hủy/hết hạn và migration upgrade
+Không chờ H01 PASS nếu thiếu nguồn học liệu. Hoàn thành cancel/expiry, race confirm, ownership, ledger/số dư, audit, test SQL độc lập. Kiểm tra upgrade có dữ liệu lớp/điểm danh/ví/ledger đại diện, EF pending changes, fresh/upgrade. Thực hiện phần C02 của handoff trước; không mở rộng chức năng.
+
+## H03 — C03 Browser/E2E và C04 Final
+Người dùng cần restart backend demo cũ theo cấu hình Testing và DB cô lập nếu policy vẫn chặn Codex. Không lách policy. Khi backend đúng build/DB, chạy Browser QA và E2E liên vai trò, VietQR E2E run ID khớp seeder, thực hành DEMO_SCRIPT.md. Gemini thật thiếu key ghi riêng. Chạy final regression và verdict trung thực theo C04. Nếu browser chưa sẵn sàng, làm các phần độc lập trước; không dừng toàn bộ. Không tạo worktree, ghi DB Dev, merge main, commit rỗng hoặc giả lập thành công.
