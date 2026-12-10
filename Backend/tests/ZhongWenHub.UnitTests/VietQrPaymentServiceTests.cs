@@ -41,6 +41,38 @@ public class VietQrPaymentServiceTests
     }
 
     [Fact]
+    public async Task WalletTopup_RequiresMatchingAmount_AndCreditsOnce()
+    {
+        using var db = CreateDb();
+        var studentId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "topup@test.local", UserName = "topup@test.local", DisplayName = "Student" });
+        db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 50000m, Currency = "VND" });
+        await db.SaveChangesAsync();
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB", AccountNumber = "0123456789", AccountHolder = "TEST" });
+        var request = new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 100000m };
+        var order = await service.CreateOrderAsync(studentId, request);
+        Assert.Equal(order.Id, (await service.CreateOrderAsync(studentId, request)).Id);
+        request.AmountVnd = 200000m;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateOrderAsync(studentId, request));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.MarkTransferredAsync(Guid.NewGuid(), order.Id, new SubmitVietQrTransferProofDto()));
+        await service.MarkTransferredAsync(studentId, order.Id, new SubmitVietQrTransferProofDto());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { BankTransactionReference = "TEST-TOPUP", ConfirmedAmountVnd = 99999m }));
+        Assert.Equal(50000m, (await db.UserWallets.SingleAsync()).Balance);
+        var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { BankTransactionReference = "TEST-TOPUP", ConfirmedAmountVnd = 100000m });
+        Assert.Equal("CONFIRMED", confirmed.Status);
+        var ledger = await db.WalletTransactions.SingleAsync();
+        Assert.Equal(100000m, ledger.Amount);
+        Assert.Equal(50000m, ledger.BalanceBefore);
+        Assert.Equal(150000m, ledger.BalanceAfter);
+        Assert.Equal(0m, (await service.GetAdminRevenueSummaryAsync()).TotalConfirmedRevenueVnd);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { BankTransactionReference = "TEST-TOPUP", ConfirmedAmountVnd = 100000m }));
+        Assert.Equal(150000m, (await db.UserWallets.SingleAsync()).Balance);
+        Assert.Equal(1, await db.WalletTransactions.CountAsync());
+    }
+
+    [Fact]
     public async Task VipOrder_FullFlow_ActivatesVip_RecordsLedgerZeroAmount_AndBlocksDuplicateConfirm()
     {
         using var db = CreateDb();

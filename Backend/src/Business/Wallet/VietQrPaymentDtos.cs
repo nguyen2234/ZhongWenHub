@@ -45,6 +45,8 @@ public class CreateVietQrOrderRequestDto
     [MaxLength(64)]
     public string TargetId { get; set; } = string.Empty;
 
+    public decimal? AmountVnd { get; set; }
+
     [MaxLength(500)]
     public string? StudentNote { get; set; }
 }
@@ -57,6 +59,7 @@ public class SubmitVietQrTransferProofDto
 
 public class ReviewVietQrOrderDto
 {
+    public decimal? ConfirmedAmountVnd { get; set; }
     [MaxLength(128)]
     public string? BankTransactionReference { get; set; }
 

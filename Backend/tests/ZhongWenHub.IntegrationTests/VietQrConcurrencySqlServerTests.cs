@@ -16,6 +16,43 @@ public class VietQrConcurrencySqlServerTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
+    public async Task ConcurrentWalletTopupConfirmation_CreditsExactlyOnce()
+    {
+        Guid adminId, studentId, orderId;
+        decimal before;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            adminId = (await db.Users.FirstAsync(u => u.Email == "admin@gmail.com")).Id;
+            studentId = (await db.Users.FirstAsync(u => u.Email == "student@zhongwenhub.edu.vn")).Id;
+            before = (await db.UserWallets.FirstOrDefaultAsync(w => w.UserId == studentId))?.Balance ?? 0m;
+            var service = scope.ServiceProvider.GetRequiredService<IVietQrPaymentService>();
+            await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "Test bank", AccountNumber = "0123456789", AccountHolder = "TEST" });
+            var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 50000m });
+            orderId = order.Id;
+        }
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(i => Task.Run(async () =>
+        {
+            using var scope = _factory.Services.CreateScope();
+            try
+            {
+                await scope.ServiceProvider.GetRequiredService<IVietQrPaymentService>().ConfirmOrderAsync(adminId, orderId,
+                    new ReviewVietQrOrderDto { BankTransactionReference = $"TEST-{orderId:N}-{i}", ConfirmedAmountVnd = 50000m });
+                return true;
+            }
+            catch { return false; }
+        })));
+        Assert.Equal(1, results.Count(x => x));
+        using var verifyScope = _factory.Services.CreateScope();
+        var verify = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(before + 50000m, (await verify.UserWallets.SingleAsync(w => w.UserId == studentId)).Balance);
+        var confirmed = await verify.VietQrPaymentOrders.SingleAsync(o => o.Id == orderId);
+        Assert.Equal("CONFIRMED", confirmed.Status);
+        Assert.Equal(1, await verify.WalletTransactions.CountAsync(t => t.ReferenceCode == confirmed.OrderCode && t.TransactionType == "VIETQR_TOPUP"));
+    }
+
+    [Fact]
     public async Task ConcurrentConfirmOrder_AllowsOnlyOneSuccess_PreservesWalletBalance_AndBlocksDuplicateBankRef()
     {
         Guid adminId;

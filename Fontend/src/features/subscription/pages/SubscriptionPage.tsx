@@ -29,6 +29,25 @@ export const SubscriptionPage: React.FC = () => {
   const [qrOrder, setQrOrder] = useState<VietQrOrder | null>(null);
   const [qrHistory, setQrHistory] = useState<VietQrOrder[]>([]);
   const [qrOpen, setQrOpen] = useState(false);
+  const [topupAmount, setTopupAmount] = useState('100000');
+  const [topupRequestId, setTopupRequestId] = useState(() => crypto.randomUUID());
+
+  const createTopupOrder = async () => {
+    const amount = Number(topupAmount);
+    if (!Number.isInteger(amount) || amount < 10000 || amount > 100000000) {
+      setError('Số tiền nạp phải từ 10.000 đến 100.000.000 đồng.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const order = await vietQrPaymentService.createOrder({ targetType: 'WALLET_TOPUP', targetId: topupRequestId, amountVnd: amount });
+      setQrOrder(order);
+      setQrOpen(true);
+      setTopupRequestId(crypto.randomUUID());
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không tạo được lệnh nạp ví.'); }
+    finally { setSubmitting(false); }
+  };
 
   const showQrHistory = async () => {
     try {
@@ -192,6 +211,8 @@ export const SubscriptionPage: React.FC = () => {
             <Wallet size={16} style={{ color: 'var(--primary)' }} />
             <span>Số dư ví: {formatVnd(summary?.walletBalanceVnd ?? 0)}</span>
           </div>
+          <label>Số tiền nạp (đ) <input type="number" min="10000" max="100000000" step="1000" value={topupAmount} onChange={event => setTopupAmount(event.target.value)} /></label>
+          <Button variant="secondary" disabled={submitting} onClick={() => void createTopupOrder()}>Nạp ví VietQR</Button>
           <Button variant="secondary" onClick={() => void showQrHistory()}>Lịch sử VietQR</Button>
 
           {summary && summary.effectivePlan !== 'Free' && (

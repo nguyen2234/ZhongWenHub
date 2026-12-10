@@ -129,7 +129,23 @@ public class VietQrPaymentService : IVietQrPaymentService
         string targetTitle;
         Guid? teacherId = null;
 
-        if (targetType == "VIP_PLAN")
+        if (targetType == "WALLET_TOPUP")
+        {
+            if (!Guid.TryParse(targetId, out var requestId) || requestId == Guid.Empty)
+                throw new ArgumentException("Mã yêu cầu nạp ví không hợp lệ.");
+            if (!dto.AmountVnd.HasValue || dto.AmountVnd < 10000 || dto.AmountVnd > 100000000 || decimal.Truncate(dto.AmountVnd.Value) != dto.AmountVnd.Value)
+                throw new ArgumentException("Số tiền nạp phải là số nguyên từ 10.000 đến 100.000.000 đồng.");
+            targetId = requestId.ToString();
+            amountVnd = dto.AmountVnd.Value;
+            targetTitle = "Nạp tiền vào ví";
+            var prior = await _context.VietQrPaymentOrders.FirstOrDefaultAsync(o => o.UserId == studentId && o.TargetType == targetType && o.TargetId == targetId, cancellationToken);
+            if (prior != null)
+            {
+                if (prior.AmountVnd != amountVnd) throw new InvalidOperationException("Mã yêu cầu đã được sử dụng với số tiền khác.");
+                return await MapOrderAsync(prior, cancellationToken);
+            }
+        }
+        else if (targetType == "VIP_PLAN")
         {
             var plans = await _subscriptionService.GetPlansAsync(includeInactive: false, cancellationToken);
             var plan = plans.FirstOrDefault(p => string.Equals(p.Code, targetId, StringComparison.OrdinalIgnoreCase) && p.IsActive);
@@ -182,7 +198,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         }
         else
         {
-            throw new ArgumentException("Loại thanh toán phải là VIP_PLAN hoặc TEACHING_PACKAGE.");
+            throw new ArgumentException("Loại thanh toán không hợp lệ.");
         }
 
         // Reuse existing open order (PENDING or AWAITING_VERIFICATION) for same student & target
@@ -352,14 +368,14 @@ public class VietQrPaymentService : IVietQrPaymentService
 
         if (!_context.Database.IsRelational())
         {
-            return await ConfirmOrderCoreAsync(adminId, orderId, bankRef, dto.AdminNote, cancellationToken);
+            return await ConfirmOrderCoreAsync(adminId, orderId, bankRef, dto.AdminNote, dto.ConfirmedAmountVnd, cancellationToken);
         }
 
         var strategy = _context.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
             using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            var result = await ConfirmOrderCoreAsync(adminId, orderId, bankRef, dto.AdminNote, cancellationToken);
+            var result = await ConfirmOrderCoreAsync(adminId, orderId, bankRef, dto.AdminNote, dto.ConfirmedAmountVnd, cancellationToken);
             await tx.CommitAsync(cancellationToken);
             return result;
         });
@@ -370,6 +386,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         Guid orderId,
         string bankRef,
         string? adminNote,
+        decimal? confirmedAmountVnd,
         CancellationToken cancellationToken)
     {
 
@@ -382,6 +399,9 @@ public class VietQrPaymentService : IVietQrPaymentService
         {
             throw new InvalidOperationException($"Đơn thanh toán đã ở trạng thái {order.Status}, không thể xác nhận trùng.");
         }
+
+        if (order.TargetType == "WALLET_TOPUP" && confirmedAmountVnd != order.AmountVnd)
+            throw new InvalidOperationException("Số tiền đối soát không khớp với số tiền nạp.");
 
         var duplicateRef = await _context.VietQrPaymentOrders
             .AsNoTracking()
@@ -519,14 +539,16 @@ public class VietQrPaymentService : IVietQrPaymentService
             await _context.SaveChangesAsync(cancellationToken);
         }
 
+        var balanceBefore = wallet.Balance;
+        if (order.TargetType == "WALLET_TOPUP") wallet.Balance += order.AmountVnd;
         var ledgerTx = new WalletTransaction
         {
             WalletId = wallet.Id,
             UserId = order.UserId,
-            Amount = 0m,
-            BalanceBefore = wallet.Balance,
+            Amount = order.TargetType == "WALLET_TOPUP" ? order.AmountVnd : 0m,
+            BalanceBefore = balanceBefore,
             BalanceAfter = wallet.Balance,
-            TransactionType = order.TargetType == "VIP_PLAN" ? "VIETQR_VIP_PAYMENT" : "VIETQR_PACKAGE_PAYMENT",
+            TransactionType = order.TargetType == "WALLET_TOPUP" ? "VIETQR_TOPUP" : order.TargetType == "VIP_PLAN" ? "VIETQR_VIP_PAYMENT" : "VIETQR_PACKAGE_PAYMENT",
             Status = "COMPLETED",
             PaymentProvider = "VIETQR",
             ReferenceCode = order.OrderCode,
@@ -791,7 +813,7 @@ public class VietQrPaymentService : IVietQrPaymentService
 
         return new VietQrRevenueSummaryDto
         {
-            TotalConfirmedRevenueVnd = items.Where(x => x.Status == "CONFIRMED").Sum(x => x.AmountVnd),
+            TotalConfirmedRevenueVnd = items.Where(x => x.Status == "CONFIRMED" && x.TargetType != "WALLET_TOPUP").Sum(x => x.AmountVnd),
             ConfirmedOrdersCount = items.Count(x => x.Status == "CONFIRMED"),
             AwaitingVerificationCount = items.Count(x => x.Status == "AWAITING_VERIFICATION"),
             PendingCount = items.Count(x => x.Status == "PENDING"),

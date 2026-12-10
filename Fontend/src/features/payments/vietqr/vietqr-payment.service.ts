@@ -24,7 +24,7 @@ export interface VietQrRevenue {
   reconcileDuplicateCount?: number; reconcileDuplicateAmountVnd?: number;
   vipRevenueVnd: number; teachingPackageRevenueVnd: number;
 }
-export interface CreateVietQrOrder { targetType: 'VIP_PLAN' | 'TEACHING_PACKAGE'; targetId: string; studentNote?: string }
+export interface CreateVietQrOrder { targetType: 'VIP_PLAN' | 'TEACHING_PACKAGE' | 'WALLET_TOPUP'; targetId: string; amountVnd?: number; studentNote?: string }
 
 export const vietQrPaymentService = {
   getPublicBankConfig: () => httpClient.get<VietQrBankConfig>('/payments/vietqr/bank-config'),
@@ -39,7 +39,7 @@ export const vietQrPaymentService = {
     return httpClient.get<PagedResponse<VietQrOrder>>(`/admin/payments/vietqr/orders?${params}`);
   },
   getAdminOrder: (id: string) => httpClient.get<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}`),
-  confirmAdminOrder: (id: string, bankTransactionReference: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/confirm`, { bankTransactionReference, adminNote: adminNote || null }),
+  confirmAdminOrder: (id: string, bankTransactionReference: string, adminNote?: string, confirmedAmountVnd?: number) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/confirm`, { bankTransactionReference, adminNote: adminNote || null, confirmedAmountVnd }),
   rejectAdminOrder: (id: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/reject`, { adminNote: adminNote || null }),
   reconcileDuplicateCancel: (id: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/reconcile-cancel`, { adminNote: adminNote || null }),
   reconcileDuplicateToRefundRequired: (id: string, bankTransactionReference: string, adminNote?: string) => httpClient.post<VietQrOrder>(`/admin/payments/vietqr/orders/${encodeURIComponent(id)}/reconcile-refund-required`, { bankTransactionReference, adminNote: adminNote || null }),
