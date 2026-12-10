@@ -223,6 +223,9 @@ public static class DependencyInjection
         services.AddScoped<IAIPronunciationService, AIPronunciationService>();
         services.AddScoped<IAISpeakingService, AISpeakingService>();
 
+        services.AddScoped<ZhongWenHub.Business.Wallet.IWalletService, ZhongWenHub.Business.Wallet.WalletService>();
+        services.AddScoped<ZhongWenHub.Business.Wallet.IVietQrPaymentService, ZhongWenHub.Business.Wallet.VietQrPaymentService>();
+
         return services;
     }
 }
