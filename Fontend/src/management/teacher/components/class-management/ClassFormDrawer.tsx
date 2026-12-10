@@ -126,7 +126,7 @@ export const ClassFormDrawer: React.FC<ClassFormDrawerProps> = ({
     } else {
       // Default for Create
       setName('');
-      setCode(`CLS-HSK3-${Math.floor(100 + Math.random() * 900)}`);
+      setCode('');
       setDescription('');
       setHskLevelId(hskLevels[0]?.id || 'level-hsk-3');
       setCourseId('');
@@ -135,7 +135,7 @@ export const ClassFormDrawer: React.FC<ClassFormDrawerProps> = ({
       setStartDate(today);
       setEndDate('');
       setLocationType('ONLINE');
-      setMeetingUrl('https://zoom.us/j/84920491029');
+      setMeetingUrl('');
       setRoomLocation('');
       setStatus('UPCOMING');
       // Clean slate - allow empty schedules
