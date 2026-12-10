@@ -7,7 +7,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities;
+using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Persistence;
+using System.Text.Json;
 using Xunit;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -105,7 +107,23 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
             await EnsureFixtureUserAsync(userManager, "admin@gmail.com", "admin@gmail.com", "admin", "Integration Admin", RoleConstants.Admin);
             await EnsureFixtureUserAsync(userManager, "admin@zhongwenhub.edu.vn", "admin_demo", "AdminPassword123!", "Integration Admin Alias", RoleConstants.Admin);
-            await EnsureFixtureUserAsync(userManager, "student@zhongwenhub.edu.vn", "student_test", "StudentPassword123!", "Integration Student", RoleConstants.Student);
+            var aiTutorUser = await EnsureFixtureUserAsync(userManager, "student@zhongwenhub.edu.vn", "student_test", "StudentPassword123!", "Integration Student", RoleConstants.Student);
+            var aiTutorSubscription = await dbContext.UserSubscriptions.FirstOrDefaultAsync(subscription => subscription.UserId == aiTutorUser.Id);
+            if (aiTutorSubscription == null)
+            {
+                dbContext.UserSubscriptions.Add(new UserSubscription
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = aiTutorUser.Id,
+                    Plan = "Premium",
+                    Status = "ACTIVE",
+                    StartDate = DateTime.UtcNow,
+                    CreatedAt = DateTime.UtcNow
+                });
+                await dbContext.SaveChangesAsync();
+            }
+            await EnsureLegacyAdminUserFixturesAsync(userManager);
+            await EnsureHsk1VocabularyFixtureAsync(dbContext);
             await EnsureFixtureUserAsync(userManager, "content@gmail.com", "content@gmail.com", "Content123!", "Integration Content Manager", RoleConstants.ContentManager);
             await EnsureFixtureUserAsync(userManager, "contentmanager@zhongwenhub.edu.vn", "contentmanager_test", "ContentManager123!", "Integration Content Manager 2", RoleConstants.ContentManager);
             await EnsureFixtureUserAsync(userManager, "teacher@zhongwenhub.edu.vn", "teacher_test", "TeacherPassword123!", "Integration Teacher", RoleConstants.Teacher);
@@ -124,7 +142,59 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         }
     }
 
-    private static async Task EnsureFixtureUserAsync(
+    private static async Task EnsureLegacyAdminUserFixturesAsync(UserManager<ApplicationUser> userManager)
+    {
+        await EnsureFixtureUserAsync(userManager, "student@example.com", "student_example", "ExamplePassword123!", "Legacy Integration Student", RoleConstants.Student);
+    }
+
+    private static async Task EnsureHsk1VocabularyFixtureAsync(ApplicationDbContext dbContext)
+    {
+        if (await dbContext.Vocabularies.CountAsync(vocabulary => vocabulary.HskLevel == 1) >= 150)
+        {
+            return;
+        }
+
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        string? path = null;
+        while (root != null)
+        {
+            var candidate = Path.Combine(root.FullName, "data", "hsk20", "staging", "hsk20_vocab_hsk1.json");
+            if (File.Exists(candidate)) { path = candidate; break; }
+            root = root.Parent;
+        }
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException("HSK1 integration fixture dataset is missing.", path);
+        }
+
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+        foreach (var item in document.RootElement.GetProperty("words").EnumerateArray())
+        {
+            var sourceEntryId = item.TryGetProperty("hanzi", out var hanzi) ? $"HSK20-HSK1-{hanzi.GetString()}" : null;
+            if (sourceEntryId == null || await dbContext.Vocabularies.AnyAsync(vocabulary => vocabulary.SourceEntryId == sourceEntryId))
+            {
+                continue;
+            }
+
+            var exampleHanzi = item.TryGetProperty("exampleHanzi", out var exampleZh) ? exampleZh.GetString() : null;
+            var examplePinyin = item.TryGetProperty("examplePinyin", out var examplePy) ? examplePy.GetString() : null;
+            var exampleMeaning = item.TryGetProperty("exampleMeaningVi", out var exampleVi) ? exampleVi.GetString() : null;
+            dbContext.Vocabularies.Add(new VocabularyEntity
+            {
+                Id = Guid.NewGuid(), HskLevel = 1, Hanzi = hanzi.GetString() ?? string.Empty,
+                Traditional = item.TryGetProperty("traditional", out var traditional) ? traditional.GetString() : null,
+                Pinyin = item.GetProperty("pinyin").GetString() ?? string.Empty,
+                MeaningVi = item.GetProperty("meaningVi").GetString() ?? string.Empty,
+                MeaningEn = item.TryGetProperty("meaningEn", out var meaningEn) ? meaningEn.GetString() : null,
+                PartOfSpeech = item.TryGetProperty("partOfSpeech", out var pos) ? pos.GetString() : null,
+                SourceDataset = "HSK_2_0", SourceEntryId = sourceEntryId, Status = "PUBLISHED",
+                ExamplesJson = exampleHanzi == null ? null : JsonSerializer.Serialize(new[] { new { zh = exampleHanzi, pinyin = examplePinyin, meaningVi = exampleMeaning } })
+            });
+        }
+        await dbContext.SaveChangesAsync();
+    }
+
+    private static async Task<ApplicationUser> EnsureFixtureUserAsync(
         UserManager<ApplicationUser> userManager,
         string email,
         string userName,
@@ -144,7 +214,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             {
                 await userManager.AddToRoleAsync(existing, role);
             }
-            return;
+            return existing;
         }
 
         var user = new ApplicationUser
@@ -167,7 +237,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
         if (role == null)
         {
-            return;
+            return user;
         }
 
         var roleResult = await userManager.AddToRoleAsync(user, role);
@@ -175,6 +245,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         {
             throw new InvalidOperationException($"Failed to assign role '{role}' to '{email}': {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
         }
+
+        return user;
     }
 
     private async Task CleanupDisposableDatabaseAsync()
