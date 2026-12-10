@@ -147,7 +147,7 @@ export const AdminHskRepositoryPage: React.FC = () => {
       meaningVi: '',
       meaningEn: '',
       partOfSpeech: 'Động từ',
-      status: 'PUBLISHED',
+      status: 'DRAFT',
       source: 'Tạo mới từ CMS',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
