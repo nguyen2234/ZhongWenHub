@@ -9,6 +9,7 @@ using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Persistence;
+using ZhongWenHub.Business.Wallet;
 using System.Text.Json;
 using Xunit;
 
@@ -54,6 +55,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
         builder.ConfigureServices(services =>
         {
+            // Keep payment service registration explicit in the real-API test host.
+            services.AddScoped<IVietQrPaymentService, VietQrPaymentService>();
+
             var dbContextDescriptor = services.SingleOrDefault(
                 d => d.ServiceType == typeof(DbContextOptions<ApplicationDbContext>));
             if (dbContextDescriptor != null)

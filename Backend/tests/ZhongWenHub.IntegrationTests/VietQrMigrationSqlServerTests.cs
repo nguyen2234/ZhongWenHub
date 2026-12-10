@@ -18,9 +18,9 @@ public class VietQrMigrationSqlServerTests
         var testConnection = new SqlConnectionStringBuilder(
             Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
             ?? "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;");
-        if (!string.Equals(testConnection.InitialCatalog, "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase))
+        if (!DatabaseSafetyGuard.IsAuthorizedTestDatabase(testConnection.InitialCatalog))
         {
-            throw new InvalidOperationException("VietQR migration test only accepts a ZhongWenHub_Test SQL Server connection.");
+            throw new InvalidOperationException("VietQR migration test requires an explicitly authorized isolated test database (ZhongWenHub_Test, ZhongWenHub_FreshTest, or ZhongWenHub_Clean_{GUID}).");
         }
 
         var masterConnection = new SqlConnectionStringBuilder(testConnection.ConnectionString) { InitialCatalog = "master" };

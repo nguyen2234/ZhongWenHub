@@ -81,7 +81,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         column: x => x.ClassId,
                         principalTable: "teaching_classes",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.NoAction);
                     table.ForeignKey(
                         name: "FK_teaching_class_attendances_users_RecordedByTeacherId",
                         column: x => x.RecordedByTeacherId,
