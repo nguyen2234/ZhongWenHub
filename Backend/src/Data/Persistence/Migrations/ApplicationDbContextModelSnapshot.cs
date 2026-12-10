@@ -4880,7 +4880,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.HasOne("ZhongWenHub.Data.Entities.Teacher.TeachingClass", "TeachingClass")
                         .WithMany("Attendances")
                         .HasForeignKey("ClassId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", "RecordedByTeacher")
