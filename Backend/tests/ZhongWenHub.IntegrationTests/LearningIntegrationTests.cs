@@ -330,6 +330,16 @@ public class LearningIntegrationTests : IClassFixture<CustomWebApplicationFactor
         var bodyB = await loginBRes.Content.ReadFromJsonAsync<LoginResponseDto>(_jsonOptions);
         var tokenB = bodyB!.AccessToken;
 
+        async Task<StudentLearningStateDto> GetStudentBStateAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/learning/me");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenB);
+            var response = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<StudentLearningStateDto>(_jsonOptions))!;
+        }
+
+        var beforeB = await GetStudentBStateAsync();
         // Student A updates lesson 1 progress
         const string lesson1Guid = "aaaaaaaa-1111-1111-1111-111111111111";
         var stepPayload = new UpdateLessonStepDto
@@ -343,18 +353,22 @@ public class LearningIntegrationTests : IClassFixture<CustomWebApplicationFactor
             reqA.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenA);
             var resA = await _client.SendAsync(reqA);
             Assert.Equal(HttpStatusCode.OK, resA.StatusCode);
+            var progressA = await resA.Content.ReadFromJsonAsync<LessonProgressDto>(_jsonOptions);
+            Assert.NotNull(progressA);
+            Assert.Equal(3, progressA.CurrentStepIndex);
         }
 
-        // Fetch Student B state and verify Student A's step does not leak into Student B's state
-        using (var reqB = new HttpRequestMessage(HttpMethod.Get, "/api/v1/learning/me"))
+        var afterB = await GetStudentBStateAsync();
+        Assert.Equal(bodyB.User.Id.ToString(), afterB.StudentId, ignoreCase: true);
+        Assert.Equal(beforeB.LessonProgress.Keys.OrderBy(key => key), afterB.LessonProgress.Keys.OrderBy(key => key));
+        foreach (var (lessonId, before) in beforeB.LessonProgress)
         {
-            reqB.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenB);
-            var resB = await _client.SendAsync(reqB);
-            Assert.Equal(HttpStatusCode.OK, resB.StatusCode);
-
-            var stateB = await resB.Content.ReadFromJsonAsync<StudentLearningStateDto>(_jsonOptions);
-            Assert.NotNull(stateB);
-            Assert.NotEqual(bodyB.User.Id.ToString(), tokenA);
+            var after = afterB.LessonProgress[lessonId];
+            Assert.Equal(before.UserId, after.UserId);
+            Assert.Equal(before.Status, after.Status);
+            Assert.Equal(before.CurrentStepIndex, after.CurrentStepIndex);
+            Assert.Equal(before.MaxUnlockedStepIndex, after.MaxUnlockedStepIndex);
+            Assert.Equal(before.XpEarned, after.XpEarned);
         }
     }
 
