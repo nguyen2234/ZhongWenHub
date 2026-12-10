@@ -1363,7 +1363,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.TeachingClass)
                 .WithMany(c => c.Attendances)
                 .HasForeignKey(x => x.ClassId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.NoAction);
 
             b.HasOne(x => x.Schedule)
                 .WithMany()
