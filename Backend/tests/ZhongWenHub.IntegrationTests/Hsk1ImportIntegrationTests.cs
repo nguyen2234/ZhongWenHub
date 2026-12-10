@@ -93,12 +93,11 @@ public class Hsk1ImportIntegrationTests : IClassFixture<CustomWebApplicationFact
                     new() { Id = Guid.NewGuid(), HskLevel = 1, Hanzi = "什么", Pinyin = "shénme", MeaningVi = "cái gì, gì", PartOfSpeech = "Đại từ", Status = "PUBLISHED" },
                     new() { Id = Guid.NewGuid(), HskLevel = 1, Hanzi = "名字", Pinyin = "míngzi", MeaningVi = "tên, họ tên", PartOfSpeech = "Danh từ", Status = "PUBLISHED" }
                 };
-                var existingKeys = await db.Vocabularies
+                var existingHanzis = await db.Vocabularies
                     .Where(v => v.HskLevel == 1 && seedHanzis.Contains(v.Hanzi))
-                    .Select(v => new { v.Hanzi, v.Pinyin })
+                    .Select(v => v.Hanzi)
                     .ToListAsync();
-                var missingSeedWords = seedWords.Where(seed => !existingKeys.Any(existing =>
-                    existing.Hanzi == seed.Hanzi && existing.Pinyin == seed.Pinyin));
+                var missingSeedWords = seedWords.Where(seed => !existingHanzis.Contains(seed.Hanzi));
                 await db.Vocabularies.AddRangeAsync(missingSeedWords);
                 await db.SaveChangesAsync();
             }
