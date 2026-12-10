@@ -152,8 +152,8 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         // Login
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
         {
-            UsernameOrEmail = "support@zhongwenhub.edu.vn",
-            Password = "SupportPassword123!"
+            UsernameOrEmail = "student@zhongwenhub.edu.vn",
+            Password = "StudentPassword123!"
         });
         var cookieHeader = loginResponse.Headers.GetValues("Set-Cookie").First(c => c.Contains("refreshToken="));
         var rawCookieToken = ExtractRefreshTokenFromCookie(cookieHeader);

@@ -44,7 +44,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             {
                 ["ConnectionStrings:DefaultConnection"] = TestConnectionString,
                 ["JwtSettings:Secret"] = "ZhongWenHub_IntegrationTest_Super_Secret_Key_32_Bytes_Long_2026!",
-                ["RateLimiting:LoginPermitLimit"] = "1000"
+                ["RateLimiting:LoginPermitLimit"] = "1000",
+                ["Gemini:RateLimitPermitPerMinute"] = "1000",
+                ["Gemini:DailyTokenBudgetPerUser"] = "500000"
             });
         });
 

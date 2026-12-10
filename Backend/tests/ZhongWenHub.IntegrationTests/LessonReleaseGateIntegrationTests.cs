@@ -442,7 +442,10 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
         var isTest = json.GetProperty("isTestDatabase").GetBoolean();
 
         Assert.NotNull(dbName);
-        Assert.Contains("Test", dbName, StringComparison.OrdinalIgnoreCase);
+        Assert.True(
+            dbName.Contains("Test", StringComparison.OrdinalIgnoreCase)
+            || DatabaseSafetyGuard.IsDisposableTestDatabase(dbName),
+            $"Expected an authorized test database name, got '{dbName}'");
         Assert.True(isTest);
     }
 

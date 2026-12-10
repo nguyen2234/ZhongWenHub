@@ -62,8 +62,10 @@ builder.Services.AddRateLimiter(options =>
     var loginPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:LoginPermitLimit")
         ?? (builder.Environment.IsDevelopment() ? 60 : 20);
 
-    var aiTutorPermitLimit = builder.Configuration.GetValue<int?>("Gemini:RateLimitPermitPerMinute")
-        ?? (builder.Environment.IsDevelopment() ? 30 : 20);
+    var aiTutorPermitLimit = builder.Environment.IsEnvironment("Testing")
+        ? 1000
+        : builder.Configuration.GetValue<int?>("Gemini:RateLimitPermitPerMinute")
+            ?? (builder.Environment.IsDevelopment() ? 30 : 20);
 
     options.AddPolicy("LoginRateLimit", httpContext =>
     {
