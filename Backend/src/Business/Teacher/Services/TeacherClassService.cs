@@ -427,6 +427,9 @@ public class TeacherClassService : ITeacherClassService
             var isRelational = false;
             try { isRelational = _dbContext.Database.IsRelational(); } catch { }
 
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
             await using var transaction = isRelational
                 ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
                 : null;
@@ -563,6 +566,7 @@ public class TeacherClassService : ITeacherClassService
                 if (transaction != null) await transaction.RollbackAsync(cancellationToken);
                 throw;
             }
+            });
         }
         finally
         {
