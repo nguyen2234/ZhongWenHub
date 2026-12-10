@@ -122,3 +122,46 @@ Verdict hiện tại: NOT READY. Không suy diễn test targeted thành full sui
 
 ## Cách vận hành
 Thứ tự ưu tiên N00 → N01 → N02 → N03 → N04 → N05 → N06, có thể xử lý dependency High hoặc blocker prerequisite sớm hơn nếu cần; luôn chỉ sửa một vùng tại một thời điểm. Nếu blocker không thể giải quyết, đánh dấu rõ và tiếp tục vùng không phụ thuộc. Không chờ người dùng duyệt kỹ thuật thông thường, nhưng không được vượt an toàn DB, sandbox, bảo mật, chi phí hoặc thực hiện thanh toán thật. Không dừng ở báo cáo phát hiện nếu còn việc khả thi. Không tạo worktree, không ghi ZhongWenHub_Dev, không merge main.
+
+
+---
+
+# HANDOFF TIẾP TỤC — 2026-12-10 21:23 ICT
+Phần này thay thế thứ tự thực hiện N00–N06 ở trên cho các phiên tiếp theo. Giữ toàn bộ nguyên tắc an toàn. Không chạy lại từ đầu. Codex được toàn quyền quyết định kỹ thuật và thực hiện trực tiếp từng phần.
+
+## Baseline
+- Remote HEAD trước commit tài liệu: a7fba6a6fbe08b887b06e4b9c92c3179717d3273 (Restore VietQR payment and review interfaces). Đã xác minh GitHub: 7 commit ahead, 0 behind so với aac9d3b; có migration 20261210141051_AlignLegacyCascadeRules, dependency changes, PaymentOrderDialog/service, AdminVietQrPaymentsPage, TeacherVietQrRevenuePage, SubscriptionPage, routes/navigation và test FE. Không suy diễn file có mặt thành browser PASS.
+- Theo báo cáo Codex: DB demo và integration cô lập đã tạo, không ghi Dev; browser bước đầu 4 role; fresh/upgrade mô phỏng migration PASS, EF pending changes không còn; NuGet/Bun audit không còn advisory package, runtime .NET còn cần vá; VietQR VIP create/report/admin confirm bằng mã thử nghiệm, không giao dịch thật; backend chưa hỗ trợ nạp ví VietQR. FE 525/525, BE unit 433/433, VietQR migration 1/1. Full integration gần nhất có số liệu 98 pass/23 fail trên DB sạch; kết quả targeted mới hơn chưa thay thế baseline. Gemini thiếu API key. .playwright-cli/ untracked.
+- Verdict NOT READY. Các số liệu do Codex báo cáo, chưa chạy lại từ GitHub.
+
+## F01 — Đóng Browser QA và quy tắc chặn (N01, ưu tiên trước)
+- Đồng bộ Git an toàn, kiểm tra branch/HEAD và giữ local changes, đọc AGENTS.md. Dùng lại DB demo cô lập đã chuẩn bị; xác minh health và DB_NAME trước khi ghi. Không tạo lại môi trường vô ích.
+- Hoàn thành từng role theo thứ tự Admin → Content Manager → Teacher → Student. Tận dụng bằng chứng đã có, chỉ kiểm tra lại phần chưa đạt hoặc bị ảnh hưởng. Các thao tác chính: tài khoản/RBAC, publish học liệu HSK, lesson/exercise, quản lý lớp/điểm danh, giao/chấm bài, student học và xem kết quả, ví/VIP/gói học.
+- Sửa trực tiếp lỗi FE/API/SQL và các validation, bước phê duyệt, trạng thái legacy thực sự gây vướng demo; có bằng chứng tái hiện, test bảo vệ và phân loại theo kế hoạch QA09. Không gỡ auth, RBAC, ownership, tính toàn vẹn dữ liệu, transaction/idempotency, bảo vệ quota/chi phí. Không redesign. Kiểm chứng bằng browser và API/SQL, lưu artifact ngoài tracking.
+- Kết thúc từng role bằng kết quả thực tế và phần còn thiếu; commit/push thay đổi có thực.
+
+## F02 — Đóng full integration và migration upgrade (N02)
+- Tìm TRX/log của 23 failures; nếu không còn, chạy baseline một lần trên DB test sạch với fixture/seed chính thống, không dựa vào DB dùng chung đã nhiễm dữ liệu. Xác định đúng lỗi còn lại, nhóm theo nguyên nhân. Dùng dữ liệu học liệu nguồn thật, fixture xác định và tái lập được; không copy dữ liệu cá nhân/secrets không cần thiết.
+- Sửa từng nhóm, chạy targeted tests; không skip, xóa, nới assertion chỉ để PASS. Test legacy được sửa nếu contract thay đổi có bằng chứng. Tách E2E seeder opt-in đúng cách, chạy riêng và báo cáo rõ; không che lỗi test thường.
+- Kiểm chứng nâng cấp từ schema trước thay đổi với dữ liệu điểm danh, lớp, ví và giao dịch đại diện hợp lệ trên DB cô lập. So sánh dữ liệu trước/sau, FK/delete behavior, số dư, ledger, index, migration history; test fresh install và EF pending changes. Tận dụng migration corrective hiện có; không sửa migration history giả.
+- Chạy full integration một lần khi các nhóm đã xử lý, ghi tổng thực tế pass/fail/skip, không lấy 98/121 hay kết quả targeted làm PASS cuối.
+
+## F03 — Hoàn thiện nạp ví VietQR và các luồng đã có (N03)
+- Đối chiếu source/API/SQL hiện tại và feat/simple-vietqr-payment trước khi viết. Nạp ví đã nằm trong phạm vi người dùng giao từ trước; bổ sung tối thiểu backend nếu thực sự thiếu, tận dụng payment order/service và ledger đã có, không xây hệ thống thanh toán mới hoặc mở rộng ngoài phạm vi. Nếu chưa có UI nạp ví, tích hợp theo design hiện hành.
+- Student tạo yêu cầu nạp với số tiền hợp lệ và idempotency, nhận QR và nội dung chuyển khoản, báo đã chuyển/chờ xác minh, xem trạng thái/lịch sử; Admin có quyền xác nhận hoặc từ chối có audit dựa trên thông tin đối soát. Chỉ cộng số dư/ledger trong transaction khi xác nhận hợp lệ, không tự xác nhận từ thao tác báo chuyển của Student, không cộng hai lần khi retry/concurrency. Kiểm tra ownership, expiry/cancel, số tiền sai, trùng tham chiếu. Không dùng QR hoặc mã giao dịch thử để tuyên bố đã nhận tiền thật.
+- Kiểm tra lại VIP, gói học/Teacher revenue và các chức năng thanh toán đã có theo hợp đồng thực tế; không giả định chức năng chưa triển khai. Test FE/BE/SQL + browser trên DB cô lập. Không chuyển tiền thật. Nếu tính năng bị chặn bởi yêu cầu nghiệp vụ chưa xác định, ghi rõ và tiếp tục phần độc lập.
+- Gemini: xác minh UI lỗi an toàn/retry khi thiếu key; nếu có key được cấp và chi phí được phép thì smoke test provider thật. Không commit key, không giả lập thành công, không dùng thiếu key làm blocker toàn hệ thống.
+
+## F04 — Đóng bảo mật và vệ sinh (N04)
+- Xác minh package audit đã sạch ở HEAD mới. Kiểm tra runtime .NET thực tế, advisory và phiên bản đã vá bằng nguồn Microsoft/NuGet chính thức; cập nhật patch tương thích nếu có quyền và không ảnh hưởng ứng dụng khác. Nếu cần admin hoặc cài đặt hệ thống, ghi hướng dẫn chính xác và tiếp tục, không tự nâng quyền.
+- Kiểm tra .playwright-cli/ và runtime uploads: giữ bằng chứng ngoài Git, ignore phù hợp nếu cần, không xóa dữ liệu thật; không commit secret, dữ liệu cá nhân, test artifact. Xác minh file avatar runtime đã nêu ở handoff trước.
+
+## F05 — E2E liên vai trò và kịch bản demo (N05)
+- Trên DB demo cô lập: Admin quản lý tài khoản → Content publish bài học/bài tập → Student học/làm bài → Teacher giao/chấm bài → Student xem kết quả. Kiểm chứng dữ liệu liên tục UI/API/SQL. Chạy VietQR sandbox flow riêng, AI thật nếu có cấu hình.
+- Chuẩn bị kịch bản 10–15 phút theo dữ liệu hiện có, tài khoản demo hợp lệ, đường dẫn thao tác và phương án fallback trung thực khi thiếu dịch vụ ngoài. Không dùng mock để che lỗi.
+
+## F06 — Final regression và verdict (N06)
+- Chạy FE lint/build/full tests, BE build/full unit/full integration, EF pending/fresh/upgrade, E2E và browser regression. Ghi kết quả theo HEAD mới, số pass/fail/skip. Chốt APPROVED FOR DEMO khi các luồng chính hoạt động thật, không còn P0/P1 ảnh hưởng demo và kiểm thử bắt buộc đạt; APPROVED WITH CONDITIONS chỉ khi phần thiếu không phá luồng chính và được nêu minh bạch; nếu không NOT READY. Không nhận production-ready.
+- Thực hiện F01→F06 từng phần, tự chọn xử lý prerequisite hoặc blocker bảo mật sớm hơn nếu cần, không dừng toàn bộ vì một phần blocked. Không hỏi quyết định kỹ thuật thông thường. Không tạo worktree, không ghi ZhongWenHub_Dev, không merge main, không force push, không commit rỗng. Commit/push từng thay đổi thực tế đã được kiểm chứng; báo cáo chat ngắn gọn. Không tạo hàng loạt tài liệu.
+
+Prompt: Đồng bộ nhánh hiện tại, đọc AGENTS.md và HANDOFF TIẾP TỤC mới nhất trong tài liệu này. Tự chủ thực hiện F01–F06, sửa lỗi, kiểm thử, commit/push từng phần; không nghiệm thu lại từ đầu, không dừng chỉ vì một blocker độc lập.
