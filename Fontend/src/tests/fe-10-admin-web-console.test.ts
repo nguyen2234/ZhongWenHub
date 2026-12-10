@@ -77,7 +77,8 @@ describe('FE-10.1: Admin Web Console Redesign Suite', () => {
       const teacherItems = getNavItemsForRole('TEACHER');
 
       expect(adminItems.length).toBeGreaterThanOrEqual(8);
-      expect(teacherItems.length).toBe(11);
+      expect(teacherItems.length).toBe(12);
+      expect(teacherItems.some((item) => item.path === '/management/teacher/payments')).toBe(true);
       expect(teacherItems.every((i) => i.roles.includes('TEACHER'))).toBe(true);
     });
   });

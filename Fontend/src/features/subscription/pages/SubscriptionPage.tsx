@@ -9,6 +9,8 @@ import {
 } from '../services/subscription.service';
 import { Button } from '../../../design-system';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import { PaymentOrderDialog } from '../../payments/vietqr/PaymentOrderDialog';
+import { vietQrPaymentService, type VietQrOrder } from '../../payments/vietqr/vietqr-payment.service';
 
 function formatVnd(amount: number): string {
   return `${new Intl.NumberFormat('vi-VN').format(amount)} đ`;
@@ -24,6 +26,28 @@ export const SubscriptionPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [confirmPlan, setConfirmPlan] = useState<SubscriptionPlanDto | null>(null);
+  const [qrOrder, setQrOrder] = useState<VietQrOrder | null>(null);
+  const [qrHistory, setQrHistory] = useState<VietQrOrder[]>([]);
+  const [qrOpen, setQrOpen] = useState(false);
+
+  const showQrHistory = async () => {
+    try {
+      const result = await vietQrPaymentService.getMyOrders();
+      setQrHistory(result.items);
+      setQrOrder(null);
+      setQrOpen(true);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không tải được lịch sử thanh toán.'); }
+  };
+  const createQrOrder = async (plan: SubscriptionPlanDto) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const order = await vietQrPaymentService.createOrder({ targetType: 'VIP_PLAN', targetId: plan.code });
+      setQrOrder(order);
+      setQrOpen(true);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không tạo được lệnh thanh toán.'); }
+    finally { setSubmitting(false); }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -168,6 +192,7 @@ export const SubscriptionPage: React.FC = () => {
             <Wallet size={16} style={{ color: 'var(--primary)' }} />
             <span>Số dư ví: {formatVnd(summary?.walletBalanceVnd ?? 0)}</span>
           </div>
+          <Button variant="secondary" onClick={() => void showQrHistory()}>Lịch sử VietQR</Button>
 
           {summary && summary.effectivePlan !== 'Free' && (
             <>
@@ -299,6 +324,7 @@ export const SubscriptionPage: React.FC = () => {
               </div>
 
               {plan.code !== 'Free' && (
+                <>
                 <Button
                   variant={isCurrent ? 'secondary' : 'primary'}
                   disabled={submitting}
@@ -306,12 +332,17 @@ export const SubscriptionPage: React.FC = () => {
                 >
                   {isCurrent ? `Mua thêm (${formatVnd(totalCost)})` : `Nâng cấp (${formatVnd(totalCost)})`}
                 </Button>
+                <Button variant="secondary" disabled={submitting} onClick={() => void createQrOrder(plan)}>
+                  Thanh toán VietQR · 1 tháng ({formatVnd(plan.monthlyPriceVnd)})
+                </Button>
+                </>
               )}
             </div>
           );
         })}
       </div>
 
+      {qrOpen && <PaymentOrderDialog order={qrOrder} orders={qrHistory} showHistory={!qrOrder} onClose={() => setQrOpen(false)} onSelectOrder={setQrOrder} onMarkTransferred={async (id) => setQrOrder(await vietQrPaymentService.markTransferred(id))} />}
       {/* Confirmation Modal */}
       {confirmPlan && (
         <div

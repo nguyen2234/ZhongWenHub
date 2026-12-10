@@ -3,6 +3,8 @@ import { Navigate } from 'react-router-dom';
 import { ManagementLayout } from '../../layouts/ManagementLayout';
 import { AdminDashboardPage } from '../../management/admin/pages/AdminDashboardPage';
 import { AdminOperationsPage } from '../../management/admin/pages/AdminOperationsPage';
+import { AdminVietQrPaymentsPage } from '../../management/admin/pages/AdminVietQrPaymentsPage';
+import { TeacherVietQrRevenuePage } from '../../management/teacher/pages/TeacherVietQrRevenuePage';
 import {
   TeacherDashboardPage,
   TeacherClassesPage,
@@ -64,6 +66,7 @@ export const managementRoutes: RouteObject[] = [
       {
         path: 'admin',
         children: [
+          { path: 'payments', element: <ManagementRouteGuard requiredRole="ADMIN"><AdminVietQrPaymentsPage /></ManagementRouteGuard> },
           {
             index: true,
             element: <Navigate to="/management/admin/dashboard" replace />,
@@ -216,6 +219,7 @@ export const managementRoutes: RouteObject[] = [
       {
         path: 'teacher',
         children: [
+          { path: 'payments', element: <ManagementRouteGuard requiredRole="TEACHER"><TeacherVietQrRevenuePage /></ManagementRouteGuard> },
           {
             index: true,
             element: <Navigate to="/management/teacher/dashboard" replace />,
