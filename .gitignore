@@ -34,6 +34,7 @@ Thumbs.db
 # Test outputs & temporary scratch artifacts
 test-results/
 playwright-report/
+.playwright-cli/
 Fontend/scratch/
 Fontend/screenshots/
 Fontend/public/images/dashboard/*.png
