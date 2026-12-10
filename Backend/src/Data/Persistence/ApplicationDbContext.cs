@@ -1026,7 +1026,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasOne(x => x.User)
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.NoAction);
             b.Navigation(x => x.User).IsRequired(false);
             b.HasOne(x => x.Goal)
                 .WithMany()
