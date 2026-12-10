@@ -89,13 +89,24 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
             await dbContext.Database.EnsureCreatedAsync();
             await DbInitializer.SeedAsync(dbContext, userManager, roleManager, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            foreach (var roleName in RoleConstants.AllRoles)
+            {
+                if (!await roleManager.RoleExistsAsync(roleName))
+                {
+                    var roleResult = await roleManager.CreateAsync(new ApplicationRole(roleName, roleName));
+                    if (!roleResult.Succeeded)
+                    {
+                        throw new InvalidOperationException($"Failed to create integration role '{roleName}': {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
+                    }
+                }
+            }
 
             await EnsureFixtureUserAsync(userManager, "admin@gmail.com", "admin@gmail.com", "admin", "Integration Admin", RoleConstants.Admin);
             await EnsureFixtureUserAsync(userManager, "student@zhongwenhub.edu.vn", "student_test", "StudentPassword123!", "Integration Student", RoleConstants.Student);
             await EnsureFixtureUserAsync(userManager, "content@gmail.com", "content@gmail.com", "Content123!", "Integration Content Manager", RoleConstants.ContentManager);
             await EnsureFixtureUserAsync(userManager, "contentmanager@zhongwenhub.edu.vn", "contentmanager_test", "ContentManager123!", "Integration Content Manager 2", RoleConstants.ContentManager);
             await EnsureFixtureUserAsync(userManager, "teacher@zhongwenhub.edu.vn", "teacher_test", "TeacherPassword123!", "Integration Teacher", RoleConstants.Teacher);
-            await EnsureFixtureUserAsync(userManager, "support@zhongwenhub.edu.vn", "support_test", "SupportPassword123!", "Integration Support", RoleConstants.Support);
+            await EnsureFixtureUserAsync(userManager, "support@zhongwenhub.edu.vn", "support_test", "SupportPassword123!", "Integration Support", role: null);
 
             SeededConnections.Add(TestConnectionString);
         }
@@ -116,7 +127,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         string userName,
         string password,
         string displayName,
-        string role)
+        string? role)
     {
         var existing = await userManager.FindByEmailAsync(email);
         if (existing != null)
@@ -126,7 +137,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
                 existing.PasswordHash = userManager.PasswordHasher.HashPassword(existing, password);
                 await userManager.UpdateAsync(existing);
             }
-            if (!await userManager.IsInRoleAsync(existing, role))
+            if (role != null && !await userManager.IsInRoleAsync(existing, role))
             {
                 await userManager.AddToRoleAsync(existing, role);
             }
@@ -149,6 +160,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         if (!createResult.Succeeded)
         {
             throw new InvalidOperationException($"Failed to seed integration fixture user '{email}': {string.Join(", ", createResult.Errors.Select(e => e.Description))}");
+        }
+
+        if (role == null)
+        {
+            return;
         }
 
         var roleResult = await userManager.AddToRoleAsync(user, role);
