@@ -15,12 +15,13 @@ public static class DbInitializer
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         RoleManager<ApplicationRole> roleManager,
-        ILogger logger)
+        ILogger logger,
+        bool applyMigrations = true)
     {
         await Semaphore.WaitAsync();
         try
         {
-            if (context.Database.IsRelational())
+            if (applyMigrations && context.Database.IsRelational())
             {
                 await context.Database.MigrateAsync();
             }

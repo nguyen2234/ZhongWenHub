@@ -96,7 +96,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             var roleManager = sp.GetRequiredService<RoleManager<ApplicationRole>>();
 
             await dbContext.Database.EnsureCreatedAsync();
-            await DbInitializer.SeedAsync(dbContext, userManager, roleManager, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            // EnsureCreated builds the current model directly; applying migrations on top
+            // of that schema attempts to create the same tables a second time.
+            await DbInitializer.SeedAsync(dbContext, userManager, roleManager, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, applyMigrations: false);
             foreach (var roleName in RoleConstants.AllRoles)
             {
                 if (!await roleManager.RoleExistsAsync(roleName))
@@ -175,7 +177,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         foreach (var item in document.RootElement.GetProperty("words").EnumerateArray())
         {
             var sourceEntryId = item.TryGetProperty("hanzi", out var hanzi) ? $"HSK20-HSK1-{hanzi.GetString()}" : null;
-            if (sourceEntryId == null || await dbContext.Vocabularies.AnyAsync(vocabulary => vocabulary.SourceEntryId == sourceEntryId))
+            if (sourceEntryId == null || await dbContext.Vocabularies.AnyAsync(vocabulary =>
+                vocabulary.SourceEntryId == sourceEntryId ||
+                (vocabulary.HskLevel == 1 && vocabulary.Hanzi == hanzi.GetString())))
             {
                 continue;
             }
