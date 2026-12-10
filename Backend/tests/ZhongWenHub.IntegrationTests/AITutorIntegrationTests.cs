@@ -54,27 +54,31 @@ public class AITutorIntegrationTests : IClassFixture<CustomWebApplicationFactory
     [Fact]
     public async Task Chat_WithJwt_AndMissingGeminiApiKey_Returns503WithoutFakeAnswer()
     {
-        var originalKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-        try
+        using var customizedFactory = _factory.WithWebHostBuilder(builder =>
         {
-            Environment.SetEnvironmentVariable("GEMINI_API_KEY", null);
-            var client = _factory.CreateNoCookieClient();
-            var token = await LoginAsStudentAsync(client);
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-            var response = await client.PostAsJsonAsync("/api/v1/ai-tutor/chat", new AITutorChatRequestDto
+            builder.ConfigureTestServices(services =>
             {
-                ConversationId = "conv-nokey",
-                Message = "Giải thích từ 你好",
-                Mode = "EXPLAIN"
+                services.RemoveAll<IAIProvider>();
+                services.AddSingleton<IAIProvider>(new MissingConfigurationAIProvider());
             });
-
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        }
-        finally
+        });
+        var client = customizedFactory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
         {
-            Environment.SetEnvironmentVariable("GEMINI_API_KEY", originalKey);
-        }
+            HandleCookies = false
+        });
+        var token = await LoginAsStudentAsync(client);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.PostAsJsonAsync("/api/v1/ai-tutor/chat", new AITutorChatRequestDto
+        {
+            ConversationId = "conv-nokey",
+            Message = "Giải thích từ 你好",
+            Mode = "EXPLAIN"
+        });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("fake", body, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

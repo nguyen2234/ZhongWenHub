@@ -17,10 +17,13 @@ public sealed class VietQrReconciliationE2ESeedTests : IClassFixture<CustomWebAp
     [Trait("Category", "VietQrE2ESeed")]
     public async Task SeedReconciliationOrders_ForRealBackendPlaywrightRun()
     {
-        var runId = Environment.GetEnvironmentVariable("VIETQR_E2E_RUN_ID");
-        if (string.IsNullOrWhiteSpace(runId) || !Regex.IsMatch(runId, "^[A-Z0-9]{8,24}$"))
+        var requestedRunId = Environment.GetEnvironmentVariable("VIETQR_E2E_RUN_ID");
+        var runId = string.IsNullOrWhiteSpace(requestedRunId)
+            ? Guid.NewGuid().ToString("N")[..16].ToUpperInvariant()
+            : requestedRunId.Trim();
+        if (!Regex.IsMatch(runId, "^[A-Z0-9]{8,24}$"))
         {
-            throw new InvalidOperationException("Set VIETQR_E2E_RUN_ID to a unique 8-24 character uppercase alphanumeric value before running the seeder and Playwright.");
+            throw new InvalidOperationException("VIETQR_E2E_RUN_ID must be 8-24 uppercase alphanumeric characters when supplied.");
         }
 
         using var scope = _factory.Services.CreateScope();

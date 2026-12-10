@@ -2,8 +2,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
+using ZhongWenHub.Business.AITutor;
 using ZhongWenHub.Business.Support;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities;
@@ -121,7 +124,15 @@ public class SupportWorkspaceIntegrationTests : IClassFixture<CustomWebApplicati
     [Fact]
     public async Task SupportLifecycle_Concurrency_Privacy_Attachments_KbTemplates_AndAi_WorkEndToEnd()
     {
-        using var client = _factory.CreateClient();
+        using var customizedFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IAIProvider>();
+                services.AddSingleton<IAIProvider>(new MissingConfigurationAIProvider());
+            });
+        });
+        using var client = customizedFactory.CreateClient();
 
         var studentToken = await CreateAndLoginUserAsync(client, RoleConstants.Student);
         var otherStudentToken = await CreateAndLoginUserAsync(client, RoleConstants.Student);
