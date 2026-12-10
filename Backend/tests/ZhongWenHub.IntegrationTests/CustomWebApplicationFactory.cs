@@ -102,6 +102,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             }
 
             await EnsureFixtureUserAsync(userManager, "admin@gmail.com", "admin@gmail.com", "admin", "Integration Admin", RoleConstants.Admin);
+            await EnsureFixtureUserAsync(userManager, "admin@zhongwenhub.edu.vn", "admin_demo", "AdminPassword123!", "Integration Admin Alias", RoleConstants.Admin);
             await EnsureFixtureUserAsync(userManager, "student@zhongwenhub.edu.vn", "student_test", "StudentPassword123!", "Integration Student", RoleConstants.Student);
             await EnsureFixtureUserAsync(userManager, "content@gmail.com", "content@gmail.com", "Content123!", "Integration Content Manager", RoleConstants.ContentManager);
             await EnsureFixtureUserAsync(userManager, "contentmanager@zhongwenhub.edu.vn", "contentmanager_test", "ContentManager123!", "Integration Content Manager 2", RoleConstants.ContentManager);
