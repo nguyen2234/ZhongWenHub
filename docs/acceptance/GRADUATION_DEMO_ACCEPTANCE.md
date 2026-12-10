@@ -203,3 +203,43 @@ Tiếp tục F01–F06 từ mốc dưới đây, không nghiệm thu lại từ 
 ## G05 — Final regression (F06)
 - FE lint/build/full tests, BE build/unit/full integration, migration fresh/upgrade/pending, browser/E2E. Chốt theo bằng chứng HEAD cuối, không tuyên bố PASS khi còn blocker chính. Ghi APPROVED FOR DEMO / APPROVED WITH CONDITIONS / NOT READY đúng tiêu chí đã nêu.
 - Thực hiện G01 một lần để xác định điều kiện; nếu blocked chuyển G02 rồi G03, G04, G05 phần khả thi. Quay lại browser khi người dùng đã khởi động đúng backend hợp lệ. Không chờ hoặc lặp retry vô ích. Commit/push từng sửa thực tế lên branch hiện tại; không commit rỗng, không tạo worktree, không merge main, không ghi ZhongWenHub_Dev, không giả lập kết quả. Báo cáo ngắn theo nhiệm vụ, test, commit, blocker và bước tiếp theo.
+
+
+---
+
+# FINAL CLOSURE HANDOFF — 2026-12-10 22:30 ICT
+Đây là nhiệm vụ tiếp theo thay cho việc lặp G01–G05. Chỉ tập trung phần chưa đạt. Codex được toàn quyền quyết định kỹ thuật, trực tiếp sửa và kiểm thử trong phạm vi đã giao, commit/push từng phần, không cần hỏi quyết định thông thường. Giữ nguyên an toàn DB/Git/bảo mật và không vượt policy.
+
+## Baseline đã đối chiếu
+- GitHub HEAD trước cập nhật tài liệu: 25b8eeaea30d63fccbc5abdbe1e61e663a79e6c3. So với 8fcd7f2: 7 commit ahead, 0 behind. Commit ea79d74bded25ff4822484458015fe3d57eebb5d bổ sung wallet top-up VietQR đối soát thủ công, DTO/service, test SQL/unit và UI subscription/admin. Đã xác minh file trên GitHub; chưa tự chạy test.
+- Đọc docs/acceptance/INTEGRATION_G02.md và DEMO_SCRIPT.md: full suite trên DB disposable restore từ demo: 118 pass, 5 fail, 0 skip / 123. 20/23 baseline test pass trên dataset mới; không suy diễn mọi lỗi fixture DB trống đã được sửa tận gốc.
+- Theo Codex: FE lint/build PASS (warnings), 525/525 tests; BE 434/434 unit; SQL 4 yêu cầu xác nhận nạp tiền đồng thời chỉ cộng một lần. Nạp ví đã triển khai, hủy/hết hạn chưa hoàn tất kiểm thử. Gemini thật chưa có cấu hình xác minh. Backend browser cũ, việc khởi chạy backend thứ hai bị policy từ chối. Migration upgrade với dữ liệu đầy đủ, browser/E2E và final regression còn thiếu. Verdict NOT READY.
+- Đọc ma trận G02 và kịch bản 10–15 phút đã có, không tạo lại tài liệu trùng lặp.
+
+## C01 — Đóng đúng năm integration failures (làm ngay, không phụ thuộc browser)
+1. VietQrReconciliationE2ESeedTests.SeedReconciliationOrders_ForRealBackendPlaywrightRun: xác định đây là tác vụ seed cho E2E có run ID riêng. Tách entry point/trait hoặc project theo mục đích thật, cấu hình lệnh suite thông thường và lệnh E2E riêng minh bạch; chạy seeder thật với VIETQR_E2E_RUN_ID duy nhất trên DB cô lập khi được phép. Không che lỗi bằng skip/xóa test, không tuyên bố đã chạy E2E nếu chưa chạy.
+2. Hsk30DataAndSecurityIntegrationTests.Vocabularies_QualityAudit_NoSurnameOrDebrisTraps: tìm toàn bộ record 东方 liên quan, trạng thái active/archive, source dữ liệu và nghĩa. Sửa dữ liệu thực sự sai bằng nguồn có căn cứ và cơ chế tái lập/repair có kiểm thử trên DB cô lập; xác định rõ hợp đồng audit active/archive, không loại record sai chỉ để PASS. Không ghi Dev.
+3. QuestionBankIntegrationTests.BulkAdministrativeApproval_PreservesDraftAndHumanReviewState_AndBlocksPublishAndStudentAccess: loại phụ thuộc số liệu zero toàn DB khi fixture restore có 11 unapproved; dùng record test riêng và assertion delta/trạng thái theo phạm vi, kiểm tra draft/human review/publish gate và quyền Student. Không nới invariant.
+4. Chat_WithJwt_AndMissingGeminiApiKey_Returns503WithoutFakeAnswer: cô lập tất cả nguồn cấu hình provider (DB, environment, user secrets, host overrides), không chỉ null một biến. Test missing key phải chứng minh 503 và không có câu trả lời giả/không phát sinh request trả phí. Không in hoặc sao chép key; không xóa cấu hình Dev/global.
+5. SupportLifecycle_Concurrency_Privacy_Attachments_KbTemplates_AndAi_WorkEndToEnd: cấu hình trạng thái provider deterministic trong test host, kiểm tra pending và các trạng thái được contract yêu cầu; giữ privacy/concurrency/attachment/KB assertions. Không gọi provider thật ngoài phép.
+
+Chạy targeted tests từng nhóm trên DB cô lập. Sau khi xử lý, chạy full integration suite và báo đúng số test của suite thường + E2E seeder riêng nếu đã tách, đối chiếu đủ 123 baseline (cộng test mới nếu có). Không đổi mẫu số để che failure. Kiểm tra fixture có thể tái lập từ DB mới + nguồn học liệu chính thống, không chỉ restore DB chứa trạng thái có sẵn. Cập nhật INTEGRATION_G02.md hiện có với kết quả và bằng chứng, không thêm tài liệu dư.
+
+## C02 — Đóng VietQR và migration upgrade
+- Hoàn thiện trạng thái hủy/hết hạn của wallet top-up, race cancel/expire vs confirm, ownership/RBAC, đối soát đúng số tiền, ledger/số dư không đổi khi hủy/hết hạn/từ chối, chống duplicate/retry, audit. Giữ luồng VIP và gói học đang có. Test unit/API/SQL; chỉ dùng dữ liệu thử nghiệm, không chuyển khoản thật hoặc tự xác nhận từ Student.
+- Kiểm chứng upgrade migration từ schema cũ có dữ liệu đại diện lớp/điểm danh/ví/ledger, so sánh trước/sau, FK/index, số dư và lịch sử; fresh install và EF pending changes. Không sửa migration history giả, không ghi Dev.
+- Kiểm tra dependency audit và runtime patch đã xác minh chính thức. Nếu update hệ thống cần quyền người dùng, báo hướng dẫn riêng; không vượt policy.
+- Không mở rộng thêm tính năng ngoài scope.
+
+## C03 — Browser/E2E trên đúng backend (điều kiện người dùng)
+- Nếu backend vẫn cũ, không khởi động tiến trình thứ hai bị policy chặn, không lách hoặc thử lại lặp vô ích. Người dùng dừng backend demo cũ tại terminal của họ bằng Ctrl+C và khởi động lại đúng project/profile Testing, đúng DB demo cô lập và JWT hợp lệ theo cấu hình repo. Codex cung cấp lệnh chính xác nếu cần sau khi xác minh cấu hình thực tế, không in secret.
+- Sau khi server hợp lệ, xác minh health, bản build và DB_NAME rồi kiểm tra Teacher enrollment cc8f6b1, Student top-up/QR/report/admin confirm/cancel/expiry, VIP/gói học và các luồng 4 role còn thiếu. Browser QA + API/SQL read-back; không dùng backend cũ làm bằng chứng HEAD mới.
+- Chạy VietQR E2E seeder có run ID và Playwright tương ứng, giữ artifacts local. E2E Admin quản lý tài khoản → Content publish → Student học/làm bài → Teacher giao/chấm → Student xem kết quả, đối chiếu dữ liệu. Thực hành DEMO_SCRIPT.md 10–15 phút và cập nhật script nếu khác thực tế.
+- Rà điều kiện chặn trong các luồng thực tế; đơn giản hóa rule thừa có bằng chứng, giữ auth/RBAC/ownership, publish integrity, quota/cost guard và transaction. Gemini thiếu key thì kiểm tra lỗi/retry an toàn và ghi BLOCKED provider thật; không giả lập thành công.
+
+## C04 — Final regression và verdict
+- Sau sửa chạy FE lint/build/full tests, BE build/unit/full integration, migration fresh/upgrade/pending, security audit, E2E và browser trên đúng HEAD. Chỉ ghi PASS khi có bằng chứng; ghi rõ warnings, số tests, commit và môi trường. Không gọi dịch vụ thật có phí ngoài phép.
+- APPROVED FOR DEMO khi luồng chính chạy thật, không còn P0/P1 ảnh hưởng demo và các gate bắt buộc đạt; APPROVED WITH CONDITIONS chỉ với phần cấu hình chưa xác minh không phá luồng chính; nếu chưa có browser/E2E hoặc còn lỗi nghiêm trọng, NOT READY.
+- Làm C01 → C02 ngay; nếu C03 bị policy chặn, hoàn tất mọi phần C04 không phụ thuộc browser và ghi đúng phần chưa nghiệm thu. Sau khi người dùng restart hợp lệ, tiếp tục C03 và regression bị ảnh hưởng. Không lặp lại phần đã có bằng chứng không bị thay đổi. Không tạo worktree, không ghi ZhongWenHub_Dev, không merge main, không force push, không commit rỗng, không commit .tmp/ hoặc dữ liệu nhạy cảm. Commit/push từng phần thực tế, báo cáo ngắn.
+
+Prompt: Đồng bộ branch hiện tại, đọc FINAL CLOSURE HANDOFF mới nhất và INTEGRATION_G02.md, tự chủ hoàn tất C01–C04. Ưu tiên năm lỗi integration và VietQR cancel/expiry/upgrade; browser chỉ khi backend đúng build và DB cô lập được khởi động hợp lệ. Không nghiệm thu lại từ đầu.
