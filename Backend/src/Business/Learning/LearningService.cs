@@ -121,19 +121,27 @@ public class LearningService : ILearningService
             };
             _context.StudentLearningProfiles.Add(profile);
 
-            // Also initialize first lesson progress
-            var firstLesson = new StudentLessonProgress
+            // Existing databases may contain the legacy `les-1` progress row.
+            // Reusing it avoids violating the canonical (user, lesson) unique
+            // index while NormalizeLessonId still exposes both identifiers.
+            var hasFirstLessonProgress = await _context.StudentLessonProgresses
+                .AnyAsync(progress => progress.UserId == userId
+                    && (progress.LessonId == Lesson1Guid || progress.LessonId == LegacyLesson1Id),
+                    cancellationToken);
+            if (!hasFirstLessonProgress)
             {
-                UserId = userId,
-                LessonId = Lesson1Guid,
-                Status = "NOT_STARTED",
-                CurrentStepIndex = 0,
-                MaxUnlockedStepIndex = 0,
-                QuizScore = 0,
-                TotalQuizQuestions = 5,
-                XpEarned = 0
-            };
-            _context.StudentLessonProgresses.Add(firstLesson);
+                _context.StudentLessonProgresses.Add(new StudentLessonProgress
+                {
+                    UserId = userId,
+                    LessonId = Lesson1Guid,
+                    Status = "NOT_STARTED",
+                    CurrentStepIndex = 0,
+                    MaxUnlockedStepIndex = 0,
+                    QuizScore = 0,
+                    TotalQuizQuestions = 5,
+                    XpEarned = 0
+                });
+            }
 
             await _context.SaveChangesAsync(cancellationToken);
         }
@@ -238,6 +246,15 @@ public class LearningService : ILearningService
         var lessons = await _context.StudentLessonProgresses
             .Where(l => l.UserId == userId)
             .ToListAsync(cancellationToken);
+        var lessonAliases = await _context.Lessons
+            .AsNoTracking()
+            .Include(l => l.Course)
+            .Where(l => l.Course != null && l.Course.HskLevel == 1)
+            .Select(l => new { Id = l.Id.ToString(), Number = l.LessonNumber > 0 ? l.LessonNumber : l.OrderIndex })
+            .ToListAsync(cancellationToken);
+        var lessonAliasById = lessonAliases
+            .Where(l => l.Number > 0)
+            .ToDictionary(l => l.Id, l => $"les-{l.Number}", StringComparer.OrdinalIgnoreCase);
 
         var attempts = await _context.StudentPracticeAttempts
             .Where(a => a.UserId == userId)
@@ -257,6 +274,15 @@ public class LearningService : ILearningService
             .Where(x => x.UserId == userId)
             .Select(x => x.EventId)
             .ToListAsync(cancellationToken);
+        foreach (var eventId in rewardedEvents.ToList())
+        {
+            const string prefix = "lesson_complete_";
+            if (eventId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && lessonAliasById.TryGetValue(eventId[prefix.Length..], out var alias))
+            {
+                rewardedEvents.Add(prefix + alias);
+            }
+        }
 
         var todayStr = GetLocalDateString();
 
@@ -266,7 +292,15 @@ public class LearningService : ILearningService
             StudentId = userId.ToString(),
             SelectedHskLevel = profile.SelectedHskLevel,
             CurrentLessonId = NormalizeLessonId(profile.CurrentLessonId),
-            CompletedLessonIds = lessons.Where(l => l.Status == "COMPLETED").Select(l => NormalizeLessonId(l.LessonId)).Distinct().ToList(),
+            CompletedLessonIds = lessons.Where(l => l.Status == "COMPLETED")
+                .SelectMany(l =>
+                {
+                    var normalized = NormalizeLessonId(l.LessonId);
+                    return lessonAliasById.TryGetValue(normalized, out var alias)
+                        ? new[] { normalized, alias }
+                        : new[] { normalized };
+                })
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             XpTotal = profile.XpTotal,
             StreakDays = profile.StreakDays,
             LastActivityDate = profile.LastActivityDate,
