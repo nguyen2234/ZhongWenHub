@@ -20,7 +20,6 @@ import {
   Headphones,
   Mic,
   Bookmark,
-  VideoOff,
   Compass,
   BarChart3,
   MessageSquare,
@@ -28,7 +27,6 @@ import {
 import { useLearningState, HSK_CURRICULUM } from '../../learning';
 import { learningApiService } from '../../learning/services/learning-api.service';
 import { HSKLevel, ProgressBar, StickerIllustration } from '../../../design-system';
-import { DEMO_VIDEOS } from '../../videos';
 import { useCurrentStudent } from '../../auth/services/student-identity.adapter';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import '../dashboard.css';
@@ -786,19 +784,6 @@ export const DashboardPage: React.FC<DashboardProps> = ({
                   <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#172033', margin: 0 }}>
                     Học qua Video song ngữ
                   </h2>
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      padding: '2px 6px',
-                      borderRadius: '6px',
-                      backgroundColor: 'var(--primary-light, #FFF0F1)',
-                      color: 'var(--primary, #E60012)',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    Demo Dataset
-                  </span>
                 </div>
                 <p style={{ fontSize: '13px', color: '#64748b', margin: '2px 0 0 0' }}>
                   Xem clip bản xứ với phụ đề chữ Hán, Pinyin và giải nghĩa tiếng Việt tương tác.
@@ -826,111 +811,6 @@ export const DashboardPage: React.FC<DashboardProps> = ({
             </button>
           </div>
 
-          <div className="video-discovery-grid">
-            {DEMO_VIDEOS.slice(0, 3).map((video) => {
-              const isPlayable = Boolean(video.hasPlayableVideo && video.videoUrl);
-              return (
-                <div
-                  key={video.id}
-                  className="video-thumb-card"
-                  onClick={() => navigate(`/videos/${video.id}`)}
-                  tabIndex={0}
-                  role="button"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate(`/videos/${video.id}`);
-                    }
-                  }}
-                >
-                  <div style={{ position: 'relative', width: '100%', height: '140px', backgroundColor: '#0f172a' }}>
-                    <img
-                      src={video.thumbnailUrl}
-                      alt={video.title}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: isPlayable ? 0.9 : 0.75 }}
-                    />
-                    <div
-                      style={{
-                        position: 'absolute',
-                        bottom: '8px',
-                        right: '8px',
-                        backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                        color: '#ffffff',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                      }}
-                    >
-                      {video.durationLabel}
-                    </div>
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: '8px',
-                        left: '8px',
-                        backgroundColor: isPlayable ? 'rgba(22, 163, 74, 0.95)' : 'rgba(230, 0, 18, 0.9)',
-                        color: '#ffffff',
-                        fontSize: '10px',
-                        fontWeight: 800,
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      {isPlayable ? `HSK ${video.hskLevel} • Có video` : `HSK ${video.hskLevel} • Demo phụ đề`}
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '14px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                    <div>
-                      <h3
-                        style={{
-                          fontSize: '14px',
-                          fontWeight: 700,
-                          color: '#172033',
-                          margin: '0 0 4px 0',
-                          lineHeight: 1.35,
-                        }}
-                      >
-                        {video.title}
-                      </h3>
-                      <p
-                        style={{
-                          fontFamily: 'var(--font-hanzi, "Noto Sans SC", sans-serif)',
-                          fontSize: '12px',
-                          color: 'var(--primary, #E60012)',
-                          margin: '0 0 8px 0',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {video.chineseTitle}
-                      </p>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
-                      <span style={{ fontSize: '11px', color: '#64748b' }}>
-                        {video.viewCount} lượt xem (Demo)
-                      </span>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          color: isPlayable ? 'var(--primary, #E60012)' : '#64748b',
-                        }}
-                      >
-                        {isPlayable ? <Play size={12} fill="currentColor" /> : <VideoOff size={12} />}
-                        <span>{isPlayable ? 'Xem video' : 'Xem phụ đề'}</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </section>
 
         {/* SECTION 5: BÀI HỌC ĐỀ XUẤT (Recommendations & Weak Knowledge) */}
