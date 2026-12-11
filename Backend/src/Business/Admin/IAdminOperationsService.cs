@@ -20,6 +20,8 @@ public interface IAdminOperationsService
 
     Task<TestAiConnectionResultDto> TestAiProviderConnectionAsync(TestAiConnectionRequestDto dto, CancellationToken cancellationToken = default);
 
+    Task<VerifyAndSaveAiConfigResultDto> VerifyAndSaveAiProviderConfigAsync(UpdateAdminAiProviderConfigDto dto, CancellationToken cancellationToken = default);
+
     Task<List<AdminTeachingPackageOversightDto>> GetAdminTeachingPackagesAsync(CancellationToken cancellationToken = default);
 
     Task<AdminTeachingPackageOversightDto?> UpdateAdminTeachingPackageStatusAsync(Guid packageId, string status, CancellationToken cancellationToken = default);

@@ -118,6 +118,8 @@ public class AdminAiProviderConfigDto
     public string Model { get; set; } = "gemini-2.5-flash";
     public string ApiKeyMasked { get; set; } = string.Empty;
     public bool HasApiKey { get; set; }
+    public string ConnectionStatus { get; set; } = "UNCONFIGURED"; // UNCONFIGURED, CONFIGURED, CONNECTED
+    public DateTime? LastVerifiedAt { get; set; }
     public List<AdminAiProviderProfileDto> Providers { get; set; } = new();
     public Dictionary<string, string> FeatureRouting { get; set; } = new();
 }
@@ -128,6 +130,9 @@ public class UpdateAdminAiProviderConfigDto
     public string BaseUrl { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
     public string? ApiKey { get; set; }
+    public int? TimeoutSeconds { get; set; }
+    public int? DailyLimit { get; set; }
+    public bool VerifyConnection { get; set; }
     public List<UpdateAdminAiProviderProfileDto>? Providers { get; set; }
     public Dictionary<string, string>? FeatureRouting { get; set; }
 }
@@ -150,6 +155,13 @@ public class TestAiConnectionResultDto
     public string Message { get; set; } = string.Empty;
     public int LatencyMs { get; set; }
     public List<string> AvailableModels { get; set; } = new();
+}
+
+public class VerifyAndSaveAiConfigResultDto
+{
+    public bool Saved { get; set; }
+    public AdminAiProviderConfigDto? Config { get; set; }
+    public TestAiConnectionResultDto TestResult { get; set; } = new();
 }
 
 public class AdminTeachingPackageOversightDto

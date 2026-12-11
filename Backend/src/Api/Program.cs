@@ -22,6 +22,7 @@ DatabaseSafetyGuard.ValidateRuntimeConnection(
     builder.Environment.EnvironmentName);
 
 // Add Data (SQL Server DbContext, Identity) and Business Services (JWT, Policies, Services)
+builder.Services.AddDataProtection();
 builder.Services.AddData(builder.Configuration);
 builder.Services.AddBusiness(builder.Configuration);
 

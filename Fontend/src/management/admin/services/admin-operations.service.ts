@@ -63,6 +63,8 @@ export interface AiProviderConfigResponse {
   model: string;
   apiKeyMasked: string;
   hasApiKey: boolean;
+  connectionStatus?: 'UNCONFIGURED' | 'CONFIGURED' | 'CONNECTED' | string;
+  lastVerifiedAt?: string | null;
   providers: AiProviderProfile[];
   featureRouting: Record<string, string>;
 }
@@ -74,6 +76,12 @@ export interface TestAiConnectionResult {
   message: string;
   latencyMs: number;
   availableModels: string[];
+}
+
+export interface VerifyAndSaveAiConfigResult {
+  saved: boolean;
+  config?: AiProviderConfigResponse | null;
+  testResult: TestAiConnectionResult;
 }
 
 export interface HskDistributionItem {
@@ -200,6 +208,9 @@ class AdminOperationsService {
     baseUrl: string;
     model: string;
     apiKey?: string;
+    timeoutSeconds?: number;
+    dailyLimit?: number;
+    verifyConnection?: boolean;
     providers?: Array<Partial<AiProviderProfile>>;
     featureRouting?: Record<string, string>;
   }): Promise<AiProviderConfigResponse> {
@@ -214,6 +225,30 @@ class AdminOperationsService {
       throw new Error(err?.detail || err?.message || `Lưu cấu hình AI provider thất bại (HTTP ${res.status}).`);
     }
     return await res.json();
+  }
+
+  public async verifyAndSaveAiProviderConfig(payload: {
+    provider: string;
+    baseUrl?: string;
+    model: string;
+    apiKey?: string;
+    timeoutSeconds?: number;
+    dailyLimit?: number;
+  }): Promise<VerifyAndSaveAiConfigResult> {
+    const res = await fetch(getApiUrl('admin/operations/ai-config/verify-and-save'), {
+      method: 'POST',
+      headers: this.getHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => null);
+    if (body && typeof body.saved === 'boolean' && body.testResult) {
+      return body as VerifyAndSaveAiConfigResult;
+    }
+    if (!res.ok) {
+      throw new Error(body?.detail || body?.message || `Kiểm tra và lưu cấu hình AI thất bại (HTTP ${res.status}).`);
+    }
+    throw new Error('Phản hồi từ máy chủ không hợp lệ.');
   }
 
   public async testAiProviderConnection(payload: {

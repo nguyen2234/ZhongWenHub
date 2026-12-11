@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -27,6 +28,7 @@ public class AdminOperationsService : IAdminOperationsService
     private readonly ZhongWenHub.Business.AITutor.GeminiOptions? _geminiOptions;
     private readonly IAdminSupportEmailSender? _supportEmailSender;
     private readonly IHostEnvironment? _hostEnvironment;
+    private readonly IDataProtectionProvider? _dataProtectionProvider;
     private static readonly SemaphoreSlim _settingsLock = new(1, 1);
     private static readonly string SettingsFilePath = Path.Combine(AppContext.BaseDirectory, "system-settings.json");
 
@@ -38,7 +40,8 @@ public class AdminOperationsService : IAdminOperationsService
         Func<string, CancellationToken, Task<System.Net.IPAddress[]>>? dnsResolver = null,
         Microsoft.Extensions.Options.IOptions<ZhongWenHub.Business.AITutor.GeminiOptions>? geminiOptions = null,
         IAdminSupportEmailSender? supportEmailSender = null,
-        IHostEnvironment? hostEnvironment = null)
+        IHostEnvironment? hostEnvironment = null,
+        IDataProtectionProvider? dataProtectionProvider = null)
     {
         _dbContext = dbContext;
         _userManager = userManager;
@@ -48,6 +51,7 @@ public class AdminOperationsService : IAdminOperationsService
         _geminiOptions = geminiOptions?.Value;
         _supportEmailSender = supportEmailSender;
         _hostEnvironment = hostEnvironment;
+        _dataProtectionProvider = dataProtectionProvider;
     }
 
     public async Task<IReadOnlyList<AdminSupportRequestDto>> GetAdminSupportRequestsAsync(string? status, string? search, CancellationToken cancellationToken = default)
@@ -556,14 +560,20 @@ public class AdminOperationsService : IAdminOperationsService
         string Model,
         string ApiKey,
         List<StoredAiProviderProfile>? Providers = null,
-        Dictionary<string, string>? FeatureRouting = null);
+        Dictionary<string, string>? FeatureRouting = null,
+        string? ConnectionStatus = null,
+        DateTime? LastVerifiedAt = null);
 
-    private static string MaskApiKey(string? key)
-    {
-        if (string.IsNullOrWhiteSpace(key)) return string.Empty;
-        var trimmed = key.Trim();
-        return trimmed.Length <= 4 ? "****" : $"****{trimmed[^4..]}";
-    }
+    private static string GetDefaultBaseUrl(string? provider) =>
+        (provider ?? string.Empty).Trim().ToUpperInvariant() switch
+        {
+            "OPENAI" => "https://api.openai.com/v1",
+            "GEMINI" => "https://generativelanguage.googleapis.com/v1beta",
+            _ => string.Empty
+        };
+
+    private string MaskApiKey(string? key) =>
+        ZhongWenHub.Business.AITutor.AiApiKeyProtector.Mask(key, _dataProtectionProvider);
 
     private static bool IsDisallowedIp(System.Net.IPAddress ip)
     {
@@ -679,20 +689,24 @@ public class AdminOperationsService : IAdminOperationsService
                 var stored = JsonSerializer.Deserialize<StoredAiProviderConfig>(setting.Value, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                 if (stored != null)
                 {
-                    var profiles = stored.Providers?.Select(p => new AdminAiProviderProfileDto
+                    var profiles = stored.Providers?.Select(p =>
                     {
-                        Id = p.Id,
-                        Name = p.Name,
-                        Provider = p.Provider,
-                        BaseUrl = p.BaseUrl,
-                        Model = p.Model,
-                        ApiKeyMasked = MaskApiKey(p.ApiKey),
-                        HasApiKey = !string.IsNullOrWhiteSpace(p.ApiKey),
-                        Protocol = p.Protocol,
-                        ServiceType = p.ServiceType,
-                        IsEnabled = p.IsEnabled,
-                        TimeoutSeconds = p.TimeoutSeconds,
-                        DailyLimit = p.DailyLimit
+                        var plainProfileKey = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(p.ApiKey, _dataProtectionProvider);
+                        return new AdminAiProviderProfileDto
+                        {
+                            Id = p.Id,
+                            Name = p.Name,
+                            Provider = p.Provider,
+                            BaseUrl = string.IsNullOrWhiteSpace(p.BaseUrl) ? GetDefaultBaseUrl(p.Provider) : p.BaseUrl,
+                            Model = p.Model,
+                            ApiKeyMasked = MaskApiKey(plainProfileKey),
+                            HasApiKey = !string.IsNullOrWhiteSpace(plainProfileKey),
+                            Protocol = p.Protocol,
+                            ServiceType = p.ServiceType,
+                            IsEnabled = p.IsEnabled,
+                            TimeoutSeconds = p.TimeoutSeconds,
+                            DailyLimit = p.DailyLimit
+                        };
                     }).ToList() ?? new List<AdminAiProviderProfileDto>();
 
                     var fallbackKey = string.Equals(stored.Provider, "Gemini", StringComparison.OrdinalIgnoreCase)
@@ -700,12 +714,13 @@ public class AdminOperationsService : IAdminOperationsService
                             ? _geminiOptions.ApiKey.Trim()
                             : (Environment.GetEnvironmentVariable("GEMINI_API_KEY")?.Trim() ?? string.Empty))
                         : string.Empty;
-                    var effectiveRootKey = !string.IsNullOrWhiteSpace(stored.ApiKey) ? stored.ApiKey : fallbackKey;
+                    var plainRootKey = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(stored.ApiKey, _dataProtectionProvider);
+                    var effectiveRootKey = !string.IsNullOrWhiteSpace(plainRootKey) ? plainRootKey : fallbackKey;
                     var effectiveBaseUrl = !string.IsNullOrWhiteSpace(stored.BaseUrl)
                         ? stored.BaseUrl
                         : (string.Equals(stored.Provider, "Gemini", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(_geminiOptions?.BaseUrl)
                             ? _geminiOptions.BaseUrl.Trim()
-                            : string.Empty);
+                            : GetDefaultBaseUrl(stored.Provider));
 
                     if (profiles.Count == 0)
                     {
@@ -726,6 +741,7 @@ public class AdminOperationsService : IAdminOperationsService
                         });
                     }
 
+                    var hasAnyKey = !string.IsNullOrWhiteSpace(effectiveRootKey) || profiles.Any(p => p.HasApiKey);
                     return new AdminAiProviderConfigDto
                     {
                         Provider = stored.Provider,
@@ -733,6 +749,8 @@ public class AdminOperationsService : IAdminOperationsService
                         Model = stored.Model,
                         ApiKeyMasked = MaskApiKey(effectiveRootKey),
                         HasApiKey = !string.IsNullOrWhiteSpace(effectiveRootKey),
+                        ConnectionStatus = !hasAnyKey ? "UNCONFIGURED" : (stored.ConnectionStatus ?? "CONNECTED"),
+                        LastVerifiedAt = stored.LastVerifiedAt,
                         Providers = profiles,
                         FeatureRouting = stored.FeatureRouting ?? new Dictionary<string, string>()
                     };
@@ -758,6 +776,8 @@ public class AdminOperationsService : IAdminOperationsService
             Model = fallbackModel,
             ApiKeyMasked = MaskApiKey(fallbackApiKey),
             HasApiKey = !string.IsNullOrWhiteSpace(fallbackApiKey),
+            ConnectionStatus = string.IsNullOrWhiteSpace(fallbackApiKey) ? "UNCONFIGURED" : "CONFIGURED",
+            LastVerifiedAt = null,
             Providers = new List<AdminAiProviderProfileDto>
             {
                 new()
@@ -780,7 +800,68 @@ public class AdminOperationsService : IAdminOperationsService
         };
     }
 
+    public async Task<VerifyAndSaveAiConfigResultDto> VerifyAndSaveAiProviderConfigAsync(UpdateAdminAiProviderConfigDto dto, CancellationToken cancellationToken = default)
+    {
+        var provider = dto.Provider?.Trim() ?? "Gemini";
+        var baseUrl = string.IsNullOrWhiteSpace(dto.BaseUrl) ? GetDefaultBaseUrl(provider) : dto.BaseUrl.Trim();
+        var model = string.IsNullOrWhiteSpace(dto.Model)
+            ? (provider == "OpenAI" ? "gpt-4o-mini" : "gemini-2.5-flash")
+            : dto.Model.Trim();
+
+        var testResult = await TestAiProviderConnectionAsync(new TestAiConnectionRequestDto
+        {
+            ProfileId = "default",
+            Provider = provider,
+            BaseUrl = baseUrl,
+            Model = model,
+            ApiKey = dto.ApiKey,
+            TimeoutSeconds = Math.Clamp(dto.TimeoutSeconds ?? 15, 5, 30)
+        }, cancellationToken);
+
+        if (!testResult.Success)
+        {
+            return new VerifyAndSaveAiConfigResultDto
+            {
+                Saved = false,
+                Config = await GetAiProviderConfigAsync(cancellationToken),
+                TestResult = testResult
+            };
+        }
+
+        var savedConfig = await UpdateAiProviderConfigInternalAsync(
+            dto,
+            connectionStatus: "CONNECTED",
+            lastVerifiedAt: DateTime.UtcNow,
+            cancellationToken);
+
+        return new VerifyAndSaveAiConfigResultDto
+        {
+            Saved = true,
+            Config = savedConfig,
+            TestResult = testResult
+        };
+    }
+
     public async Task<AdminAiProviderConfigDto> UpdateAiProviderConfigAsync(UpdateAdminAiProviderConfigDto dto, CancellationToken cancellationToken = default)
+    {
+        if (dto.VerifyConnection)
+        {
+            var verifyResult = await VerifyAndSaveAiProviderConfigAsync(dto, cancellationToken);
+            if (!verifyResult.Saved || verifyResult.Config == null)
+            {
+                throw new InvalidOperationException(verifyResult.TestResult.Message);
+            }
+            return verifyResult.Config;
+        }
+
+        return await UpdateAiProviderConfigInternalAsync(dto, connectionStatus: null, lastVerifiedAt: null, cancellationToken);
+    }
+
+    private async Task<AdminAiProviderConfigDto> UpdateAiProviderConfigInternalAsync(
+        UpdateAdminAiProviderConfigDto dto,
+        string? connectionStatus,
+        DateTime? lastVerifiedAt,
+        CancellationToken cancellationToken)
     {
         var provider = dto.Provider?.Trim() ?? "Gemini";
         if (provider is not ("Gemini" or "OpenAI" or "Mock"))
@@ -799,7 +880,7 @@ public class AdminOperationsService : IAdminOperationsService
             }
         }
 
-        var baseUrl = dto.BaseUrl?.Trim() ?? string.Empty;
+        var baseUrl = string.IsNullOrWhiteSpace(dto.BaseUrl) ? GetDefaultBaseUrl(provider) : dto.BaseUrl.Trim();
         ValidatePublicAiBaseUrl(baseUrl);
 
         var model = string.IsNullOrWhiteSpace(dto.Model) ? (provider == "OpenAI" ? "gpt-4o-mini" : "gemini-2.5-flash") : dto.Model.Trim();
@@ -817,11 +898,12 @@ public class AdminOperationsService : IAdminOperationsService
             catch { }
         }
 
-        var existingApiKey = prevConfig?.ApiKey ?? string.Empty;
+        var existingApiKeyPlain = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(prevConfig?.ApiKey, _dataProtectionProvider);
         var incomingKey = dto.ApiKey?.Trim();
-        var effectiveKey = !string.IsNullOrWhiteSpace(incomingKey) && !incomingKey.StartsWith("****", StringComparison.Ordinal)
+        var effectiveKeyPlain = !string.IsNullOrWhiteSpace(incomingKey) && !incomingKey.StartsWith("****", StringComparison.Ordinal)
             ? incomingKey
-            : existingApiKey;
+            : existingApiKeyPlain;
+        var effectiveKeyStored = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Protect(effectiveKeyPlain, _dataProtectionProvider);
 
         var storedProfiles = new List<StoredAiProviderProfile>();
         if (dto.Providers != null && dto.Providers.Count > 0)
@@ -831,21 +913,25 @@ public class AdminOperationsService : IAdminOperationsService
                 var pProvider = p.Provider?.Trim() ?? "OpenAI";
                 if (pProvider is not ("Gemini" or "OpenAI" or "Mock"))
                     throw new ArgumentException($"Provider '{pProvider}' không hợp lệ.");
-                ValidatePublicAiBaseUrl(p.BaseUrl);
+                var pBaseUrl = string.IsNullOrWhiteSpace(p.BaseUrl) ? GetDefaultBaseUrl(pProvider) : p.BaseUrl.Trim();
+                ValidatePublicAiBaseUrl(pBaseUrl);
 
-                var prevProfileKey = prevConfig?.Providers?.FirstOrDefault(x => x.Id == p.Id)?.ApiKey ?? string.Empty;
+                var prevProfileKeyPlain = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(
+                    prevConfig?.Providers?.FirstOrDefault(x => x.Id == p.Id)?.ApiKey,
+                    _dataProtectionProvider);
                 var pIncomingKey = p.ApiKey?.Trim();
-                var pEffectiveKey = !string.IsNullOrWhiteSpace(pIncomingKey) && !pIncomingKey.StartsWith("****", StringComparison.Ordinal)
+                var pEffectiveKeyPlain = !string.IsNullOrWhiteSpace(pIncomingKey) && !pIncomingKey.StartsWith("****", StringComparison.Ordinal)
                     ? pIncomingKey
-                    : prevProfileKey;
+                    : prevProfileKeyPlain;
+                var pEffectiveKeyStored = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Protect(pEffectiveKeyPlain, _dataProtectionProvider);
 
                 storedProfiles.Add(new StoredAiProviderProfile(
                     Id: string.IsNullOrWhiteSpace(p.Id) ? Guid.NewGuid().ToString("N")[..8] : p.Id.Trim(),
                     Name: string.IsNullOrWhiteSpace(p.Name) ? $"{pProvider} ({p.Model})" : p.Name.Trim(),
                     Provider: pProvider,
-                    BaseUrl: p.BaseUrl?.Trim() ?? string.Empty,
+                    BaseUrl: pBaseUrl,
                     Model: string.IsNullOrWhiteSpace(p.Model) ? (pProvider == "OpenAI" ? "gpt-4o-mini" : "gemini-2.5-flash") : p.Model.Trim(),
-                    ApiKey: pEffectiveKey,
+                    ApiKey: pEffectiveKeyStored,
                     Protocol: string.IsNullOrWhiteSpace(p.Protocol) ? (pProvider == "OpenAI" ? "OpenAI-Compatible" : "Gemini REST") : p.Protocol.Trim(),
                     ServiceType: string.IsNullOrWhiteSpace(p.ServiceType) ? "LLM" : p.ServiceType.Trim(),
                     IsEnabled: p.IsEnabled,
@@ -856,23 +942,51 @@ public class AdminOperationsService : IAdminOperationsService
         }
         else
         {
+            var prevDefault = prevConfig?.Providers?.FirstOrDefault(x => string.Equals(x.Id, "default", StringComparison.OrdinalIgnoreCase));
             storedProfiles.Add(new StoredAiProviderProfile(
                 Id: "default",
                 Name: $"{provider} (Mặc định)",
                 Provider: provider,
                 BaseUrl: baseUrl,
                 Model: model,
-                ApiKey: effectiveKey,
+                ApiKey: effectiveKeyStored,
                 Protocol: provider == "OpenAI" ? "OpenAI-Compatible" : "Gemini REST",
                 ServiceType: "LLM",
                 IsEnabled: true,
-                TimeoutSeconds: 30,
-                DailyLimit: 0
+                TimeoutSeconds: Math.Clamp(dto.TimeoutSeconds ?? prevDefault?.TimeoutSeconds ?? 30, 5, 120),
+                DailyLimit: Math.Max(0, dto.DailyLimit ?? prevDefault?.DailyLimit ?? 0)
             ));
+
+            if (prevConfig?.Providers != null)
+            {
+                foreach (var extra in prevConfig.Providers.Where(x => !string.Equals(x.Id, "default", StringComparison.OrdinalIgnoreCase)))
+                {
+                    storedProfiles.Add(extra with
+                    {
+                        ApiKey = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Protect(
+                            ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(extra.ApiKey, _dataProtectionProvider),
+                            _dataProtectionProvider)
+                    });
+                }
+            }
         }
 
+        var effectiveConnectionStatus = connectionStatus
+            ?? (string.IsNullOrWhiteSpace(effectiveKeyPlain) && storedProfiles.All(x => string.IsNullOrWhiteSpace(x.ApiKey))
+                ? "UNCONFIGURED"
+                : (prevConfig?.ConnectionStatus ?? "CONFIGURED"));
+        var effectiveLastVerifiedAt = lastVerifiedAt ?? prevConfig?.LastVerifiedAt;
+
         var payload = JsonSerializer.Serialize(
-            new StoredAiProviderConfig(provider, baseUrl, model, effectiveKey, storedProfiles, dto.FeatureRouting ?? prevConfig?.FeatureRouting),
+            new StoredAiProviderConfig(
+                provider,
+                baseUrl,
+                model,
+                effectiveKeyStored,
+                storedProfiles,
+                dto.FeatureRouting ?? prevConfig?.FeatureRouting,
+                effectiveConnectionStatus,
+                effectiveLastVerifiedAt),
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
         if (existingSetting == null)
@@ -947,7 +1061,9 @@ public class AdminOperationsService : IAdminOperationsService
         var apiKey = dto.ApiKey?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(apiKey) || apiKey.StartsWith("****", StringComparison.Ordinal))
         {
-            apiKey = storedProfile?.ApiKey ?? stored?.ApiKey ?? string.Empty;
+            apiKey = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(
+                storedProfile?.ApiKey ?? stored?.ApiKey,
+                _dataProtectionProvider);
 
             if (string.IsNullOrWhiteSpace(apiKey) && string.Equals(provider, "Gemini", StringComparison.OrdinalIgnoreCase))
             {
@@ -965,7 +1081,7 @@ public class AdminOperationsService : IAdminOperationsService
                     ? stored.BaseUrl.Trim()
                     : (string.Equals(provider, "Gemini", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(_geminiOptions?.BaseUrl)
                         ? _geminiOptions.BaseUrl.Trim()
-                        : string.Empty)));
+                        : GetDefaultBaseUrl(provider))));
 
         var resolvedModel = !string.IsNullOrWhiteSpace(dto.Model)
             ? dto.Model.Trim()

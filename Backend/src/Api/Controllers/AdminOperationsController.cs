@@ -161,6 +161,27 @@ public class AdminOperationsController : BaseApiController
         return Ok(result);
     }
 
+    [HttpPost("ai-config/verify-and-save")]
+    [ProducesResponseType(typeof(VerifyAndSaveAiConfigResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(VerifyAndSaveAiConfigResultDto), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> VerifyAndSaveAiProviderConfig([FromBody] UpdateAdminAiProviderConfigDto dto, CancellationToken cancellationToken)
+    {
+        if (dto == null) return BadRequest(new { message = "Dữ liệu cấu hình AI không hợp lệ." });
+        try
+        {
+            var result = await _operationsService.VerifyAndSaveAiProviderConfigAsync(dto, cancellationToken);
+            if (!result.Saved)
+            {
+                return BadRequest(result);
+            }
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpGet("teaching-packages")]
     [ProducesResponseType(typeof(List<AdminTeachingPackageOversightDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTeachingPackages(CancellationToken cancellationToken)

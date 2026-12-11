@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -20,6 +21,7 @@ public sealed class ConfigurableAIProvider : IAIProvider
     private readonly GeminiOptions _options;
     private readonly ApplicationDbContext? _dbContext;
     private readonly IHostEnvironment? _hostEnvironment;
+    private readonly IDataProtectionProvider? _dataProtectionProvider;
 
     public ConfigurableAIProvider(
         GeminiProvider geminiProvider,
@@ -27,7 +29,8 @@ public sealed class ConfigurableAIProvider : IAIProvider
         IOptions<GeminiOptions> options,
         OpenAICompatibleProvider? openAiProvider = null,
         ApplicationDbContext? dbContext = null,
-        IHostEnvironment? hostEnvironment = null)
+        IHostEnvironment? hostEnvironment = null,
+        IDataProtectionProvider? dataProtectionProvider = null)
     {
         _geminiProvider = geminiProvider;
         _mockProvider = mockProvider;
@@ -37,6 +40,7 @@ public sealed class ConfigurableAIProvider : IAIProvider
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenAICompatibleProvider>.Instance);
         _dbContext = dbContext;
         _hostEnvironment = hostEnvironment;
+        _dataProtectionProvider = dataProtectionProvider;
     }
 
     public async Task<AIProviderResponse> GenerateContentAsync(
@@ -68,7 +72,7 @@ public sealed class ConfigurableAIProvider : IAIProvider
                     if (root.TryGetProperty("model", out var m) && !string.IsNullOrWhiteSpace(m.GetString()))
                         model = m.GetString()!.Trim();
                     if (root.TryGetProperty("apiKey", out var k) && !string.IsNullOrWhiteSpace(k.GetString()))
-                        apiKey = k.GetString()!.Trim();
+                        apiKey = AiApiKeyProtector.Unprotect(k.GetString(), _dataProtectionProvider);
 
                     // Check per-feature routing (case-insensitive with canonical aliases)
                     string? routedProfileId = null;
@@ -108,28 +112,50 @@ public sealed class ConfigurableAIProvider : IAIProvider
                         }
                     }
 
-                    if (!string.IsNullOrWhiteSpace(routedProfileId) &&
-                        root.TryGetProperty("providers", out var providersEl) &&
+                    if (root.TryGetProperty("providers", out var providersEl) &&
                         providersEl.ValueKind == JsonValueKind.Array)
                     {
-                        foreach (var prof in providersEl.EnumerateArray())
+                        JsonElement? matchedProfile = null;
+                        if (!string.IsNullOrWhiteSpace(routedProfileId))
                         {
-                            var pid = prof.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
-                            var enabled = !prof.TryGetProperty("isEnabled", out var enEl) || enEl.GetBoolean();
-                            if (enabled && string.Equals(pid, routedProfileId, StringComparison.OrdinalIgnoreCase))
+                            foreach (var prof in providersEl.EnumerateArray())
                             {
-                                if (prof.TryGetProperty("provider", out var pp) && !string.IsNullOrWhiteSpace(pp.GetString()))
-                                    providerName = pp.GetString()!.Trim();
-                                if (prof.TryGetProperty("baseUrl", out var pb))
-                                    baseUrl = pb.GetString()?.Trim() ?? string.Empty;
-                                if (prof.TryGetProperty("model", out var pm) && !string.IsNullOrWhiteSpace(pm.GetString()))
-                                    model = pm.GetString()!.Trim();
-                                if (prof.TryGetProperty("apiKey", out var pk) && !string.IsNullOrWhiteSpace(pk.GetString()))
-                                    apiKey = pk.GetString()!.Trim();
-                                if (prof.TryGetProperty("timeoutSeconds", out var pt) && pt.TryGetInt32(out var ts))
-                                    timeoutSeconds = Math.Clamp(ts, 5, 120);
-                                break;
+                                var pid = prof.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
+                                var enabled = !prof.TryGetProperty("isEnabled", out var enEl) || enEl.GetBoolean();
+                                if (enabled && string.Equals(pid, routedProfileId, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    matchedProfile = prof;
+                                    break;
+                                }
                             }
+                        }
+                        else
+                        {
+                            // Apply default/first enabled profile timeout when feature has no specific routing
+                            foreach (var prof in providersEl.EnumerateArray())
+                            {
+                                var enabled = !prof.TryGetProperty("isEnabled", out var enEl) || enEl.GetBoolean();
+                                if (enabled)
+                                {
+                                    if (prof.TryGetProperty("timeoutSeconds", out var pt) && pt.TryGetInt32(out var ts))
+                                        timeoutSeconds = Math.Clamp(ts, 5, 120);
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (matchedProfile is { } mp)
+                        {
+                            if (mp.TryGetProperty("provider", out var pp) && !string.IsNullOrWhiteSpace(pp.GetString()))
+                                providerName = pp.GetString()!.Trim();
+                            if (mp.TryGetProperty("baseUrl", out var pb))
+                                baseUrl = pb.GetString()?.Trim() ?? string.Empty;
+                            if (mp.TryGetProperty("model", out var pm) && !string.IsNullOrWhiteSpace(pm.GetString()))
+                                model = pm.GetString()!.Trim();
+                            if (mp.TryGetProperty("apiKey", out var pk) && !string.IsNullOrWhiteSpace(pk.GetString()))
+                                apiKey = AiApiKeyProtector.Unprotect(pk.GetString(), _dataProtectionProvider);
+                            if (mp.TryGetProperty("timeoutSeconds", out var pt) && pt.TryGetInt32(out var ts))
+                                timeoutSeconds = Math.Clamp(ts, 5, 120);
                         }
                     }
                 }
