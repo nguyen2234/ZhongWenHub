@@ -50,6 +50,10 @@ The backend endpoint exists, but static FE search did not identify a direct serv
 4. Run real Playwright flows with separate Teacher and Student contexts: create class → enroll → confirm schedule → Student visibility → attendance save/refresh → archive and historical read-back; include negative ownership and invalid-status cases.
 5. Required regression: `bun run lint`, `bun run build`, `bun test src/tests`, and `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj`.
 
-## Audit verdict
+## Remediation review (HEAD `c6bcd7c971466f1b117a436d2a85cc08c1779660`)
 
-**AUDIT PARTIAL / BLOCKED — AWAITING SCOPE APPROVAL.** No application source was modified. P04 must not be marked PASS or advanced to P05 until the required browser and isolated SQL evidence is collected and P04-A01 is remediated.
+- P04-A01: **REMEDIATED in source**. Invalid attendance status now raises a validation exception before persistence; unit coverage confirms no record is written. Full backend unit suite: 545/545 PASS.
+- P04-A02: **REMEDIATED in source**. Teacher schedule tab now calls the existing confirmation endpoint, reports errors, and reloads schedules after success. FE lint/build passed; targeted FE contracts passed 30/30.
+- Remaining acceptance evidence: real browser create/enroll/confirm/student visibility/attendance/archive flow, isolated SQL read-back/concurrency, and negative ownership checks. These were not available in this review turn.
+
+**Current verdict: CHANGES REQUIRED / BLOCKED FOR FINAL ACCEPTANCE.** Source remediation is present at `c6bcd7c`, but P04 cannot be marked PASS until the remaining browser and isolated SQL evidence is collected. Do not advance to P05.
