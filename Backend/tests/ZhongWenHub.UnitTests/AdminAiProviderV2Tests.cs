@@ -219,4 +219,168 @@ public class AdminAiProviderV2Tests
         Assert.Equal("gpt-4o-mini", aiResponse.Model);
         Assert.Equal($"Bearer {openAiKey}", handler.LastAuthorizationHeader);
     }
+
+    [Fact]
+    public async Task ChangingProviderOrBaseUrl_DoesNotReuseOrSendOldApiKey()
+    {
+        using var db = CreateDb();
+        var dp = DataProtectionProvider.Create("ZhongWenHub.Tests");
+        var httpCalls = 0;
+        var handler = new StubHttpMessageHandler(_ =>
+        {
+            httpCalls++;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]}}]}", Encoding.UTF8, "application/json")
+            };
+        });
+
+        var service = CreateOperationsService(db, handler, dp);
+        await service.UpdateAiProviderConfigAsync(new UpdateAdminAiProviderConfigDto
+        {
+            Provider = "Gemini",
+            BaseUrl = "https://generativelanguage.googleapis.com/v1beta",
+            Model = "gemini-2.5-flash",
+            ApiKey = "gem-secret-key-9999"
+        });
+
+        // Switch provider to OpenAI without providing a new key -> must NOT send Gemini key
+        var switchProviderTest = await service.TestAiProviderConnectionAsync(new TestAiConnectionRequestDto
+        {
+            Provider = "OpenAI",
+            BaseUrl = "https://api.openai.com/v1",
+            Model = "gpt-4o-mini",
+            ApiKey = null
+        });
+        Assert.False(switchProviderTest.Success);
+        Assert.Equal("AUTH_ERROR", switchProviderTest.ErrorType);
+        Assert.Equal(0, httpCalls);
+
+        // Change BaseUrl on same provider without providing a new key -> must NOT send old key
+        var switchUrlTest = await service.TestAiProviderConnectionAsync(new TestAiConnectionRequestDto
+        {
+            Provider = "Gemini",
+            BaseUrl = "https://custom-proxy.example.com/v1beta",
+            Model = "gemini-2.5-flash",
+            ApiKey = null
+        });
+        Assert.False(switchUrlTest.Success);
+        Assert.Equal("AUTH_ERROR", switchUrlTest.ErrorType);
+        Assert.Equal(0, httpCalls);
+    }
+
+    [Fact]
+    public async Task VerifyAndSave_TestsExactRequestedModel_AndEnforcesAdvancedRoutingAndDailyLimit()
+    {
+        using var db = CreateDb();
+        var dp = DataProtectionProvider.Create("ZhongWenHub.Tests");
+        Uri? lastVerifyUri = null;
+
+        var handler = new StubHttpMessageHandler(req =>
+        {
+            lastVerifyUri = req.RequestUri;
+            if (req.RequestUri!.AbsolutePath.EndsWith("/models", StringComparison.OrdinalIgnoreCase))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"models\":[{\"name\":\"models/gemini-2.5-pro\"}]}", Encoding.UTF8, "application/json")
+                };
+            }
+            if (req.RequestUri.AbsolutePath.Contains("generateContent", StringComparison.OrdinalIgnoreCase))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Gemini reply\"}]}}]}", Encoding.UTF8, "application/json")
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"choices\":[{\"message\":{\"content\":\"OpenAI routed reply\"}}]}", Encoding.UTF8, "application/json")
+            };
+        });
+
+        var ops = CreateOperationsService(db, handler, dp);
+        var verify = await ops.VerifyAndSaveAiProviderConfigAsync(new UpdateAdminAiProviderConfigDto
+        {
+            Provider = "Gemini",
+            Model = "gemini-2.5-pro",
+            ApiKey = "gem-key-pro-1234",
+            DailyLimit = 1
+        });
+        Assert.True(verify.Saved);
+        Assert.Contains("gemini-2.5-pro:generateContent", lastVerifyUri!.ToString(), StringComparison.Ordinal);
+
+        // Configure advanced routing: AI_EXERCISE_GEN -> OpenAI profile, AI_TUTOR -> default Gemini
+        await ops.UpdateAiProviderConfigAsync(new UpdateAdminAiProviderConfigDto
+        {
+            Provider = "Gemini",
+            BaseUrl = "https://generativelanguage.googleapis.com/v1beta",
+            Model = "gemini-2.5-pro",
+            Providers = new List<UpdateAdminAiProviderProfileDto>
+            {
+                new()
+                {
+                    Id = "default",
+                    Name = "Gemini Default",
+                    Provider = "Gemini",
+                    BaseUrl = "https://generativelanguage.googleapis.com/v1beta",
+                    Model = "gemini-2.5-pro",
+                    IsEnabled = true,
+                    TimeoutSeconds = 30,
+                    DailyLimit = 1
+                },
+                new()
+                {
+                    Id = "openai-ex",
+                    Name = "OpenAI Exercise",
+                    Provider = "OpenAI",
+                    BaseUrl = "https://api.openai.com/v1",
+                    Model = "gpt-4o-mini",
+                    ApiKey = "sk-ex-5678",
+                    IsEnabled = true,
+                    TimeoutSeconds = 30,
+                    DailyLimit = 1
+                }
+            },
+            FeatureRouting = new Dictionary<string, string>
+            {
+                ["AI_EXERCISE_GEN"] = "openai-ex"
+            }
+        });
+
+        var router = new ConfigurableAIProvider(
+            new GeminiProvider(new HttpClient(handler), Options.Create(new GeminiOptions()), NullLogger<GeminiProvider>.Instance),
+            new MockAIProvider(),
+            Options.Create(new GeminiOptions()),
+            new OpenAICompatibleProvider(new HttpClient(handler), NullLogger<OpenAICompatibleProvider>.Instance),
+            db,
+            new TestHostEnvironment(),
+            dp);
+
+        // 1. Default routing for AI_TUTOR -> Gemini
+        var tutorRes = await router.GenerateContentAsync(new AIProviderRequest { Feature = "AI_TUTOR", UserPrompt = "Hi" });
+        Assert.Equal("Gemini", tutorRes.Provider);
+        Assert.Equal("gemini-2.5-pro", tutorRes.Model);
+
+        // 2. Advanced routing for AI_EXERCISE_GEN -> OpenAI
+        var exRes = await router.GenerateContentAsync(new AIProviderRequest { Feature = "AI_EXERCISE_GEN", UserPrompt = "Gen" });
+        Assert.Equal("OpenAI", exRes.Provider);
+        Assert.Equal("gpt-4o-mini", exRes.Model);
+
+        // 3. DailyLimit = 1 enforcement once a successful AiUsageLog exists today
+        db.AiUsageLogs.Add(new ZhongWenHub.Data.Entities.AI.AiUsageLog
+        {
+            UserId = Guid.NewGuid(),
+            Feature = "AI_TUTOR",
+            Provider = "Gemini",
+            Model = "gemini-2.5-pro",
+            Success = true,
+            CreatedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var limitEx = await Assert.ThrowsAsync<AITutorException>(() =>
+            router.GenerateContentAsync(new AIProviderRequest { Feature = "AI_TUTOR", UserPrompt = "Blocked" }));
+        Assert.Equal(429, limitEx.StatusCode);
+    }
 }

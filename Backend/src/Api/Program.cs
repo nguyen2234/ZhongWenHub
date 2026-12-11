@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ DatabaseSafetyGuard.ValidateRuntimeConnection(
     builder.Environment.EnvironmentName);
 
 // Add Data (SQL Server DbContext, Identity) and Business Services (JWT, Policies, Services)
-builder.Services.AddDataProtection();
+builder.Services.AddDataProtection().SetApplicationName("ZhongWenHub");
 builder.Services.AddData(builder.Configuration);
 builder.Services.AddBusiness(builder.Configuration);
 

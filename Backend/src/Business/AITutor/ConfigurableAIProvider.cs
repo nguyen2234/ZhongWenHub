@@ -52,6 +52,7 @@ public sealed class ConfigurableAIProvider : IAIProvider
         var model = _options.Model ?? string.Empty;
         var apiKey = _options.ApiKey ?? string.Empty;
         var timeoutSeconds = _options.TimeoutSeconds;
+        var dailyLimit = 0;
 
         if (_dbContext != null)
         {
@@ -139,6 +140,8 @@ public sealed class ConfigurableAIProvider : IAIProvider
                                 {
                                     if (prof.TryGetProperty("timeoutSeconds", out var pt) && pt.TryGetInt32(out var ts))
                                         timeoutSeconds = Math.Clamp(ts, 5, 120);
+                                    if (prof.TryGetProperty("dailyLimit", out var pdl) && pdl.TryGetInt32(out var dl))
+                                        dailyLimit = Math.Max(0, dl);
                                     break;
                                 }
                             }
@@ -156,6 +159,8 @@ public sealed class ConfigurableAIProvider : IAIProvider
                                 apiKey = AiApiKeyProtector.Unprotect(pk.GetString(), _dataProtectionProvider);
                             if (mp.TryGetProperty("timeoutSeconds", out var pt) && pt.TryGetInt32(out var ts))
                                 timeoutSeconds = Math.Clamp(ts, 5, 120);
+                            if (mp.TryGetProperty("dailyLimit", out var pdl) && pdl.TryGetInt32(out var dl))
+                                dailyLimit = Math.Max(0, dl);
                         }
                     }
                 }
@@ -163,6 +168,21 @@ public sealed class ConfigurableAIProvider : IAIProvider
                 {
                     // Ignore malformed settings JSON and use appsettings options
                 }
+            }
+        }
+
+        if (dailyLimit > 0 && _dbContext != null)
+        {
+            var todayStartUtc = DateTime.UtcNow.Date;
+            var todayUsageCount = await _dbContext.AiUsageLogs
+                .AsNoTracking()
+                .CountAsync(u => u.CreatedAt >= todayStartUtc && u.Success, cancellationToken);
+            if (todayUsageCount >= dailyLimit)
+            {
+                throw new AITutorException(
+                    Microsoft.AspNetCore.Http.StatusCodes.Status429TooManyRequests,
+                    "Vượt quá giới hạn AI trong ngày",
+                    $"Đã đạt giới hạn {dailyLimit} lượt gọi AI trong ngày.");
             }
         }
 

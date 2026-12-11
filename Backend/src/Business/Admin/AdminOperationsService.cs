@@ -572,6 +572,30 @@ public class AdminOperationsService : IAdminOperationsService
             _ => string.Empty
         };
 
+    private static string NormalizeBaseUrl(string? provider, string? baseUrl)
+    {
+        var raw = string.IsNullOrWhiteSpace(baseUrl) ? GetDefaultBaseUrl(provider) : baseUrl.Trim();
+        return raw.TrimEnd('/');
+    }
+
+    private static bool AreSameProviderEndpoint(string? providerA, string? baseUrlA, string? providerB, string? baseUrlB)
+    {
+        if (string.IsNullOrWhiteSpace(providerA) || string.IsNullOrWhiteSpace(providerB))
+        {
+            return false;
+        }
+
+        if (!string.Equals(providerA.Trim(), providerB.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return string.Equals(
+            NormalizeBaseUrl(providerA, baseUrlA),
+            NormalizeBaseUrl(providerB, baseUrlB),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
     private string MaskApiKey(string? key) =>
         ZhongWenHub.Business.AITutor.AiApiKeyProtector.Mask(key, _dataProtectionProvider);
 
@@ -898,7 +922,11 @@ public class AdminOperationsService : IAdminOperationsService
             catch { }
         }
 
-        var existingApiKeyPlain = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(prevConfig?.ApiKey, _dataProtectionProvider);
+        var canReuseRootKey = prevConfig != null
+            && AreSameProviderEndpoint(provider, baseUrl, prevConfig.Provider, prevConfig.BaseUrl);
+        var existingApiKeyPlain = canReuseRootKey
+            ? ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(prevConfig?.ApiKey, _dataProtectionProvider)
+            : string.Empty;
         var incomingKey = dto.ApiKey?.Trim();
         var effectiveKeyPlain = !string.IsNullOrWhiteSpace(incomingKey) && !incomingKey.StartsWith("****", StringComparison.Ordinal)
             ? incomingKey
@@ -916,9 +944,12 @@ public class AdminOperationsService : IAdminOperationsService
                 var pBaseUrl = string.IsNullOrWhiteSpace(p.BaseUrl) ? GetDefaultBaseUrl(pProvider) : p.BaseUrl.Trim();
                 ValidatePublicAiBaseUrl(pBaseUrl);
 
-                var prevProfileKeyPlain = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(
-                    prevConfig?.Providers?.FirstOrDefault(x => x.Id == p.Id)?.ApiKey,
-                    _dataProtectionProvider);
+                var prevProfile = prevConfig?.Providers?.FirstOrDefault(x => x.Id == p.Id);
+                var canReuseProfileKey = prevProfile != null
+                    && AreSameProviderEndpoint(pProvider, pBaseUrl, prevProfile.Provider, prevProfile.BaseUrl);
+                var prevProfileKeyPlain = canReuseProfileKey
+                    ? ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(prevProfile?.ApiKey, _dataProtectionProvider)
+                    : string.Empty;
                 var pIncomingKey = p.ApiKey?.Trim();
                 var pEffectiveKeyPlain = !string.IsNullOrWhiteSpace(pIncomingKey) && !pIncomingKey.StartsWith("****", StringComparison.Ordinal)
                     ? pIncomingKey
@@ -1058,30 +1089,44 @@ public class AdminOperationsService : IAdminOperationsService
             ? stored?.Providers?.FirstOrDefault(p => p.Id == dto.ProfileId)
             : null;
 
+        var resolvedBaseUrl = !string.IsNullOrWhiteSpace(dto.BaseUrl)
+            ? dto.BaseUrl.Trim()
+            : (!string.IsNullOrWhiteSpace(storedProfile?.BaseUrl) && string.Equals(storedProfile.Provider, provider, StringComparison.OrdinalIgnoreCase)
+                ? storedProfile.BaseUrl.Trim()
+                : (!string.IsNullOrWhiteSpace(stored?.BaseUrl) && string.Equals(stored.Provider, provider, StringComparison.OrdinalIgnoreCase)
+                    ? stored.BaseUrl.Trim()
+                    : (string.Equals(provider, "Gemini", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(_geminiOptions?.BaseUrl)
+                        ? _geminiOptions.BaseUrl.Trim()
+                        : GetDefaultBaseUrl(provider))));
+
         var apiKey = dto.ApiKey?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(apiKey) || apiKey.StartsWith("****", StringComparison.Ordinal))
         {
-            apiKey = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(
-                storedProfile?.ApiKey ?? stored?.ApiKey,
-                _dataProtectionProvider);
+            if (storedProfile != null && AreSameProviderEndpoint(provider, resolvedBaseUrl, storedProfile.Provider, storedProfile.BaseUrl))
+            {
+                apiKey = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(storedProfile.ApiKey, _dataProtectionProvider);
+            }
+            else if (stored != null && AreSameProviderEndpoint(provider, resolvedBaseUrl, stored.Provider, stored.BaseUrl))
+            {
+                apiKey = ZhongWenHub.Business.AITutor.AiApiKeyProtector.Unprotect(stored.ApiKey, _dataProtectionProvider);
+            }
+            else
+            {
+                apiKey = string.Empty;
+            }
 
-            if (string.IsNullOrWhiteSpace(apiKey) && string.Equals(provider, "Gemini", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(apiKey)
+                && AreSameProviderEndpoint(
+                    provider,
+                    resolvedBaseUrl,
+                    "Gemini",
+                    !string.IsNullOrWhiteSpace(_geminiOptions?.BaseUrl) ? _geminiOptions.BaseUrl : GetDefaultBaseUrl("Gemini")))
             {
                 apiKey = !string.IsNullOrWhiteSpace(_geminiOptions?.ApiKey)
                     ? _geminiOptions.ApiKey.Trim()
                     : (Environment.GetEnvironmentVariable("GEMINI_API_KEY")?.Trim() ?? string.Empty);
             }
         }
-
-        var resolvedBaseUrl = !string.IsNullOrWhiteSpace(dto.BaseUrl)
-            ? dto.BaseUrl.Trim()
-            : (!string.IsNullOrWhiteSpace(storedProfile?.BaseUrl)
-                ? storedProfile.BaseUrl.Trim()
-                : (!string.IsNullOrWhiteSpace(stored?.BaseUrl)
-                    ? stored.BaseUrl.Trim()
-                    : (string.Equals(provider, "Gemini", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(_geminiOptions?.BaseUrl)
-                        ? _geminiOptions.BaseUrl.Trim()
-                        : GetDefaultBaseUrl(provider))));
 
         var resolvedModel = !string.IsNullOrWhiteSpace(dto.Model)
             ? dto.Model.Trim()

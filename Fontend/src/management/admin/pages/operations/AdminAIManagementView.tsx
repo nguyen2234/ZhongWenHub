@@ -32,9 +32,10 @@ const SUPPORTED_AI_FEATURES: { key: string; label: string }[] = [
 const PROVIDER_DEFAULTS: Record<string, { baseUrl: string; defaultModel: string; models: { value: string; label: string }[] }> = {
   Gemini: {
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3-flash-preview',
     models: [
-      { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash (Khuyên dùng)' },
+      { value: 'gemini-3-flash-preview', label: 'gemini-3-flash-preview (Khuyên dùng)' },
+      { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
       { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
       { value: 'gemini-2.0-flash', label: 'gemini-2.0-flash' },
     ],
@@ -160,6 +161,7 @@ export const AdminAIManagementView: React.FC = () => {
   const handleProviderChange = (nextProvider: string) => {
     const prevDefaultBase = getDefaultBaseUrl(provider);
     setProvider(nextProvider);
+    setApiKey('');
 
     // Auto-fill Base URL when switching provider unless user customized a different URL
     if (!baseUrl || baseUrl === prevDefaultBase) {
@@ -342,6 +344,13 @@ export const AdminAIManagementView: React.FC = () => {
     }
   };
 
+  const normalizeEndpoint = (prov: string, url: string) =>
+    (url.trim() || getDefaultBaseUrl(prov)).replace(/\/+$/, '').toLowerCase();
+  const isSameEndpointAsActive = Boolean(
+    activeConfig?.hasApiKey &&
+      activeConfig.provider.toLowerCase() === provider.toLowerCase() &&
+      normalizeEndpoint(activeConfig.provider, activeConfig.baseUrl) === normalizeEndpoint(provider, baseUrl)
+  );
   const presetModels = PROVIDER_DEFAULTS[provider]?.models ?? [];
   const statusBadge =
     connectionState === 'CONNECTED'
@@ -466,13 +475,13 @@ export const AdminAIManagementView: React.FC = () => {
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px', fontWeight: 600 }}>
-            API Key {activeConfig?.hasApiKey ? `(đã lưu: ${activeConfig.apiKeyMasked})` : '(chưa có)'}
+            API Key {isSameEndpointAsActive ? `(đã lưu: ${activeConfig?.apiKeyMasked})` : activeConfig?.hasApiKey ? '(cần key cho endpoint mới)' : '(chưa có)'}
             <input
               type="password"
               aria-label="API Key AI mặc định"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder={activeConfig?.hasApiKey ? 'Để trống để giữ key hiện tại' : 'Nhập API Key của bạn'}
+              placeholder={isSameEndpointAsActive ? 'Để trống để giữ key hiện tại' : 'Nhập API Key của bạn'}
               autoComplete="new-password"
               className="ds-input"
             />
