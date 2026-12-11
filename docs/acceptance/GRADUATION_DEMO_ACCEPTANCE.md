@@ -1,3 +1,44 @@
+# NHIỆM VỤ HIỆN HÀNH — H03 (2026-12-11)
+
+**Chỉ thực hiện H03 — Browser QA, E2E và nghiệm thu đồ án. H02 đã hoàn thành theo báo cáo; H01 vẫn BLOCKED vì thiếu corpus học liệu được duyệt.** Phần này thay thế các chỉ dẫn thực hiện cũ bên dưới; không lặp lại H01/H02 nếu không phát hiện regression. Codex có toàn quyền quyết định kỹ thuật, sửa FE/BE/SQL/test, commit/push từng phần có thay đổi thực tế.
+
+## Baseline đã đối chiếu
+- GitHub HEAD trước cập nhật tài liệu: 5a0750b8c0afd02691ea7dc26d003c31331c6e00 (Complete VietQR cancellation and expiry lifecycle).
+- Diff xác nhận API cancel, quyền StudentAccess, service lifecycle, ExpiresAt, migration 20261211020309_AddVietQrOrderExpiry backfill PENDING 30 phút, snapshot, FE dialog/subscription/service và tests. Đơn PENDING tự hết hạn được chuyển CANCELLED kèm ghi chú; kiểm tra UI hiển thị đúng lý do, không nhầm hủy chủ động và hết hạn. Không suy diễn mọi luồng browser/race đã PASS.
+- Theo báo cáo H02: VietQR unit 7/7, BE unit 436/436, SQL migration upgrade 1/1, SQL concurrency 2/2, FE VietQR 4/4, lint/build PASS, EF không pending model changes. Các con số chưa được chạy lại bởi người giao nhiệm vụ. H01 full ordinary integration gần nhất 108/122, 14 fail, 0 skip; E2E seeder riêng. Không coi H02 PASS thành nghiệm thu toàn hệ thống.
+
+## H03.1 — Chuẩn bị đúng môi trường
+- Đồng bộ branch an toàn tại D:\ZhongWenHub, bảo toàn .tmp và mọi local changes. Đọc AGENTS.md và DEMO_SCRIPT.md. Kiểm tra phiên bản backend/frontend thực chạy tương ứng source HEAD, health, cấu hình Testing/demo, DB_NAME và DB guard trước mọi thao tác ghi. Dùng lại DB demo cô lập có học liệu hợp lệ nếu có; không dùng DB Dev để demo test.
+- Backend cũ từng bị policy chặn khởi chạy tiến trình thứ hai. Nếu vẫn vậy, không lách policy, không retry vô ích; yêu cầu người dùng dừng server cũ trong terminal của họ và restart đúng project/profile/DB đã xác minh, cung cấp lệnh phù hợp không in secret. Không tự dừng process ngoài quyền. Nếu browser chưa khả thi, thực hiện API/SQL/FE regression và chuẩn bị dữ liệu/kịch bản độc lập, ghi BLOCKED chính xác.
+- Cấu hình ngân hàng thử nghiệm hợp lệ trong DB cô lập, tài khoản 4 role hợp lệ, dữ liệu học liệu đã duyệt sẵn có. Không dùng tiền thật, không bypass publish hoặc auth, không commit credentials/PII.
+
+## H03.2 — Browser QA từng role
+Thực hiện Admin → Content Manager → Teacher → Student, một role một lần. Dùng browser thật (Playwright/Chromium), kiểm tra console/network, HTTP status, API và SQL read-back, desktop 1440 và các màn hình chính 768/375. Tận dụng bằng chứng còn hiệu lực, không redesign, không mở rộng scope.
+- Admin: dashboard, tài khoản, phân quyền, hỗ trợ, AI config, ví, cấu hình VietQR, đối soát và lịch sử; xác minh quyền truy cập.
+- Content Manager: HSK, học liệu hợp lệ hiện có, bài học/từ vựng/ngữ pháp/question bank, import/duyệt/publish theo contract. Không yêu cầu full corpus để chạy các luồng đại diện, nhưng không gọi corpus audit PASS.
+- Teacher: lớp, lịch, ghi danh (cc8f6b1), chặn trùng, điểm danh, giao bài, chấm và công bố, gói học và doanh thu nếu hiện có. Kiểm tra lịch sử khi xóa/archiving theo contract.
+- Student: đăng nhập, học bài đã publish, bài tập, tiến độ, kết quả, lớp/gói, VIP, ví và nạp tiền. AI: kiểm tra phản hồi thật chỉ khi có key và quyền chi phí; nếu thiếu key, xác minh lỗi/retry rõ, ghi riêng BLOCKED provider thật.
+- Rà từng nút/form/rule chặn demo có bằng chứng, phân loại KEEP/SIMPLIFY/DEMO-ONLY/REMOVE-LEGACY/NEED-DECISION. Sửa validation/thao tác dư thừa tối thiểu; giữ auth, RBAC/ownership, publish integrity, quota thiết yếu và an toàn tài chính. Test regression sau sửa.
+
+## H03.3 — VietQR browser/E2E
+- Chạy seeder với VIETQR_E2E_RUN_ID duy nhất và cùng ID cho Playwright, DB demo cô lập và backend đúng build. Không coi seeder PASS là E2E PASS.
+- Student tạo nạp ví, QR/nội dung/số tiền, báo chuyển/chờ xác minh, Admin xác nhận sau đối soát bằng dữ liệu thử nghiệm rõ ràng; kiểm tra số dư/ledger đúng một lần, lịch sử hiển thị đúng. Không chuyển tiền thật hoặc giả nhận tiền thật.
+- Kiểm tra hủy, tự hết hạn, mở đơn mới, quyền sở hữu, lỗi số tiền sai, trạng thái đã báo chuyển, không cho hủy/xác nhận trái phép. Kiểm tra lý do hết hạn dù status CANCELLED, refresh UI/state sau thao tác. Test race cancel/expire vs report/confirm trên SQL nếu chưa có bằng chứng trực tiếp, không thay đổi số dư/ledger khi hủy/hết hạn. VIP/gói học không regression.
+
+## H03.4 — E2E liên vai trò và thực hành demo
+- Admin chuẩn bị tài khoản → Content Manager publish bài học/bài tập → Student học/làm bài → Teacher ghi danh/giao bài/chấm/công bố → Student xem kết quả. Kiểm chứng dữ liệu xuyên suốt UI/API/SQL; dữ liệu demo đã duyệt, không giả học liệu hoặc response.
+- Thực hành docs/acceptance/DEMO_SCRIPT.md 10–15 phút, kiểm tra tất cả thao tác chính, sửa kịch bản hiện có nếu khác thực tế. Lưu screenshot/TRX/log local ngoài Git, ghi đường dẫn và HEAD.
+- Nếu thiếu học liệu ảnh hưởng luồng chính, ghi P1/blocker thật; không che bằng cách thu hẹp âm thầm phạm vi. Không cần chạy lại H01 khi chưa có nguồn mới.
+
+## H03.5 — Regression và hai verdict riêng
+- Chạy FE lint/build/full tests, BE build/full unit, targeted SQL/API các luồng bị tác động, EF pending/fresh/upgrade nếu có thay đổi schema, audit dependency và kiểm tra runtime patch. Ghi số pass/fail/skip, HEAD và cảnh báo. Full integration 108/122 là kết quả lịch sử chưa đạt; không chạy lại cùng fixture thiếu chỉ để lặp số liệu, không xóa/skip/hạ assertion hoặc đổi denominator để tuyên bố PASS. Nếu có nguồn học liệu mới hợp lệ, ghi nhận và đề xuất tiếp tục H01 riêng.
+- Demo readiness: chỉ đề xuất APPROVED WITH CONDITIONS khi luồng demo chính đã chạy thật, không còn P0/P1 ảnh hưởng demo, phần corpus/provider chưa xác minh được công khai và người dùng chấp thuận giới hạn. Nếu browser/E2E chính chưa chạy hoặc lỗi P0/P1 còn tồn tại, NOT READY. Full technical acceptance: NOT READY đến khi H01 và full integration/audit đạt. Không tuyên bố production-ready.
+- Thực hiện H03.1–H03.5 tuần tự; sửa trực tiếp, test, commit/push phần có thay đổi thực tế, báo cáo ngắn theo role/luồng, bằng chứng, blocker, verdict. Không chỉ xác nhận rồi dừng. Không tạo worktree, ghi ZhongWenHub_Dev, merge main, commit rỗng, force push, commit .tmp/secrets/PII hoặc lách policy.
+
+**Prompt hiện tại:** Đồng bộ branch, đọc NHIỆM VỤ HIỆN HÀNH ở đầu tài liệu, chỉ thực hiện H03. H01 tạm BLOCKED, H02 đã hoàn thành theo báo cáo. Thực thi Browser QA từng role, VietQR E2E, E2E liên vai trò, kịch bản demo, regression và hai verdict riêng; trực tiếp sửa/test/commit/push.
+
+---
+
 # NHIỆM VỤ HIỆN HÀNH — 2026-12-11
 
 **Chỉ thực hiện H02 trước; H03 sau khi H02 kết thúc. H01 tạm BLOCKED, không lặp lại khi chưa có dữ liệu mới.** Phần này là chỉ dẫn ưu tiên cao nhất của tài liệu; các handoff phía dưới là lịch sử hoặc chi tiết tham khảo. Codex được toàn quyền quyết định kỹ thuật, sửa FE/BE/SQL/test, commit/push từng phần thực tế trong phạm vi đã giao.
