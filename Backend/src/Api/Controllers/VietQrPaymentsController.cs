@@ -105,6 +105,18 @@ public class VietQrPaymentsController : BaseApiController
         return Ok(await _vietQrService.GetMyOrdersAsync(userId.Value, page, pageSize, status, cancellationToken));
     }
 
+    [HttpPost("api/v1/payments/vietqr/orders/{orderId:guid}/cancel")]
+    [Authorize(Policy = PolicyConstants.StudentAccess)]
+    [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CancelOrder(Guid orderId, CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null) return Unauthorized();
+        try { return Ok(await _vietQrService.CancelOrderAsync(userId.Value, orderId, cancellationToken)); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
     [HttpGet("api/v1/payments/vietqr/orders/me/{orderId:guid}")]
     [Authorize(Policy = PolicyConstants.StudentAccess)]
     [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]

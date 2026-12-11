@@ -297,4 +297,47 @@ public class VietQrPaymentServiceTests
         Assert.Equal(first.Id, second.Id);
         Assert.Equal(first.OrderCode, second.OrderCode);
     }
+
+    [Fact]
+    public async Task CancelOrder_IsOwnerScopedIdempotent_AndDoesNotChangeWalletOrLedger()
+    {
+        using var db = CreateDb();
+        var adminId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "cancel@test.local", UserName = "cancel@test.local", DisplayName = "Student" });
+        db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 75000m, Currency = "VND" });
+        await db.SaveChangesAsync();
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB", AccountNumber = "0123", AccountHolder = "TEST" });
+        var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 50000m });
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.CancelOrderAsync(Guid.NewGuid(), order.Id));
+        Assert.Equal("CANCELLED", (await service.CancelOrderAsync(studentId, order.Id)).Status);
+        Assert.Equal("CANCELLED", (await service.CancelOrderAsync(studentId, order.Id)).Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { ConfirmedAmountVnd = 50000m, BankTransactionReference = "CANCELLED-REF" }));
+        Assert.Equal(75000m, (await db.UserWallets.SingleAsync()).Balance);
+        Assert.Empty(await db.WalletTransactions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ExpiredOrder_IsClosedByConfirmWithoutChangingWalletOrLedger()
+    {
+        using var db = CreateDb();
+        var adminId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "expiry@test.local", UserName = "expiry@test.local", DisplayName = "Student" });
+        db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 75000m, Currency = "VND" });
+        await db.SaveChangesAsync();
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB", AccountNumber = "0123", AccountHolder = "TEST" });
+        var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 50000m });
+        var entity = await db.VietQrPaymentOrders.SingleAsync(o => o.Id == order.Id);
+        entity.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        await db.SaveChangesAsync();
+
+        var result = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { ConfirmedAmountVnd = 50000m, BankTransactionReference = "EXPIRED-REF" });
+        Assert.Equal("CANCELLED", result.Status);
+        Assert.Equal(75000m, (await db.UserWallets.SingleAsync()).Balance);
+        Assert.Empty(await db.WalletTransactions.ToListAsync());
+    }
 }

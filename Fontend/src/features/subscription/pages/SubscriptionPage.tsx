@@ -363,7 +363,7 @@ export const SubscriptionPage: React.FC = () => {
         })}
       </div>
 
-      {qrOpen && <PaymentOrderDialog order={qrOrder} orders={qrHistory} showHistory={!qrOrder} onClose={() => setQrOpen(false)} onSelectOrder={setQrOrder} onMarkTransferred={async (id) => setQrOrder(await vietQrPaymentService.markTransferred(id))} />}
+      {qrOpen && <PaymentOrderDialog order={qrOrder} orders={qrHistory} showHistory={!qrOrder} onClose={() => setQrOpen(false)} onSelectOrder={setQrOrder} onMarkTransferred={async (id) => setQrOrder(await vietQrPaymentService.markTransferred(id))} onCancelOrder={async (id) => setQrOrder(await vietQrPaymentService.cancelOrder(id))} />}
       {/* Confirmation Modal */}
       {confirmPlan && (
         <div

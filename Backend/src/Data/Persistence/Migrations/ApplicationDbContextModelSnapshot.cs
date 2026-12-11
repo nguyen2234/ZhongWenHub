@@ -4157,6 +4157,9 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<Guid?>("EnrollmentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("OrderCode")
                         .IsRequired()
                         .HasMaxLength(64)

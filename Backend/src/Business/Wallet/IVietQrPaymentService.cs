@@ -9,6 +9,7 @@ public interface IVietQrPaymentService
 
     Task<VietQrOrderDto> CreateOrderAsync(Guid studentId, CreateVietQrOrderRequestDto dto, CancellationToken cancellationToken = default);
     Task<VietQrOrderDto> MarkTransferredAsync(Guid studentId, Guid orderId, SubmitVietQrTransferProofDto dto, CancellationToken cancellationToken = default);
+    Task<VietQrOrderDto> CancelOrderAsync(Guid studentId, Guid orderId, CancellationToken cancellationToken = default);
     Task<PagedResponse<VietQrOrderDto>> GetMyOrdersAsync(Guid studentId, int page = 1, int pageSize = 20, string? status = null, CancellationToken cancellationToken = default);
     Task<VietQrOrderDto?> GetMyOrderByIdAsync(Guid studentId, Guid orderId, CancellationToken cancellationToken = default);
 

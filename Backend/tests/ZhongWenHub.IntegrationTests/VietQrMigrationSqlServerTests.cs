@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using ZhongWenHub.Data.Entities;
+using ZhongWenHub.Data.Entities.Teacher;
 using ZhongWenHub.Data.Persistence;
 
 namespace ZhongWenHub.IntegrationTests;
@@ -42,12 +43,40 @@ public class VietQrMigrationSqlServerTests
                 await migrator.MigrateAsync("20261204150304_AddVietQrBankAndRefundReferences");
 
                 var studentId = Guid.NewGuid();
+                var teacherId = Guid.NewGuid();
                 db.Users.Add(new ApplicationUser
                 {
                     Id = studentId,
                     Email = "migtest@zhongwenhub.test",
                     UserName = "migtest@zhongwenhub.test",
                     DisplayName = "Migration Test Student",
+                });
+                db.Users.Add(new ApplicationUser
+                {
+                    Id = teacherId,
+                    Email = "migteacher@zhongwenhub.test",
+                    UserName = "migteacher@zhongwenhub.test",
+                    DisplayName = "Migration Test Teacher",
+                });
+                var teachingClass = new TeachingClass
+                {
+                    TeacherId = teacherId,
+                    Name = "Migration invariant class",
+                    Code = "MIG-001",
+                    HskLevelId = "level-hsk-1",
+                    Status = "ACTIVE",
+                    StartDate = DateTime.UtcNow.Date,
+                    LocationType = "ONLINE",
+                };
+                db.TeachingClasses.Add(teachingClass);
+                db.TeachingClassAttendances.Add(new TeachingClassAttendance
+                {
+                    ClassId = teachingClass.Id,
+                    StudentId = studentId,
+                    AttendanceDate = DateTime.UtcNow.Date,
+                    Status = "PRESENT",
+                    RecordedByTeacherId = teacherId,
+                    Notes = "Preserve across upgrade",
                 });
                 var wallet = new UserWallet { UserId = studentId, Balance = 123456m, Currency = "VND" };
                 db.UserWallets.Add(wallet);
@@ -64,6 +93,10 @@ public class VietQrMigrationSqlServerTests
                     ReferenceCode = "VQR-MIGRATION-LEDGER",
                 });
                 await db.SaveChangesAsync();
+
+                var classId = teachingClass.Id;
+                var attendanceId = await db.TeachingClassAttendances.AsNoTracking()
+                    .Where(a => a.ClassId == classId).Select(a => a.Id).SingleAsync();
 
                 var balanceBefore = await db.UserWallets.AsNoTracking().Where(w => w.UserId == studentId).Select(w => w.Balance).SingleAsync();
                 var ledgerBefore = await db.WalletTransactions.AsNoTracking().Where(t => t.UserId == studentId)
@@ -125,10 +158,32 @@ public class VietQrMigrationSqlServerTests
                     CreatedAt = now.AddMinutes(-5),
                 };
 
-                db.VietQrPaymentOrders.AddRange(orderPendingOld, orderAwaitingOlder, orderAwaitingNewest);
-                await db.SaveChangesAsync();
+                // Insert legacy rows using the pre-expiry schema. The runtime model is
+                // newer than the migration point, so EF would otherwise reference the
+                // not-yet-created ExpiresAt column while arranging this upgrade fixture.
+                foreach (var legacyOrder in new[] { orderPendingOld, orderAwaitingOlder, orderAwaitingNewest })
+                {
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        INSERT INTO [vietqr_payment_orders]
+                            ([Id],[CreatedAt],[UpdatedAt],[OrderCode],[UserId],[TargetType],[TargetId],[TargetTitle],[TeacherId],[EnrollmentId],[AmountVnd],[Status],[BankCode],[BankName],[AccountNumber],[AccountHolder],[TransferContent],[QrImageUrl],[StudentTransferredAt],[StudentNote],[ReviewedByAdminId],[ReviewedAt],[AdminNote],[BankTransactionReference],[RefundReference],[RefundedByAdminId],[RefundedAt],[RefundNote],[WalletTransactionId])
+                        VALUES
+                            ({legacyOrder.Id},{legacyOrder.CreatedAt},{legacyOrder.UpdatedAt},{legacyOrder.OrderCode},{legacyOrder.UserId},{legacyOrder.TargetType},{legacyOrder.TargetId},{legacyOrder.TargetTitle},{legacyOrder.TeacherId},{legacyOrder.EnrollmentId},{legacyOrder.AmountVnd},{legacyOrder.Status},{legacyOrder.BankCode},{legacyOrder.BankName},{legacyOrder.AccountNumber},{legacyOrder.AccountHolder},{legacyOrder.TransferContent},{legacyOrder.QrImageUrl},{legacyOrder.StudentTransferredAt},{legacyOrder.StudentNote},{legacyOrder.ReviewedByAdminId},{legacyOrder.ReviewedAt},{legacyOrder.AdminNote},{legacyOrder.BankTransactionReference},{legacyOrder.RefundReference},{legacyOrder.RefundedByAdminId},{legacyOrder.RefundedAt},{legacyOrder.RefundNote},{legacyOrder.WalletTransactionId})
+                        """);
+                }
 
-                // Apply latest migration without any manual cleanup
+                // Advance through the legacy reconciliation migration, then introduce
+                // a remaining legacy PENDING order before applying the expiry migration.
+                await migrator.MigrateAsync("20261205020938_ReconcileDuplicatePendingOrders");
+                var legacyPendingId = Guid.NewGuid();
+                var legacyPendingCreatedAt = now.AddMinutes(-45);
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO [vietqr_payment_orders]
+                        ([Id],[CreatedAt],[UpdatedAt],[OrderCode],[UserId],[TargetType],[TargetId],[TargetTitle],[TeacherId],[EnrollmentId],[AmountVnd],[Status],[BankCode],[BankName],[AccountNumber],[AccountHolder],[TransferContent],[QrImageUrl],[StudentTransferredAt],[StudentNote],[ReviewedByAdminId],[ReviewedAt],[AdminNote],[BankTransactionReference],[RefundReference],[RefundedByAdminId],[RefundedAt],[RefundNote],[WalletTransactionId])
+                    VALUES
+                        ({legacyPendingId},{legacyPendingCreatedAt},{null},{"ZWHQRMIG05"},{studentId},{"VIP_PLAN"},{"Gold"},{"Gold"},{null},{null},{199000m},{"PENDING"},{"MB"},{"MB Bank"},{"0123456789"},{"ZHONGWENHUB"},{"ZWHQRMIG05"},{"https://img.vietqr.io/5.png"},{null},{null},{null},{null},{null},{null},{null},{null},{null},{null},{null})
+                    """);
+
+                // Apply expiry and all final migrations without manually changing order data.
                 await migrator.MigrateAsync();
 
                 var allOrders = await db.VietQrPaymentOrders
@@ -136,10 +191,17 @@ public class VietQrMigrationSqlServerTests
                     .Where(o => o.UserId == studentId)
                     .ToListAsync();
 
-                Assert.Equal(3, allOrders.Count);
+                Assert.Equal(4, allOrders.Count);
+                Assert.Equal("Migration invariant class", await db.TeachingClasses.AsNoTracking()
+                    .Where(c => c.Id == classId).Select(c => c.Name).SingleAsync());
+                Assert.Equal("PRESENT", await db.TeachingClassAttendances.AsNoTracking()
+                    .Where(a => a.Id == attendanceId).Select(a => a.Status).SingleAsync());
                 Assert.Equal("AWAITING_VERIFICATION", allOrders.Single(o => o.OrderCode == "ZWHQRMIG03").Status);
                 Assert.Equal("RECONCILE_DUPLICATE", allOrders.Single(o => o.OrderCode == "ZWHQRMIG02").Status);
                 Assert.Equal("RECONCILE_DUPLICATE", allOrders.Single(o => o.OrderCode == "ZWHQRMIG01").Status);
+                var migratedPending = allOrders.Single(o => o.OrderCode == "ZWHQRMIG05");
+                Assert.Equal("PENDING", migratedPending.Status);
+                Assert.Equal(legacyPendingCreatedAt.AddMinutes(30), migratedPending.ExpiresAt);
                 await AssertWalletAndLedgerUnchangedAsync(db, studentId, balanceBefore, ledgerBefore);
 
                 // Unique index blocks inserting another open order for same (UserId, TargetType, TargetId)
@@ -174,16 +236,17 @@ WHERE OrderCode = 'ZWHQRMIG01';");
                 await migrator.MigrateAsync();
 
                 var afterReapplyOrders = await db.VietQrPaymentOrders.AsNoTracking().Where(o => o.UserId == studentId).ToListAsync();
-                Assert.Equal(3, afterReapplyOrders.Count);
+                Assert.Equal(4, afterReapplyOrders.Count);
                 Assert.Equal("AWAITING_VERIFICATION", afterReapplyOrders.Single(order => order.OrderCode == "ZWHQRMIG03").Status);
-                Assert.All(afterReapplyOrders.Where(order => order.OrderCode != "ZWHQRMIG03"), order => Assert.Equal("RECONCILE_DUPLICATE", order.Status));
+                Assert.Equal("PENDING", afterReapplyOrders.Single(order => order.OrderCode == "ZWHQRMIG05").Status);
+                Assert.All(afterReapplyOrders.Where(order => order.OrderCode is "ZWHQRMIG01" or "ZWHQRMIG02"), order => Assert.Equal("RECONCILE_DUPLICATE", order.Status));
                 await AssertWalletAndLedgerUnchangedAsync(db, studentId, balanceBefore, ledgerBefore);
 
                 db.VietQrPaymentOrders.Add(new VietQrPaymentOrder
                 {
-                    OrderCode = "ZWHQRMIG05", UserId = studentId, TargetType = "VIP_PLAN", TargetId = "Premium",
-                    TargetTitle = "Premium", AmountVnd = 199000m, Status = "PENDING", BankCode = "MB", BankName = "MB Bank",
-                    AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB", TransferContent = "ZWHQRMIG05",
+                    OrderCode = "ZWHQRMIG06", UserId = studentId, TargetType = "VIP_PLAN", TargetId = "Gold",
+                    TargetTitle = "Gold", AmountVnd = 199000m, Status = "PENDING", BankCode = "MB", BankName = "MB Bank",
+                    AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB", TransferContent = "ZWHQRMIG06",
                     QrImageUrl = "https://img.vietqr.io/5.png",
                 });
                 await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());

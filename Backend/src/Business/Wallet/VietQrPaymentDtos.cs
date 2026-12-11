@@ -98,6 +98,7 @@ public class VietQrOrderDto
     public string TransferContent { get; set; } = string.Empty;
     public string QrImageUrl { get; set; } = string.Empty;
     public DateTime? StudentTransferredAt { get; set; }
+    public DateTime? ExpiresAt { get; set; }
     public string? StudentNote { get; set; }
     public Guid? ReviewedByAdminId { get; set; }
     public DateTime? ReviewedAt { get; set; }

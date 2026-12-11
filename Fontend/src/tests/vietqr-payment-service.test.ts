@@ -66,4 +66,16 @@ describe('Simple VietQR API behavior', () => {
     expect(requests[1]).toContain('/teacher/payments/vietqr/revenue');
     expect(requests[2]).toContain('/admin/payments/vietqr/orders/order-1/confirm');
   });
+
+  it('cancels only through the student order lifecycle endpoint', async () => {
+    let request: { url: string; method: string } | undefined;
+    globalThis.fetch = async (input, init) => {
+      request = { url: String(input), method: init?.method || 'GET' };
+      return Response.json({ ...order, status: 'CANCELLED' });
+    };
+    const cancelled = await vietQrPaymentService.cancelOrder(order.id);
+    expect(cancelled.status).toBe('CANCELLED');
+    expect(request?.method).toBe('POST');
+    expect(request?.url).toContain('/payments/vietqr/orders/order-1/cancel');
+  });
 });

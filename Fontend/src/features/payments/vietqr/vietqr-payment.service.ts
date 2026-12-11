@@ -10,7 +10,7 @@ export interface VietQrOrder {
   targetType: 'VIP_PLAN' | 'TEACHING_PACKAGE' | string; targetId: string; targetTitle: string;
   teacherId?: string | null; enrollmentId?: string | null; amountVnd: number; status: VietQrOrderStatus;
   bankCode: string; bankName: string; accountNumber: string; accountHolder: string; transferContent: string;
-  qrImageUrl: string; studentTransferredAt?: string | null; studentNote?: string | null;
+  qrImageUrl: string; studentTransferredAt?: string | null; expiresAt?: string | null; studentNote?: string | null;
   reviewedByAdminId?: string | null; reviewedAt?: string | null; adminNote?: string | null;
   bankTransactionReference?: string | null; refundReference?: string | null;
   refundedByAdminId?: string | null; refundedAt?: string | null; refundNote?: string | null;
@@ -30,6 +30,7 @@ export const vietQrPaymentService = {
   getPublicBankConfig: () => httpClient.get<VietQrBankConfig>('/payments/vietqr/bank-config'),
   createOrder: (payload: CreateVietQrOrder) => httpClient.post<VietQrOrder>('/payments/vietqr/orders', payload),
   markTransferred: (id: string, studentNote?: string) => httpClient.post<VietQrOrder>(`/payments/vietqr/orders/${encodeURIComponent(id)}/mark-transferred`, { studentNote: studentNote || null }),
+  cancelOrder: (id: string) => httpClient.post<VietQrOrder>(`/payments/vietqr/orders/${encodeURIComponent(id)}/cancel`, {}),
   getMyOrders: (page = 1, pageSize = 20, status?: string) => httpClient.get<PagedResponse<VietQrOrder>>(`/payments/vietqr/orders/me?page=${page}&pageSize=${pageSize}${status ? `&status=${encodeURIComponent(status)}` : ''}`),
   getAdminBankConfig: () => httpClient.get<VietQrBankConfig>('/admin/payments/vietqr/bank-config'),
   updateAdminBankConfig: (payload: Omit<VietQrBankConfig, 'isConfigured'>) => httpClient.put<VietQrBankConfig>('/admin/payments/vietqr/bank-config', payload),

@@ -211,7 +211,17 @@ public class VietQrPaymentService : IVietQrPaymentService
                 cancellationToken);
         if (existingOpenOrder != null)
         {
-            return await MapOrderAsync(existingOpenOrder, cancellationToken);
+            if (existingOpenOrder.Status == "PENDING" && existingOpenOrder.ExpiresAt is { } openExpiry && openExpiry <= DateTime.UtcNow)
+            {
+                existingOpenOrder.Status = "CANCELLED";
+                existingOpenOrder.AdminNote = "Đơn tự hết hạn trước khi người học chuyển khoản.";
+                existingOpenOrder.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                return await MapOrderAsync(existingOpenOrder, cancellationToken);
+            }
         }
 
         var orderCode = $"ZWHQR{DateTime.UtcNow:yyyyMMdd}{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
@@ -237,6 +247,7 @@ public class VietQrPaymentService : IVietQrPaymentService
             TransferContent = transferContent,
             QrImageUrl = qrImageUrl,
             StudentNote = string.IsNullOrWhiteSpace(dto.StudentNote) ? null : dto.StudentNote.Trim(),
+            ExpiresAt = DateTime.UtcNow.AddMinutes(30),
         };
 
         _context.VietQrPaymentOrders.Add(order);
@@ -251,25 +262,68 @@ public class VietQrPaymentService : IVietQrPaymentService
         SubmitVietQrTransferProofDto dto,
         CancellationToken cancellationToken = default)
     {
-        var order = await _context.VietQrPaymentOrders
-            .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == studentId, cancellationToken)
-            ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
-
-        if (order.Status != "PENDING")
+        async Task<VietQrOrderDto> MarkTransferredCoreAsync()
         {
-            throw new InvalidOperationException($"Đơn thanh toán đang ở trạng thái {order.Status}, không thể gửi xác minh.");
+            await using var tx = _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+                : null;
+            var order = await _context.VietQrPaymentOrders
+                .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == studentId, cancellationToken)
+                ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+
+            if (order.Status != "PENDING")
+            {
+                throw new InvalidOperationException($"Đơn thanh toán đang ở trạng thái {order.Status}, không thể gửi xác minh.");
+            }
+
+            if (order.ExpiresAt is { } expiresAt && expiresAt <= DateTime.UtcNow)
+            {
+                order.Status = "CANCELLED";
+                order.AdminNote = "Đơn tự hết hạn trước khi người học gửi xác minh.";
+                order.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync(cancellationToken);
+                if (tx != null) await tx.CommitAsync(cancellationToken);
+                return await MapOrderAsync(order, cancellationToken);
+            }
+
+            order.Status = "AWAITING_VERIFICATION";
+            order.StudentTransferredAt = DateTime.UtcNow;
+            if (!string.IsNullOrWhiteSpace(dto.StudentNote))
+            {
+                order.StudentNote = dto.StudentNote.Trim();
+            }
+            order.UpdatedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync(cancellationToken);
+            if (tx != null) await tx.CommitAsync(cancellationToken);
+            return await MapOrderAsync(order, cancellationToken);
         }
 
-        order.Status = "AWAITING_VERIFICATION";
-        order.StudentTransferredAt = DateTime.UtcNow;
-        if (!string.IsNullOrWhiteSpace(dto.StudentNote))
-        {
-            order.StudentNote = dto.StudentNote.Trim();
-        }
-        order.UpdatedAt = DateTime.UtcNow;
+        if (!_context.Database.IsRelational()) return await MarkTransferredCoreAsync();
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(MarkTransferredCoreAsync);
+    }
 
-        await _context.SaveChangesAsync(cancellationToken);
-        return await MapOrderAsync(order, cancellationToken);
+    public async Task<VietQrOrderDto> CancelOrderAsync(Guid studentId, Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var strategy = _context.Database.IsRelational() ? _context.Database.CreateExecutionStrategy() : null;
+        async Task<VietQrOrderDto> CancelCoreAsync()
+        {
+            await using var tx = _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+                : null;
+            var order = await _context.VietQrPaymentOrders.FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == studentId, cancellationToken)
+                ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+            if (order.Status == "CANCELLED") return await MapOrderAsync(order, cancellationToken);
+            if (order.Status != "PENDING") throw new InvalidOperationException($"Đơn thanh toán đang ở trạng thái {order.Status}, không thể hủy.");
+            order.Status = "CANCELLED";
+            order.AdminNote = "Người học đã hủy đơn trước khi gửi xác minh.";
+            order.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync(cancellationToken);
+            if (tx != null) await tx.CommitAsync(cancellationToken);
+            return await MapOrderAsync(order, cancellationToken);
+        }
+        return strategy == null ? await CancelCoreAsync() : await strategy.ExecuteAsync(CancelCoreAsync);
     }
 
     public async Task<PagedResponse<VietQrOrderDto>> GetMyOrdersAsync(
@@ -394,6 +448,15 @@ public class VietQrPaymentService : IVietQrPaymentService
             .Include(o => o.User)
             .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
             ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
+
+        if (order.Status == "PENDING" && order.ExpiresAt is { } expiresAt && expiresAt <= DateTime.UtcNow)
+        {
+            order.Status = "CANCELLED";
+            order.AdminNote = "Đơn tự hết hạn trước khi xác minh.";
+            order.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync(cancellationToken);
+            return MapToDto(order);
+        }
 
         if (order.Status is not ("PENDING" or "AWAITING_VERIFICATION" or "RECONCILE_DUPLICATE"))
         {
@@ -891,6 +954,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         TransferContent = o.TransferContent,
         QrImageUrl = o.QrImageUrl,
         StudentTransferredAt = o.StudentTransferredAt,
+        ExpiresAt = o.ExpiresAt,
         StudentNote = o.StudentNote,
         ReviewedByAdminId = o.ReviewedByAdminId,
         ReviewedAt = o.ReviewedAt,
