@@ -1,0 +1,55 @@
+# P04 — Classes & Attendance — Audit Findings (REPORT FIRST)
+
+**Audit date:** 2026-12-11  
+**Workspace/branch:** `D:\\ZhongWenHub`, `integration/zhongwenhub-consolidated`  
+**HEAD audited:** `dede11a8b6b8254aecb79805cac743a98e271588`  
+**Database policy:** no writes to `ZhongWenHub_Dev` or production. Browser/SQL evidence requiring a running isolated `ZhongWenHub_Test` instance was not available in this audit turn.
+
+## Scope
+
+P04-01 class management, P04-02 enrollment and schedule confirmation, P04-03 student classroom visibility, P04-04 attendance, plus archive/history and cross-role authorization. This is an audit only; application source, schema, policy and tests were not changed.
+
+## Case status
+
+| Case | Status | Evidence / limitation |
+|---|---|---|
+| P04-01 create/edit/archive class | BLOCKED | Source review confirms teacher class CRUD and soft archive endpoints in `TeacherClassesController`/`TeacherClassService`; real browser create/edit/archive and SQL read-back not executed. |
+| P04-02 enroll student and prevent duplicate | BLOCKED | Service contains active-member checks and DB unique `(ClassId, StudentId)` protection; cross-role browser flow and concurrent SQL evidence not executed. |
+| P04-02 schedule update/confirm/generate | BLOCKED | `POST /api/v1/teacher/classes/{classId}/schedules/confirm` calls `GenerateOfficialScheduleAsync`; FE connection and real confirmation/read-back remain unverified. Existing service immutability/conflict rules require targeted testing. |
+| P04-03 student classroom visibility | BLOCKED | Student-scoped queries filter active enrollment and non-archived classes in `TeacherClassService`; Student browser login, refresh and ownership isolation not executed. |
+| P04-04 attendance valid statuses and history | REQUIRED | `TeacherAttendanceService` accepts PRESENT/ABSENT/LATE/EXCUSED and upserts by session/date. Invalid status is silently converted to `PRESENT` (lines 184–192), which hides client errors and violates validation expectations. Return a 4xx validation error instead and add unit/API coverage. Browser attendance save/refresh and SQL uniqueness were not executed. |
+| Archive/history preservation | BLOCKED | Implementation documents soft archive and preservation of dated sessions/attendance/submissions; archive eligibility and historical read-back require browser + isolated SQL evidence. |
+| Cross-role authorization/ownership | BLOCKED | Controller/service ownership checks are present; negative Teacher/Student and second-teacher attempts require real authenticated browser/API evidence. |
+
+## Verified source observations
+
+- `TeacherClassesController` exposes class CRUD, schedule retrieval/update, and schedule confirmation. Confirmation delegates to `TeacherClassService.GenerateOfficialScheduleAsync`.
+- `TeacherClassService` preserves dated schedules and attendance links while replacing weekly templates, prevents schedule changes after confirmation/member activity, and soft-archives classes while preserving history.
+- `TeachingClassMember` has a unique `(ClassId, StudentId)` index. Attendance has unique session/date indexes covering concurrent duplicate writes.
+- `TeacherAttendanceService` validates class ownership and active members and updates existing records idempotently, but currently normalizes an unknown status to `PRESENT` instead of rejecting it.
+- FE attendance types expose exactly four valid statuses. Static search did not find a FE call to the schedule confirmation endpoint; this is an evidence gap requiring browser/network verification before declaring UI coverage.
+
+## Findings and disposition
+
+### P04-A01 — Invalid attendance status is silently accepted (P1, REQUIRED)
+
+**Trigger:** submit an attendance record whose status is outside `PRESENT`, `ABSENT`, `LATE`, `EXCUSED`.  
+**Actual:** service changes it to `PRESENT` and persists it.  
+**Expected:** reject the request with a clear validation error; do not write a record.  
+**Minimal fix:** replace fallback assignment with a validation exception/typed 4xx response; preserve ownership, active-member, upsert and unique-index behavior. Add unit and targeted API/integration tests.
+
+### P04-A02 — Schedule confirmation UI linkage unproven (P2, REQUIRED FOR ACCEPTANCE)
+
+The backend endpoint exists, but static FE search did not identify a direct service call. Treat this as an evidence gap/UI-MISSING risk until a real teacher browser flow and network trace proves confirmation is reachable and persists official dated sessions. If the UI truly lacks the action, add only the minimal existing-service call/button; do not redesign scheduling.
+
+## Required remediation plan (after scope approval)
+
+1. Backend: reject unknown attendance status with 400/validation payload; add regression tests for all four valid statuses, invalid status, ownership and duplicate/upsert behavior.
+2. FE/API linkage: trace `ClassScheduleTab` and teacher portal service. Wire the existing confirmation endpoint only if browser audit confirms the action is missing; surface API errors in the existing UI.
+3. Run isolated SQL tests for duplicate enrollment, concurrent attendance, schedule generation idempotency, archive/history preservation and ownership.
+4. Run real Playwright flows with separate Teacher and Student contexts: create class → enroll → confirm schedule → Student visibility → attendance save/refresh → archive and historical read-back; include negative ownership and invalid-status cases.
+5. Required regression: `bun run lint`, `bun run build`, `bun test src/tests`, and `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj`.
+
+## Audit verdict
+
+**AUDIT PARTIAL / BLOCKED — AWAITING SCOPE APPROVAL.** No application source was modified. P04 must not be marked PASS or advanced to P05 until the required browser and isolated SQL evidence is collected and P04-A01 is remediated.
