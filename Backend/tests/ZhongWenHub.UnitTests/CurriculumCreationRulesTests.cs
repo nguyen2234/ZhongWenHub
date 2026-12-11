@@ -39,15 +39,13 @@ public class CurriculumCreationRulesTests
     }
 
     [Fact]
-    public void ValidateAndNormalizeNewLessonCreation_BlocksUnconfirmedLesson16OnHsk1AndAllowsExplicitOverride()
+    public void ValidateAndNormalizeNewLessonCreation_AllowsLessonAboveStandardLimitWithoutOverride()
     {
-        var ex = Assert.Throws<InvalidOperationException>(() =>
-            ContentService.ValidateAndNormalizeNewLessonCreation(1, 15, "DRAFT", false));
-        Assert.Contains("HSK 1", ex.Message);
-        Assert.Contains("15/15", ex.Message);
+        var allowedWithoutOverride = ContentService.ValidateAndNormalizeNewLessonCreation(1, 15, "DRAFT", false);
+        Assert.Equal("DRAFT", allowedWithoutOverride);
 
-        var allowed = ContentService.ValidateAndNormalizeNewLessonCreation(1, 15, "DRAFT", true);
-        Assert.Equal("DRAFT", allowed);
+        var allowedWithOverride = ContentService.ValidateAndNormalizeNewLessonCreation(1, 15, "DRAFT", true);
+        Assert.Equal("DRAFT", allowedWithOverride);
     }
 }
 

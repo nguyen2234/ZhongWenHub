@@ -13,7 +13,7 @@ export interface CharacterDetailDrawerProps {
   character: ChineseCharacter | null;
   levels: HskLevel[];
   onClose: () => void;
-  onSave: (id: string | null, dto: UpdateCharacterDTO) => void;
+  onSave: (id: string | null, dto: UpdateCharacterDTO) => Promise<void> | void;
 }
 
 export const CharacterDetailDrawer: React.FC<CharacterDetailDrawerProps> = ({
@@ -24,6 +24,8 @@ export const CharacterDetailDrawer: React.FC<CharacterDetailDrawerProps> = ({
   onSave,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [charVal, setCharVal] = useState('');
   const [pinyin, setPinyin] = useState('');
   const [sinoVietnamese, setSinoVietnamese] = useState('');
@@ -58,24 +60,36 @@ export const CharacterDetailDrawer: React.FC<CharacterDetailDrawerProps> = ({
       setStatus('PUBLISHED');
       setIsEditing(true);
     }
+    setSaveError(null);
   }, [character, isOpen, levels]);
 
   if (!isOpen) return null;
 
-  const handleSave = () => {
-    if (!charVal.trim() || !pinyin.trim()) return;
-    onSave(character?.id ?? null, {
-      character: charVal,
-      pinyin,
-      sinoVietnamese,
-      meaningVi,
-      radical,
-      strokeCount,
-      frequencyRank,
-      hskLevelId,
-      status,
-    });
-    setIsEditing(false);
+  const handleSave = async () => {
+    if (!charVal.trim() || !pinyin.trim()) {
+      setSaveError('Vui lòng nhập đầy đủ Chữ Hán và Pinyin.');
+      return;
+    }
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await onSave(character?.id ?? null, {
+        character: charVal,
+        pinyin,
+        sinoVietnamese,
+        meaningVi,
+        radical,
+        strokeCount,
+        frequencyRank,
+        hskLevelId,
+        status,
+      });
+      setIsEditing(false);
+    } catch (err: any) {
+      setSaveError(err?.message || 'Không thể lưu chữ Hán lên máy chủ.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const currentLevel = levels.find((l) => l.id === hskLevelId);
@@ -100,6 +114,22 @@ export const CharacterDetailDrawer: React.FC<CharacterDetailDrawerProps> = ({
         </div>
 
         <div className="lcm-drawer-body">
+          {saveError && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: 'var(--space-3)',
+                padding: 'var(--space-2) var(--space-3)',
+                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--danger, #ef4444)',
+                fontSize: 'var(--text-xs)',
+              }}
+            >
+              {saveError}
+            </div>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
               <div className="lcm-form-group">
@@ -259,8 +289,9 @@ export const CharacterDetailDrawer: React.FC<CharacterDetailDrawerProps> = ({
                 type="button"
                 className="ds-btn ds-btn-primary ds-btn-sm"
                 onClick={handleSave}
+                disabled={isSaving}
               >
-                <Save size={14} /> Lưu thay đổi
+                <Save size={14} /> {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
               </button>
             </>
           ) : (

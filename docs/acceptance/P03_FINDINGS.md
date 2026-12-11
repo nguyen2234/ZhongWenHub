@@ -89,3 +89,57 @@ Tài khoản kiểm thử chính: `student.an.demo@zhongwenhub.edu.vn` (`38D2FBF
 | `F03` | `/leaderboard` hiện placeholder trên menu; `/games` không lưu XP. | Ẩn `/leaderboard` khỏi `student-navigation.config.ts` & `StudentBottomNav.tsx`; nối `LearningGamesPage` với `recordPracticeSession` (idempotent theo `sessionId`). | **PASS** — `Leaderboard links in DOM=0`; game XP dùng cơ chế idempotent `practice_session_<id>`. |
 | `F04` | Bài học còn hint 4-eyes & quota HSK 2.0 chặn tạo bài; `CharacterTab` thiếu tạo mới; đề thi cho xuất bản khi `passingScore > totalPoints`. | Gỡ 4-eyes & quota chặn tạo bài ở `AdminLessonEditorPage.tsx` / `LessonDetailDrawer.tsx`; thêm `POST /api/v1/content/characters` + UI tạo chữ Hán; chặn `passingScore > totalPoints` ở cả `ExamService.cs` và `ExamFormModal.tsx` / `AdminExamRepositoryPage.tsx`. | **PASS** — Tạo chữ Hán `'好'` (`hǎo`) lưu SQL (`dbo.hanzi_characters`); chặn xuất bản đề thi `120 > 20` với thông báo rõ ràng. |
 | `F05` | Chưa có bằng chứng submit mock-exam & đối chiếu XP SQL sau hoàn thành bài. | Chạy Playwright thật hoàn thành bài học focus (`/lesson/aaaaaaaa-1111-1111-1111-111111111111/focus`), nộp bài thi thử (`/mock-exams`), mở chi tiết video (`/videos/55b00a0f-7974-4917-9df0-50940104f4f2`). | **PASS** — SQL `ZhongWenHub_Test`: `XpTotal = 20` (không cộng trùng qua 3 lần chạy), `student_lesson_progress = 1`, `student_exam_attempts` (`C0175B99-...`, `SUBMITTED`). |
+
+---
+
+## 5. P03-C — Final Remediation & Acceptance (4 FIX từ Codex Review `0785d6d`)
+
+**Trạng thái:** **`P03-C REMEDIATION PASS — PENDING CODEX FINAL REVIEW`**  
+**Môi trường kiểm thử:** `ZhongWenHub_Test` (cô lập hoàn toàn; **không ghi `ZhongWenHub_Dev` hoặc DB thực tế**).
+
+### 5.1 Danh sách file thay đổi (8 file)
+- `Backend/src/Business/Content/ContentService.cs`
+- `Backend/src/Api/Controllers/ContentController.cs`
+- `Backend/src/Business/Learning/LearningService.cs`
+- `Backend/tests/ZhongWenHub.UnitTests/CurriculumCreationRulesTests.cs`
+- `Fontend/src/management/admin/content/pages/AdminLessonEditorPage.tsx`
+- `Fontend/src/management/admin/content/components/editor/ValidationModal.tsx`
+- `Fontend/src/management/admin/content/components/LessonDetailDrawer.tsx`
+- `Fontend/src/management/admin/content/components/CharacterDetailDrawer.tsx`
+
+### 5.2 Nguyên nhân và cách sửa từng FIX
+| FIX | Nguyên nhân trước khi sửa | Cách sửa đã triển khai |
+|---|---|---|
+| **FIX-01** Đơn giản hóa xuất bản bài học (`DRAFT → PUBLISHED → ARCHIVED`) | `AdminLessonEditorPage.handlePublish` vẫn chặn `savedLesson.status !== 'PENDING_REVIEW'`, `ValidationModal` còn nút `Gửi duyệt`, `LessonDetailDrawer` còn hiển thị `PENDING_REVIEW` mặc định cho mọi bài học. | Bỏ check `PENDING_REVIEW` ở `AdminLessonEditorPage.handlePublish` (`savedLesson.status === 'PUBLISHED'` mới chặn), ẩn `onSubmitForReview` / nút `Gửi duyệt`, chỉ giữ option `PENDING_REVIEW` trong `LessonDetailDrawer` khi bài dữ liệu cũ đang ở `PENDING_REVIEW`. Giữ nguyên authorization, ownership, readiness gates và parent course/unit validation ở BE (`ContentService.cs`). |
+| **FIX-02** Bỏ quota số lượng bài học | `ValidateAndNormalizeNewLessonCreation` trong `ContentService.cs` ném lỗi chặn tạo bài khi vượt `ResolveStandardCurriculumLimit` nếu không bật `AllowExceedStandardLimit`; `LessonDetailDrawer.tsx` còn cảnh báo + checkbox vượt định mức. | Giữ `ResolveStandardCurriculumLimit` cho thống kê nhưng gỡ bỏ hard-block theo số lượng bài trong `ValidateAndNormalizeNewLessonCreation`, giữ nguyên check không cho tạo trực tiếp `PUBLISHED` và duplicate `LessonNumber`; gỡ cảnh báo/checkbox quota trên `LessonDetailDrawer.tsx`; cập nhật `CurriculumCreationRulesTests.cs`. |
+| **FIX-03** Chống cộng trùng XP trò chơi | `RecordPracticeSessionAsync` (`LearningService.cs`) cộng XP và tăng `DailyActivity` trước khi kiểm tra trùng `EventId = practice_session_<SessionId>`, có thể gây HTTP 500 hoặc cộng trùng khi retry / concurrent. | Kiểm tra trước `AnyAsync(x => x.UserId == userId && x.EventId == eventId)` trước khi cộng `DailyActivity`/`XpTotal`, bọc `SaveChangesAsync` với `catch (DbUpdateException ex) when (IsXpEventUniqueViolation(ex))` kèm `ChangeTracker.Clear()` để trả kết quả ổn định không HTTP 500; giữ nguyên ném lại các lỗi DB khác. |
+| **FIX-04** Tạo chữ Hán ổn định (concurrency & duplicate) | `CreateHanziCharacterAsync` chưa bắt unique constraint `idx_hanzi_characters_character` khi 2 request tạo đồng thời; `CharacterDetailDrawer.tsx` chưa `await onSave` nên nuốt lỗi 409 mà không hiển thị cho người dùng. | Thêm check trùng + `catch (DbUpdateException ex) when (IsHanziDuplicateException(ex))` trả `InvalidOperationException("Chữ Hán đã tồn tại: '<ch>'.")` -> `ContentController` map HTTP `409 Conflict` (không nuốt các `DbUpdateException` khác như lỗi truncation `2628`); cập nhật `CharacterDetailDrawer.tsx` `await onSave` và hiển thị `<div role="alert">`. |
+
+### 5.3 Kết quả kiểm thử sau lần sửa cuối
+- **Frontend Regression:** `oxlint` 0 errors (166 warnings), `vite build` PASS, `bun test src/tests` **615 pass / 0 fail** (91 files).
+- **Backend Unit Tests:** `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --no-restore` **543 pass / 0 fail / 0 skip**.
+- **Targeted SQL Integration (`ZhongWenHub_Test`, 9/9 PASS):**
+  - `IT-01_create_lesson_without_quota_override`: PASS (`201`, không cần `allowExceedStandardLimit`)
+  - `IT-02_publish_incomplete_lesson_rejected`: PASS (`400`)
+  - `IT-03_student_publish_lesson_forbidden`: PASS (`403`)
+  - `IT-04_lesson_archive_pending_draft_direct_publish`: PASS (`arch=200, repub=200, pend=200, pendPub=200, draft=200, draftPub=200`)
+  - `IT-05_student_cannot_access_draft_lesson`: PASS (`404`)
+  - `IT-06_xp_concurrent_and_retry_idempotent`: PASS (`statuses=[200,200,200]`, `txCount=1`, `xpBefore=140 -> xpAfter=170`)
+  - `IT-07_xp_new_session_awards_once`: PASS (`200`, `xpAfterNew=200`)
+  - `IT-08_hanzi_student_unauthorized`: PASS (`403`)
+  - `IT-09_hanzi_concurrent_and_duplicate_safe`: PASS (`char=茶`, `concStatuses=[201,409]`, `seqDupStatus=409`, `msg="Chữ Hán đã tồn tại: '茶'."`, `sqlCount=1`)
+- **Playwright Browser + SQL Read-back (`ZhongWenHub_Test`, 12/12 PASS):**
+  - `PW01_cm_create_lesson_above_quota`: PASS (`hasQuotaCheckbox=false, createdVisible=true`)
+  - `PW02_editor_modal_no_submit_review_button`: PASS (`submitReviewBtnCount=0`)
+  - `PW03_archive_and_direct_republish_ui`: PASS (`archRepubOk=true`)
+  - `PW04_student_access_published_lesson`: PASS (`/lesson/aaaaaaaa-1111-1111-1111-111111111111/focus`)
+  - `PW05_student_game_earns_xp_once`: PASS (`xpBefore=200 -> xpAfter=230`, `txDelta=1`, `dailyXpDelta=30`)
+  - `PW06_refresh_games_no_double_xp`: PASS (`xpAfterRefresh=230`, `txAfterRefresh=8`, `dailyXpAfterRefresh=230` — không cộng trùng khi refresh)
+  - `PW07_hanzi_create_and_duplicate_message`: PASS (`freshChar=秋`, `sqlCount=1`, `hasDupMsg=true`)
+  - `PW08_exam_passing_gt_total_blocked`: PASS
+  - Regression: `REG_F01` PASS (`403 my-enrolled-classes = 0`), `REG_F02` PASS, `REG_F03` PASS (`leaderboardLinks = 0`), `REG_F05` PASS (`mockCards=2`, video detail).
+
+### 5.4 Blocker / tồn đọng
+- Không còn lỗi nghiệp vụ FE/BE không đồng nhất hoặc HTTP 500 trong phạm vi 4 FIX đã kiểm thử.
+- Không ghi `ZhongWenHub_Dev` hoặc DB thực tế. Chờ Codex Local final review trước khi chuyển sang P04.
+

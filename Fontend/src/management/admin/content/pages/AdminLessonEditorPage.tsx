@@ -186,7 +186,7 @@ export const AdminLessonEditorPage: React.FC = () => {
 
   // Publish action
   const handlePublish = async () => {
-    if (!savedLesson || savedLesson.status !== 'PENDING_REVIEW' || isDirty || isSaving) return;
+    if (!savedLesson || savedLesson.status === 'PUBLISHED' || isDirty || isSaving) return;
     setIsSaving(true);
     setSaveErrorMessage(null);
     setSaveSuccessMessage(null);
@@ -199,25 +199,6 @@ export const AdminLessonEditorPage: React.FC = () => {
       setTimeout(() => setSaveSuccessMessage(null), 3500);
     } catch (err: any) {
       setSaveErrorMessage(err?.message || 'Lỗi khi xuất bản bài học.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  // Submit for review action
-  const handleSubmitReview = async () => {
-    if (!draftLesson) return;
-    setIsSaving(true);
-    setSaveErrorMessage(null);
-    try {
-      const updated = { ...draftLesson, status: 'PENDING_REVIEW' as const };
-      const persisted = await curriculumService.saveLessonDraft(lessonId, updated);
-      setSavedLesson(JSON.parse(JSON.stringify(persisted)));
-      setDraftLesson(JSON.parse(JSON.stringify(persisted)));
-      setSaveSuccessMessage('Đã gửi duyệt bài học thành công!');
-      setTimeout(() => setSaveSuccessMessage(null), 3500);
-    } catch (err: any) {
-      setSaveErrorMessage(err?.message || 'Lỗi khi gửi duyệt bài học.');
     } finally {
       setIsSaving(false);
     }
@@ -627,7 +608,6 @@ export const AdminLessonEditorPage: React.FC = () => {
           : savedLesson?.status === 'PUBLISHED'
             ? 'Bài học đã ở trạng thái xuất bản.'
             : 'Xuất bản trực tiếp bài học này cho học viên.'}
-        onSubmitForReview={handleSubmitReview}
       />
 
       {/* Confirm Leave Navigation Guard Dialog */}

@@ -1105,6 +1105,10 @@ public class ContentController : BaseApiController
             var created = await _contentService.CreateHanziCharacterAsync(dto, cancellationToken);
             return CreatedAtAction(nameof(GetHanziCharacterById), new { id = created.Id }, created);
         }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
         catch (ArgumentException ex)
         {
             return BadRequest(new { message = ex.Message });

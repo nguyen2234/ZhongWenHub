@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { X, Edit3, Save, ExternalLink, BookOpen, Layers, CheckSquare, AlertTriangle, Trash2, CheckCircle2 } from 'lucide-react';
+import { X, Edit3, Save, ExternalLink, BookOpen, Layers, CheckSquare, Trash2, CheckCircle2 } from 'lucide-react';
 import { ContentStatusBadge } from './ContentStatusBadge';
 import type { ContentStatus, Lesson, UpdateLessonDTO } from '../types';
 
@@ -23,9 +23,6 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
   onSave,
   onDelete,
   existingLessonsInCourse = [],
-  hskLevel,
-  standardLessonLimit = null,
-  currentCourseLessonCount = 0,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,7 +43,6 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
   const [orderIndex, setOrderIndex] = useState(1);
   const [status, setStatus] = useState<ContentStatus>('DRAFT');
   const [summary, setSummary] = useState('');
-  const [allowExceedStandardLimit, setAllowExceedStandardLimit] = useState(false);
 
   useEffect(() => {
     if (lesson) {
@@ -63,7 +59,6 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
       setIsEditing(creating);
       setSaveError(null);
       setConfirmDelete(false);
-      setAllowExceedStandardLimit(false);
       if (creating) {
         setSaveSuccess(null);
       }
@@ -71,9 +66,6 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
   }, [lesson]);
 
   if (!isOpen || !lesson) return null;
-
-  const isAtStandardCap =
-    isNewLesson && standardLessonLimit != null && currentCourseLessonCount >= standardLessonLimit;
 
   const duplicateLesson = existingLessonsInCourse.find(
     (other) => other.id !== lesson.id && other.lessonNumber === Number(lessonNumber)
@@ -120,7 +112,7 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
         orderIndex: Math.floor(orderIndex || lessonNumber),
         status: isNewLesson ? 'DRAFT' : status,
         summary: summary.trim(),
-        allowExceedStandardLimit,
+        allowExceedStandardLimit: true,
       });
       setIsEditing(false);
       setSaveSuccess(
@@ -211,37 +203,6 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
             >
               <CheckCircle2 size={14} />
               <span>{saveSuccess}</span>
-            </div>
-          )}
-
-          {isAtStandardCap && isEditing && (
-            <div
-              style={{
-                marginBottom: 'var(--space-3)',
-                padding: 'var(--space-3)',
-                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                border: '1px solid rgba(245, 158, 11, 0.4)',
-                borderRadius: 'var(--radius-md)',
-                fontSize: 'var(--text-xs)',
-                color: '#92400e',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, marginBottom: '4px' }}>
-                <AlertTriangle size={14} />
-                <span>Cảnh báo định mức HSK 2.0 (HSK {hskLevel}: {currentCourseLessonCount}/{standardLessonLimit} bài)</span>
-              </div>
-              <p style={{ margin: '0 0 8px 0', lineHeight: 1.45 }}>
-                Chương trình HSK {hskLevel} đã đủ {standardLessonLimit} bài theo chuẩn HSK 2.0. Không tự ý thêm bài mở rộng nếu chưa có nhu cầu biên soạn bổ sung hoặc kiểm thử quản trị.
-              </p>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', cursor: 'pointer', fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={allowExceedStandardLimit}
-                  onChange={(e) => setAllowExceedStandardLimit(e.target.checked)}
-                  disabled={isSubmitting}
-                />
-                <span>Xác nhận thêm bài bổ sung (mặc định DRAFT, không tự xuất bản)</span>
-              </label>
             </div>
           )}
 
@@ -407,7 +368,9 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
                     disabled={isSubmitting}
                   >
                     <option value="DRAFT">Bản nháp (DRAFT)</option>
-                    <option value="PENDING_REVIEW">Chờ duyệt (PENDING_REVIEW)</option>
+                    {lesson.status === 'PENDING_REVIEW' && (
+                      <option value="PENDING_REVIEW">Chờ duyệt (PENDING_REVIEW)</option>
+                    )}
                     {lesson.status === 'PUBLISHED' && (
                       <option value="PUBLISHED">Đã xuất bản (PUBLISHED)</option>
                     )}

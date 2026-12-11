@@ -990,6 +990,15 @@ public class LearningService : ILearningService
 
         var safeSessionId = dto.SessionId.Trim();
         var eventId = $"practice_session_{safeSessionId}";
+
+        var alreadyRewarded = await _context.StudentXpTransactions
+            .AsNoTracking()
+            .AnyAsync(x => x.UserId == userId && x.EventId == eventId, cancellationToken);
+        if (alreadyRewarded)
+        {
+            return await GetStudentLearningStateAsync(userId, cancellationToken);
+        }
+
         var xpAmount = ResolvePracticeSessionXp(dto.CorrectQuestions, dto.TotalQuestions);
 
         await AwardIdempotentXpAsync(profile, eventId, xpAmount, "PRACTICE_SESSION", $"Luyện tập {safeSessionId}", todayStr, cancellationToken);
@@ -1002,9 +1011,40 @@ public class LearningService : ILearningService
         daily.ExercisesCompleted += clampedQuestions;
         daily.Minutes += Math.Max(2, (int)Math.Round((double)clampedSeconds / 60));
 
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsXpEventUniqueViolation(ex))
+        {
+            _context.ChangeTracker.Clear();
+            return await GetStudentLearningStateAsync(userId, cancellationToken);
+        }
 
         return await GetStudentLearningStateAsync(userId, cancellationToken);
+    }
+
+    private static bool IsXpEventUniqueViolation(DbUpdateException ex)
+    {
+        for (var current = ex.InnerException; current != null; current = current.InnerException)
+        {
+            var msg = current.Message ?? string.Empty;
+            var isUniqueCode =
+                (current.GetType().Name == "SqlException" &&
+                 current.GetType().GetProperty("Number")?.GetValue(current) is int sqlErr &&
+                 (sqlErr == 2601 || sqlErr == 2627)) ||
+                (current.GetType().Name == "SqliteException" &&
+                 current.GetType().GetProperty("SqliteErrorCode")?.GetValue(current) is int sqliteErr &&
+                 sqliteErr == 19);
+
+            if (isUniqueCode && (msg.Contains("student_xp_transactions", StringComparison.OrdinalIgnoreCase) ||
+                                 msg.Contains("EventId", StringComparison.OrdinalIgnoreCase) ||
+                                 msg.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public async Task<Dictionary<string, UserVocabularyStateDto>> GetVocabularyProgressAsync(Guid userId, CancellationToken cancellationToken = default)

@@ -972,21 +972,18 @@ public class ContentService : IContentService
         string? requestedStatus,
         bool allowExceedStandardLimit)
     {
+        _ = hskLevel;
+        _ = existingCourseLessonCount;
+        _ = allowExceedStandardLimit;
+
         var targetStatus = (requestedStatus ?? "DRAFT").Trim().ToUpperInvariant();
         if (targetStatus == "PUBLISHED")
         {
-            throw new InvalidOperationException("Không thể tạo trực tiếp bài học ở trạng thái PUBLISHED. Mọi bài học mới bắt buộc phải khởi tạo ở trạng thái DRAFT và trải qua quy trình kiểm duyệt Release Gate.");
+            throw new InvalidOperationException("Không thể tạo trực tiếp bài học ở trạng thái PUBLISHED. Mọi bài học mới bắt buộc phải khởi tạo ở trạng thái DRAFT.");
         }
         if (targetStatus != "DRAFT" && targetStatus != "PENDING_REVIEW")
         {
             targetStatus = "DRAFT";
-        }
-
-        var standardLimit = ResolveStandardCurriculumLimit(hskLevel);
-        if (standardLimit.HasValue && existingCourseLessonCount >= standardLimit.Value && !allowExceedStandardLimit)
-        {
-            throw new InvalidOperationException(
-                $"Khóa học HSK {hskLevel} đã đủ {standardLimit.Value}/{standardLimit.Value} bài theo chuẩn HSK 2.0. Không tự ý thêm bài thứ {existingCourseLessonCount + 1} khi chưa có xác nhận mở rộng quản trị.");
         }
 
         return targetStatus;
@@ -3851,7 +3848,7 @@ public class ContentService : IContentService
         var exists = await _dbContext.HanziCharacters.AnyAsync(x => x.Character == ch, cancellationToken);
         if (exists)
         {
-            throw new ArgumentException($"Chữ Hán '{ch}' đã tồn tại trong kho.");
+            throw new InvalidOperationException($"Chữ Hán đã tồn tại: '{ch}'.");
         }
 
         var entity = new HanziCharacterEntity
@@ -3869,7 +3866,15 @@ public class ContentService : IContentService
         };
 
         _dbContext.HanziCharacters.Add(entity);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsHanziDuplicateException(ex))
+        {
+            _dbContext.ChangeTracker.Clear();
+            throw new InvalidOperationException($"Chữ Hán đã tồn tại: '{ch}'.");
+        }
 
         return new HanziCharacterDto
         {
@@ -3885,6 +3890,29 @@ public class ContentService : IContentService
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt
         };
+    }
+
+    private static bool IsHanziDuplicateException(DbUpdateException ex)
+    {
+        for (var current = ex.InnerException; current != null; current = current.InnerException)
+        {
+            var msg = current.Message ?? string.Empty;
+            var isUniqueCode =
+                (current.GetType().Name == "SqlException" &&
+                 current.GetType().GetProperty("Number")?.GetValue(current) is int sqlErr &&
+                 (sqlErr == 2601 || sqlErr == 2627)) ||
+                (current.GetType().Name == "SqliteException" &&
+                 current.GetType().GetProperty("SqliteErrorCode")?.GetValue(current) is int sqliteErr &&
+                 sqliteErr == 19);
+
+            if (isUniqueCode && (msg.Contains("idx_hanzi_characters_character", StringComparison.OrdinalIgnoreCase) ||
+                                 msg.Contains("hanzi_characters", StringComparison.OrdinalIgnoreCase) ||
+                                 msg.Contains("Character", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public async Task<HanziCharacterDto?> UpdateHanziCharacterAsync(Guid id, UpdateHanziCharacterDto dto, CancellationToken cancellationToken = default)
