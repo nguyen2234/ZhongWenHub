@@ -1,3 +1,115 @@
+# NHIỆM VỤ HIỆN HÀNH — BROWSER BUSINESS ACCEPTANCE P00–P09 (2026-12-11)
+
+**Quy trình này là nhiệm vụ nghiệm thu hiện hành, thay thế mọi thứ tự QA/H01–H03 ở phần lịch sử phía dưới.** Nghiệm thu theo nhóm nghiệp vụ liên quan, không tách FE/BE/SQL thành các lượt độc lập, không chỉ kiểm tra render route. Codex là agent thực thi trực tiếp; người dùng cho phép tự quyết định kỹ thuật, sửa FE/BE/SQL/test, tạo tài khoản và dữ liệu QA hợp lệ trên DB Testing, commit/push từng phase đã kiểm chứng. Một phase mỗi lượt; P00 → P09, không chạy lại toàn bộ từ đầu sau mỗi phase. Tạm dừng agent khác chỉnh cùng workspace.
+
+## Baseline và phạm vi
+- Workspace duy nhất: D:\ZhongWenHub. Branch: integration/zhongwenhub-consolidated. Source baseline: 5c092d9b3307dbb96191264a545e9a8f51ffdbd8. Merge 143b33a, competency 132ca06, fix fixture 7ea0192, AI Provider V2 3c633e8/5c092d9. Đã khôi phục Burgundy #641C2B và Student V2.
+- Theo báo cáo Anti: FE lint/build PASS, 618/618 FE tests, 543/543 BE unit; SQL VietQR migration/concurrency 3/3 trước đó; 46 route smoke PASS, Gemini thật qua Student chat 200 và lưu key sau restart; VietQR bank config/create top-up/cancel đã chạy. Đây là baseline báo cáo, không tự suy diễn tất cả nghiệp vụ PASS; chưa xác minh lại test local.
+- Kiểm tra router ở HEAD: Student dùng /learning-path, /vocabulary, /grammar, /practice, /classes, /homework, /learning-results, /wallet, /packages, /support...; Admin có /support-requests, /vip-plans, /teaching-packages. Một số URL trong báo cáo 46 route (/learn/*, admin/operations, admin/support) không khớp router khai báo; management wildcard có Navigate về dashboard. Bắt buộc kiểm tra URL cuối + heading/component đúng, không đánh dấu PASS chỉ vì không 404. Kiểm kê route thật, sidebar, menu tài khoản, link chi tiết/modal và quyền theo source hiện tại; không thêm route chỉ để đạt checklist.
+- H01 corpus audit trước merge: 108/122 ordinary integration, 14 fail, 0 skip, E2E seed riêng. Sau merge mẫu số có thể đổi, chưa có full integration mới. Không coi 14 lỗi đã sửa; P00 kiểm kê nguồn/DB hợp lệ và precondition, P09 đánh giá lại khả năng chạy suite. Không nạp dữ liệu bịa, không hạ assertion, không nhập backup Dev có PII/secret. Tách dữ liệu QA nghiệp vụ có nhãn (được tạo qua UI để thử chức năng) khỏi corpus HSK chính thức đã duyệt.
+- Mục tiêu: demo đồ án 10–15 phút, nghiệp vụ thật; không thiết kế lại, không mở rộng tính năng ngoài phạm vi. Trạng thái tất cả phase mới: NOT RUN, không chuyển các kết quả smoke thành PASS nghiệp vụ.
+
+## Quy trình bắt buộc cho MỌI phase — browser như người thật
+1. Kiểm tra git status/HEAD/remote, AGENTS.md, tiến trình FE/BE, health, môi trường Testing và DB_NAME thực tế trước mọi ghi. Giữ .tmp và local changes. Dùng đúng build mới nhất; khi sửa BE phải restart hợp lệ và xác minh lại. Nếu policy chặn khởi động, báo đúng blocker/lệnh cho người dùng chạy, không lách policy, không dùng server cũ làm bằng chứng.
+2. Mở website thật bằng Chromium/Playwright/browser khả dụng, giao diện headed nếu được phép. Mỗi role dùng browser context riêng; đăng nhập qua form, điều hướng từ sidebar/menu/nút/đường dẫn thực tế. Kiểm tra URL cuối, heading, nội dung và role đúng, tránh redirect giả PASS. Được tự động hóa click/type/select/upload/confirm bằng Playwright; không thay thao tác UI bằng gọi API trực tiếp, SQL update, mock network, fake success, localStorage token inject hoặc force-enable nút. API/SQL chỉ dùng để chuẩn bị fixture cần thiết, kiểm tra negative security không có UI, đối chiếu read-back và kiểm thử kỹ thuật bổ trợ. Nếu UI không có chức năng, ghi UI MISSING hoặc BLOCKED, không gắn PASS bằng API.
+3. Với mọi chức năng hiện hữu trong nhóm: mở màn hình → thao tác thực tế → quan sát loading/validation/confirm/thông báo → kiểm tra dữ liệu được lưu sau refresh/đăng nhập lại → đối chiếu API/SQL bằng ID liên quan khi phù hợp. Kiểm thử cả thành công, dữ liệu không hợp lệ, hủy thao tác, rỗng, lỗi quyền, gửi trùng/nhấn liên tiếp nếu có rủi ro. Không điền raw credential vào báo cáo, không log token/API key/PII. Không đánh đồng smoke route với chức năng.
+4. Tự chuẩn bị tài khoản QA riêng cho 4 role và ít nhất hai Student/Teacher để kiểm tra ownership, dùng Identity UserManager/RoleManager hoặc seed quản trị nội bộ trên DB cô lập nếu cần. Dữ liệu nghiệp vụ có prefix QA/run-id và không liên quan người thật; tạo bằng UI khi chức năng đó đang được test. Chỉ seed precondition không nằm trong phạm vi thao tác, không seed sẵn kết quả cần chứng minh. Không chấp nhận điều khoản pháp lý thay người dùng thật; test public register chỉ dùng môi trường và nội dung thử nghiệm được phép. Giữ dữ liệu có ID nối tiếp giữa phase, không xóa trước phase phụ thuộc; dọn đúng dữ liệu QA khi xong, không phá cấu hình AI/ngân hàng đang hoạt động.
+5. Kiểm tra console/page errors, network status, loading/empty/error, thông báo tiếng Việt, không lộ lỗi nội bộ; kiểm tra layout 1440/768/375 đối với màn hình có thay đổi hoặc thao tác quan trọng. Phân biệt HTTP 429 dự kiến do rate limit và lỗi bất thường, tôn trọng Retry-After/giãn nhịp, không vô hiệu hóa rate limit để PASS.
+6. Trong mỗi phase rà rule chặn: KEEP (cần thiết), SIMPLIFY (dư thừa), DEMO-ONLY (chỉ cấu hình Testing), REMOVE-LEGACY, NEED-DECISION. Ghi rule, vị trí FE/BE/SQL, bước tái hiện, tác động, quyết định. Sửa ngay lỗi P0/P1 và friction P2 ảnh hưởng demo; giữ RBAC/ownership, auth, dữ liệu, publish integrity, bảo mật secret, quota/cost guard, idempotency, audit và tài chính. Không xóa nghiệp vụ chỉ để test xanh. Với thay đổi có ảnh hưởng tài chính/quyền/dữ liệu, thêm negative regression.
+7. Sau sửa: chạy lại đúng thao tác browser bị lỗi + các luồng bị ảnh hưởng, targeted FE/BE/SQL tests, lint/build nếu sửa FE, BE build/unit nếu sửa BE, migration fresh/upgrade/pending nếu sửa schema. Không chạy full suite thiếu corpus lặp lại vô ích. Không bỏ/xóa/skip/hạ assertion để lấy PASS. Không gửi email thật/chi tiền/gọi provider trả phí ngoài phép.
+8. Evidence mỗi case: ID Pxx-yy, role, precondition và ID dữ liệu QA, thao tác click/form thật, URL cuối + heading, kết quả mong đợi/thực tế, HTTP/API/SQL đối chiếu (đã loại secret), ảnh/trace local, HEAD, PASS/FAIL/BLOCKED/NOT APPLICABLE (có lý do). Lưu artifacts trong .tmp/acceptance/<run-id>/Pxx ngoài Git; không commit credentials, ảnh nhạy cảm, log token hoặc DB backup. Cập nhật đúng bảng tiến độ trong file này, báo cáo ngắn trong chat. Chỉ PASS khi mọi case bắt buộc có bằng chứng; nếu một case thiếu ghi PARTIAL/FAIL/BLOCKED, không lấp bằng tổng route.
+9. Commit/push thay đổi thực tế đã kiểm chứng và bản ghi kết quả phase (nếu có kết quả mới). Kiểm tra HEAD local/remote và git diff --check. Không tạo commit rỗng, không force push, không merge main, không worktree/clone mới, không ghi ZhongWenHub_Dev hay production. Không tự ý dùng DB chứa dữ liệu thật. Nếu phase bị chặn, ghi điều kiện, thực hiện các case độc lập trong phase, báo rõ phần nào phase sau có thể tiến hành; không loop. Kết thúc phase, báo case counts và phase tiếp theo, không tự nhảy phase chưa giao.
+
+## P00 — Environment & QA data
+- P00-01: fetch/fast-forward an toàn, xác minh source, Vite root đúng Fontend, FE/BE build đang phục vụ, màu Burgundy, Student Dashboard V2. Xác minh URL thật bằng browser, health và DB_NAME/isTestDatabase. Tái sử dụng server đúng build; không tạo tiến trình trùng.
+- P00-02: kiểm kê toàn bộ router, navigation, action/form/modal/chi tiết, xác định URL cuối/heading và chức năng theo phase; bao gồm các mục không nằm trong 46 smoke routes. Đánh dấu route legacy/redirect/ẩn có lý do.
+- P00-03: chuẩn bị tài khoản 4 role, Student/Teacher thứ hai, lớp/đối tượng QA cần thiết, dữ liệu hợp lệ tối thiểu cho các phase; login bằng form từng role, logout, kiểm tra UI quyền. Không tạo trước kết quả nghiệp vụ P01–P08.
+- P00-04: inventory học liệu active/published HSK, grammar, hanzi, question bank, đề thi/video và dữ liệu lịch/lớp; phân biệt staging, QA, official; ghi precondition thiếu cho H01 và phase sau, không bắt buộc corpus đầy đủ để test nghiệp vụ đại diện.
+- P00-05: xác minh cấu hình AI/VietQR đã có (chỉ masked/status, không ghi đè key), ngân hàng thử nghiệm và kế hoạch QA sandbox; xác minh cơ chế test account, reset dữ liệu và giữ run ID.
+- Gate: đúng build/DB, login 4 role, ma trận chức năng và dữ liệu đủ cho case ưu tiên; blocker được ghi riêng.
+
+## P01 — Auth, quản lý tài khoản, hồ sơ, quyền
+- P01-01: public register Student trên môi trường test nếu phù hợp; email/password validation, trùng email, login sai/đúng, logout, refresh session, Remember Me nếu hiện hữu, onboarding. Reset/forgot/change password qua kênh mail test được phép; không gửi mail ra ngoài. Nếu không có mail sandbox, ghi BLOCKED.
+- P01-02: Admin dashboard → users: tìm kiếm/lọc/phân trang, tạo/sửa hồ sơ/tài khoản, khóa/mở khóa và thử login, xem chi tiết, role assignment bằng UI được phép; tạo Teacher/Content Manager QA, kiểm tra quyền hiển thị. Không xóa tài khoản thật.
+- P01-03: teachers/roles: quản lý trạng thái, chi tiết, phân quyền thực tế, hủy thay đổi; kiểm tra Student/Teacher không truy cập Admin/CM và dữ liệu người khác. Dùng API negative checks bổ trợ cho endpoint không có UI.
+- P01-04: profile/settings của Student và Teacher: cập nhật dữ liệu, avatar file QA hợp lệ, mật khẩu nếu có, reload; kiểm tra validation, điều hướng và phiên.
+- Gate: tài khoản/role tạo, cập nhật, login, trạng thái, quyền và read-back đúng; không nới auth. Chuẩn bị IDs dùng cho phase sau.
+
+## P02 — Học liệu & xuất bản (Content Manager → Student)
+- P02-01: CM dashboard, HSK repository: lọc cấp HSK, từ vựng/hanzi/metadata, tạo/chỉnh sửa QA record theo nghiệp vụ, validate duplicate/bắt buộc, tìm kiếm/pagination, import preview/validation/cancel/commit file test hợp lệ nếu chức năng có. Không coi học liệu QA là corpus chuẩn.
+- P02-02: curriculum → chương/chủ đề/bài học/editor, grammar, exercise: tạo draft hoặc clone nội dung hợp lệ, chỉnh sửa, sắp xếp/liên kết, lưu và mở lại; sửa validation dư thừa khi có bằng chứng. Kiểm tra trạng thái xuất bản và quyền.
+- P02-03: question bank, exams, video: tạo/chỉnh sửa câu hỏi và đáp án, lọc, review/bulk approval, publish đúng contract, preview đề thi/video, upload asset test nếu hỗ trợ. Không dùng AI tạo corpus giả, không bypass review; negative test không lộ đáp án trước khi nộp.
+- P02-04: moderation/quality metrics/issues: duyệt/từ chối/trả lại, kiểm tra draft không xuất hiện với Student; publish bằng role có quyền trong test, Student đăng nhập mở đúng bài/đề/video đã công bố qua menu; archive/unpublish nếu hợp lệ và kiểm tra dữ liệu liên quan.
+- Gate: ít nhất một chuỗi tạo/chỉnh sửa → duyệt → publish → Student truy cập thành công; test từng chức năng còn lại theo inventory, ghi corpus audit riêng. Lưu ID bài/câu hỏi/đề cho P03/P05.
+
+## P03 — Tự học, luyện tập, kết quả (Student)
+- P03-01: dashboard → lộ trình cá nhân/giáo trình HSK → bài học/focus; mở bài đã publish, học từng bước, nghe âm thanh nếu có, quiz đúng/sai, hoàn thành, refresh/relogin tiếp tục đúng bước; XP/progress không cộng trùng.
+- P03-02: vocabulary: chọn HSK, tìm kiếm, chi tiết, flashcard, ôn tập/SRS/bookmark nếu hiện hữu; grammar: xem cấu trúc/ví dụ, luyện tập; kiểm tra dữ liệu lưu và bộ lọc.
+- P03-03: practice → chọn dạng/cấp độ, tạo session, trả lời/nộp, feedback, kết quả, làm lại; mock-exams → bắt đầu, thời gian, nộp, xem điểm; games/video: thao tác học thật theo chức năng có. Không thay nộp bài bằng SQL.
+- P03-04: progress, learning-results, achievements, leaderboard, dashboard: đối chiếu cùng tài khoản/ID, điểm/XP/tiến độ thực, reload; Student B không thấy kết quả riêng Student A. Kiểm tra empty state hợp lệ và các rule chặn học tập.
+- Gate: hoàn tất một bài học + phiên luyện tập + bài thi đại diện qua UI nếu đủ dữ liệu, kết quả bền vững; ghi rõ chức năng bị thiếu học liệu, không claim full HSK audit.
+
+## P04 — Lớp học, học viên, lịch và điểm danh (Teacher ↔ Student)
+- P04-01: Teacher dashboard → classes: tạo lớp QA, sửa, xem chi tiết, tìm kiếm/filter; thêm/ghi danh Student qua UI; ngăn duplicate, xác minh Student thấy đúng lớp. Teacher B không đọc/sửa lớp không thuộc mình.
+- P04-02: students/detail: xem hồ sơ học viên, tiến độ theo lớp, filter; lịch/calendar: tạo/sửa buổi học, kiểm tra ngày giờ và xung đột thực tế, Student thấy lịch tương ứng.
+- P04-03: điểm danh theo lớp/buổi nếu có, lưu present/absent, sửa và reload; kiểm tra dữ liệu trong DB. Chuẩn bị lớp có học viên và buổi học cho P05.
+- P04-04: tạo lớp QA rỗng riêng, thử xóa bằng UI; đối chiếu yêu cầu hiện hành và FK. Nếu lớp có bài tập liên quan, kiểm tra chặn và thông báo rõ nguyên nhân; nếu lớp rỗng đủ điều kiện xóa, dọn dữ liệu phụ thuộc an toàn. Không xóa lớp P05 hoặc lịch sử người thật; nếu contract không rõ ghi NEED-DECISION.
+- Gate: tạo lớp → ghi danh → Student thấy lớp/lịch → điểm danh đúng; không chỉ dashboard render.
+
+## P05 — Giáo trình giảng dạy, giao/nộp/chấm bài (Teacher ↔ Student)
+- P05-01: Teacher curricula/lessons: tạo/chỉnh sửa bài giảng hoặc chọn học liệu P02, gắn lớp, lưu, preview/publish nếu có; kiểm tra ownership và nội dung.
+- P05-02: assignments: tạo bài cho lớp P04, chọn câu hỏi/nội dung, đặt hạn, lưu draft, publish/giao bài, hủy/chỉnh sửa khi hợp lệ; Student đúng lớp nhận bài, Student khác không thấy.
+- P05-03: Student homework → detail → run: nhập/trả lời, lưu nháp nếu có, nộp bài, refresh/relogin, kiểm tra trạng thái nộp đúng, tránh duplicate; xử lý hạn và dữ liệu không hợp lệ đúng contract.
+- P05-04: Teacher grading: mở bài nộp thật của Student, xem đáp án, chấm/nhận xét, lưu nháp rồi công bố, xác nhận/hủy đúng; Student mở kết quả, xem điểm/nhận xét, thống kê cập nhật. Kiểm tra học viên không thấy điểm chưa công bố; đối chiếu attempt/grade/assignment IDs.
+- Gate: chuỗi giao bài → nộp → chấm → công bố → Student xem kết quả hoàn chỉnh bằng UI. Không thay các bước này bằng seed/API.
+
+## P06 — AI & cá nhân hóa (Admin ↔ Student ↔ Teacher)
+- P06-01: Admin AI V2: mở cấu hình đang hoạt động, advanced mặc định thu gọn, chọn provider/model, masked key, test/lưu hợp lệ với cấu hình test được phép. Không thay key đang dùng hoặc cố tình gửi key sang endpoint khác; regression key sai/endpoint mismatch bằng test có sẵn hoặc cấu hình sandbox riêng, giữ nguyên active config. Kiểm tra trạng thái và Usage; tái sử dụng bằng chứng Gemini thật 5c092d9 cho API, cần UI thao tác mới cho flow.
+- P06-02: Student AI Tutor/chat, conversation/live, luyện nói: mở UI, gửi một yêu cầu thật khi key/quota và quyền chi phí cho phép, xem phản hồi/lịch sử, retry/error/cancel; kiểm tra mic permission, phát âm/thanh âm nếu khả dụng. Không phát sinh nhiều request trả phí, không gọi AI thật khi chưa được phép; ghi BLOCKED nếu thiết bị/key thiếu.
+- P06-03: diagnostic, AI exercise/grading, personalized path, competency profile/radar, AI analytics: thao tác với bài/tiến độ P03/P05, kiểm tra dữ liệu thật và trạng thái chưa đánh giá; không fake mastery hoặc fake AI response. Teacher analytics/AI hỗ trợ chỉ thấy lớp mình.
+- P06-04: đối chiếu Usage/RBAC/limit; daily limit và fail-safe bằng test cô lập, ghi giới hạn hiện tại (đếm lượt thành công theo UTC, không phải cap độc lập tuyệt đối khi concurrency). Không dùng Mock thay cho kết nối thật.
+- Gate: luồng Admin → Student AI UI, kết quả/usage có bằng chứng, chức năng phụ thuộc provider/thiết bị ghi riêng; không redesign AI V2 đã chốt.
+
+## P07 — Wallet, VietQR, VIP và gói dạy học (Admin ↔ Student ↔ Teacher)
+- P07-01: Admin wallet/payments → bank config thử nghiệm → xem tài khoản, ledger, bộ lọc, số dư đầu kỳ; Student wallet xem balance/history. Dùng ngân hàng/đơn riêng QA, không chuyển tiền thật, không lấy dữ liệu giao dịch thật.
+- P07-02: Student nhập số tiền hợp lệ/sai, tạo top-up, mở QR và nội dung/chuyển khoản, báo chuyển bằng dữ liệu giao dịch sandbox rõ ràng; Admin mở đúng đơn QA, kiểm tra số tiền/reference, xác nhận trong sandbox được phép; Student refresh thấy balance/ledger đúng một lần. Nếu UI không có cơ chế test đối soát được phép, ghi BLOCKED, chạy SQL/API test bổ trợ riêng; không tự tạo bằng chứng ngân hàng thật, không mô tả sandbox là settlement thật.
+- P07-03: hủy đơn PENDING, hết hạn với fixture/clock test cô lập (không đổi đồng hồ máy), lý do hủy/hết hạn, tạo lại, từ chối/hoàn tiền/đơn trùng theo trạng thái thực, sai amount/reference, ownership, double click/concurrency. Kiểm chứng ledger và balance bảo toàn, không xác nhận đơn hủy trái phép; không hoàn tiền thật.
+- P07-04: Admin VIP plans → cấu hình gói QA → Student subscription xem/chọn/mua bằng ví hoặc VietQR sandbox → quyền lợi và hết hạn; Teacher packages → tạo/publish gói → Student đăng ký → Teacher duyệt/từ chối → lịch/lớp/doanh thu đúng contract, Admin quản lý gói; đối chiếu order/enrollment IDs và quyền sở hữu. Không tự cấp VIP bằng SQL để chứng minh mua thành công.
+- Gate: mỗi flow top-up, cancel/expiry, VIP, gói giảng dạy, ledger/revenue có bằng chứng UI và read-back; settlement ngân hàng thật ngoài scope đồ án, ghi NOT TESTED rõ. Rà trùng navigation payments/Wallet.
+
+## P08 — Hỗ trợ, thông báo, vận hành liên vai trò
+- P08-01: Student tạo ticket/support/report lỗi học liệu với ID P02/P03, attachment QA hợp lệ nếu có; Admin support-requests xem, phản hồi/đổi trạng thái/đóng; CM issues xử lý lỗi học liệu, Student xem trạng thái. Không gửi email thật; SMTP test/sandbox hoặc ghi BLOCKED. Không tái tạo portal Support độc lập.
+- P08-02: Teacher support, notifications của Student/Teacher, trạng thái đã đọc, thông báo bài tập/điểm/lớp nếu được hỗ trợ; liên kết đúng trang, không lộ dữ liệu user khác.
+- P08-03: Admin settings/vận hành, dashboard/quality metrics, filters/search/pagination, update cấu hình QA không nhạy cảm nếu có; xác minh các chỉ số theo dữ liệu tạo ở phase trước, hoàn nguyên cấu hình. Kiểm tra route detail và các menu/tác vụ thực tế chưa có trong inventory; bổ sung case cùng phase liên quan.
+- Gate: ticket/report → xử lý → trạng thái cập nhật, thông báo/setting đúng; ghi rõ chức năng không có UI/không khả dụng, không báo PASS bằng API.
+
+## P09 — Full journey, final regression, bảo vệ đồ án
+- P09-01: dùng browser context 4 role và dữ liệu QA mới có run ID: Admin tạo tài khoản → CM tạo/duyệt/publish → Student tự học/luyện tập → Teacher tạo lớp/ghi danh/giao bài → Student nộp → Teacher chấm/công bố → Student xem kết quả → AI Tutor → VietQR sandbox nếu đã xác minh → support. Bắt buộc ghi chuỗi IDs liên kết, kiểm tra reload, role boundaries, DB read-back. Không dùng dữ liệu kết quả seed sẵn.
+- P09-02: tập dượt DEMO_SCRIPT.md 10–15 phút bằng trình duyệt như bảo vệ thật, ghi thời lượng thực tế, chỉnh kịch bản nếu khác thực tế; không bỏ qua bước lỗi mà không ghi.
+- P09-03: final FE lint/build/full tests, BE build/unit, SQL targeted migration fresh/upgrade/pending và concurrency nếu liên quan, integration trên fixture hợp lệ nếu có. Nếu corpus chưa đủ, ghi preflight thực tế và full technical blocker; không lặp DB thiếu corpus hoặc coi suite lọc là full suite. Audit dependency, warnings, runtime. Kiểm tra git status/remote, không commit artifacts/secret.
+- P09-04: bảng coverage tất cả chức năng theo inventory P00; tổng case PASS/FAIL/BLOCKED/NOT APPLICABLE theo phase, severity, bằng chứng và residual risks. Không tính route smoke vào business case pass. Demo Readiness chỉ APPROVED khi mọi luồng demo bắt buộc đã thực hiện, không P0/P1; APPROVED WITH CONDITIONS khi giới hạn không phá demo, công khai và người dùng chấp thuận. Nếu thiếu luồng chính hoặc chưa có UI evidence: NOT READY. Full Technical Acceptance giữ NOT READY/BLOCKED nếu H01/full integration/audit chưa đạt; không tuyên bố production-ready. Báo cả hai verdict.
+
+## Bảng tiến độ hiện hành (Codex cập nhật sau mỗi phase)
+| Phase | Trạng thái | PASS/FAIL/BLOCKED/N/A | Commit/evidence | Blocker/next |
+|---|---|---|---|---|
+| P00 Environment | NOT RUN | — | — | Bắt đầu tại đây |
+| P01 Auth & Accounts | NOT RUN | — | — | — |
+| P02 Content & Publish | NOT RUN | — | — | — |
+| P03 Self-learning | NOT RUN | — | — | — |
+| P04 Classes & Attendance | NOT RUN | — | — | — |
+| P05 Homework & Grading | NOT RUN | — | — | — |
+| P06 AI & Competency | NOT RUN | — | — | — |
+| P07 Wallet & Payments | NOT RUN | — | — | — |
+| P08 Support & Operations | NOT RUN | — | — | — |
+| P09 Final Journey | NOT RUN | — | — | — |
+
+**Prompt khởi động:** Fetch/fast-forward branch, đọc phần NHIỆM VỤ HIỆN HÀNH P00–P09 và AGENTS.md. Thực hiện phase được giao bằng browser thật theo checklist; bắt đầu P00, sau đó báo kết quả thực tế, commit/push, phase tiếp theo. Không chỉ lập kế hoạch/đọc code/mở route/gọi API rồi dừng.
+
+---
+
+# LỊCH SỬ NGHIỆM THU — CHỈ THAM KHẢO
+Các hướng dẫn và prompt cũ bên dưới đã được thay thế bởi P00–P09 ở đầu file. Giữ để đối chiếu kết quả lịch sử, không thực thi lại theo thứ tự cũ.
+
 # NHIỆM VỤ HIỆN HÀNH — H03 (2026-12-11)
 
 **Chỉ thực hiện H03 — Browser QA, E2E và nghiệm thu đồ án. H02 đã hoàn thành theo báo cáo; H01 vẫn BLOCKED vì thiếu corpus học liệu được duyệt.** Phần này thay thế các chỉ dẫn thực hiện cũ bên dưới; không lặp lại H01/H02 nếu không phát hiện regression. Codex có toàn quyền quyết định kỹ thuật, sửa FE/BE/SQL/test, commit/push từng phần có thay đổi thực tế.
