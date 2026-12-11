@@ -15,6 +15,7 @@ import { learningStateService } from '../services/learning-state.service';
 import { findLessonMetadata, type CurriculumLesson } from '../data/curriculumData';
 import { getLocalDateString } from '../services/learning-storage.service';
 import { useCurrentStudent } from '../../auth/services/student-identity.adapter';
+import { useAuthContext } from '../../auth/context/AuthContext';
 import type { AddVocabularyPayload, AddVocabularyResult } from '../services/learning-srs.service';
 
 export interface LearningStateContextType {
@@ -59,10 +60,14 @@ const LearningStateContext = createContext<LearningStateContextType | null>(null
 
 export const LearningStateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { studentId } = useCurrentStudent();
+  const { user } = useAuthContext();
   const [state, setState] = useState<StudentLearningState>(() => learningStateService.getState());
 
   // Keep state synced with service subscriptions and active student changes
   useEffect(() => {
+    if (user && user.role !== 'STUDENT') {
+      return;
+    }
     learningStateService.switchStudent(studentId);
     setState(learningStateService.getState());
 
@@ -84,7 +89,7 @@ export const LearningStateProvider: React.FC<{ children: React.ReactNode }> = ({
         window.removeEventListener('zwh_auth_session_ready', handleAuthSessionReady);
       }
     };
-  }, [studentId]);
+  }, [studentId, user]);
 
   const selectHskLevel = useCallback((level: number) => {
     learningStateService.selectHskLevel(level);

@@ -1194,7 +1194,7 @@ export const AdminExerciseBankPage: React.FC = () => {
         onReviewAction={handleReviewAction}
         onReportQuestion={handleReportQuestion}
         onNavigateToGrammar={(gid) => navigate(`/management/content-manager/grammar?search=${encodeURIComponent(gid)}`)}
-        onNavigateToLesson={(lid) => navigate(`/management/content-manager/curriculum/${lid}/edit`)}
+        onNavigateToLesson={(lid) => navigate(`/management/content-manager/curriculum/lessons/${lid}/edit`)}
       />
 
       <AdminCreateExerciseModal

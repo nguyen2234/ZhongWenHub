@@ -81,6 +81,10 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
       setErrorMsg('Vui lòng nhập lời giải thích chuẩn.');
       return;
     }
+    if (!promptHanzi.trim() && !promptVietnamese.trim()) {
+      setErrorMsg('Vui lòng nhập ít nhất Đề bài Chữ Hán hoặc Bản dịch tiếng Việt.');
+      return;
+    }
 
     if (
       exerciseType === 'multiple-choice' ||

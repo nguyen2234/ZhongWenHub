@@ -28,7 +28,6 @@ class AdminTeacherService {
 
   constructor() {
     this.teachers = [];
-    this.syncFromBackend();
   }
 
   public async syncFromBackend(): Promise<{ success: boolean; error?: string }> {

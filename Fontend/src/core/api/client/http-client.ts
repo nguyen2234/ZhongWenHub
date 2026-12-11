@@ -53,7 +53,6 @@ export class HttpClient {
       const parsed = new URL(originStr);
       const protocol = parsed.protocol.toLowerCase();
       const hostname = parsed.hostname.toLowerCase();
-      const isProd = import.meta.env?.PROD === true || import.meta.env?.MODE === 'production';
 
       const isLoopback =
         hostname === 'localhost' ||
@@ -61,10 +60,10 @@ export class HttpClient {
         hostname === '::1' ||
         hostname === '[::1]';
 
-      // Security rule: Only HTTPS is allowed in production.
-      // HTTP is only permitted on localhost / loopback during development.
+      // Security rule: Only HTTPS is allowed for non-loopback origins.
+      // HTTP is only permitted on localhost / loopback.
       if (protocol === 'http:') {
-        if (isProd || !isLoopback) {
+        if (!isLoopback) {
           return false;
         }
       } else if (protocol !== 'https:') {
@@ -96,7 +95,7 @@ export class HttpClient {
           const trustedUrl = new URL(trusted.startsWith('http') ? trusted : `https://${trusted}`);
           if (
             trustedUrl.protocol === 'http:' &&
-            (isProd || (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(trustedUrl.hostname.toLowerCase())))
+            !['localhost', '127.0.0.1', '::1', '[::1]'].includes(trustedUrl.hostname.toLowerCase())
           ) {
             return false;
           }
@@ -348,7 +347,7 @@ export class HttpClient {
         // Safe 401 handling without recursive loop:
         // Invalidate in-memory tokens only. We DO NOT initiate an automatic background retry/refresh loop
         // here to avoid cascading 401 storm attacks or cyclic failures.
-        if (response.status === 401 && isTrusted) {
+        if (response.status === 401 && isTrusted && headers.has('authorization')) {
           authTokenService.clearTokens();
         }
         throw ApiClientError.fromResponse(response.status, responseData);

@@ -12,6 +12,7 @@ import type {
 import type { PracticeSessionResult } from '../../practice/types';
 import type { SRSRating } from '../../vocabulary/types';
 import { learningStorageService, getLocalDateString } from './learning-storage.service';
+import { authTokenService } from '../../../core/api/client/auth-token.service';
 import { analyzeWeakKnowledge } from './weak-knowledge.service';
 import { generateRecommendations } from './recommendation.service';
 import { awardIdempotentXp, updateLearningStreak, recordStudyTime } from './learning-activity.service';
@@ -95,7 +96,7 @@ export class LearningStateService {
    * Pull latest learning state from server if user is authenticated
    */
   public async syncWithServer(): Promise<StudentLearningState> {
-    if (!learningApiService.isRealUser(this.activeState.studentId)) {
+    if (!learningApiService.isRealUser(this.activeState.studentId) || !authTokenService.getAccessToken()) {
       return this.getState();
     }
     try {

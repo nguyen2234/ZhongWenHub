@@ -49,7 +49,6 @@ class AdminUserService {
   constructor() {
     this.users = [];
     this.kpis = { totalLearners: 0, activeLearners: 0, lockedLearners: 0, newLearners30d: 0 };
-    this.syncFromBackend();
   }
 
   public async syncFromBackend(): Promise<{ success: boolean; error?: string }> {
