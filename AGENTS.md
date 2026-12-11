@@ -6,9 +6,10 @@
 - Preserve unrelated user changes. Commit and push completed acceptance regions when the region is verified.
 
 ## Acceptance sequence
-- Execute one QA region at a time: QA00 environment, QA09 rules, QA01 frontend, QA02 backend, QA03 SQL, QA04 admin, QA05 content manager, QA06 teacher, QA07 student, QA08 AI/wallet/VietQR, QA10 cross-role E2E.
-- For each region: audit, findings, decision, fix, test, regression, commit, push, then continue.
-- Prefer practical, stable demo behavior. Remove obsolete blockers and unnecessary workflow friction after verifying dependencies. Do not use mock data or fake success responses.
+- Follow the current P00–P09 plan at the top of `docs/acceptance/GRADUATION_DEMO_ACCEPTANCE.md`; older QA/H01–H03 instructions in the history are reference only. Execute one assigned business phase at a time, starting P00, then report evidence and the next phase.
+- Each phase requires real browser interactions (login, click, type, submit, confirm, refresh, role switch) with correct final URL, heading and actual results. Route rendering, direct API calls and SQL writes cannot replace the UI steps. API/SQL read-back and technical regression supplement them. Use test-only fixtures for preconditions, not pre-seeded results of the operation under test.
+- For each phase: audit, findings, decision, fix, browser retest, affected regression, evidence, commit, push. Update the phase progress table in the current plan. Prefer practical, stable demo behavior; remove obsolete blockers after verifying dependencies. Preserve necessary security, authorization, publishing, quota and financial constraints. Do not use fake success responses, mock UI/network results, fabricated academic corpus or real money in QA. Clearly label sandbox financial data and any blocked test.
+- Do not run old full integration loops on a known incomplete corpus. Keep failures visible; run full technical acceptance when an approved representative fixture is available. Demo readiness and full technical acceptance have separate verdicts. Do not bypass execution policy or run two agents editing the same workspace.
 
 ## Database and security
 - `ZhongWenHub_Dev` and production databases are zero-write during testing.
