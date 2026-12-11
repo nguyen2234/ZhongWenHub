@@ -1,9 +1,6 @@
 # P04 — Classes & Attendance — Audit Findings (REPORT FIRST)
 
-**Audit date:** 2026-12-11  
-**Workspace/branch:** `D:\\ZhongWenHub`, `integration/zhongwenhub-consolidated`  
-**HEAD audited:** `dede11a8b6b8254aecb79805cac743a98e271588`  
-**Database policy:** no writes to `ZhongWenHub_Dev` or production. Browser/SQL evidence requiring a running isolated `ZhongWenHub_Test` instance was not available in this audit turn.
+**Audit date:** 2026-12-11 `n**Workspace/branch:** `D:\\ZhongWenHub`, `integration/zhongwenhub-consolidated` `n**HEAD audited:** `7b2f1959802bc8f6c43f018e314482ad35468af4` `n**Database policy:** no writes to `ZhongWenHub_Dev` or production. Runtime SQL used only the approved isolated `ZhongWenHub_Test` database.
 
 ## Scope
 
@@ -33,10 +30,7 @@ P04-01 class management, P04-02 enrollment and schedule confirmation, P04-03 stu
 
 ### P04-A01 — Invalid attendance status is silently accepted (P1, REQUIRED)
 
-**Trigger:** submit an attendance record whose status is outside `PRESENT`, `ABSENT`, `LATE`, `EXCUSED`.  
-**Actual:** service changes it to `PRESENT` and persists it.  
-**Expected:** reject the request with a clear validation error; do not write a record.  
-**Minimal fix:** replace fallback assignment with a validation exception/typed 4xx response; preserve ownership, active-member, upsert and unique-index behavior. Add unit and targeted API/integration tests.
+**Trigger:** submit an attendance record whose status is outside `PRESENT`, `ABSENT`, `LATE`, `EXCUSED`. `n**Actual:** service changes it to `PRESENT` and persists it. `n**Expected:** reject the request with a clear validation error; do not write a record. `n**Minimal fix:** replace fallback assignment with a validation exception/typed 4xx response; preserve ownership, active-member, upsert and unique-index behavior. Add unit and targeted API/integration tests.
 
 ### P04-A02 — Schedule confirmation UI linkage unproven (P2, REQUIRED FOR ACCEPTANCE)
 
@@ -57,6 +51,18 @@ The backend endpoint exists, but static FE search did not identify a direct serv
 - Remaining acceptance evidence: real browser create/enroll/confirm/student visibility/attendance/archive flow, isolated SQL read-back/concurrency, and negative ownership checks. These were not available in this review turn.
 
 **Current verdict: CHANGES REQUIRED / BLOCKED FOR FINAL ACCEPTANCE.** Source remediation is present at `c6bcd7c`, but P04 cannot be marked PASS until the remaining browser and isolated SQL evidence is collected. Do not advance to P05.
+
+## P04-B runtime closure attempt (2026-12-11)
+
+- FE lint: PASS (0 errors; existing warnings only).
+- FE build: PASS.
+- FE tests: **615/615 PASS**.
+- Backend unit tests: **545/545 PASS**.
+- SQL environment guard: PASS; server `DESKTOP-CFII6FK\\SQLEXPRESS`, database `ZhongWenHub_Test`.
+- Targeted SQL integration: **8/9 PASS**. The sole failure is `TeacherEnrollmentRetryTests.AddMember_WithSqlRetryEnabled_EnrolsOnce` during teardown when EF removes the tracked class before the required member relationship is fully detached. The assertions before teardown pass: enrollment succeeds, duplicate enrollment is rejected, and exactly one active member remains. This is still a failing required runtime test and needs a test cleanup fix before closure.
+- Browser environment guard: PASS (`Testing` / `ZhongWenHub_Test`). A complete authenticated Teacher A / Teacher B / Student Playwright flow with operation evidence was not completed in this run, so browser acceptance remains unproven.
+
+**P04-B verdict: BLOCKED — CHANGES REQUIRED.** Resolve the isolated test teardown failure and collect the required real cross-role browser evidence. Do not advance to P05.
 
 ## P04-B runtime QA review (2026-12-11)
 
