@@ -57,3 +57,13 @@ The backend endpoint exists, but static FE search did not identify a direct serv
 - Remaining acceptance evidence: real browser create/enroll/confirm/student visibility/attendance/archive flow, isolated SQL read-back/concurrency, and negative ownership checks. These were not available in this review turn.
 
 **Current verdict: CHANGES REQUIRED / BLOCKED FOR FINAL ACCEPTANCE.** Source remediation is present at `c6bcd7c`, but P04 cannot be marked PASS until the remaining browser and isolated SQL evidence is collected. Do not advance to P05.
+
+## P04-B runtime QA review (2026-12-11)
+
+- Database safety: PASS. SQL Server `DESKTOP-CFII6FK\\SQLEXPRESS`, database `ZhongWenHub_Test`, Testing environment; no Dev/production writes observed.
+- FE full regression: PASS, 615/615 tests. Lint/build remain PASS with existing warnings.
+- BE unit regression: PASS, 545/545 tests.
+- Targeted SQL/integration: **8/9 PASS**. The only failure is teardown in `TeacherEnrollmentRetryTests`: removing a tracked class before dependent members causes an EF conceptual-null exception. Functional assertions before teardown pass (enrollment, duplicate rejection, one member). This still prevents a clean targeted-suite acceptance result.
+- Browser cross-role acceptance: **BLOCKED**. Runtime backend/frontend were started on Testing, but no approved QA credentials were available to complete authenticated Teacher/Student UI flow. Existing mocked/route-smoke tests are insufficient evidence for P04 business acceptance.
+
+**P04-B verdict: BLOCKED — DO NOT CLOSE P04.** Remaining actions are to run the authenticated real browser flow with separate Teacher A/Teacher B/Student accounts and resolve or explicitly isolate the integration test teardown failure before final acceptance. Do not advance to P05.
