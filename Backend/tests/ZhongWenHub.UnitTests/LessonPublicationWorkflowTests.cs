@@ -99,5 +99,31 @@ public class LessonPublicationWorkflowTests
         Assert.Throws<InvalidOperationException>(() =>
             ContentService.ValidateLessonPublishTransition(readyLesson, reviewerId, blockedDto));
     }
+
+    [Fact]
+    public void ValidateLessonPublishTransition_AllowsRepublishFromArchivedWhenReadyAndBlocksWhenIncomplete()
+    {
+        var editorId = Guid.NewGuid();
+        var archivedReady = BuildCompleteLesson(status: "ARCHIVED", updatedBy: editorId);
+        archivedReady.Unit = new UnitEntity { Id = Guid.NewGuid(), UnitNumber = 1, TitleVi = "Unit 1", Status = "PUBLISHED" };
+        var readyDto = ContentService.EvaluateLessonReleaseReadiness(archivedReady, vocabCount: 6, grammarCount: 2, exerciseCount: 2);
+
+        // ARCHIVED -> PUBLISHED succeeds when readiness and parent unit pass
+        ContentService.ValidateLessonPublishTransition(archivedReady, editorId, readyDto);
+
+        // ARCHIVED -> PUBLISHED is rejected when readiness is BLOCKED (e.g. unpublished parent unit or missing vocab)
+        var blockedReadiness = ContentService.EvaluateLessonReleaseReadiness(archivedReady, vocabCount: 2, grammarCount: 2, exerciseCount: 2);
+        Assert.False(blockedReadiness.IsReadyForPublish);
+        Assert.Throws<InvalidOperationException>(() =>
+            ContentService.ValidateLessonPublishTransition(archivedReady, editorId, blockedReadiness));
+
+        // ARCHIVED -> PUBLISHED is rejected when parent Unit is not PUBLISHED
+        var archivedWithDraftUnit = BuildCompleteLesson(status: "ARCHIVED", updatedBy: editorId);
+        archivedWithDraftUnit.Unit = new UnitEntity { Id = Guid.NewGuid(), UnitNumber = 2, TitleVi = "Unit 2", Status = "DRAFT" };
+        var draftUnitReadiness = ContentService.EvaluateLessonReleaseReadiness(archivedWithDraftUnit, vocabCount: 6, grammarCount: 2, exerciseCount: 2);
+        Assert.False(draftUnitReadiness.IsReadyForPublish);
+        Assert.Throws<InvalidOperationException>(() =>
+            ContentService.ValidateLessonPublishTransition(archivedWithDraftUnit, editorId, draftUnitReadiness));
+    }
 }
 

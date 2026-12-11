@@ -118,5 +118,6 @@ export interface UpdateLessonDTO {
   orderIndex: number;
   status: ContentStatus;
   summary: string;
+  /** Legacy compatibility field; backend no longer blocks lesson creation by quota. */
   allowExceedStandardLimit?: boolean;
 }

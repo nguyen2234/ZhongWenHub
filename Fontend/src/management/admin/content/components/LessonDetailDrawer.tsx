@@ -11,9 +11,6 @@ export interface LessonDetailDrawerProps {
   onSave: (id: string, dto: UpdateLessonDTO) => Promise<Lesson | void> | Lesson | void;
   onDelete?: (id: string) => Promise<void> | void;
   existingLessonsInCourse?: Lesson[];
-  hskLevel?: number;
-  standardLessonLimit?: number | null;
-  currentCourseLessonCount?: number;
 }
 
 export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
@@ -112,7 +109,6 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
         orderIndex: Math.floor(orderIndex || lessonNumber),
         status: isNewLesson ? 'DRAFT' : status,
         summary: summary.trim(),
-        allowExceedStandardLimit: true,
       });
       setIsEditing(false);
       setSaveSuccess(

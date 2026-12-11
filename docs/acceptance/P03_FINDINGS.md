@@ -1,6 +1,6 @@
 # P03 Findings Report — P02 Supplemental & P03 Student Self-Learning Audit
 
-- **HEAD:** `8edce05` (`integration/zhongwenhub-consolidated`)
+- **Baseline:** `0785d6d` | **Remediation commit:** `dc78f2f36f910202718c69abcb687147481ba444` (`integration/zhongwenhub-consolidated`)
 - **Environment:** `ASPNETCORE_ENVIRONMENT=Testing`, FE `vite preview` (`http://127.0.0.1:5173/ZhongWenHub`), BE (`http://127.0.0.1:5000`), DB `ZhongWenHub_Test` (`.\SQLEXPRESS`, `ZhongWenHub_Dev` zero-write).
 - **Evidence local:** `.tmp/acceptance/20261211/P03/` (`p02-add-audit.json`, `p03-audit.json`, screenshots).
 - **Chính sách áp dụng:** `REPORT FIRST, FIX AFTER APPROVAL` — chưa chỉnh sửa source FE, BE, hoặc SQL trong lượt A.
@@ -94,10 +94,10 @@ Tài khoản kiểm thử chính: `student.an.demo@zhongwenhub.edu.vn` (`38D2FBF
 
 ## 5. P03-C — Final Remediation & Acceptance (4 FIX từ Codex Review `0785d6d`)
 
-**Trạng thái:** **`P03-C REMEDIATION PASS — PENDING CODEX FINAL REVIEW`**  
+**Trạng thái:** **`P03-C CLOSURE PASS — READY FOR CODEX APPROVAL`**
 **Môi trường kiểm thử:** `ZhongWenHub_Test` (cô lập hoàn toàn; **không ghi `ZhongWenHub_Dev` hoặc DB thực tế**).
 
-### 5.1 Danh sách file thay đổi (8 file)
+### 5.1 Danh sách file thay đổi trong commit remediation `dc78f2f` (10 file: 8 source/test + 2 báo cáo)
 - `Backend/src/Business/Content/ContentService.cs`
 - `Backend/src/Api/Controllers/ContentController.cs`
 - `Backend/src/Business/Learning/LearningService.cs`
@@ -106,6 +106,8 @@ Tài khoản kiểm thử chính: `student.an.demo@zhongwenhub.edu.vn` (`38D2FBF
 - `Fontend/src/management/admin/content/components/editor/ValidationModal.tsx`
 - `Fontend/src/management/admin/content/components/LessonDetailDrawer.tsx`
 - `Fontend/src/management/admin/content/components/CharacterDetailDrawer.tsx`
+- `docs/acceptance/P03_FINDINGS.md`
+- `docs/acceptance/GRADUATION_DEMO_ACCEPTANCE.md`
 
 ### 5.2 Nguyên nhân và cách sửa từng FIX
 | FIX | Nguyên nhân trước khi sửa | Cách sửa đã triển khai |
@@ -141,5 +143,19 @@ Tài khoản kiểm thử chính: `student.an.demo@zhongwenhub.edu.vn` (`38D2FBF
 
 ### 5.4 Blocker / tồn đọng
 - Không còn lỗi nghiệp vụ FE/BE không đồng nhất hoặc HTTP 500 trong phạm vi 4 FIX đã kiểm thử.
-- Không ghi `ZhongWenHub_Dev` hoặc DB thực tế. Chờ Codex Local final review trước khi chuyển sang P04.
+- Không ghi `ZhongWenHub_Dev` hoặc DB thực tế.
 
+---
+
+## 6. P03-C Closure Cleanup (`CL-01`..`CL-03`)
+
+- **CL-01 (Chuẩn hóa báo cáo):** Loại bỏ metadata `8edce05`, tách rõ baseline (`0785d6d`), commit remediation (`dc78f2f36f910202718c69abcb687147481ba444`, 10 file) và batch closure hiện tại (không ghi SHA tự tham chiếu); dọn trailing whitespace và blank line cuối file để `git diff --check` sạch.
+- **CL-02 (Dọn residue quota):** Gỡ prop thừa (`hskLevel`, `standardLessonLimit`, `currentCourseLessonCount`) và `allowExceedStandardLimit: true` khỏi `LessonDetailDrawer.tsx` và `AdminCurriculumPage.tsx`; giữ `allowExceedStandardLimit?: boolean` trong `curriculum.types.ts` ở mức legacy compatibility field (không còn tác dụng chặn tạo bài học).
+- **CL-03 (Test xuất bản lại `ARCHIVED → PUBLISHED`):** Bổ sung `ValidateLessonPublishTransition_AllowsRepublishFromArchivedWhenReadyAndBlocksWhenIncomplete` trong `LessonPublicationWorkflowTests.cs` kiểm tra `ARCHIVED → PUBLISHED` thành công khi đủ điều kiện, bị từ chối khi thiếu readiness hoặc Unit cha chưa xuất bản, giữ nguyên `DRAFT → PUBLISHED` và authorization.
+- **File thay đổi trong batch closure (6 file):**
+  - `Fontend/src/management/admin/content/components/LessonDetailDrawer.tsx`
+  - `Fontend/src/management/admin/content/pages/AdminCurriculumPage.tsx`
+  - `Fontend/src/management/admin/content/types/curriculum.types.ts`
+  - `Backend/tests/ZhongWenHub.UnitTests/LessonPublicationWorkflowTests.cs`
+  - `docs/acceptance/P03_FINDINGS.md`
+  - `docs/acceptance/GRADUATION_DEMO_ACCEPTANCE.md`

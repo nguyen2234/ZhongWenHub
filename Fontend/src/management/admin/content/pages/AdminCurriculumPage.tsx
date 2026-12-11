@@ -753,9 +753,6 @@ export const AdminCurriculumPage: React.FC = () => {
         onSave={handleSaveLesson}
         onDelete={handleDeleteLesson}
         existingLessonsInCourse={courseLessons}
-        hskLevel={selectedHskNum}
-        standardLessonLimit={liveStats.standardLimit}
-        currentCourseLessonCount={courseLessons.length}
       />
 
       {/* Unit Modal */}
