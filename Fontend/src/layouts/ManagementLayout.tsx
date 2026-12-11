@@ -119,7 +119,6 @@ const OtherManagementLayout: React.FC = () => {
         onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
         isMobileOpen={isMobileOpen}
         onMobileClose={() => setIsMobileOpen(false)}
-        onRoleChange={(role) => managementAuthService.switchRole(role)}
       />
 
       {/* Main Management Workspace */}

@@ -4,9 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  ArrowLeft,
   X,
-  ExternalLink,
 } from 'lucide-react';
 import type { ManagementNavGroup } from '../types';
 import type { UserRole } from '../../../types';
@@ -18,7 +16,6 @@ export interface ManagementSidebarProps {
   onToggleCollapse: () => void;
   isMobileOpen?: boolean;
   onMobileClose?: () => void;
-  onRoleChange?: (role: UserRole) => void;
 }
 
 export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
@@ -28,9 +25,7 @@ export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
   onToggleCollapse,
   isMobileOpen = false,
   onMobileClose,
-  onRoleChange,
 }) => {
-  void onRoleChange;
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
@@ -442,35 +437,6 @@ export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
           flexShrink: 0,
         }}
       >
-
-        {/* Back to Student Portal */}
-        <Link
-          to="/dashboard"
-          onClick={onMobileClose}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: isCollapsed ? 'center' : 'space-between',
-            gap: '8px',
-            padding: isCollapsed ? '8px 0' : '7px 10px',
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--foreground)',
-            textDecoration: 'none',
-            fontSize: '12px',
-            fontWeight: 500,
-            border: '1px solid var(--border-strong)',
-            backgroundColor: 'var(--background)',
-            marginBottom: '6px',
-            transition: 'background-color 0.15s ease',
-          }}
-          title="Quay lại Cổng Học Viên"
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ArrowLeft size={14} style={{ flexShrink: 0, color: 'var(--muted)' }} />
-            {!isCollapsed && <span>Cổng Học Viên</span>}
-          </div>
-          {!isCollapsed && <ExternalLink size={12} style={{ color: 'var(--muted)' }} />}
-        </Link>
 
         {/* Collapse / Expand Toggle */}
         <button

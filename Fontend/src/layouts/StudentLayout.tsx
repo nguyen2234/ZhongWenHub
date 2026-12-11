@@ -17,7 +17,6 @@ import { StudentBottomNav } from './components/StudentBottomNav';
 import { ACCOUNT_MENU_ITEMS } from '../config/student-navigation.config';
 import { useAuthContext } from '../features/auth/context/AuthContext';
 import { resolveSafeAvatarUrl } from '../features/auth/services/avatar-url';
-import { PortalSwitcher, getActivePortalLabel } from '../management/shared/components/PortalSwitcher';
 import './student-shell.css';
 
 export const StudentLayout: React.FC = () => {
@@ -499,7 +498,7 @@ export const StudentLayout: React.FC = () => {
                   onClick={() => setIsAccountMenuOpen((prev) => !prev)}
                   aria-expanded={isAccountMenuOpen}
                   aria-haspopup="true"
-                  aria-label={`Tài khoản ${displayName} - ${getActivePortalLabel(pathname)}`}
+                  aria-label={`Tài khoản ${displayName}`}
                   data-testid="profile-menu-trigger"
                   style={{
                     display: 'flex',
@@ -512,7 +511,7 @@ export const StudentLayout: React.FC = () => {
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
                   }}
-                  title="Tài khoản, Hồ sơ & Chuyển cổng"
+                  title="Tài khoản, Hồ sơ"
                 >
                   {resolveSafeAvatarUrl(user?.avatarUrl) ? (
                     <img
@@ -615,19 +614,6 @@ export const StudentLayout: React.FC = () => {
                         >
                           {displayRoleLabel}
                         </span>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            backgroundColor: 'var(--student-accent)',
-                            color: 'var(--student-primary)',
-                            fontSize: '10px',
-                            fontWeight: 700,
-                          }}
-                        >
-                          {getActivePortalLabel(pathname)}
-                        </span>
                       </div>
                     </div>
 
@@ -675,12 +661,6 @@ export const StudentLayout: React.FC = () => {
                       );
                     })}
 
-                    {/* RBAC Portal Switcher integrated inside Profile Menu */}
-                    <PortalSwitcher
-                      variant="menu"
-                      className="student-portal-switcher"
-                      onPortalChange={() => setIsAccountMenuOpen(false)}
-                    />
 
                     <div style={{ height: '1px', backgroundColor: 'var(--student-accent)', margin: '4px 0' }} />
 

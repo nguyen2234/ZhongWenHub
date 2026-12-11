@@ -208,30 +208,6 @@ body:has(.auth-split-layout) {
   font-weight: 700 !important;
 }
 
-.student-portal-switcher [data-portal-id='STUDENT'] {
-  border-color: var(--student-primary-border) !important;
-  background: var(--student-accent) !important;
-}
-
-.student-portal-switcher [data-portal-id='STUDENT'] > div:first-child {
-  background: var(--student-primary) !important;
-  color: var(--student-primary-foreground) !important;
-}
-
-.student-portal-switcher [data-portal-id='STUDENT'] > div:nth-child(2) > div:first-child,
-.student-portal-switcher [data-portal-id='STUDENT'] > span {
-  color: var(--student-primary) !important;
-}
-
-.student-portal-switcher [data-portal-id='STUDENT'] > span {
-  border-color: var(--student-primary-border) !important;
-}
-
-.student-portal-switcher > div:nth-child(2) > span {
-  color: var(--student-primary) !important;
-  background: var(--student-accent) !important;
-}
-
 .student-sidebar-scroll > div > div > button[aria-current='page'] > span {
   color: var(--student-wine) !important;
 }

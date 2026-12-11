@@ -242,7 +242,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'dashboard',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherDashboardPage />
               </ManagementRouteGuard>
             ),
@@ -250,7 +250,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'calendar',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherCalendarPage />
               </ManagementRouteGuard>
             ),
@@ -258,7 +258,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'classes',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherClassesPage />
               </ManagementRouteGuard>
             ),
@@ -266,7 +266,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'classes/:classId',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherClassDetailPage />
               </ManagementRouteGuard>
             ),
@@ -274,7 +274,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'students',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherStudentsPage />
               </ManagementRouteGuard>
             ),
@@ -282,7 +282,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'students/:studentId',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherStudentDetailPage />
               </ManagementRouteGuard>
             ),
@@ -290,7 +290,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'curricula',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherCurriculaPage />
               </ManagementRouteGuard>
             ),
@@ -298,7 +298,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'lessons',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherLessonsPage />
               </ManagementRouteGuard>
             ),
@@ -306,7 +306,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'assignments',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherAssignmentsPage />
               </ManagementRouteGuard>
             ),
@@ -314,7 +314,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'grading',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherGradingPage />
               </ManagementRouteGuard>
             ),
@@ -322,7 +322,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'packages',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherPackagesPage />
               </ManagementRouteGuard>
             ),
@@ -330,7 +330,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'payments',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherVietQrRevenuePage />
               </ManagementRouteGuard>
             ),
@@ -338,7 +338,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'ai-analytics',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherAIAnalyticsPage />
               </ManagementRouteGuard>
             ),
@@ -350,7 +350,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'support',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherSupportPage />
               </ManagementRouteGuard>
             ),
@@ -358,7 +358,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'settings',
             element: (
-              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="TEACHER">
                 <TeacherSettingsPage />
               </ManagementRouteGuard>
             ),

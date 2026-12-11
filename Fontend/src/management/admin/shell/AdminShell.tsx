@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
 import { ADMIN_NAV_GROUPS } from '../../shared/config/navigation.config';
-import { PortalSwitcher } from '../../shared/components/PortalSwitcher';
 import { managementAuthService } from '../../shared/services/management-auth.service';
 import { authService } from '../../../features/auth/services/authService';
 import { useAuthContext } from '../../../features/auth/context/AuthContext';
@@ -47,13 +46,13 @@ export function AdminShell() {
           </NavLink>)}
         </div>)}
       </nav>
-      <div className="admin-shell__rail-foot"><div className="admin-shell__mobile-portal"><PortalSwitcher /></div><Link to="/dashboard" className="admin-shell__student" aria-label="Cổng học viên" onClick={() => setMobileOpen(false)}><ArrowLeft size={17} /><span>Cổng học viên</span></Link><button type="button" className="admin-shell__collapse" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Mở rộng điều hướng' : 'Thu gọn điều hướng'}><span>{collapsed ? 'Mở rộng' : 'Thu gọn'}</span></button></div>
+      <div className="admin-shell__rail-foot"><button type="button" className="admin-shell__collapse" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Mở rộng điều hướng' : 'Thu gọn điều hướng'}><span>{collapsed ? 'Mở rộng' : 'Thu gọn'}</span></button></div>
     </aside>
     <div className="admin-shell__workspace">
       <header className="admin-shell__header">
         <button className="admin-shell__menu" type="button" aria-label="Mở điều hướng" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={22} /></button>
         <div className="admin-shell__location"><span>{activeGroup?.title || 'QUẢN TRỊ'}</span><strong>{activeItem?.label || 'Không gian quản trị'}</strong></div>
-        <div className="admin-shell__header-actions"><PortalSwitcher /><span className="admin-shell__identity" title={user?.email || session?.email || ''}>{displayName}</span><button className="admin-shell__logout" type="button" aria-label="Đăng xuất" title="Đăng xuất" onClick={async () => { await authService.logout(); navigate('/login'); }}><LogOut size={18} /></button></div>
+        <div className="admin-shell__header-actions"><span className="admin-shell__identity" title={user?.email || session?.email || ''}>{displayName}</span><button className="admin-shell__logout" type="button" aria-label="Đăng xuất" title="Đăng xuất" onClick={async () => { await authService.logout(); navigate('/login'); }}><LogOut size={18} /></button></div>
       </header>
       <main className="admin-shell__main"><Outlet /></main>
     </div>

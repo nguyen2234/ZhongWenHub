@@ -15,7 +15,6 @@ import {
 import type { UserRole } from '../../../types';
 import { authService } from '../../../features/auth/services/authService';
 import { useAuthContext } from '../../../features/auth/context/AuthContext';
-import { PortalSwitcher, getActivePortalLabel } from './PortalSwitcher';
 import { NotificationBell } from '../../../features/notifications/components/NotificationBell';
 
 export interface ManagementHeaderProps {
@@ -52,7 +51,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     .toUpperCase();
   const canAccessAdminSettings =
     user?.role === 'ADMIN' || Boolean(user?.roles?.includes('ADMIN'));
-  const activePortalLabel = getActivePortalLabel(location.pathname);
 
   const userMenuRef = useRef<HTMLDivElement>(null);
 
@@ -311,7 +309,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           <button
             type="button"
             onClick={() => setIsUserMenuOpen((prev) => !prev)}
-            aria-label={`Tài khoản ${effectiveUserName} - ${activePortalLabel}`}
+            aria-label={`Tài khoản ${effectiveUserName}`}
             data-testid="profile-menu-trigger"
             style={{
               display: 'flex',
@@ -356,9 +354,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
             >
               <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--foreground)' }}>
                 {effectiveUserName}
-              </span>
-              <span style={{ fontSize: '10px', color: 'var(--muted)', fontWeight: 500 }}>
-                {activePortalLabel}
               </span>
             </div>
 
@@ -422,18 +417,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
                       : currentRole === 'TEACHER'
                         ? 'GIÁO VIÊN'
                         : 'QUẢN TRỊ VIÊN'}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '9.5px',
-                      fontWeight: 700,
-                      padding: '2px 6px',
-                      borderRadius: 'var(--radius-full)',
-                      backgroundColor: '#ecfdf5',
-                      color: '#047857',
-                    }}
-                  >
-                    {activePortalLabel}
                   </span>
                 </div>
               </div>
@@ -511,10 +494,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
                 <span>Đổi mật khẩu</span>
               </Link>
 
-              <PortalSwitcher
-                variant="menu"
-                onPortalChange={() => setIsUserMenuOpen(false)}
-              />
 
               <div style={{ height: '1px', backgroundColor: 'var(--border)', margin: '4px 0' }} />
 
