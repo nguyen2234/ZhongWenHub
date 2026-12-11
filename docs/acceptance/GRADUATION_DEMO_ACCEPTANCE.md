@@ -1,3 +1,29 @@
+# NHIỆM VỤ HIỆN HÀNH — 2026-12-11
+
+**Chỉ thực hiện H02 trước; H03 sau khi H02 kết thúc. H01 tạm BLOCKED, không lặp lại khi chưa có dữ liệu mới.** Phần này là chỉ dẫn ưu tiên cao nhất của tài liệu; các handoff phía dưới là lịch sử hoặc chi tiết tham khảo. Codex được toàn quyền quyết định kỹ thuật, sửa FE/BE/SQL/test, commit/push từng phần thực tế trong phạm vi đã giao.
+
+## Baseline đã đối chiếu
+- Remote source HEAD trước cập nhật tài liệu: 845edf1e0a91549275a82ab7eb496718ba001923. Diff xác nhận factory dùng MigrateAsync thay EnsureCreatedAsync, báo cáo INTEGRATION_G02.md được cập nhật.
+- Theo báo cáo H01: HSK1 migration/workflow 1/1 PASS; targeted 14 lỗi 0 PASS/14 FAIL; ordinary suite 108/122, 14 fail, 0 skip; E2E seeder riêng. FE 525/525 và BE 434/434 là kết quả trước đó, cần regression cuối. Verdict NOT READY.
+- H01 BLOCKED vì nguồn tracked không đủ corpus đã duyệt: 0/1940 hanzi, 2/461 grammar, 2/35 units, 151/<300 vocab audit; thiếu HSK1 published question bank. Nguồn HSK20 staging 1200 vocab, 311 grammar, mapping 70 lessons không chứng minh đủ HSK30. HSK30 manifests cần sign-off. Script import hiện trỏ fixed Test DB; không nới guard tùy tiện. Không coi 14 lỗi đều do dữ liệu: 151 vs 150 HSK1 pagination, DRAFT vs PUBLISHED legacy lesson và các assertion khác cần điều tra khi dataset phù hợp.
+- Không dùng backup Dev chứa PII/credentials, không bịa học liệu, không bypass duyệt, không hạ assertion. Khi có nguồn mới được phép hoặc export chỉ học liệu đã duyệt đã loại dữ liệu nhạy cảm, tiếp tục H01 và full audit. Có thể inventory Dev chỉ đọc nếu cần, không ghi Dev.
+
+## H02 — Nhiệm vụ thực hiện ngay
+1. Đồng bộ branch an toàn, giữ .tmp và local changes, đọc AGENTS.md. Không chạy lại H01, không chạy full suite trên dataset thiếu chỉ để lấy cùng kết quả.
+2. Hoàn thiện/kiểm chứng VietQR cancel/expiry, ownership/RBAC, sai số tiền, trạng thái chờ xác minh, race cancel/expire vs confirm, idempotency, số dư/ledger đúng một lần và không thay đổi khi hủy/hết hạn/từ chối. Kiểm tra luồng VIP/gói học không regression. Reuse service/UI hiện có; không mở rộng tính năng. SQL/API tests dùng fixture nghiệp vụ riêng, không phụ thuộc corpus HSK. Không tiền thật, không giả nhận tiền.
+3. Kiểm chứng fresh migration và upgrade từ schema cũ có dữ liệu lớp, điểm danh, ví và ledger đại diện trên DB cô lập; đối chiếu FK/delete behavior, dữ liệu trước/sau, index, migration history và pending model changes. Không sửa history giả hoặc xóa dữ liệu.
+4. Targeted FE/BE/SQL tests và regression liên quan; báo số pass/fail/skip, bằng chứng, commit và blocker. Commit/push thay đổi thực tế. Nếu browser bị policy chặn, vẫn làm phần code/SQL/API; không lách policy.
+5. Dừng sau H02 và báo cáo rõ nhiệm vụ tiếp theo H03. Không chỉ xác nhận yêu cầu hoặc đọc tài liệu rồi dừng.
+
+## H03 — Sau H02 (phiên tiếp theo)
+- Browser QA trên backend build mới đúng DB demo cô lập; nếu policy chặn restart, người dùng tự restart server hợp lệ, Codex xác minh health/build/DB_NAME. Chạy 4 role và E2E liên vai trò, VietQR seeder/run ID khớp browser, thực hành DEMO_SCRIPT.md. Gemini thật thiếu key ghi riêng. Rà rule chặn demo có bằng chứng, không gỡ auth/RBAC/ownership/publish integrity/quota thiết yếu/an toàn tài chính.
+- Tách báo cáo hai phạm vi: demo readiness (luồng demo thực tế với học liệu hợp lệ hiện có, FE/BE/SQL và E2E) và full technical acceptance (corpus/fixture đầy đủ, tất cả integration/audit). Chạy regression cuối, giữ nguyên tất cả test failures đã ghi nhận; không skip/xóa/đổi denominator để che. Full technical acceptance vẫn NOT READY nếu H01 chưa đạt. Chỉ đề xuất APPROVED WITH CONDITIONS cho phạm vi demo nếu các luồng demo đã được kiểm chứng, không còn P0/P1 ảnh hưởng demo, và phần corpus chưa kiểm chứng được công khai, người dùng chấp thuận giới hạn; không tự đổi tiêu chí nghiệm thu toàn diện hoặc gọi là PASS toàn hệ thống.
+- Không tạo worktree, không ghi ZhongWenHub_Dev, không merge main, không commit rỗng, không in secrets, không vượt policy, không giả lập thành công. Không tạo hàng loạt tài liệu.
+
+**Prompt hiện tại:** Đồng bộ nhánh, đọc NHIỆM VỤ HIỆN HÀNH ở đầu file này, chỉ thực hiện H02. H01 đang BLOCKED nguồn học liệu, không lặp lại. Trực tiếp sửa, kiểm thử và commit/push phần VietQR/migration upgrade, báo kết quả mới.
+
+---
+
 # ZhongWenHub — Nghiệm thu đồ án và Demo Readiness
 
 ## Mục tiêu và phạm vi
