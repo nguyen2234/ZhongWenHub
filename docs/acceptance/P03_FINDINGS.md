@@ -1,0 +1,75 @@
+# P03 Findings Report — P02 Supplemental & P03 Student Self-Learning Audit
+
+- **HEAD:** `8edce05` (`integration/zhongwenhub-consolidated`)
+- **Environment:** `ASPNETCORE_ENVIRONMENT=Testing`, FE `vite preview` (`http://127.0.0.1:5173/ZhongWenHub`), BE (`http://127.0.0.1:5000`), DB `ZhongWenHub_Test` (`.\SQLEXPRESS`, `ZhongWenHub_Dev` zero-write).
+- **Evidence local:** `.tmp/acceptance/20261211/P03/` (`p02-add-audit.json`, `p03-audit.json`, screenshots).
+- **Chính sách áp dụng:** `REPORT FIRST, FIX AFTER APPROVAL` — chưa chỉnh sửa source FE, BE, hoặc SQL trong lượt A.
+
+---
+
+## 1. Kết quả kiểm thử P02 bổ sung (Playwright thật)
+
+| Case ID | Mô tả | Kết quả | Chi tiết quan sát & đối chiếu |
+|---|---|---|---|
+| `P02-ADD-01` | Tạo/sửa/xuất bản bài học (`AdminCurriculumPage` -> `AdminLessonEditorPage`) | **PARTIAL / FINDING** | Mở được `/management/content-manager/curriculum/lessons/aaaaaaaa-4444-4444-4444-444444444444/edit` và lưu nháp thành công. Tuy nhiên: (1) tạo bài mới trong `LessonDetailDrawer` bị chặn hoặc không tạo được bản ghi mới khi chưa vượt quota/trùng số; (2) trên `AdminLessonEditorPage`, nút **Xuất bản** không hiển thị (`pubVisible=false, pubDisabled=true`) khi bài ở trạng thái `DRAFT` hoặc do rule 4-eyes (*"Người xuất bản phải khác người chỉnh sửa hoặc gửi duyệt gần nhất"*). |
+| `P02-ADD-02` | Import Excel hợp lệ (`ExcelImportExport`) | **PASS** | Tải mẫu `.xlsx` thành công (`Mẫu Excel`), tải lên lại vào modal `Nhập / Xuất`, chạy `Xem trước dữ liệu` (`canConfirm=true`) và bấm `Xác nhận nhập` thành công. |
+| `P02-ADD-03` | Tab Chữ Hán (`CharacterTab` trong Kho HSK) | **FINDING (`UI MISSING`)** | Tab `Chữ Hán` hiển thị `0` mục và **không có nút Tạo/Thêm chữ Hán** (`hasAddCharBtn=false`), chỉ có action chỉnh sửa khi đã có bản ghi. |
+| `P02-ADD-04` | Thêm câu hỏi vào đề thi, duyệt & xuất bản đề thi; kiểm duyệt | **PASS (kèm FINDING P2)** | Thêm được câu hỏi vào đề `QA-UGLU6`, gửi kiểm duyệt và xuất bản thành công (`Đã xuất bản`, `Câu hỏi (1)`). Tuy nhiên bảng hiển thị `Đạt: 120/20 điểm` vì `passingScore` mặc định `120` lớn hơn tổng điểm thực tế `20` của 1 câu hỏi. |
+
+---
+
+## 2. Kết quả kiểm thử P03 — Student Self-learning (Playwright thật)
+
+Tài khoản kiểm thử chính: `student.an.demo@zhongwenhub.edu.vn` (`38D2FBF1-6CA2-4A95-B9C4-7D6CAD08F569`) và tài khoản đối chiếu cô lập: `student.binh.demo@zhongwenhub.edu.vn`.
+
+| Case ID | Luồng kiểm thử | Kết quả | Chi tiết quan sát & đối chiếu SQL |
+|---|---|---|---|
+| `P03-01a` | Student Dashboard (`/dashboard`) | **PASS** | Hiển thị đầy đủ nội dung (len=1705), không lỗi console/401. |
+| `P03-01b` | Lộ trình học (`/learning-path`) | **PASS** | Hiển thị bài đã `PUBLISHED` (`Chào bạn`), **không** rò rỉ bài `DRAFT` (`Bản thảo`). |
+| `P03-01c` | Học bài chế độ Focus (`/lesson/aaaaaaaa-1111-1111-1111-111111111111/focus`) | **PARTIAL / FINDING** | Đi qua 8 bước học (`stepClicks=8`), nhưng đối chiếu SQL `dbo.student_learning_profiles` cho thấy `XpTotal = 0`, `student_lesson_progress` có `1` bản ghi (chưa hoàn thành đủ điều kiện cộng XP hoặc chưa đồng bộ xong). |
+| `P03-02a` | Từ vựng & Flashcard (`/vocabulary`, `?mode=flashcard`) | **PASS** | Học viên tìm thấy từ vựng QA `测` vừa xuất bản từ P02; chế độ Flashcard mở và lật thẻ hoạt động. |
+| `P03-02b` | Ngữ pháp (`/grammar`) | **PASS** | Tải cấu trúc và ví dụ ngữ pháp bình thường (len=1187). |
+| `P03-03a` | Luyện tập (`/practice`) | **PASS** | Chọn cấu hình và bấm `Bắt đầu`, vào phiên luyện tập bình thường. |
+| `P03-03b` | Thi thử HSK (`/mock-exams`) | **PARTIAL / FINDING** | Học viên thấy đề thi vừa xuất bản (`QA-UGLU6`), bấm bắt đầu vào màn hình làm bài (`started=true`), nhưng luồng `Nộp bài` cần mở `Kết thúc lượt thi` / modal xác nhận nên chưa hoàn tất submit (`submitted=false`, SQL `student_exam_attempts = 0`). |
+| `P03-03c` | Trò chơi (`/games`) | **FINDING** | Trang tải bình thường nhưng `LearningGamesPage` chỉ chạy state local trên trình duyệt, không gọi API lưu điểm/XP về Backend. |
+| `P03-03d` | Thư viện Video (`/videos`) | **FINDING** | Học viên nhìn thấy video đã xuất bản (`4lHwBZr66so`), nhưng nút mở chi tiết dùng `<button className="student-video-card-open" aria-label="Xem ...">` thay vì link `<a href>` nên thao tác điều hướng dễ miss selector/a11y; cần kiểm chứng thêm trang `/videos/:videoId`. |
+| `P03-04a` | Progress, Learning Results, Achievements, Leaderboard | **FINDING** | `/progress` và `/learning-results` dùng API thật; tuy nhiên `/achievements` dùng **mảng tĩnh 100%** và `/leaderboard` là **placeholder tĩnh** (*"Bảng xếp hạng đang được phát triển"*). |
+| `P03-04b` | Cô lập dữ liệu Student B (`student.binh.demo`) | **PASS** | Student B vào `/learning-results` không thấy dữ liệu của Student A (`Nguyễn Văn An`). |
+
+---
+
+## 3. Danh sách Findings & Đề xuất xử lý (P0–P3)
+
+### F01 (P1 — Lỗi rò rỉ API sai role): `useCurrentStudent` gọi `/api/v1/teacher/my-enrolled-classes` ở mọi cổng quản trị
+- **Vị trí:** `Fontend/src/features/auth/services/student-identity.adapter.ts:140-144`
+- **Hiện tượng:** Khi `CONTENT_MANAGER` (hoặc `ADMIN` / `TEACHER`) đăng nhập và mở bất kỳ trang nào trong `/management/*`, `AppProviders -> LearningStateProvider -> useCurrentStudent()` vẫn gọi `teacherPortalService.getActiveClassIdsForStudentAsync(current.id)` -> `GET /api/v1/teacher/my-enrolled-classes`, gây lỗi `403 Forbidden` liên tục trên network log.
+- **Nguyên nhân:** `useCurrentStudent` chỉ kiểm tra `!isMockStudent && current.id`, không kiểm tra `user.role === 'STUDENT'`.
+- **Phương án sửa tối thiểu:** Kiểm tra `authUser?.role === 'STUDENT'` trong `useCurrentStudent` trước khi gọi `getActiveClassIdsForStudentAsync`.
+- **Phạm vi ảnh hưởng & Regression:** `student-identity.adapter.ts`, `LearningStateProvider`; chạy `bun test src/tests` (`teacher-class-management.test.ts`).
+- **Phân loại rule:** `KEEP` (chỉ gọi đúng role `STUDENT`).
+
+### F02 (P1 — Dữ liệu tĩnh): `AchievementsPage` dùng dữ liệu hardcode giả lập
+- **Vị trí:** `Fontend/src/features/achievements/pages/AchievementsPage.tsx:20-85`
+- **Hiện tượng:** Toàn bộ huy hiệu, trạng thái `isUnlocked: true` và ngày đạt (`01/10/2026`, `08/10/2026`, `10/10/2026`) đều là mảng tĩnh `ACHIEVEMENTS`, không phản ánh XP, chuỗi ngày học, bài học hoàn thành hoặc lượt thi thực tế của học viên.
+- **Phương án sửa tối thiểu:** Tính trạng thái mở khóa/tiến độ huy hiệu dựa trên dữ liệu thật từ `LearningStateContext` + `studentProgressService` / `mockExamReadService` (hoặc gắn nhãn rõ nếu Backend chưa có bảng `student_achievements`).
+- **Phân loại:** Dữ liệu tĩnh (`MOCK/STATIC`), cần `SIMPLIFY` / nối dữ liệu thật.
+
+### F03 (P2 — Chức năng chưa hoàn thiện / placeholder): `LeaderboardPage` & `LearningGamesPage`
+- **Vị trí:**
+  - `Fontend/src/features/leaderboard/pages/LeaderboardPage.tsx:83` (*"Bảng xếp hạng đang được phát triển"*)
+  - `Fontend/src/features/games/` (chỉ lưu state client, không gọi API lưu điểm/XP)
+- **Hiện tượng:** Học viên vào `/leaderboard` thấy màn hình đang phát triển; chơi `/games` không ghi nhận tiến độ/XP vào SQL.
+- **Phương án đề xuất:** `NEED-DECISION` — (A) Giữ nguyên thông báo trung thực cho demo (không fake số liệu), hoặc (B) nối API bảng xếp hạng XP thật từ `student_learning_profiles` (ẩn PII) và API ghi nhận XP game nếu cần cho demo.
+
+### F04 (P2 — Quy tắc xuất bản phức tạp & thiếu nút tạo Chữ Hán):
+- **Vị trí:**
+  - `Fontend/src/management/admin/content/pages/AdminLessonEditorPage.tsx:624-629` (yêu cầu `PENDING_REVIEW` + 4-eyes *"Người xuất bản phải khác người chỉnh sửa hoặc gửi duyệt gần nhất"*)
+  - `Fontend/src/management/admin/content/components/CharacterTab.tsx` (0 bản ghi trong `ZhongWenHub_Test`, không có nút tạo mới Chữ Hán)
+  - `Fontend/src/management/admin/content/pages/AdminExamRepositoryPage.tsx` (cho phép xuất bản đề thi khi `passingScore` 120 > tổng điểm thực tế 20 của các câu hỏi trong đề)
+- **Đề xuất:**
+  - `AdminLessonEditorPage` 4-eyes: `NEED-DECISION` (`SIMPLIFY` cho phép `CONTENT_MANAGER` tự duyệt/xuất bản trong demo, hoặc giữ 4-eyes và bổ sung luồng kiểm thử 2 tài khoản CM `content.trong.demo` -> `content.lananh.demo`).
+  - `CharacterTab`: `UI MISSING` — bổ sung nút `Thêm chữ Hán` hoặc seed/import mẫu nếu cần cho P02/P03.
+  - `AdminExamRepositoryPage`: thêm cảnh báo/validation khi `passingScore > totalMaxScore` lúc xuất bản đề thi.
+
+### F05 (P2 — Bằng chứng P03-01c / P03-03b / P03-03d cần chạy sâu ở lượt B)
+- Cần bổ sung kịch bản Playwright bấm hoàn thành toàn bộ bước bài học (`/lesson/:id/focus` -> kiểm tra `XpTotal` tăng đúng 1 lần trong SQL và không cộng trùng khi làm lại), nộp hoàn chỉnh 1 bài thi thử (`/mock-exams` -> bấm `Kết thúc lượt thi` -> xác nhận `Nộp bài` -> kiểm tra `student_exam_attempts`), và mở chi tiết video (`/videos/:videoId`).
