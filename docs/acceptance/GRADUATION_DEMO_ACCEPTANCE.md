@@ -1,6 +1,6 @@
 # NHIỆM VỤ HIỆN HÀNH — BROWSER BUSINESS ACCEPTANCE P00–P09 (2026-12-11)
 
-**Quy trình này là nhiệm vụ nghiệm thu hiện hành, thay thế mọi thứ tự QA/H01–H03 ở phần lịch sử phía dưới.** Nghiệm thu theo nhóm nghiệp vụ liên quan, không tách FE/BE/SQL thành các lượt độc lập, không chỉ kiểm tra render route. Codex là agent thực thi trực tiếp; người dùng cho phép tự quyết định kỹ thuật, sửa FE/BE/SQL/test, tạo tài khoản và dữ liệu QA hợp lệ trên DB Testing, commit/push từng phase đã kiểm chứng. Một phase mỗi lượt; P00 → P09, không chạy lại toàn bộ từ đầu sau mỗi phase. Tạm dừng agent khác chỉnh cùng workspace.
+**Quy trình này là nhiệm vụ nghiệm thu hiện hành, thay thế mọi thứ tự QA/H01–H03 ở phần lịch sử phía dưới.** Nghiệm thu theo nhóm nghiệp vụ liên quan, không tách FE/BE/SQL thành các lượt độc lập, không chỉ kiểm tra render route. Codex Local là agent thực thi duy nhất từ ngày 2026-12-11, tiếp quản kết quả Antigravity tại P03-A (4dba614). Tạm dừng Antigravity và Codex Cloud chỉnh cùng workspace. Codex được kiểm thử và tạo dữ liệu QA hợp lệ trên DB Testing; chỉ sửa FE/BE/SQL/test sau khi người dùng duyệt phạm vi theo REPORT FIRST, FIX AFTER APPROVAL. P03-A đã báo cáo, P03-B chờ phê duyệt; không chạy lại P00–P03-A nếu không có lý do cụ thể. Khi browser bị chặn, ghi blocker và dùng công cụ trình duyệt được phép, không lách policy hoặc tuyên bố PASS khi thiếu bằng chứng. Một phase mỗi lượt; P00 → P09, không chạy lại toàn bộ từ đầu sau mỗi phase. Tạm dừng agent khác chỉnh cùng workspace.
 
 ## Quy định mới — REPORT FIRST, FIX AFTER APPROVAL (2026-12-11)
 
