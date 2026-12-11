@@ -151,6 +151,23 @@ public sealed class DiagnosticAssessmentService : IDiagnosticAssessmentService
             selectedQuestions.AddRange(sampled);
         }
 
+        // Ensure balanced placement screening: always include at least one reading/listening question
+        if (!selectedQuestions.Any(q => q.SkillCategory is "reading" or "listening"))
+        {
+            var fallbackQuestion = MasterPool
+                .Where(q => q.SkillCategory is "reading" or "listening")
+                .OrderBy(_ => Random.Shared.Next())
+                .FirstOrDefault();
+            if (fallbackQuestion != null)
+            {
+                var replaceIndex = selectedQuestions.FindIndex(q => q.HskLevel == fallbackQuestion.HskLevel);
+                if (replaceIndex >= 0)
+                {
+                    selectedQuestions[replaceIndex] = fallbackQuestion;
+                }
+            }
+        }
+
         // 2. Shuffle overall question order
         var shuffledQuestions = selectedQuestions.OrderBy(_ => Random.Shared.Next()).ToList();
 
@@ -399,14 +416,17 @@ public sealed class DiagnosticAssessmentService : IDiagnosticAssessmentService
         // STEP 5: ATOMIC TRANSACTION: STATUS UPDATE + ATTEMPTS + PROFILE INTEGRITY
         // -------------------------------------------------------------------------
         var isRelational = _dbContext.Database.IsRelational();
-        IDbContextTransaction? transaction = null;
 
-        if (isRelational)
+        async Task ExecuteSubmitDiagnosticAsync()
         {
-            transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        }
+            IDbContextTransaction? transaction = null;
 
-        try
+            if (isRelational && _dbContext.Database.CurrentTransaction == null)
+            {
+                transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+            }
+
+            try
         {
             if (isRelational)
             {
@@ -490,6 +510,17 @@ public sealed class DiagnosticAssessmentService : IDiagnosticAssessmentService
             {
                 await transaction.DisposeAsync();
             }
+        }
+        }
+
+        if (isRelational && _dbContext.Database.CurrentTransaction == null)
+        {
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(ExecuteSubmitDiagnosticAsync);
+        }
+        else
+        {
+            await ExecuteSubmitDiagnosticAsync();
         }
 
         // -------------------------------------------------------------------------

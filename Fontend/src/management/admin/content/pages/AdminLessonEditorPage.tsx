@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useAuthContext } from '../../../../features/auth/context/AuthContext';
+import { ExcelImportExport } from '../../../content-manager/components/ExcelImportExport';
 import {
   ArrowLeft,
   Save,
@@ -34,6 +36,8 @@ import { ConfirmLeaveDialog } from '../components/editor/ConfirmLeaveDialog';
 export const AdminLessonEditorPage: React.FC = () => {
   const { lessonId = '' } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
+  const { user } = useAuthContext();
+  const isContentManager = user?.role === 'CONTENT_MANAGER' || user?.roles?.includes('CONTENT_MANAGER') === true;
 
   // Draft State Management initialized asynchronously from API
   const [isLoading, setIsLoading] = useState(true);
@@ -182,15 +186,15 @@ export const AdminLessonEditorPage: React.FC = () => {
 
   // Publish action
   const handlePublish = async () => {
-    if (!draftLesson) return;
+    if (!savedLesson || savedLesson.status !== 'PENDING_REVIEW' || isDirty || isSaving) return;
     setIsSaving(true);
     setSaveErrorMessage(null);
+    setSaveSuccessMessage(null);
     try {
-      const updated = { ...draftLesson, status: 'PUBLISHED' as const };
-      const persisted = await curriculumService.saveLessonDraft(lessonId, updated);
-      await curriculumService.publishLesson(lessonId);
-      setSavedLesson(JSON.parse(JSON.stringify(persisted)));
-      setDraftLesson(JSON.parse(JSON.stringify(persisted)));
+      const published = await curriculumService.publishLesson(lessonId);
+      const persisted = { ...savedLesson, status: published.status, updatedAt: published.updatedAt };
+      setSavedLesson(persisted);
+      setDraftLesson(persisted);
       setSaveSuccessMessage('Đã xuất bản bài học thành công!');
       setTimeout(() => setSaveSuccessMessage(null), 3500);
     } catch (err: any) {
@@ -265,6 +269,7 @@ export const AdminLessonEditorPage: React.FC = () => {
         minHeight: 'calc(100vh - 120px)',
       }}
     >
+      <ExcelImportExport module="lessons" />
       {/* 1. STUDIO HEADER BAR */}
       <div
         style={{
@@ -395,7 +400,7 @@ export const AdminLessonEditorPage: React.FC = () => {
           <button
             type="button"
             className="ds-btn ds-btn-outline ds-btn-sm"
-            onClick={() => navigate('/management/admin/grammar')}
+            onClick={() => navigate(isContentManager ? '/management/content-manager/grammar' : '/management/admin/grammar')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             title="Mở bảng Quản lý Ngữ pháp"
           >
@@ -405,7 +410,7 @@ export const AdminLessonEditorPage: React.FC = () => {
           <button
             type="button"
             className="ds-btn ds-btn-outline ds-btn-sm"
-            onClick={() => navigate(`/management/admin/exercises?lessonId=${draftLesson.lessonId}`)}
+            onClick={() => navigate(`${isContentManager ? '/management/content-manager/question-bank' : '/management/admin/exercises'}?lessonId=${draftLesson.lessonId}`)}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             title="Xem bài tập của bài học trong Ngân hàng bài tập"
           >
@@ -564,6 +569,12 @@ export const AdminLessonEditorPage: React.FC = () => {
               />
             )}
 
+            {(activeSection === 'practice' || activeSection === 'quiz') && (
+              <p style={{ fontSize: 'var(--text-sm)', color: 'var(--muted)' }}>
+                Hãy duyệt và xuất bản câu hỏi mới hoặc vừa sửa trong Kho bài tập để học viên thấy câu hỏi.
+              </p>
+            )}
+
             {activeSection === 'practice' && (
               <PracticeSectionEditor
                 lessonId={draftLesson.lessonId}
@@ -610,6 +621,12 @@ export const AdminLessonEditorPage: React.FC = () => {
         summary={validationSummary}
         currentStatus={draftLesson.status}
         onPublish={handlePublish}
+        canPublish={savedLesson?.status === 'PENDING_REVIEW' && !isDirty && !isSaving}
+        publishHint={isDirty
+          ? 'Lưu và gửi duyệt các thay đổi trước khi xuất bản.'
+          : savedLesson?.status !== 'PENDING_REVIEW'
+            ? 'Bài học cần ở trạng thái chờ duyệt để xuất bản.'
+            : 'Người xuất bản phải khác người chỉnh sửa hoặc gửi duyệt gần nhất.'}
         onSubmitForReview={handleSubmitReview}
       />
 

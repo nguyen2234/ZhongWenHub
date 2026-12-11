@@ -14,9 +14,9 @@ import { ModerationBadge } from './ModerationBadge';
 export interface ContentPreviewDrawerProps {
   item: ModerationItem | null;
   onClose: () => void;
-  onApprovePublish: (item: ModerationItem, notes: string) => void;
-  onReject: (item: ModerationItem, reason: string) => void;
-  onUnpublish: (item: ModerationItem, reason: string) => void;
+  onApprovePublish: (item: ModerationItem, notes: string) => void | Promise<void>;
+  onReject: (item: ModerationItem, reason: string) => void | Promise<void>;
+  onUnpublish: (item: ModerationItem, reason: string) => void | Promise<void>;
 }
 
 export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
@@ -31,6 +31,17 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
   const [showRejectInput, setShowRejectInput] = useState(false);
   const [showUnpublishInput, setShowUnpublishInput] = useState(false);
   const [unpublishReason, setUnpublishReason] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+
+  const runAction = async (action: () => void | Promise<void>) => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    setActionError('');
+    try { await action(); }
+    catch (error) { setActionError(error instanceof Error ? error.message : 'Không thể cập nhật học liệu. Vui lòng thử lại.'); }
+    finally { setActionBusy(false); }
+  };
 
   // Reset inputs when selected item changes
   useEffect(() => {
@@ -39,6 +50,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
     setShowRejectInput(false);
     setShowUnpublishInput(false);
     setUnpublishReason('');
+    setActionError('');
   }, [item?.id]);
 
   // Handle ESC key
@@ -74,7 +86,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
                 height: '32px',
                 borderRadius: '8px',
                 backgroundColor: 'var(--primary-light, #FFF0F1)',
-                color: 'var(--primary, #E60012)',
+                color: 'var(--primary, #641c2b)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -85,7 +97,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--muted)' }}>
-                  HSK {item.hskLevel} • Phiên bản v{item.version}
+                  HSK {item.hskLevel} • Cập nhật {new Date(item.updatedAt).toLocaleDateString('vi-VN')}
                 </span>
                 <ModerationBadge status={item.status} />
               </div>
@@ -106,6 +118,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
 
         {/* Drawer Body */}
         <div className="cm-drawer-body">
+          {actionError && <div className="cm-feedback cm-feedback-error" role="alert"><AlertTriangle size={16} />{actionError}</div>}
           {/* Author & Submission Meta */}
           <div
             style={{
@@ -133,38 +146,6 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
               </div>
             )}
           </div>
-
-          {/* Diff Summary if present */}
-          {item.diffSummary && item.diffSummary.length > 0 && (
-            <div className="cm-card" style={{ padding: '14px', gap: '8px' }}>
-              <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: 'var(--foreground)' }}>
-                So sánh bản sửa đổi (Diff Summary)
-              </h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {item.diffSummary.map((diff, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--background, #f8fafc)',
-                      fontSize: '12px',
-                    }}
-                  >
-                    <div style={{ fontWeight: 600, color: 'var(--foreground)', marginBottom: '4px' }}>
-                      {diff.field}
-                    </div>
-                    <div style={{ color: '#be123c', textDecoration: 'line-through' }}>
-                      - {diff.oldValue}
-                    </div>
-                    <div style={{ color: '#047857', fontWeight: 500, marginTop: '2px' }}>
-                      + {diff.newValue}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Content Preview Simulation Card */}
           <div className="cm-card" style={{ gap: '14px' }}>
@@ -342,8 +323,8 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
                 <button
                   type="button"
                   className="cm-btn cm-btn-danger cm-btn-sm"
-                  disabled={!rejectReason.trim()}
-                  onClick={() => onReject(item, rejectReason)}
+                  onClick={() => void runAction(() => onReject(item, rejectReason))}
+                  disabled={!rejectReason.trim() || actionBusy}
                 >
                   Xác nhận trả về cho giáo viên
                 </button>
@@ -372,7 +353,8 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
                 <button
                   type="button"
                   className="cm-btn cm-btn-danger cm-btn-sm"
-                  onClick={() => onUnpublish(item, unpublishReason)}
+                  onClick={() => void runAction(() => onUnpublish(item, unpublishReason))}
+                  disabled={actionBusy}
                 >
                   Xác nhận tạm thu hồi về bản nháp
                 </button>
@@ -381,7 +363,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
           ) : (
             <div>
               <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: '6px' }}>
-                Ghi chú kiểm duyệt (Lưu vào Audit Log):
+                Ghi chú biên tập (tùy chọn):
               </label>
               <input
                 type="text"
@@ -401,6 +383,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
             type="button"
             className="cm-btn cm-btn-secondary"
             onClick={onClose}
+            disabled={actionBusy}
           >
             Đóng
           </button>
@@ -410,6 +393,7 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
               type="button"
               className="cm-btn cm-btn-danger"
               onClick={() => setShowUnpublishInput(true)}
+              disabled={actionBusy}
             >
               <RotateCcw size={16} />
               Tạm thu hồi nội dung
@@ -423,17 +407,18 @@ export const ContentPreviewDrawer: React.FC<ContentPreviewDrawerProps> = ({
                   onClick={() => setShowRejectInput(true)}
                 >
                   <AlertTriangle size={16} />
-                  Từ chối duyệt
+                  Chuyển về bản nháp
                 </button>
               )}
 
               <button
                 type="button"
                 className="cm-btn cm-btn-primary"
-                onClick={() => onApprovePublish(item, reviewNotes)}
+                onClick={() => void runAction(() => onApprovePublish(item, reviewNotes))}
+                disabled={actionBusy}
               >
                 <CheckCircle2 size={16} />
-                Phê duyệt & Xuất bản ngay
+                Xuất bản học liệu
               </button>
             </>
           )}

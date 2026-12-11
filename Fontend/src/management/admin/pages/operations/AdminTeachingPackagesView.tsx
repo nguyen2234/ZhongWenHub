@@ -17,8 +17,21 @@ export interface AdminTeachingPackageItem {
   pendingEnrollments: number;
   approvedEnrollments: number;
   status: string;
+  rejectionReason?: string | null;
   createdAt: string;
 }
+
+const PACKAGE_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'PUBLISHED', 'ARCHIVED'] as const;
+
+const STATUS_LABELS: Record<string, string> = {
+  ALL: 'Tất cả',
+  PENDING_APPROVAL: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+  PUBLISHED: 'Đã xuất bản',
+  DRAFT: 'Bản nháp',
+  ARCHIVED: 'Lưu trữ',
+};
 
 export const AdminTeachingPackagesView: React.FC = () => {
   const [packages, setPackages] = useState<AdminTeachingPackageItem[]>([]);
@@ -26,6 +39,8 @@ export const AdminTeachingPackagesView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [filter, setFilter] = useState('ALL');
 
   const loadPackages = useCallback(async () => {
@@ -44,7 +59,12 @@ export const AdminTeachingPackagesView: React.FC = () => {
   useEffect(() => {
     void loadPackages();
   }, [loadPackages]);
-  const counts = { ALL: packages.length, DRAFT: packages.filter(p => p.status === 'DRAFT').length, PUBLISHED: packages.filter(p => p.status === 'PUBLISHED').length, ARCHIVED: packages.filter(p => p.status === 'ARCHIVED').length };
+  const counts = {
+    ALL: packages.length,
+    PENDING_APPROVAL: packages.filter(p => p.status === 'PENDING_APPROVAL').length,
+    PUBLISHED: packages.filter(p => p.status === 'PUBLISHED').length,
+    DRAFT: packages.filter(p => p.status === 'DRAFT' || p.status === 'APPROVED').length,
+  };
   const visible = filter === 'ALL' ? packages : packages.filter((p) => p.status === filter);
 
   const handleStatusChange = async (id: string, status: string) => {
@@ -60,6 +80,49 @@ export const AdminTeachingPackagesView: React.FC = () => {
       setSuccessMsg(`Đã cập nhật trạng thái gói "${updated.title}" thành ${updated.status}.`);
     } catch (err: any) {
       setError(err?.message || 'Không thể cập nhật trạng thái gói dạy học.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleApprove = async (id: string) => {
+    setUpdatingId(id);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const updated = await httpClient.post<AdminTeachingPackageItem>(
+        `/admin/operations/teaching-packages/${id}/approve`,
+        {}
+      );
+      setPackages((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      setSuccessMsg(`Đã phê duyệt gói "${updated.title}".`);
+    } catch (err: any) {
+      setError(err?.message || 'Không thể phê duyệt gói dạy học.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleRejectSubmit = async (id: string) => {
+    const trimmed = rejectReason.trim();
+    if (!trimmed) {
+      setError('Vui lòng nhập lý do từ chối gói dạy học.');
+      return;
+    }
+    setUpdatingId(id);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const updated = await httpClient.post<AdminTeachingPackageItem>(
+        `/admin/operations/teaching-packages/${id}/reject`,
+        { reason: trimmed }
+      );
+      setPackages((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      setSuccessMsg(`Đã từ chối gói "${updated.title}".`);
+      setRejectingId(null);
+      setRejectReason('');
+    } catch (err: any) {
+      setError(err?.message || 'Không thể từ chối gói dạy học.');
     } finally {
       setUpdatingId(null);
     }
@@ -91,8 +154,8 @@ export const AdminTeachingPackagesView: React.FC = () => {
         </div>
       )}
 
-      <div className="a11-summary" aria-label="Thống kê gói dạy học">{([['ALL','Tổng số gói'],['DRAFT','Bản nháp'],['PUBLISHED','Đã xuất bản'],['ARCHIVED','Lưu trữ']] as const).map(([key,label]) => <div key={key} className="a11-summary-item"><span>{label}</span><strong>{counts[key]}</strong></div>)}</div>
-      <div className="a11-toolbar">{['ALL', 'DRAFT', 'PUBLISHED', 'ARCHIVED'].map((s) => <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>{s}</button>)}</div>
+      <div className="a11-summary" aria-label="Thống kê gói dạy học">{([['ALL','Tổng số gói'],['PENDING_APPROVAL','Chờ phê duyệt'],['PUBLISHED','Đã xuất bản'],['DRAFT','Bản nháp & Đã duyệt']] as const).map(([key,label]) => <div key={key} className="a11-summary-item"><span>{label}</span><strong>{counts[key]}</strong></div>)}</div>
+      <div className="a11-toolbar">{(['ALL', ...PACKAGE_STATUSES] as const).map((s) => <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>{STATUS_LABELS[s] || s}</button>)}</div>
       {loading ? (
         <div style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>Đang tải danh sách gói dạy học...</div>
       ) : visible.length === 0 ? (
@@ -128,17 +191,74 @@ export const AdminTeachingPackagesView: React.FC = () => {
                     <strong>{pkg.totalEnrollments}</strong> ({pkg.approvedEnrollments} duyệt · {pkg.pendingEnrollments} chờ)
                   </td>
                   <td data-label="Trạng thái" style={{ padding: '10px 12px' }}>
-                    <select
-                      aria-label={`Trạng thái gói ${pkg.title}`}
-                      value={pkg.status}
-                      disabled={updatingId === pkg.id}
-                      onChange={(e) => void handleStatusChange(pkg.id, e.target.value)}
-                      className="ds-input"
-                    >
-                      <option value="DRAFT">DRAFT</option>
-                      <option value="PUBLISHED">PUBLISHED</option>
-                      <option value="ARCHIVED">ARCHIVED</option>
-                    </select>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {pkg.status === 'PENDING_APPROVAL' && (
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="ds-btn ds-btn-primary"
+                            disabled={updatingId === pkg.id}
+                            onClick={() => void handleApprove(pkg.id)}
+                          >
+                            Phê duyệt
+                          </button>
+                          <button
+                            type="button"
+                            className="ds-btn ds-btn-secondary"
+                            disabled={updatingId === pkg.id}
+                            onClick={() => {
+                              setRejectingId(pkg.id);
+                              setRejectReason('');
+                            }}
+                          >
+                            Từ chối
+                          </button>
+                        </div>
+                      )}
+                      {rejectingId === pkg.id && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          <input
+                            type="text"
+                            aria-label={`Lý do từ chối ${pkg.title}`}
+                            placeholder="Nhập lý do từ chối..."
+                            value={rejectReason}
+                            onChange={(e) => setRejectReason(e.target.value)}
+                            className="ds-input"
+                          />
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn-primary"
+                              disabled={updatingId === pkg.id}
+                              onClick={() => void handleRejectSubmit(pkg.id)}
+                            >
+                              Xác nhận từ chối
+                            </button>
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn-secondary"
+                              onClick={() => { setRejectingId(null); setRejectReason(''); }}
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {pkg.rejectionReason && (
+                        <div style={{ fontSize: '11px', color: 'var(--danger, #b91c1c)' }}>Lý do: {pkg.rejectionReason}</div>
+                      )}
+                      <select
+                        aria-label={`Trạng thái gói ${pkg.title}`}
+                        value={pkg.status}
+                        disabled={updatingId === pkg.id}
+                        onChange={(e) => void handleStatusChange(pkg.id, e.target.value)}
+                        className="ds-input"
+                      >
+                        {PACKAGE_STATUSES.map((st) => (
+                          <option key={st} value={st}>{st}</option>
+                        ))}
+                      </select>
+                    </div>
                   </td>
                 </tr>
               ))}

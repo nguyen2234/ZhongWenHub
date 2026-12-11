@@ -1,2 +1,2 @@
-﻿.student-account-page button:focus-visible,.student-account-page a:focus-visible{outline:3px solid rgba(230,0,18,.3);outline-offset:3px}
+.student-account-page button:focus-visible,.student-account-page a:focus-visible{outline:3px solid var(--ring-focus);outline-offset:3px}
 @media(max-width:640px){.student-account-page{padding-bottom:88px}.student-account-page h1{font-size:24px!important}}

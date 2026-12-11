@@ -20,6 +20,7 @@ import {
   type AiConversationSession,
   type ConversationScenario,
 } from '../../ai/services/ai-learning-engine.service';
+import { pronunciationPlayback } from '../../lesson/audio-playback';
 
 export const AILivePage: React.FC = () => {
   const navigate = useNavigate();
@@ -39,16 +40,7 @@ export const AILivePage: React.FC = () => {
   const recognitionRef = useRef<any>(null);
 
   const speakChinese = (text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'zh-CN';
-      utterance.rate = 0.9;
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      // Ignore speech synthesis errors
-    }
+    pronunciationPlayback.play({ key: 'ai-live-response', text });
   };
 
   const toggleVoiceInput = () => {
@@ -98,9 +90,7 @@ export const AILivePage: React.FC = () => {
           // ignore
         }
       }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      pronunciationPlayback.stopIfActive('ai-live-response');
     };
   }, []);
 
@@ -314,7 +304,7 @@ export const AILivePage: React.FC = () => {
                       padding: '8px 0',
                       borderRadius: '10px',
                       border: selectedHsk === lvl ? '2px solid var(--primary)' : '1px solid var(--border)',
-                      backgroundColor: selectedHsk === lvl ? 'rgba(230, 0, 18, 0.08)' : 'var(--background)',
+                      backgroundColor: selectedHsk === lvl ? 'var(--primary-light)' : 'var(--background)',
                       color: selectedHsk === lvl ? 'var(--primary)' : 'var(--foreground)',
                       fontWeight: 800,
                       fontSize: '13px',

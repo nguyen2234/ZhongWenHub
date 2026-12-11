@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';
 import { LoginForm } from '../components/LoginForm';
 import type { AuthUser } from '../types/auth.types';
@@ -15,17 +15,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onNavigate,
 }) => {
   const routerNavigate = useNavigate();
+  const location = useLocation();
 
   const handleSuccess = (user: AuthUser) => {
     if (onSuccessLogin) {
       onSuccessLogin(user);
     }
-    const role = (user.role || user.roles?.[0] || 'STUDENT') as UserRole;
-    const targetPath = ROLE_DEFAULT_PATHS[role] || '/dashboard';
+    const role = user.role as UserRole | undefined;
+    if (!role || !(role in ROLE_DEFAULT_PATHS)) {
+      routerNavigate('/login', { replace: true, state: { authError: 'Tài khoản chưa có vai trò hợp lệ.' } });
+      return;
+    }
+    const fromState = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
+    const fromPath = fromState?.pathname && fromState.pathname.startsWith('/') && !fromState.pathname.startsWith('//')
+      ? `${fromState.pathname}${fromState.search ?? ''}`
+      : null;
+    const isValidFromForRole = Boolean(
+      fromPath
+      && !['/login', '/register', '/forgot-password', '/reset-password'].includes(fromState!.pathname!)
+      && (role !== 'STUDENT' || !fromState!.pathname!.startsWith('/management'))
+    );
+    const targetPath = isValidFromForRole ? fromPath! : ROLE_DEFAULT_PATHS[role];
     if (onNavigate && !targetPath.startsWith('/management')) {
       onNavigate('dashboard');
     } else {
-      routerNavigate(targetPath);
+      routerNavigate(targetPath, { replace: true });
     }
   };
 

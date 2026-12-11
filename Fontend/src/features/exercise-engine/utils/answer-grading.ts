@@ -38,6 +38,8 @@ export function normalizeBackendExerciseType(rawType?: string | null): ExerciseT
   if (t === 'listening' || t === 'listen-choice') {
     return 'listen-choice';
   }
+  if (t === 'listen-fill-blank' || t === 'listening-fill-blank') return 'fill-blank';
+  if (t === 'listen-order' || t === 'listening-order') return 'sentence-order';
   if (
     t === 'multiple-choice' ||
     t === 'matching' ||

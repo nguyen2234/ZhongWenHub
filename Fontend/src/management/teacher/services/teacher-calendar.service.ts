@@ -1,12 +1,13 @@
 import { authTokenService } from '../../../core/api/client/auth-token.service';
 
+/** CalendarSessionItemDto returned by the read-only Teacher calendar endpoint. */
 export interface CalendarSessionItem {
   id: string;
   classId: string;
   className: string;
   classCode: string;
   hskLevelId: string;
-  sessionDate: string; // yyyy-MM-dd
+  sessionDate: string;
   dayOfWeek: string;
   startTime: string;
   endTime: string;
@@ -28,108 +29,39 @@ export interface CalendarSessionItem {
   isRecurringTemplate: boolean;
 }
 
-export interface CreateCalendarSessionPayload {
-  classId: string;
-  sessionDate: string;
-  startTime: string;
-  endTime: string;
-  locationType?: string;
-  meetingUrl?: string;
-  roomLocation?: string;
-  topic?: string;
-  notes?: string;
-  lessonPlanId?: string | null;
-  repeatDaysOfWeek?: string[];
-  repeatUntilDate?: string | null;
-  sourceTemplateId?: string;
-  originalSessionDate?: string;
-}
-
-export interface UpdateCalendarSessionPayload {
-  sessionDate: string;
-  startTime: string;
-  endTime: string;
-  locationType?: string;
-  meetingUrl?: string;
-  roomLocation?: string;
-  topic?: string;
-  notes?: string;
-  lessonPlanId?: string | null;
-  applyToFutureInSeries?: boolean;
-}
-
 function getApiUrl(endpoint: string): string {
   const base = (import.meta.env?.VITE_API_BASE_URL as string) || '/api/v1';
   return `${base.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`;
 }
 
-function getHeaders(): HeadersInit {
-  const token = authTokenService.getAccessToken();
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-}
-
-async function parseError(res: Response, fallback: string): Promise<string> {
+async function parseError(response: Response): Promise<string> {
   try {
-    const json = await res.json();
-    return json.detail || json.title || json.message || fallback;
+    const problem = await response.json();
+    return problem.detail || problem.title || problem.message || 'Không thể tải lịch giảng dạy.';
   } catch {
-    return fallback;
+    return 'Không thể tải lịch giảng dạy.';
   }
 }
 
 export const teacherCalendarService = {
-  async getTeacherCalendar(params: {
-    from: string;
-    to: string;
-    classId?: string;
-    status?: string;
-  }): Promise<CalendarSessionItem[]> {
-    const qs = new URLSearchParams({ from: params.from, to: params.to });
-    if (params.classId && params.classId !== 'ALL') qs.append('classId', params.classId);
-    if (params.status && params.status !== 'ALL') qs.append('status', params.status);
+  async getTeacherCalendar(params: { from: string; to: string; classId?: string; status?: string }): Promise<CalendarSessionItem[]> {
+    const query = new URLSearchParams({ from: params.from, to: params.to });
+    if (params.classId && params.classId !== 'ALL') query.set('classId', params.classId);
+    if (params.status && params.status !== 'ALL') query.set('status', params.status);
 
-    const res = await fetch(getApiUrl(`/teacher/calendar?${qs.toString()}`), {
+    const token = authTokenService.getAccessToken();
+    const response = await fetch(getApiUrl(`/teacher/calendar?${query.toString()}`), {
       method: 'GET',
-      headers: getHeaders(),
+      headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
-    if (!res.ok) throw new Error(await parseError(res, 'Không thể tải lịch giảng dạy.'));
-    return (await res.json()) as CalendarSessionItem[];
-  },
+    if (response.status === 401) {
+      authTokenService.clearTokens();
+      throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    }
+    if (!response.ok) throw new Error(await parseError(response));
 
-  async createSession(payload: CreateCalendarSessionPayload): Promise<CalendarSessionItem[]> {
-    const res = await fetch(getApiUrl('/teacher/calendar/sessions'), {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(await parseError(res, 'Không thể tạo tiết học.'));
-    return (await res.json()) as CalendarSessionItem[];
-  },
-
-  async updateSession(sessionId: string, payload: UpdateCalendarSessionPayload): Promise<CalendarSessionItem> {
-    const res = await fetch(getApiUrl(`/teacher/calendar/sessions/${sessionId}`), {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(await parseError(res, 'Không thể cập nhật tiết học.'));
-    return (await res.json()) as CalendarSessionItem;
-  },
-
-  async updateSessionStatus(
-    sessionId: string,
-    status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED',
-    cancelledReason?: string
-  ): Promise<CalendarSessionItem> {
-    const res = await fetch(getApiUrl(`/teacher/calendar/sessions/${sessionId}/status`), {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ status, cancelledReason }),
-    });
-    if (!res.ok) throw new Error(await parseError(res, 'Không thể cập nhật trạng thái tiết học.'));
-    return (await res.json()) as CalendarSessionItem;
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) throw new Error('Dữ liệu lịch giảng dạy từ máy chủ không đúng định dạng.');
+    return data as CalendarSessionItem[];
   },
 };

@@ -128,7 +128,7 @@ export const ClassFormDrawer: React.FC<ClassFormDrawerProps> = ({
       setName('');
       setCode('');
       setDescription('');
-      setHskLevelId(hskLevels[0]?.id || 'level-hsk-3');
+      setHskLevelId(hskLevels[0]?.id || '');
       setCourseId('');
       setCapacity(25);
       const today = new Date().toISOString().split('T')[0];

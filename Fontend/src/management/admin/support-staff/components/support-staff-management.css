@@ -11,11 +11,11 @@
 }
 
 .support-staff-container {
-  --support-burgundy: var(--admin-burgundy, #642638);
+  --support-burgundy: var(--admin-burgundy, #641c2b);
   --support-burgundy-soft: #f4e9ec;
   --support-ink: var(--admin-ink, #251d20);
   --support-muted: var(--admin-muted, #71666a);
-  --support-line: var(--admin-line, #e7deda);
+  --support-line: var(--admin-line, #e8e2e4);
 }
 
 @keyframes supportFadeIn {

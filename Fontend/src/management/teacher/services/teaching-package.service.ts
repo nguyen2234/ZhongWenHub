@@ -17,7 +17,7 @@ export interface TeachingPackageDto {
   hskLevelId: string;
   courseId?: string | null;
   courseTitle?: string | null;
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'PUBLISHED' | 'ARCHIVED';
   version: number;
   feeVnd: number;
   totalSessions: number;
@@ -27,6 +27,9 @@ export interface TeachingPackageDto {
   assignmentTemplates: TeachingPackageAssignmentTemplate[];
   createdAt: string;
   updatedAt?: string | null;
+  submittedForApprovalAt?: string | null;
+  reviewedAt?: string | null;
+  rejectionReason?: string | null;
 }
 
 export interface CreateTeachingPackagePayload {
@@ -85,6 +88,10 @@ export const teachingPackageService = {
 
   publishPackage(packageId: string): Promise<TeachingPackageDto> {
     return httpClient.post<TeachingPackageDto>(`/teacher/packages/${encodeURIComponent(packageId)}/publish`, {});
+  },
+
+  submitForApproval(packageId: string): Promise<TeachingPackageDto> {
+    return httpClient.post<TeachingPackageDto>(`/teacher/packages/${encodeURIComponent(packageId)}/submit-approval`, {});
   },
 
   archivePackage(packageId: string): Promise<TeachingPackageDto> {

@@ -343,6 +343,9 @@ export interface ClassCurriculumDTO {
   classId: string;
   className: string;
   courseId?: string;
+  teacherCurriculumId?: string;
+  curriculumSourceType?: string | null;
+  curriculumVersion?: number | null;
   courseTitle?: string;
   hskLevelId: string;
   units: ClassCurriculumUnitDTO[];

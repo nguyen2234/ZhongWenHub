@@ -1,0 +1,16 @@
+# CONTENT MANAGER — FEATURE TO API & DATABASE MAPPING
+
+| Feature | Frontend Route | Component / Page | API Endpoint | Backend Service | Database Tables |
+|---|---|---|---|---|---|
+| Dashboard & Tổng quan | `/management/content-manager/dashboard` | `ContentManagerDashboardPage` | `GET /api/v1/content/lessons`, `/vocabularies`, `/grammar`, `GET /api/v1/support/tickets/escalated/content-manager` | `ContentService`, `SupportTicketService` | `lessons`, `vocabularies`, `grammar_points`, `support_tickets` |
+| Kho học liệu HSK | `/management/content-manager/hsk-repository` | `AdminHskRepositoryPage` | `/api/v1/content/vocabularies*`, `/api/v1/admin/vocabularies*`, `/api/v1/content/characters*` | `ContentService` | `vocabularies`, `lesson_vocabularies`, `characters` |
+| Quản lý giáo trình | `/management/content-manager/curriculum` | `AdminCurriculumPage` | `/api/v1/content/courses*`, `/api/v1/content/units*`, `/api/v1/content/lessons*` | `ContentService` | `courses`, `units`, `lessons` |
+| Trình biên tập bài học | `/management/content-manager/curriculum/lessons/:lessonId/edit` | `AdminLessonEditorPage` | `GET/PUT /api/v1/content/lessons/{id}`, `GET /api/v1/content/lessons/{id}/release-readiness` | `ContentService` | `lessons`, `vocabularies`, `grammar_points`, `exercises` |
+| Quản lý ngữ pháp | `/management/content-manager/grammar` | `AdminGrammarManagementPage` | `/api/v1/content/grammar*`, `/api/v1/admin/grammar*` | `ContentService` | `grammar_points` |
+| Ngân hàng câu hỏi | `/management/content-manager/question-bank` | `AdminExerciseBankPage` | `/api/v1/question-bank*`, `/api/v1/content/exercises*` | `QuestionBankService`, `ContentService` | `exercises`, `question_bank_items` |
+| Kho đề thi | `/management/content-manager/exams` | `AdminExamRepositoryPage` | `/api/v1/exams*` | `ExamService` | `exams`, `exam_questions`, `exam_attempts` |
+| Quản lý video | `/management/content-manager/videos` | `VideoManagementPage` | `/api/v1/videos/manage*` (`upload-video`, `upload-thumbnail`, `upload-transcript-pdf`) | `LearningVideoService`, `VideoStorageService`, `UploadAssetService` | `learning_videos`, `upload_assets`, `storage_cleanup_jobs` |
+| Kiểm duyệt & Xuất bản | `/management/content-manager/moderation` | `ContentModerationPage` | `PUT /api/v1/content/lessons/{id}/review`, `/vocabularies/{id}/review`, `/grammar/{id}/review` | `ContentService` | `lessons`, `vocabularies`, `grammar_points` |
+| Xử lý báo cáo lỗi | `/management/content-manager/issues` | `ContentIssuesPage` | `/api/v1/support/tickets/escalated/content-manager*` (`claim`, `resolve`, `reopen`, `close`) | `SupportTicketService` | `support_tickets`, `support_ticket_messages` |
+| Lịch sử & Phiên bản | `/management/content-manager/audit-history` | `ContentAuditHistoryPage` | *(Chưa có API riêng; tổng hợp client-side từ `/content/lessons`, `/vocabularies`, `/grammar`)* | *(Client-side)* | *(Chưa có bảng version snapshot)* |
+| Chất lượng học liệu | `/management/content-manager/quality-metrics` | `ContentQualityMetricsPage` | *(Tổng hợp client-side từ `/content/*` & `/support/tickets/escalated/content-manager`; có 1 số liệu hardcode `94.6%`)* | `ContentService`, `SupportTicketService` | `lessons`, `vocabularies`, `grammar_points`, `support_tickets` |

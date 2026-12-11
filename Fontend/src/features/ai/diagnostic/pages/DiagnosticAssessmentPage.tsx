@@ -32,7 +32,7 @@ const SKILL_LABEL_MAP: Record<string, string> = {
 };
 
 const SKILL_COLOR_MAP: Record<string, string> = {
-  grammar: '#e11d48',
+  grammar: 'var(--primary)',
   vocabulary: '#4f46e5',
   reading: '#0284c7',
   listening: '#059669',

@@ -43,25 +43,16 @@ public class AuthService : IAuthService
 
         if (user == null || user.IsDeleted)
         {
-            await RecordAuditAsync(null, identifier, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không tồn tại.", cancellationToken);
+            _logger.LogWarning("Đăng nhập thất bại: tài khoản không tồn tại hoặc đã bị xóa. IP: {IpAddress}", ipAddress);
             return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
         }
 
         // Determine user roles strictly from database (cannot be spoofed by client)
         var userRoles = await _userManager.GetRolesAsync(user);
-        if (userRoles.Count == 0 || userRoles.Contains(RoleConstants.Support, StringComparer.OrdinalIgnoreCase))
+        if (!HasExactlyOneSupportedRole(userRoles))
         {
-            await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Tài khoản không còn vai trò được hỗ trợ.", cancellationToken);
-            return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản không có vai trò được phép truy cập hệ thống.");
-        }
-        var isExemptFromLockout = userRoles.Contains(RoleConstants.Admin, StringComparer.OrdinalIgnoreCase);
-
-        // Auto-lockout from repeated password failures applies only to non-admin roles.
-        if (!isExemptFromLockout && await _userManager.IsLockedOutAsync(user))
-        {
-            var lockoutEnd = await _userManager.GetLockoutEndDateAsync(user);
-            await RecordAuditAsync(user.Id, user.UserName, "LOGIN_LOCKED", ipAddress, userAgent, false, $"Tài khoản bị tạm khóa đến {lockoutEnd}.", cancellationToken);
-            return AuthResultDto.Failed(403, "Tài khoản bị khóa", "Tài khoản của bạn đã bị khóa tạm thời do nhập sai quá nhiều lần. Vui lòng thử lại sau.");
+            _logger.LogWarning("Đăng nhập thất bại: tài khoản {UserId} không còn vai trò được hỗ trợ. IP: {IpAddress}", user.Id, ipAddress);
+            return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
         }
 
         // Manual status lock or suspension applies to ALL users, including ADMIN and SUPER_ADMIN
@@ -78,44 +69,18 @@ public class AuthService : IAuthService
                 : $"Tài khoản đang ở trạng thái {user.Status}, không thể đăng nhập.";
 
             await RecordAuditAsync(user.Id, user.UserName, "LOGIN_INACTIVE", ipAddress, userAgent, false, $"Trạng thái tài khoản: {user.Status}.{reason}", cancellationToken);
-            return AuthResultDto.Failed(403, statusTitle, statusDetail);
+            return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
         }
 
         var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);
         if (!isPasswordValid)
         {
-            if (!isExemptFromLockout)
-            {
-                // Non-admin roles increment failure count and auto-lockout after 5 attempts
-                await _userManager.AccessFailedAsync(user);
-            }
-            else
-            {
-                // Admin account is exempt from auto-lockout DOS attacks.
-                // Reset failed count and clear any potential lockout expiration.
-                await _userManager.ResetAccessFailedCountAsync(user);
-                if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
-                {
-                    await _userManager.SetLockoutEndDateAsync(user, null);
-                }
-            }
-
-            // Record audit without logging password, tokens, or sensitive information
-            await RecordAuditAsync(user.Id, user.UserName, "LOGIN_FAILED", ipAddress, userAgent, false, "Sai mật khẩu.", cancellationToken);
+            _logger.LogWarning("Đăng nhập thất bại: sai mật khẩu cho user {UserId}. IP: {IpAddress}", user.Id, ipAddress);
             return AuthResultDto.Failed(401, "Xác thực thất bại", "Tài khoản hoặc mật khẩu không chính xác.");
         }
 
         try
         {
-            if (user.AccessFailedCount > 0)
-            {
-                var resetResult = await _userManager.ResetAccessFailedCountAsync(user);
-                if (!resetResult.Succeeded)
-                {
-                    await _dbContext.Entry(user).ReloadAsync(cancellationToken);
-                }
-            }
-
             user.LastLoginAt = DateTime.UtcNow;
             var updateResult = await _userManager.UpdateAsync(user);
             if (!updateResult.Succeeded)
@@ -141,7 +106,8 @@ public class AuthService : IAuthService
             UserId = user.Id,
             TokenHash = tokenHash,
             ExpiresAt = expiresAt,
-            CreatedByIp = ipAddress
+            CreatedByIp = ipAddress,
+            IsPersistent = request.RememberMe
         };
 
         _dbContext.RefreshTokens.Add(refreshToken);
@@ -167,77 +133,130 @@ public class AuthService : IAuthService
         if (existingUserByEmail != null)
         {
             await RecordAuditAsync(null, email, "REGISTER_FAILED_EMAIL_EXISTS", ipAddress, userAgent, false, "Email đã được sử dụng.", cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
             return AuthResultDto.Failed(409, "Email đã tồn tại", "Địa chỉ email này đã được đăng ký tài khoản trên hệ thống.");
         }
 
-        var username = (!string.IsNullOrWhiteSpace(request.Username) ? request.Username.Trim() : email.Split('@')[0]).ToLowerInvariant();
-        username = System.Text.RegularExpressions.Regex.Replace(username, @"[^a-z0-9_-]", "");
-        if (string.IsNullOrWhiteSpace(username) || username.Length < 3)
+        string username;
+        if (!string.IsNullOrWhiteSpace(request.Username))
         {
-            username = "user_" + Guid.NewGuid().ToString("N")[..8];
+            username = request.Username.Trim().ToLowerInvariant();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(username, @"^[a-z0-9_-]{3,50}$"))
+            {
+                return AuthResultDto.Failed(400, "Dữ liệu không hợp lệ", "Tên đăng nhập phải dài 3-50 ký tự và chỉ chứa chữ cái, chữ số, dấu gạch dưới hoặc gạch nối.");
+            }
+
+            var existingUserByName = await _userManager.FindByNameAsync(username);
+            if (existingUserByName != null)
+            {
+                await RecordAuditAsync(null, username, "REGISTER_FAILED_USERNAME_EXISTS", ipAddress, userAgent, false, "Username đã được sử dụng.", cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return AuthResultDto.Failed(409, "Username đã tồn tại", "Tên người dùng này đã được đăng ký.");
+            }
+        }
+        else
+        {
+            var baseUsername = System.Text.RegularExpressions.Regex.Replace(email.Split('@')[0].ToLowerInvariant(), @"[^a-z0-9_-]", "");
+            if (string.IsNullOrWhiteSpace(baseUsername) || baseUsername.Length < 3)
+            {
+                baseUsername = "user_" + Guid.NewGuid().ToString("N")[..8];
+            }
+
+            username = baseUsername.Length > 41 ? baseUsername[..41] : baseUsername;
+            if (await _userManager.FindByNameAsync(username) != null)
+            {
+                username = $"{username}_{Guid.NewGuid().ToString("N")[..6]}";
+            }
         }
 
-        var existingUserByName = await _userManager.FindByNameAsync(username);
-        if (existingUserByName != null)
+        async Task<AuthResultDto> ExecuteRegisterAsync()
         {
-            username = $"{username}_{Guid.NewGuid().ToString("N")[..4]}";
+            await using var transaction = _dbContext.Database.IsRelational()
+                ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
+                : null;
+
+            var user = new ApplicationUser
+            {
+                Id = Guid.NewGuid(),
+                UserName = username,
+                Email = email,
+                DisplayName = request.FullName.Trim(),
+                Status = UserStatus.ACTIVE,
+                CurrentHskLevel = "HSK 1",
+                EmailConfirmed = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            var result = await _userManager.CreateAsync(user, request.Password);
+            if (!result.Succeeded)
+            {
+                if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                var errors = result.Errors
+                    .GroupBy(e => e.Code)
+                    .ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
+
+                await RecordAuditAsync(null, username, "REGISTER_FAILED", ipAddress, userAgent, false, "Lỗi tạo tài khoản Identity.", cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return AuthResultDto.Failed(400, "Đăng ký không thành công", "Thông tin đăng ký không đáp ứng yêu cầu bảo mật.", errors);
+            }
+
+            // Mặc định gán vai trò STUDENT
+            var roleResult = await _userManager.AddToRoleAsync(user, RoleConstants.Student);
+            if (!roleResult.Succeeded)
+            {
+                if (transaction != null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
+                else
+                {
+                    await _userManager.DeleteAsync(user);
+                }
+                await RecordAuditAsync(null, username, "REGISTER_FAILED_ROLE", ipAddress, userAgent, false, "Không thể gán vai trò mặc định.", cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return AuthResultDto.Failed(500, "Đăng ký không thành công", "Không thể hoàn tất thiết lập tài khoản.");
+            }
+
+            var roles = new List<string> { RoleConstants.Student };
+            var userDto = MapToUserDto(user, roles);
+
+            var accessToken = _jwtTokenService.GenerateAccessToken(userDto, roles);
+            var (rawRefreshToken, tokenHash, expiresAt) = _jwtTokenService.GenerateRefreshToken(false);
+
+            var refreshToken = new RefreshToken
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                TokenHash = tokenHash,
+                ExpiresAt = expiresAt,
+                CreatedByIp = ipAddress,
+                IsPersistent = false
+            };
+
+            _dbContext.RefreshTokens.Add(refreshToken);
+            await RecordAuditAsync(user.Id, user.UserName, "REGISTER_SUCCESS", ipAddress, userAgent, true, "Đăng ký tài khoản mới thành công (vai trò STUDENT).", cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction != null) await transaction.CommitAsync(cancellationToken);
+
+            var loginResponse = new LoginResponseDto
+            {
+                AccessToken = accessToken,
+                ExpiresIn = _jwtSettings.AccessTokenExpirationMinutes * 60,
+                TokenType = "Bearer",
+                User = userDto,
+                RefreshTokenExpiry = expiresAt
+            };
+
+            return AuthResultDto.Succeeded(loginResponse, rawRefreshToken, expiresAt);
         }
 
-        var user = new ApplicationUser
+        if (_dbContext.Database.IsRelational())
         {
-            Id = Guid.NewGuid(),
-            UserName = username,
-            Email = email,
-            DisplayName = request.FullName.Trim(),
-            Status = UserStatus.ACTIVE,
-            CurrentHskLevel = "HSK 1",
-            EmailConfirmed = true,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        var result = await _userManager.CreateAsync(user, request.Password);
-        if (!result.Succeeded)
-        {
-            var errors = result.Errors
-                .GroupBy(e => e.Code)
-                .ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
-
-            await RecordAuditAsync(null, username, "REGISTER_FAILED", ipAddress, userAgent, false, "Lỗi tạo tài khoản Identity.", cancellationToken);
-            return AuthResultDto.Failed(400, "Đăng ký không thành công", "Thông tin đăng ký không đáp ứng yêu cầu bảo mật.", errors);
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(ExecuteRegisterAsync);
         }
 
-        // Mặc định gán vai trò STUDENT
-        await _userManager.AddToRoleAsync(user, ZhongWenHub.Data.Constants.RoleConstants.Student);
-
-        var roles = new List<string> { ZhongWenHub.Data.Constants.RoleConstants.Student };
-        var userDto = MapToUserDto(user, roles);
-
-        var accessToken = _jwtTokenService.GenerateAccessToken(userDto, roles);
-        var (rawRefreshToken, tokenHash, expiresAt) = _jwtTokenService.GenerateRefreshToken();
-
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            UserId = user.Id,
-            TokenHash = tokenHash,
-            ExpiresAt = expiresAt,
-            CreatedByIp = ipAddress
-        };
-
-        _dbContext.RefreshTokens.Add(refreshToken);
-        await RecordAuditAsync(user.Id, user.UserName, "REGISTER_SUCCESS", ipAddress, userAgent, true, "Đăng ký tài khoản mới thành công (vai trò STUDENT).", cancellationToken);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        var loginResponse = new LoginResponseDto
-        {
-            AccessToken = accessToken,
-            ExpiresIn = _jwtSettings.AccessTokenExpirationMinutes * 60,
-            TokenType = "Bearer",
-            User = userDto,
-            RefreshTokenExpiry = expiresAt
-        };
-
-        return AuthResultDto.Succeeded(loginResponse, rawRefreshToken, expiresAt);
+        return await ExecuteRegisterAsync();
     }
 
     public async Task<AuthResultDto> RefreshTokenAsync(string rawRefreshToken, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default)
@@ -257,9 +276,18 @@ public class AuthService : IAuthService
             return AuthResultDto.Failed(401, "Token không hợp lệ", "Phiên đăng nhập không tồn tại hoặc đã bị hủy.");
         }
 
-        // Reuse detection: If token was already revoked, someone is reusing it!
+        // Reuse detection: If token was already rotated (ReplacedByTokenHash != null), revoke all sessions.
+        // If explicitly revoked without replacement (e.g., logout/admin revocation), reject cleanly without wiping unrelated devices.
         if (existingToken.IsRevoked)
         {
+            if (string.IsNullOrWhiteSpace(existingToken.ReplacedByTokenHash))
+            {
+                await RecordAuditAsync(existingToken.UserId, null, "REFRESH_REVOKED_USED", ipAddress, userAgent, false,
+                    "Sử dụng refresh token đã bị thu hồi.", cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return AuthResultDto.Failed(401, "Token không hợp lệ", "Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.");
+            }
+
             _logger.LogWarning("Phát hiện Token Reuse Attack cho UserId {UserId} từ IP {IpAddress}", existingToken.UserId, ipAddress);
 
             // Revoke ALL active tokens of this user for security
@@ -293,13 +321,21 @@ public class AuthService : IAuthService
             return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản người dùng đã bị khóa hoặc không tồn tại.");
         }
 
+        var refreshRoles = await _userManager.GetRolesAsync(user);
+        if (!HasExactlyOneSupportedRole(refreshRoles))
+        {
+            existingToken.Revoke(ipAddress, "Tài khoản có cấu hình vai trò không hợp lệ");
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return AuthResultDto.Failed(403, "Tài khoản không khả dụng", "Tài khoản không có vai trò hợp lệ.");
+        }
+
         // Token rotation (atomic claim + issuance inside Serializable transaction on relational DB)
         if (_dbContext.Database.IsRelational())
         {
             var strategy = _dbContext.Database.CreateExecutionStrategy();
             return await strategy.ExecuteAsync(async () =>
             {
-                var (newRawToken, newTokenHash, newExpiresAt) = _jwtTokenService.GenerateRefreshToken();
+                var (newRawToken, newTokenHash, newExpiresAt) = _jwtTokenService.GenerateRefreshToken(existingToken.IsPersistent);
                 var nowUtc = DateTime.UtcNow;
                 await using var tx = await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
 
@@ -309,18 +345,34 @@ public class AuthService : IAuthService
                         .SetProperty(rt => rt.RevokedAt, nowUtc)
                         .SetProperty(rt => rt.RevokedByIp, ipAddress)
                         .SetProperty(rt => rt.RevocationReason, "Đã xoay vòng token (Rotated)")
-                        .SetProperty(rt => rt.ReplacedByTokenHash, newTokenHash),
+                        .SetProperty(rt => rt.ReplacedByTokenHash, newTokenHash)
+                        .SetProperty(rt => rt.UpdatedAt, nowUtc),
                         cancellationToken);
 
                 if (claimed == 0)
                 {
+                    var latestState = await _dbContext.RefreshTokens.AsNoTracking()
+                        .Where(rt => rt.Id == existingToken.Id)
+                        .Select(rt => new { rt.ReplacedByTokenHash })
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                    if (string.IsNullOrWhiteSpace(latestState?.ReplacedByTokenHash))
+                    {
+                        await RecordAuditAsync(existingToken.UserId, user.UserName, "REFRESH_REVOKED_USED", ipAddress, userAgent, false,
+                            "Token đã bị thu hồi đồng thời bởi phiên đăng xuất hoặc quản trị viên.", cancellationToken);
+                        await _dbContext.SaveChangesAsync(cancellationToken);
+                        await tx.CommitAsync(cancellationToken);
+                        return AuthResultDto.Failed(401, "Token không hợp lệ", "Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.");
+                    }
+
                     _logger.LogWarning("Phát hiện concurrent refresh race / reuse cho UserId {UserId} từ IP {IpAddress}", existingToken.UserId, ipAddress);
                     await _dbContext.RefreshTokens
                         .Where(rt => rt.UserId == existingToken.UserId && rt.RevokedAt == null && rt.ExpiresAt > nowUtc)
                         .ExecuteUpdateAsync(setters => setters
                             .SetProperty(rt => rt.RevokedAt, nowUtc)
                             .SetProperty(rt => rt.RevokedByIp, ipAddress)
-                            .SetProperty(rt => rt.RevocationReason, "Thu hồi khẩn cấp do phát hiện concurrent reuse"),
+                            .SetProperty(rt => rt.RevocationReason, "Thu hồi khẩn cấp do phát hiện concurrent reuse")
+                            .SetProperty(rt => rt.UpdatedAt, nowUtc),
                             cancellationToken);
 
                     await RecordAuditAsync(existingToken.UserId, user.UserName, "REFRESH_REUSE_DETECTED", ipAddress, userAgent, false,
@@ -337,7 +389,8 @@ public class AuthService : IAuthService
                     UserId = user.Id,
                     TokenHash = newTokenHash,
                     ExpiresAt = newExpiresAt,
-                    CreatedByIp = ipAddress
+                    CreatedByIp = ipAddress,
+                    IsPersistent = existingToken.IsPersistent
                 };
 
                 _dbContext.RefreshTokens.Add(txRefreshToken);
@@ -361,7 +414,7 @@ public class AuthService : IAuthService
             });
         }
 
-        var (fallbackRawToken, fallbackTokenHash, fallbackExpiresAt) = _jwtTokenService.GenerateRefreshToken();
+        var (fallbackRawToken, fallbackTokenHash, fallbackExpiresAt) = _jwtTokenService.GenerateRefreshToken(existingToken.IsPersistent);
         existingToken.Revoke(ipAddress, "Đã xoay vòng token (Rotated)", fallbackTokenHash);
 
         var newRefreshToken = new RefreshToken
@@ -370,7 +423,8 @@ public class AuthService : IAuthService
             UserId = user.Id,
             TokenHash = fallbackTokenHash,
             ExpiresAt = fallbackExpiresAt,
-            CreatedByIp = ipAddress
+            CreatedByIp = ipAddress,
+            IsPersistent = existingToken.IsPersistent
         };
 
         _dbContext.RefreshTokens.Add(newRefreshToken);
@@ -394,6 +448,9 @@ public class AuthService : IAuthService
         return AuthResultDto.Succeeded(loginResponse, fallbackRawToken, fallbackExpiresAt);
     }
 
+    private static bool HasExactlyOneSupportedRole(IList<string> roles) =>
+        roles.Count == 1 && RoleConstants.AllRoles.Contains(roles[0], StringComparer.OrdinalIgnoreCase);
+
     public async Task<bool> RevokeRefreshTokenAsync(string rawRefreshToken, string? ipAddress, string reason = "User logged out", CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(rawRefreshToken))
@@ -402,14 +459,42 @@ public class AuthService : IAuthService
         }
 
         var tokenHash = _jwtTokenService.HashToken(rawRefreshToken);
-        var token = await _dbContext.RefreshTokens.FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
+        var token = await _dbContext.RefreshTokens
+            .AsNoTracking()
+            .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
 
         if (token == null || !token.IsActive)
         {
             return false;
         }
 
-        token.Revoke(ipAddress, reason);
+        if (_dbContext.Database.IsRelational())
+        {
+            var nowUtc = DateTime.UtcNow;
+            var revokedCount = await _dbContext.RefreshTokens
+                .Where(rt => rt.Id == token.Id && rt.RevokedAt == null && rt.ExpiresAt > nowUtc)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(rt => rt.RevokedAt, nowUtc)
+                    .SetProperty(rt => rt.RevokedByIp, ipAddress)
+                    .SetProperty(rt => rt.RevocationReason, reason)
+                    .SetProperty(rt => rt.UpdatedAt, nowUtc),
+                    cancellationToken);
+
+            if (revokedCount == 0)
+            {
+                return false;
+            }
+        }
+        else
+        {
+            var trackedToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(rt => rt.Id == token.Id, cancellationToken);
+            if (trackedToken == null || !trackedToken.IsActive)
+            {
+                return false;
+            }
+            trackedToken.Revoke(ipAddress, reason);
+        }
+
         await RecordAuditAsync(token.UserId, null, "LOGOUT", ipAddress, null, true, reason, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return true;
@@ -450,6 +535,50 @@ public class AuthService : IAuthService
 
         var roles = await _userManager.GetRolesAsync(user);
         return MapToUserDto(user, roles);
+    }
+
+    public async Task<(bool Success, string Message)> ChangePasswordAsync(Guid userId, ChangePasswordRequestDto request, string? ipAddress, CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || user.Status != UserStatus.ACTIVE)
+            return (false, "Tài khoản không khả dụng.");
+
+        async Task<(bool Success, string Message)> ExecuteChangePasswordAsync()
+        {
+            await using var transaction = _dbContext.Database.IsRelational()
+                ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+                : null;
+            var result = await _userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+            if (!result.Succeeded)
+            {
+                if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                return (false, "Mật khẩu hiện tại không đúng hoặc mật khẩu mới không đáp ứng chính sách.");
+            }
+
+            var stampResult = await _userManager.UpdateSecurityStampAsync(user);
+            if (!stampResult.Succeeded)
+            {
+                if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                return (false, "Không thể thu hồi các phiên đăng nhập hiện tại.");
+            }
+
+            var activeTokens = await _dbContext.RefreshTokens
+                .Where(t => t.UserId == userId && t.RevokedAt == null && t.ExpiresAt > DateTime.UtcNow)
+                .ToListAsync(cancellationToken);
+            foreach (var token in activeTokens) token.Revoke(ipAddress, "Mật khẩu đã được thay đổi");
+            await RecordAuditAsync(userId, user.UserName, "PASSWORD_CHANGED", ipAddress, null, true, "Người dùng tự đổi mật khẩu.", cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction != null) await transaction.CommitAsync(cancellationToken);
+            return (true, "Đổi mật khẩu thành công. Vui lòng đăng nhập lại trên các thiết bị khác.");
+        }
+
+        if (_dbContext.Database.IsRelational())
+        {
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(ExecuteChangePasswordAsync);
+        }
+
+        return await ExecuteChangePasswordAsync();
     }
 
     public async Task<(bool Success, string Message)> ForgotPasswordAsync(
@@ -524,42 +653,60 @@ public class AuthService : IAuthService
             return (false, "Yêu cầu đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
         }
 
-        IdentityResult result;
-        try
+        async Task<(bool Success, string Message)> ExecuteResetAsync()
         {
-            result = await _userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Token đặt lại mật khẩu không hợp lệ hoặc bị lỗi giải mã cho user {Email}", email);
-            await RecordAuditAsync(user.Id, user.UserName, "RESET_PASSWORD_FAILED", ipAddress, null, false, "Token không hợp lệ hoặc bị lỗi giải mã.", cancellationToken);
+            await using var transaction = _dbContext.Database.IsRelational()
+                ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+                : null;
+
+            IdentityResult result;
+            try
+            {
+                result = await _userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
+            }
+            catch (Exception ex)
+            {
+                if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                _logger.LogWarning(ex, "Token đặt lại mật khẩu không hợp lệ hoặc bị lỗi giải mã cho user {Email}", email);
+                await RecordAuditAsync(user.Id, user.UserName, "RESET_PASSWORD_FAILED", ipAddress, null, false, "Token không hợp lệ hoặc bị lỗi giải mã.", cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return (false, "Mã token không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại yêu cầu.");
+            }
+
+            if (!result.Succeeded)
+            {
+                if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+                var firstError = result.Errors.FirstOrDefault()?.Description
+                                 ?? "Mã token không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại yêu cầu.";
+                await RecordAuditAsync(user.Id, user.UserName, "RESET_PASSWORD_FAILED", ipAddress, null, false, firstError, cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return (false, firstError);
+            }
+
+            // Security: Revoke all existing refresh tokens to invalidate stale sessions across all devices
+            var activeRefreshTokens = await _dbContext.RefreshTokens
+                .Where(r => r.UserId == user.Id && r.RevokedAt == null)
+                .ToListAsync(cancellationToken);
+
+            foreach (var rt in activeRefreshTokens)
+            {
+                rt.Revoke(ipAddress, "Mật khẩu tài khoản đã được đặt lại");
+            }
+
+            await RecordAuditAsync(user.Id, user.UserName, "RESET_PASSWORD_SUCCESS", ipAddress, null, true, "Đặt lại mật khẩu thành công và thu hồi tất cả phiên làm việc cũ.", cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
-            return (false, "Mã token không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại yêu cầu.");
+            if (transaction != null) await transaction.CommitAsync(cancellationToken);
+
+            return (true, "Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.");
         }
 
-        if (!result.Succeeded)
+        if (_dbContext.Database.IsRelational())
         {
-            var firstError = result.Errors.FirstOrDefault()?.Description
-                             ?? "Mã token không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại yêu cầu.";
-            await RecordAuditAsync(user.Id, user.UserName, "RESET_PASSWORD_FAILED", ipAddress, null, false, firstError, cancellationToken);
-            await _dbContext.SaveChangesAsync(cancellationToken);
-            return (false, firstError);
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(ExecuteResetAsync);
         }
 
-        // Security: Revoke all existing refresh tokens to invalidate stale sessions across all devices
-        var activeRefreshTokens = await _dbContext.RefreshTokens
-            .Where(r => r.UserId == user.Id && r.RevokedAt == null)
-            .ToListAsync(cancellationToken);
-
-        foreach (var rt in activeRefreshTokens)
-        {
-            rt.Revoke(ipAddress, "Mật khẩu tài khoản đã được đặt lại");
-        }
-
-        await RecordAuditAsync(user.Id, user.UserName, "RESET_PASSWORD_SUCCESS", ipAddress, null, true, "Đặt lại mật khẩu thành công và thu hồi tất cả phiên làm việc cũ.", cancellationToken);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return (true, "Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.");
+        return await ExecuteResetAsync();
     }
 
     private static UserDto MapToUserDto(ApplicationUser user, IEnumerable<string> roles)

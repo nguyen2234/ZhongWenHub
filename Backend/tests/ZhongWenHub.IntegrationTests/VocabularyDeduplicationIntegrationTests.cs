@@ -28,12 +28,12 @@ public class VocabularyDeduplicationIntegrationTests : IClassFixture<CustomWebAp
         _client = factory.CreateClient();
     }
 
-    private async Task<string> GetAdminTokenAsync()
+    private async Task<string> GetContentManagerTokenAsync()
     {
         var res = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
         {
-            UsernameOrEmail = "admin@gmail.com",
-            Password = "admin"
+            UsernameOrEmail = "contentmanager@zhongwenhub.edu.vn",
+            Password = "ContentManager123!"
         });
         var body = await res.Content.ReadFromJsonAsync<LoginResponseDto>(_jsonOptions);
         return body!.AccessToken;
@@ -135,7 +135,7 @@ public class VocabularyDeduplicationIntegrationTests : IClassFixture<CustomWebAp
     [Fact]
     public async Task CreateUpdateAndExcelImport_PreventNormalizedDuplicates_AllowDistinctHomograph()
     {
-        var adminToken = await GetAdminTokenAsync();
+        var cmToken = await GetContentManagerTokenAsync();
         var createdIds = new List<Guid>();
         var uniqueSuffix = Guid.NewGuid().ToString("N")[..6];
         var syntheticHanzi = $"测词{uniqueSuffix}";
@@ -144,7 +144,7 @@ public class VocabularyDeduplicationIntegrationTests : IClassFixture<CustomWebAp
         {
             // 1. Create initial word
             var createReq1 = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/vocabularies");
-            createReq1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+            createReq1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
             createReq1.Content = JsonContent.Create(new CreateVocabularyDto
             {
                 HskLevel = 5,
@@ -162,7 +162,7 @@ public class VocabularyDeduplicationIntegrationTests : IClassFixture<CustomWebAp
 
             // 2. Attempt duplicate create with normalized pinyin variant ("CèCí") -> MUST FAIL
             var dupReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/vocabularies");
-            dupReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+            dupReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
             dupReq.Content = JsonContent.Create(new CreateVocabularyDto
             {
                 HskLevel = 5,
@@ -176,7 +176,7 @@ public class VocabularyDeduplicationIntegrationTests : IClassFixture<CustomWebAp
 
             // 3. Create distinct homograph with explicit Homograph = "2" -> MUST SUCCEED
             var createReq2 = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/vocabularies");
-            createReq2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+            createReq2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
             createReq2.Content = JsonContent.Create(new CreateVocabularyDto
             {
                 HskLevel = 5,
@@ -216,7 +216,7 @@ public class VocabularyDeduplicationIntegrationTests : IClassFixture<CustomWebAp
             multipart.Add(fileContent, "file", "dedup-check.xlsx");
 
             var importReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/vocabularies/import-excel");
-            importReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+            importReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
             importReq.Content = multipart;
             var importRes = await _client.SendAsync(importReq);
             Assert.Equal(HttpStatusCode.OK, importRes.StatusCode);

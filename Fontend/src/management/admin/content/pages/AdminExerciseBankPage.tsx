@@ -1,4 +1,5 @@
 import { ContentStudioList } from '../components/ContentStudioList';
+import { ExcelImportExport } from '../../../content-manager/components/ExcelImportExport';
 import { ContentStudioToolbar } from '../components/ContentStudioToolbar';
 import { ContentWorkspaceHeader, ContentWorkspaceMetric } from '../components/ContentWorkspaceHeader';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -619,6 +620,7 @@ export const AdminExerciseBankPage: React.FC = () => {
 
   return (
     <div className="lcm-question-bank" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+      <ExcelImportExport module="question-bank" />
       <ContentWorkspaceHeader
         title="Ngân hàng Câu hỏi HSK 1–4"
         subtitle="Kho câu hỏi thống nhất phục vụ Giáo trình, Kho đề thi và Luyện tập thích ứng (Adaptive Learning)"

@@ -625,14 +625,18 @@ class AdminUserService {
       throw new Error('Yêu cầu phiên đăng nhập quản trị viên.');
     }
 
-    const res = await fetch(getApiUrl(`admin/users/${id}/wallet/adjust`), {
+    const res = await fetch(getApiUrl('admin/wallet/adjust'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
       credentials: 'include',
-      body: JSON.stringify(dto),
+      body: JSON.stringify({
+        userId: id,
+        amountVnd: dto.amount,
+        reason: dto.reason,
+      }),
     });
 
     if (!res.ok) {
@@ -754,6 +758,51 @@ class AdminUserService {
     return detail;
   }
 
+  public async fetchAuthAudit(filter: {
+    userId?: string;
+    action?: string;
+    success?: boolean;
+    page?: number;
+    pageSize?: number;
+  } = {}): Promise<{ items: AuthAuditRecordItem[]; totalItems: number; totalPages: number; page: number }> {
+    const token = authTokenService.getAccessToken();
+    if (!token) {
+      throw new Error('Yêu cầu phiên đăng nhập quản trị viên.');
+    }
+
+    const params = new URLSearchParams();
+    params.set('page', String(filter.page ?? 1));
+    params.set('pageSize', String(filter.pageSize ?? 20));
+    if (filter.userId) params.set('userId', filter.userId);
+    if (filter.action) params.set('action', filter.action);
+    if (typeof filter.success === 'boolean') params.set('success', String(filter.success));
+
+    const res = await fetch(getApiUrl(`admin/users/audit?${params.toString()}`), {
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      credentials: 'include',
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => null);
+      throw new Error(errData?.detail || errData?.message || 'Không thể tải nhật ký xác thực.');
+    }
+
+    const data = await res.json();
+    const items: AuthAuditRecordItem[] = Array.isArray(data?.items) ? data.items : [];
+    const totalItems = Number(data?.totalItems ?? data?.totalCount ?? items.length);
+    const pageSize = filter.pageSize ?? 20;
+    const totalPages = Math.max(1, Number(data?.totalPages ?? Math.ceil(totalItems / pageSize)));
+    return {
+      items,
+      totalItems,
+      totalPages,
+      page: Number(data?.page ?? data?.pageNumber ?? filter.page ?? 1),
+    };
+  }
+
   private toListItem(u: UserDetail): UserListItem {
     return {
       id: u.id,
@@ -775,6 +824,17 @@ class AdminUserService {
       planEndDate: u.planEndDate,
     };
   }
+}
+
+export interface AuthAuditRecordItem {
+  id: string;
+  userId?: string | null;
+  username?: string | null;
+  action: string;
+  ipAddress?: string | null;
+  success: boolean;
+  details?: string | null;
+  createdAt: string;
 }
 
 export const adminUserService = new AdminUserService();

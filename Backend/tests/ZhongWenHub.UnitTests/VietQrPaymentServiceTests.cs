@@ -297,7 +297,6 @@ public class VietQrPaymentServiceTests
         Assert.Equal(first.Id, second.Id);
         Assert.Equal(first.OrderCode, second.OrderCode);
     }
-
     [Fact]
     public async Task CancelOrder_IsOwnerScopedIdempotent_AndDoesNotChangeWalletOrLedger()
     {

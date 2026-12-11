@@ -19,15 +19,20 @@ export interface TeacherDashboardFilter {
 }
 
 export interface TeacherKPIMetrics {
+  totalClassesCount: number;
   activeClassesCount: number;
   totalEnrolledStudents: number;
-  upcomingSessionsCount?: number;
-  activeAssignmentsCount?: number;
+  upcomingSessionsCount: number;
+  activeAssignmentsCount: number;
   pendingSubmissionsCount: number;
-  assignmentCompletionRate?: number;
-  pendingPackageEnrollmentsCount?: number;
-  atRiskStudentsCount?: number;
-  unreadSupportCount?: number;
+  publishedResultsCount: number;
+  assignmentCompletionRate: number;
+  averageAttendanceRate: number | null;
+  pendingPackageEnrollmentsCount: number;
+  pendingPackageApprovalsCount: number;
+  atRiskStudentsCount: number;
+  unreadSupportCount: number;
+  unreadNotificationsCount: number;
   weeklyTeachingHours: number;
 }
 

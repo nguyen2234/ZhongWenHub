@@ -69,20 +69,7 @@ export const speakingService = {
     httpClient.get<SpeakingPracticeItem[]>(`/ai/speaking/items?hskLevel=${hskLevel}&type=${type}`),
 
   submitSpeakingPracticeFormData: async (formData: FormData): Promise<SpeakingAssessmentResult> => {
-    // Uses native fetch or httpClient with multipart
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-    const res = await fetch('/api/v1/ai/speaking/submit', {
-      method: 'POST',
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: formData,
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: 'Lỗi nộp bài luyện nói' }));
-      throw new Error(err.detail || err.title || 'Lỗi nộp bài luyện nói');
-    }
-    return res.json();
+    return httpClient.post<SpeakingAssessmentResult>('/ai/speaking/submit', formData);
   },
 
   submitSpeakingPracticeJson: (payload: SubmitSpeakingPayload) =>
@@ -102,20 +89,13 @@ export const speakingService = {
     const formData = new FormData();
     formData.append('audio', audioBlob, 'recording.webm');
     formData.append('requestVietnamese', String(requestVietnamese));
-
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-    const res = await fetch(`/api/v1/ai/conversations/${sessionId}/messages/audio`, {
-      method: 'POST',
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: formData,
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: 'Lỗi gửi tin nhắn âm thanh' }));
-      throw new Error(err.detail || err.title || 'Lỗi gửi tin nhắn âm thanh');
-    }
-    return res.json();
+    // HttpClient preserves the in-memory access-token boundary and lets the browser
+    // set the multipart Content-Type boundary for FormData.
+    return httpClient.post<AiConversationSession>(
+      `/ai/conversations/${sessionId}/messages/audio`,
+      formData,
+      { timeoutMs: 35000 }
+    );
   },
 };
 

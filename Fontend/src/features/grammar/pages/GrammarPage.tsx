@@ -1,684 +1,155 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  BookText,
-  Search,
-  Volume2,
-  ChevronDown,
-  ChevronUp,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  RotateCcw,
-  CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  Play,
-  Loader2,
-} from 'lucide-react';
-import { GrammarService } from '../services/grammar.service';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, BookOpenText, Check, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, RotateCcw, Search, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AudioPlayerButton } from '../../lesson/components/AudioPlayerButton';
+import { GrammarService, evaluateGrammarAnswer } from '../services/grammar.service';
 import type { GrammarPoint } from '../types/grammar.types';
 import '../grammar-page.css';
 
-export const GrammarPage: React.FC = () => {
-  const [selectedHsk, setSelectedHsk] = useState<number | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+const hskOptions = [1, 2, 3, 4, 5, 6];
+const categoryOptions = ['cơ bản', 'câu chữ', 'trợ từ', 'liên từ', 'bổ ngữ', 'phó từ'];
 
-  // Pagination & Async Data State
-  const [points, setPoints] = useState<GrammarPoint[]>([]);
-  const [totalItems, setTotalItems] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
+export const GrammarPage: React.FC = () => {
+  const [query, setQuery] = useState('');
+  const [hsk, setHsk] = useState<number | null>(null);
+  const [category, setCategory] = useState('all');
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const [result, setResult] = useState<{ items: GrammarPoint[]; totalItems: number; totalPages: number }>({ items: [], totalItems: 0, totalPages: 1 });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mobileDetail, setMobileDetail] = useState(false);
+  const [practiceAnswer, setPracticeAnswer] = useState('');
+  const [practiceResult, setPracticeResult] = useState<boolean | null>(null);
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+  const pageSize = 20;
 
-  // Practice Modal State
-  const [practicingPoint, setPracticingPoint] = useState<GrammarPoint | null>(null);
-  const [practiceAnswer, setPracticeAnswer] = useState<string>('');
-  const [isPracticeSubmitted, setIsPracticeSubmitted] = useState(false);
-  const [practiceIsCorrect, setPracticeIsCorrect] = useState(false);
-
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-
-  // Categories list
-  const categories = [
-    { id: 'all', label: 'Tất cả' },
-    { id: 'cơ bản', label: 'Cơ bản' },
-    { id: 'câu chữ', label: 'Câu chữ' },
-    { id: 'trợ từ', label: 'Trợ từ' },
-    { id: 'liên từ', label: 'Liên từ' },
-    { id: 'bổ ngữ', label: 'Bổ ngữ' },
-    { id: 'phó từ', label: 'Phó từ' },
-  ];
-
-  const hskLevels = [
-    { label: 'Tất cả', val: null },
-    { label: 'HSK 1', val: 1 },
-    { label: 'HSK 2', val: 2 },
-    { label: 'HSK 3', val: 3 },
-    { label: 'HSK 4', val: 4 },
-    { label: 'HSK 5', val: 5 },
-    { label: 'HSK 6', val: 6 },
-  ];
-
-  // Fetch from Real SQL Server Backend via GrammarService
   useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
-    setError(null);
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      GrammarService.fetchGrammarPointsAsync({ hskLevel: hsk, category, searchQuery: query, page, pageSize })
+        .then((response) => {
+          if (!active) return;
+          setResult(response);
+          setSelectedId((current) => response.items.some((item) => item.id === current) ? current : response.items[0]?.id ?? null);
+        })
+        .catch(() => { if (active) setError('Không tải được kho ngữ pháp. Hãy thử lại.'); })
+        .finally(() => { if (active) setLoading(false); });
+    }, query ? 220 : 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [hsk, category, query, page, reloadCount]);
 
-    GrammarService.fetchGrammarPointsAsync({
-      hskLevel: selectedHsk,
-      category: selectedCategory,
-      searchQuery,
-      page,
-      pageSize,
-    })
-      .then((res) => {
-        if (!isMounted) return;
-        setPoints(res.items);
-        setTotalItems(res.totalItems);
-        setTotalPages(res.totalPages);
-        if (res.items.length > 0) {
-          setExpandedId(res.items[0].id);
-        } else {
-          setExpandedId(null);
-        }
-      })
-      .catch((err) => {
-        if (!isMounted) return;
-        console.error('[GrammarPage] Error fetching grammar points:', err);
-        setError('Không thể kết nối đến cơ sở dữ liệu học liệu. Vui lòng thử lại.');
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedHsk, selectedCategory, searchQuery, page]);
-
-  // Audio Speech Synthesis
-  const speakText = (text: string) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'zh-CN';
-      utterance.rate = 0.85;
-      window.speechSynthesis.speak(utterance);
-    }
+  const selected = useMemo(() => result.items.find((item) => item.id === selectedId) ?? null, [result.items, selectedId]);
+  const changeQuery = (value: string) => { setQuery(value); setPage(1); };
+  const changeHsk = (value: number | null) => { setHsk(value); setPage(1); };
+  const changeCategory = (value: string) => { setCategory(value); setPage(1); };
+  const resetFilters = () => { setQuery(''); setHsk(null); setCategory('all'); setPage(1); };
+  const openPoint = (point: GrammarPoint) => { setSelectedId(point.id); setMobileDetail(true); setPracticeOpen(false); };
+  const closePractice = () => { setPracticeOpen(false); setPracticeAnswer(''); setPracticeResult(null); };
+  const submitPractice = () => {
+    if (!selected?.practice || !practiceAnswer.trim()) return;
+    setPracticeResult(evaluateGrammarAnswer(practiceAnswer, selected.practice));
   };
 
-  const handleToggleExpand = (id: string) => {
-    setExpandedId((prev) => (prev === id ? null : id));
-  };
-
-  const handleResetFilters = () => {
-    setSelectedHsk(null);
-    setSelectedCategory('all');
-    setSearchQuery('');
-    setPage(1);
-  };
-
-  const handleHskSelect = (lvl: number | null) => {
-    setSelectedHsk(lvl);
-    setPage(1);
-  };
-
-  const handleCategorySelect = (catId: string) => {
-    setSelectedCategory(catId);
-    setPage(1);
-  };
-
-  const handleSearchChange = (val: string) => {
-    setSearchQuery(val);
-    setPage(1);
-  };
-
-  // Open Practice Modal
-  const handleStartPractice = (point: GrammarPoint) => {
-    setPracticingPoint(point);
-    setPracticeAnswer('');
-    setIsPracticeSubmitted(false);
-    setPracticeIsCorrect(false);
-  };
-
-  // Close Practice Modal & restore scroll
-  const handleClosePractice = () => {
-    setPracticingPoint(null);
-    setPracticeAnswer('');
-    setIsPracticeSubmitted(false);
-    setPracticeIsCorrect(false);
-  };
-
-  // Handle Practice Evaluation
-  const handleSubmitPractice = () => {
-    if (!practicingPoint || !practiceAnswer.trim()) return;
-
-    const normalizedUser = practiceAnswer
-      .replace(/[.,!?。！？\s]/g, '')
-      .toLowerCase();
-
-    const standard = (
-      practicingPoint.practice?.standardAnswer ||
-      practicingPoint.examples[0]?.chinese ||
-      ''
-    )
-      .replace(/[.,!?。！？\s]/g, '')
-      .toLowerCase();
-
-    const acceptable = (practicingPoint.practice?.acceptableAnswers || []).map((ans) =>
-      ans.replace(/[.,!?。！？\s]/g, '').toLowerCase()
-    );
-
-    const isMatch = normalizedUser === standard || acceptable.includes(normalizedUser);
-
-    setPracticeIsCorrect(isMatch);
-    setIsPracticeSubmitted(true);
-  };
-
-  // Append clicked token to answer input
-  const handleAddWordToken = (token: string) => {
-    setPracticeAnswer((prev) => {
-      const trimmed = prev.trim();
-      return trimmed ? `${trimmed}${token}` : token;
-    });
-    if (inputRef.current) {
-      inputRef.current.focus();
-    }
-  };
-
-  // Handle Escape key & Scroll lock for Modal
   useEffect(() => {
-    if (practicingPoint) {
-      document.body.style.overflow = 'hidden';
-
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          handleClosePractice();
-        }
-      };
-
-      window.addEventListener('keydown', handleKeyDown);
-      return () => {
-        document.body.style.overflow = 'auto';
-        window.removeEventListener('keydown', handleKeyDown);
-      };
-    } else {
-      document.body.style.overflow = 'auto';
-    }
-  }, [practicingPoint]);
+    if (!practiceOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') closePractice(); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', closeOnEscape); };
+  }, [practiceOpen]);
 
   return (
-    <div className="grammar-page-container">
-      {/* 1. Header */}
-      <header className="grammar-header">
+    <main className="grammar-workspace">
+      <header className="grammar-page-heading">
         <div>
-          <div className="grammar-header-brand-badge">
-            <BookText size={13} />
-            <span>KHO NGỮ PHÁP TIẾNG TRUNG · HSK 1–6</span>
-          </div>
-          <h1 className="grammar-header-title">
-            Khám phá ngữ pháp
-            <span className="grammar-header-title-hanzi">语法库</span>
-          </h1>
-          <p className="grammar-header-subtitle">
-            Hệ thống hóa cấu trúc ngữ pháp chuẩn HSK 1 đến 6. Nắm chắc công thức trực quan, ví dụ song ngữ, luyện nghe phát âm và thực hành đặt câu chuẩn xác.
-          </p>
+          <div className="grammar-eyebrow"><BookOpenText size={15} /> THƯ VIỆN HỌC TẬP</div>
+          <h1>Ngữ pháp tiếng Trung <span>语法</span></h1>
+          <p>Tra cứu cấu trúc, đọc ví dụ và luyện tập theo từng điểm ngữ pháp.</p>
         </div>
-
-        <div className="grammar-header-stats">
-          <div className="grammar-stat-chip">
-            <span className="grammar-stat-chip-number">{totalItems}</span>
-            <span className="grammar-stat-chip-label">Đã xuất bản</span>
-          </div>
-          <div className="grammar-stat-chip">
-            <span className="grammar-stat-chip-number">HSK 1-6</span>
-            <span className="grammar-stat-chip-label">Cấp độ</span>
-          </div>
-        </div>
+        <div className="grammar-published-count"><strong>{loading && result.totalItems === 0 ? '—' : result.totalItems}</strong><span>điểm ngữ pháp</span></div>
       </header>
 
-      {/* 2. Search & Filter Bar */}
-      <section className="grammar-filter-card" aria-label="Bộ lọc và tìm kiếm ngữ pháp">
-        {/* Search Input */}
-        <div className="grammar-search-wrapper">
-          <Search size={18} className="grammar-search-icon" />
-          <input
-            type="text"
-            className="grammar-search-input"
-            placeholder="Tìm kiếm theo chữ Hán, Pinyin, cấu trúc (shì, bǐ, 把, trợ từ)..."
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            aria-label="Tìm kiếm ngữ pháp"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="grammar-search-clear"
-              onClick={() => handleSearchChange('')}
-              aria-label="Xóa nội dung tìm kiếm"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-
-        {/* HSK Level Filter */}
-        <div className="grammar-filter-row">
-          <span className="grammar-filter-label">Cấp HSK:</span>
-          <div className="grammar-pill-group">
-            {hskLevels.map((lvl) => {
-              const isActive = selectedHsk === lvl.val;
-              return (
-                <button
-                  key={String(lvl.val)}
-                  type="button"
-                  className={`grammar-pill ${isActive ? 'active' : ''}`}
-                  onClick={() => handleHskSelect(lvl.val)}
-                >
-                  {lvl.label}
-                </button>
-              );
-            })}
+      <section className="grammar-tools" aria-label="Tìm kiếm và lọc ngữ pháp">
+        <label className="grammar-search">
+          <Search size={18} aria-hidden="true" />
+          <input value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Tìm tên, mã, công thức hoặc phần giải thích" aria-label="Tìm kiếm ngữ pháp" />
+          {query && <button type="button" onClick={() => changeQuery('')} aria-label="Xóa tìm kiếm"><X size={16} /></button>}
+        </label>
+        <div className="grammar-filter-line">
+          <div className="grammar-hsk-filter" aria-label="Lọc theo cấp HSK">
+            <button type="button" className={hsk === null ? 'is-active' : ''} onClick={() => changeHsk(null)}>Tất cả</button>
+            {hskOptions.map((level) => <button key={level} type="button" className={hsk === level ? 'is-active' : ''} aria-pressed={hsk === level} onClick={() => changeHsk(level)}>HSK {level}</button>)}
           </div>
-        </div>
-
-        {/* Category Filter */}
-        <div className="grammar-filter-row">
-          <span className="grammar-filter-label">Phân loại:</span>
-          <div className="grammar-pill-group">
-            {categories.map((cat) => {
-              const isActive = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`grammar-pill ${isActive ? 'active' : ''}`}
-                  onClick={() => handleCategorySelect(cat.id)}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Filter Status & Reset */}
-        <div className="grammar-filter-status-row">
-          <span>
-            Hiển thị <strong>{points.length}</strong> trên tổng số <strong>{totalItems}</strong> điểm ngữ pháp công khai
-            {selectedHsk && ` · HSK ${selectedHsk}`}
-            {selectedCategory !== 'all' && ` · Thể loại: ${selectedCategory}`}
-          </span>
-          {(selectedHsk !== null || selectedCategory !== 'all' || searchQuery) && (
-            <button
-              type="button"
-              className="grammar-reset-btn"
-              onClick={handleResetFilters}
-            >
-              Xóa bộ lọc
-            </button>
-          )}
+          <label className="grammar-category-select"><span>Chủ điểm</span>
+            <select value={category} onChange={(event) => changeCategory(event.target.value)} aria-label="Lọc theo chủ điểm">
+              <option value="all">Tất cả chủ điểm</option>
+              {categoryOptions.map((item) => <option value={item} key={item}>{item}</option>)}
+            </select>
+          </label>
+          {(hsk !== null || category !== 'all' || query) && <button className="grammar-reset" type="button" onClick={resetFilters}><RotateCcw size={14} /> Xóa lọc</button>}
         </div>
       </section>
 
-      {/* Error State */}
-      {error && (
-        <div style={{ padding: '16px 20px', borderRadius: '12px', backgroundColor: '#FFF0F1', border: '1px solid #fed7da', color: '#E60012', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <AlertCircle size={18} />
-            <span>{error}</span>
-          </div>
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            style={{ padding: '4px 12px', borderRadius: '6px', border: '1px solid #E60012', backgroundColor: '#ffffff', color: '#E60012', cursor: 'pointer', fontWeight: 700 }}
-          >
-            Thử lại
-          </button>
-        </div>
-      )}
-
-      {/* Loading Indicator */}
-      {loading && points.length === 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 0', gap: '12px', color: '#64748b' }}>
-          <Loader2 size={32} style={{ animation: 'grammarSpin 1s linear infinite', color: 'var(--primary, #E60012)' }} />
-          <span style={{ fontSize: '14px', fontWeight: 600 }}>Đang tải kho ngữ pháp HSK từ SQL Server...</span>
-        </div>
-      )}
-
-      {/* 3. Grammar Point Accordion Cards */}
-      <main className="grammar-list" aria-label="Danh sách điểm ngữ pháp">
-        {!loading && points.length === 0 ? (
-          <div className="grammar-empty-state">
-            <HelpCircle className="grammar-empty-icon" />
-            <h3 className="grammar-empty-title">Không tìm thấy điểm ngữ pháp phù hợp</h3>
-            <p className="grammar-empty-desc">
-              {selectedHsk
-                ? `Cấp độ HSK ${selectedHsk} hiện chưa có điểm ngữ pháp công khai nào hoặc các điểm đang nằm trong quy trình kiểm duyệt nội bộ.`
-                : 'Không có kết quả nào khớp với từ khóa hoặc bộ lọc bạn đã chọn. Vui lòng thử từ khóa khác hoặc xóa bộ lọc.'}
-            </p>
-            <button
-              type="button"
-              className="grammar-practice-btn"
-              onClick={handleResetFilters}
-              style={{ marginTop: '8px' }}
-            >
-              <RotateCcw size={16} />
-              <span>Xóa bộ lọc để xem tất cả</span>
-            </button>
-          </div>
-        ) : (
-          points.map((point) => {
-            const isExpanded = expandedId === point.id;
-            const diffClass =
-              point.difficulty === 'Dễ'
-                ? 'de'
-                : point.difficulty === 'Trung bình'
-                ? 'trung-binh'
-                : 'kha';
-
-            return (
-              <article
-                key={point.id}
-                className={`grammar-card ${isExpanded ? 'expanded' : ''}`}
-              >
-                {/* Header (Accordion Trigger) */}
-                <button
-                  type="button"
-                  className="grammar-card-header"
-                  onClick={() => handleToggleExpand(point.id)}
-                  aria-expanded={isExpanded}
-                >
-                  <div className="grammar-card-header-left">
-                    <div className="grammar-badge-row">
-                      <span className="grammar-badge-hsk">HSK {point.hskLevel}</span>
-                      <span className="grammar-badge-category">{point.category}</span>
-                      <span className={`grammar-badge-diff ${diffClass}`}>
-                        {point.difficulty}
-                      </span>
-                    </div>
-                    <h2 className="grammar-card-title">{point.title}</h2>
-                    <span className="grammar-card-pinyin-title">{point.pinyinTitle}</span>
-                  </div>
-
-                  <div className="grammar-card-chevron">
-                    {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                  </div>
-                </button>
-
-                {/* Expanded Body */}
-                {isExpanded && (
-                  <div className="grammar-card-body">
-                    {/* Formula Box */}
-                    <div className="grammar-formula-box">
-                      <span className="grammar-formula-label">Cấu trúc công thức</span>
-                      <div className="grammar-formula-text">{point.structure}</div>
-                    </div>
-
-                    {/* Explanation */}
-                    <div className="grammar-explanation-box">
-                      <p style={{ margin: 0 }}>{point.explanation}</p>
-                    </div>
-
-                    {/* Bilingual Examples */}
-                    <div className="grammar-examples-section">
-                      <span className="grammar-examples-title">Mẫu câu ví dụ song ngữ</span>
-                      {point.examples.map((ex, idx) => (
-                        <div key={idx} className="grammar-example-item">
-                          <div className="grammar-example-content">
-                            <span className="grammar-example-hanzi">{ex.chinese}</span>
-                            <span className="grammar-example-pinyin">{ex.pinyin}</span>
-                            <span className="grammar-example-vietnamese">{ex.vietnamese}</span>
-                          </div>
-                          <button
-                            type="button"
-                            className="grammar-audio-btn"
-                            onClick={() => speakText(ex.chinese)}
-                            title="Nghe phát âm chuẩn"
-                            aria-label={`Nghe phát âm: ${ex.chinese}`}
-                          >
-                            <Volume2 size={20} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Usage Note */}
-                    {point.usageNote && (
-                      <div className="grammar-usage-note">
-                        <strong>Lưu ý: </strong>
-                        {point.usageNote}
-                      </div>
-                    )}
-
-                    {/* Action CTA */}
-                    <div className="grammar-action-row">
-                      <button
-                        type="button"
-                        className="grammar-practice-btn"
-                        onClick={() => handleStartPractice(point)}
-                      >
-                        <Play size={16} fill="currentColor" />
-                        <span>Luyện tập cấu trúc này</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </article>
-            );
-          })
-        )}
-      </main>
-
-      {/* Pagination Bar */}
-      {totalPages > 1 && (
-        <nav className="grammar-pagination" aria-label="Điều hướng phân trang ngữ pháp">
-          <button
-            type="button"
-            className="grammar-pagination-btn"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            aria-label="Trang trước"
-          >
-            <ChevronLeft size={16} />
-            <span>Trang trước</span>
-          </button>
-
-          <span className="grammar-pagination-info">
-            Trang {page} / {totalPages} ({totalItems} mục)
-          </span>
-
-          <button
-            type="button"
-            className="grammar-pagination-btn"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            aria-label="Trang sau"
-          >
-            <span>Trang sau</span>
-            <ChevronRight size={16} />
-          </button>
-        </nav>
-      )}
-
-      {/* 4. Dedicated Grammar Practice Modal */}
-      {practicingPoint && (
-        <div
-          className="grammar-modal-overlay"
-          onClick={handleClosePractice}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="practice-modal-title"
-        >
-          <div
-            className="grammar-modal-dialog"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="grammar-modal-header">
-              <div>
-                <h3 id="practice-modal-title" className="grammar-modal-title">
-                  Luyện tập ngữ pháp
-                </h3>
-                <span className="grammar-modal-subtitle">
-                  {practicingPoint.title} · HSK {practicingPoint.hskLevel}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="grammar-modal-close"
-                onClick={handleClosePractice}
-                aria-label="Đóng bài tập"
-              >
-                <X size={20} />
+      <section className={`grammar-library ${mobileDetail ? 'show-detail' : ''}`} aria-label="Kho ngữ pháp">
+        <aside className="grammar-index" aria-label="Danh sách ngữ pháp">
+          <div className="grammar-index-heading"><div><strong>Danh sách</strong><span>{loading ? 'Đang cập nhật…' : `${result.items.length} mục trên trang`}</span></div></div>
+          <div className="grammar-index-list" aria-busy={loading}>
+            {result.items.map((point, index) => (
+              <button type="button" key={point.id} className={`grammar-index-item ${selectedId === point.id ? 'is-selected' : ''}`} onClick={() => openPoint(point)} aria-current={selectedId === point.id ? 'true' : undefined}>
+                <span className="grammar-index-number">{String((page - 1) * pageSize + index + 1).padStart(2, '0')}</span>
+                <span className="grammar-index-copy"><span className="grammar-index-meta">HSK {point.hskLevel}{point.category ? ` · ${point.category}` : ''}</span><strong>{point.title}</strong>{point.pinyinTitle && <small>{point.pinyinTitle}</small>}</span>
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="grammar-modal-body">
-              <div className="grammar-practice-prompt">
-                {practicingPoint.practice?.prompt ||
-                  'Sắp xếp hoặc viết lại câu theo đúng cấu trúc ngữ pháp sau:'}
-              </div>
-
-              {/* Scramble Words Pool (if available) */}
-              {practicingPoint.practice?.scrambledWords &&
-                practicingPoint.practice.scrambledWords.length > 0 && (
-                  <div className="grammar-scramble-pool">
-                    {practicingPoint.practice.scrambledWords.map((token, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        className="grammar-word-token"
-                        onClick={() => handleAddWordToken(token)}
-                      >
-                        {token}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-              {/* User Answer Textarea */}
-              <div>
-                <label
-                  htmlFor="grammar-practice-input"
-                  style={{
-                    display: 'block',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    color: '#64748b',
-                    marginBottom: '6px',
-                  }}
-                >
-                  Câu trả lời của bạn:
-                </label>
-                <textarea
-                  id="grammar-practice-input"
-                  ref={inputRef}
-                  className="grammar-practice-input"
-                  placeholder="Nhập câu tiếng Trung của bạn tại đây..."
-                  value={practiceAnswer}
-                  onChange={(e) => setPracticeAnswer(e.target.value)}
-                  disabled={isPracticeSubmitted}
-                />
-              </div>
-
-              {/* Evaluation Result */}
-              {isPracticeSubmitted && (
-                <div
-                  className={`grammar-result-box ${
-                    practiceIsCorrect ? 'correct' : 'incorrect'
-                  }`}
-                >
-                  <div className="grammar-result-header">
-                    {practiceIsCorrect ? (
-                      <>
-                        <CheckCircle2 size={20} />
-                        <span>Chính xác! Câu của bạn chuẩn ngữ pháp.</span>
-                      </>
-                    ) : (
-                      <>
-                        <AlertCircle size={20} />
-                        <span>Chưa chính xác. Hãy đối chiếu với mẫu câu chuẩn bên dưới:</span>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="grammar-comparison-row">
-                    <span className="grammar-comparison-label">Câu của bạn:</span>
-                    <span className="grammar-comparison-hanzi">{practiceAnswer}</span>
-                  </div>
-
-                  <div className="grammar-comparison-row">
-                    <span className="grammar-comparison-label">Đáp án mẫu chuẩn:</span>
-                    <span className="grammar-comparison-hanzi">
-                      {practicingPoint.practice?.standardAnswer ||
-                        practicingPoint.examples[0]?.chinese}
-                    </span>
-                    {practicingPoint.practice?.explanation && (
-                      <span style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                        Giải thích: {practicingPoint.practice.explanation}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grammar-audit-disclaimer">
-                    <HelpCircle size={14} />
-                    <span>Đối chiếu câu trả lời với mẫu câu chuẩn của điểm ngữ pháp này (không qua xử lý AI).</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="grammar-modal-footer">
-              {!isPracticeSubmitted ? (
-                <button
-                  type="button"
-                  className="grammar-practice-btn"
-                  onClick={handleSubmitPractice}
-                  disabled={!practiceAnswer.trim()}
-                  style={{
-                    opacity: !practiceAnswer.trim() ? 0.6 : 1,
-                    cursor: !practiceAnswer.trim() ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  Kiểm tra câu trả lời
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="grammar-pill"
-                    onClick={() => {
-                      setPracticeAnswer('');
-                      setIsPracticeSubmitted(false);
-                      setPracticeIsCorrect(false);
-                    }}
-                    style={{ padding: '0 16px', height: '44px' }}
-                  >
-                    Thử làm lại
-                  </button>
-                  <button
-                    type="button"
-                    className="grammar-practice-btn"
-                    onClick={handleClosePractice}
-                  >
-                    Hoàn thành
-                  </button>
-                </>
-              )}
-            </div>
+            ))}
+            {loading && result.items.length === 0 && <div className="grammar-index-state"><LoaderCircle className="grammar-spinner" size={23} /><span>Đang tải nội dung…</span></div>}
+            {!loading && !error && result.items.length === 0 && <div className="grammar-index-state"><BookOpenText size={24} /><strong>Chưa có kết quả</strong><span>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</span></div>}
           </div>
-        </div>
-      )}
-    </div>
+          {result.totalPages > 1 && <nav className="grammar-pagination" aria-label="Phân trang">
+            <button type="button" aria-label="Trang trước" disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft size={17} /></button><span>{page} / {result.totalPages}</span><button type="button" aria-label="Trang sau" disabled={page >= result.totalPages || loading} onClick={() => setPage((value) => Math.min(result.totalPages, value + 1))}><ChevronRight size={17} /></button>
+          </nav>}
+        </aside>
+
+        <article className="grammar-reader" aria-live="polite">
+        {error ? <div className="grammar-reader-state grammar-error-state"><CircleAlert size={23} /><strong>Không thể tải nội dung</strong><p>{error}</p><button type="button" onClick={() => { setError(null); setReloadCount((count) => count + 1); }}>Thử lại</button></div>
+            : loading && !selected ? <div className="grammar-reader-state"><LoaderCircle className="grammar-spinner" size={26} /><span>Đang tải điểm ngữ pháp…</span></div>
+            : !selected ? <div className="grammar-reader-state"><BookOpenText size={28} /><strong>Chọn một điểm ngữ pháp</strong><p>Nội dung chi tiết sẽ xuất hiện tại đây.</p></div>
+            : <>
+              <div className="grammar-reader-topline"><button type="button" className="grammar-back-mobile" onClick={() => setMobileDetail(false)}><ArrowLeft size={16} /> Danh sách</button><span>HSK {selected.hskLevel}</span>{selected.category && <span>{selected.category}</span>}{selected.difficulty && <span>{selected.difficulty}</span>}</div>
+              <div className="grammar-title-row"><div><h2>{selected.title}</h2>{selected.pinyinTitle && <p className="grammar-pinyin-title">{selected.pinyinTitle}</p>}</div><span className="grammar-reader-code">{selected.code}</span></div>
+              {selected.structure && <section className="grammar-formula"><div className="grammar-section-label">CÔNG THỨC</div><p>{selected.structure}</p></section>}
+              {selected.explanation && <section className="grammar-explanation"><div className="grammar-section-label">CÁCH DÙNG</div><p>{selected.explanation}</p></section>}
+              <section className="grammar-examples"><div className="grammar-examples-heading"><div><div className="grammar-section-label">VÍ DỤ</div><h3>Đặt trong câu</h3></div><span>{selected.examples.length} câu</span></div>
+                {selected.examples.length ? <div className="grammar-example-list">{selected.examples.map((example, index) => <div className="grammar-example" key={`${selected.id}-${index}`}>
+                  <span className="grammar-example-index">{String(index + 1).padStart(2, '0')}</span><div className="grammar-example-copy"><p className="grammar-example-chinese">{example.chinese}</p>{example.pinyin && <p className="grammar-example-pinyin">{example.pinyin}</p>}{example.vietnamese && <p className="grammar-example-translation">{example.vietnamese}</p>}</div>
+                  {example.chinese && <AudioPlayerButton textToSpeak={example.chinese} variant="icon-only" size="md" label={`Nghe ví dụ ${example.chinese}`} />}
+                </div>)}</div> : <p className="grammar-no-examples">Chưa có ví dụ cho điểm ngữ pháp này.</p>}
+              </section>
+              <footer className="grammar-reader-footer">
+                {selected.lessonId ? <Link className="grammar-lesson-link" to={`/lesson/${encodeURIComponent(selected.lessonId)}`}>Mở bài học liên quan <ArrowRight size={16} /></Link> : <span className="grammar-no-link">Không có bài học liên quan</span>}
+                {selected.practice && <button className="grammar-practice-action" type="button" onClick={() => { setPracticeAnswer(''); setPracticeResult(null); setPracticeOpen(true); }}>Luyện tập <ArrowRight size={16} /></button>}
+              </footer>
+            </>}
+        </article>
+      </section>
+
+      {practiceOpen && selected?.practice && <div className="grammar-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closePractice(); }}>
+        <section className="grammar-practice-dialog" role="dialog" aria-modal="true" aria-labelledby="grammar-practice-title">
+          <header className="grammar-dialog-header"><div><div className="grammar-section-label">LUYỆN TẬP · HSK {selected.hskLevel}</div><h2 id="grammar-practice-title">{selected.title}</h2></div><button type="button" onClick={closePractice} aria-label="Đóng bài luyện tập"><X size={19} /></button></header>
+          <div className="grammar-dialog-content"><p className="grammar-practice-prompt">{selected.practice.prompt}</p>
+            {selected.practice.hint && <details className="grammar-practice-hint"><summary>Gợi ý</summary><p>{selected.practice.hint}</p></details>}
+            {!!selected.practice.scrambledWords?.length && <div className="grammar-token-list" aria-label="Các từ gợi ý">{selected.practice.scrambledWords.map((token, index) => <button type="button" key={`${token}-${index}`} onClick={() => { setPracticeAnswer((value) => `${value.trim()}${value.trim() ? ' ' : ''}${token}`); answerRef.current?.focus(); }}>{token}</button>)}</div>}
+            <label className="grammar-answer-label" htmlFor="grammar-answer">Câu trả lời</label><textarea ref={answerRef} id="grammar-answer" value={practiceAnswer} onChange={(event) => { setPracticeAnswer(event.target.value); setPracticeResult(null); }} placeholder="Nhập câu tiếng Trung" rows={3} disabled={practiceResult !== null} />
+            {practiceResult !== null && <div className={`grammar-feedback ${practiceResult ? 'is-correct' : 'is-incorrect'}`} role="status">{practiceResult ? <Check size={18} /> : <CircleAlert size={18} />}<div><strong>{practiceResult ? 'Chính xác' : 'Chưa khớp với đáp án'}</strong>{selected.practice.explanation && <p>{selected.practice.explanation}</p>}{!practiceResult && <small>Đáp án tham khảo: {selected.practice.standardAnswer}</small>}</div></div>}
+          </div>
+          <footer className="grammar-dialog-footer">{practiceResult !== null ? <button type="button" className="grammar-submit-answer" onClick={closePractice}>Hoàn tất</button> : <button type="button" className="grammar-submit-answer" onClick={submitPractice} disabled={!practiceAnswer.trim()}>Kiểm tra câu trả lời</button>}</footer>
+        </section>
+      </div>}
+    </main>
   );
 };
-
-export default GrammarPage;

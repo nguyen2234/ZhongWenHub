@@ -465,7 +465,6 @@ public class VietQrPaymentService : IVietQrPaymentService
 
         if (order.TargetType == "WALLET_TOPUP" && confirmedAmountVnd != order.AmountVnd)
             throw new InvalidOperationException("Số tiền đối soát không khớp với số tiền nạp.");
-
         var duplicateRef = await _context.VietQrPaymentOrders
             .AsNoTracking()
             .AnyAsync(o => o.Id != orderId && o.BankTransactionReference == bankRef, cancellationToken);

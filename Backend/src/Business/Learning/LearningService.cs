@@ -15,6 +15,7 @@ namespace ZhongWenHub.Business.Learning;
 public class LearningService : ILearningService
 {
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> CheckInLocks = new();
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> ProfileInitLocks = new();
     private readonly ApplicationDbContext _context;
 
     public LearningService(ApplicationDbContext context)
@@ -106,8 +107,23 @@ public class LearningService : ILearningService
         var profile = await _context.StudentLearningProfiles
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
-        if (profile == null)
+        if (profile != null)
         {
+            return profile;
+        }
+
+        var userLock = ProfileInitLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await userLock.WaitAsync(cancellationToken);
+        try
+        {
+            profile = await _context.StudentLearningProfiles
+                .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+
+            if (profile != null)
+            {
+                return profile;
+            }
+
             profile = new StudentLearningProfile
             {
                 UserId = userId,
@@ -125,12 +141,15 @@ public class LearningService : ILearningService
             // Reusing it avoids violating the canonical (user, lesson) unique
             // index while NormalizeLessonId still exposes both identifiers.
             var hasFirstLessonProgress = await _context.StudentLessonProgresses
+                .AsNoTracking()
                 .AnyAsync(progress => progress.UserId == userId
                     && (progress.LessonId == Lesson1Guid || progress.LessonId == LegacyLesson1Id),
                     cancellationToken);
+
+            StudentLessonProgress? firstLesson = null;
             if (!hasFirstLessonProgress)
             {
-                _context.StudentLessonProgresses.Add(new StudentLessonProgress
+                firstLesson = new StudentLessonProgress
                 {
                     UserId = userId,
                     LessonId = Lesson1Guid,
@@ -140,13 +159,38 @@ public class LearningService : ILearningService
                     QuizScore = 0,
                     TotalQuizQuestions = 5,
                     XpEarned = 0
-                });
+                };
+                _context.StudentLessonProgresses.Add(firstLesson);
             }
 
-            await _context.SaveChangesAsync(cancellationToken);
-        }
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                _context.Entry(profile).State = EntityState.Detached;
+                if (firstLesson != null)
+                {
+                    _context.Entry(firstLesson).State = EntityState.Detached;
+                }
 
-        return profile;
+                var existing = await _context.StudentLearningProfiles
+                    .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+                if (existing != null)
+                {
+                    return existing;
+                }
+
+                throw;
+            }
+
+            return profile;
+        }
+        finally
+        {
+            userLock.Release();
+        }
     }
 
     private static void UpdateStreak(StudentLearningProfile profile, string todayStr, string yesterdayStr)

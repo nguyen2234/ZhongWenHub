@@ -11,12 +11,13 @@ import {
 import type { AdaptiveRecommendationsResponse } from '../features/practice/services/practice-question-bank.service';
 
 describe('Student Sidebar & Practice Formats Architecture', () => {
-  test('sidebar matches exact 4-group hierarchy with HỌC CÙNG GIÁO VIÊN and retired skills/letter-writing removed', () => {
+  test('sidebar matches the five-group learning hierarchy with HỌC CÙNG GIÁO VIÊN and retired skills removed', () => {
     expect(HANBEEGO_STUDENT_NAV_GROUPS.map((g) => g.groupTitle)).toEqual([
       'TỔNG QUAN',
       'KHÓA HỌC',
       'LUYỆN TẬP',
       'HỌC CÙNG GIÁO VIÊN',
+      'KẾT QUẢ HỌC TẬP',
     ]);
 
     const overview = HANBEEGO_STUDENT_NAV_GROUPS[0].items.map((i) => i.label);
@@ -24,17 +25,17 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
     const practiceZone = HANBEEGO_STUDENT_NAV_GROUPS[2].items.map((i) => i.label);
     const learnWithTeacher = HANBEEGO_STUDENT_NAV_GROUPS[3].items.map((i) => i.label);
 
-    expect(overview).toEqual(['Dashboard']);
+    expect(overview).toEqual(['Tổng quan']);
     expect(courses).toEqual([
-      'Lộ trình học tập',
+      'Lộ trình cá nhân',
       'Giáo trình HSK',
-      'Từ vựng HSK 1–6',
-      'Ngữ pháp HSK 1–6',
+      'Từ vựng HSK',
+      'Ngữ pháp HSK',
       'Học qua video',
-      'Bài tập',
     ]);
-    expect(practiceZone).toEqual(['Hội thoại', 'Phòng luyện nói AI']);
-    expect(learnWithTeacher).toEqual(['Đăng ký lớp học', 'Lớp học của tôi']);
+    expect(practiceZone).toEqual(['Làm bài tập', 'Thi thử HSK', 'Hội thoại AI', 'Luyện nói với AI']);
+    expect(learnWithTeacher).toEqual(['Đăng ký lớp học', 'Lớp học của tôi', 'Bài tập được giao']);
+    expect(HANBEEGO_STUDENT_NAV_GROUPS[4].items.map((i) => i.label)).toEqual(['Tiến độ học tập', 'Kết quả học tập']);
   });
 
   test('resolves available HSK levels dynamically from backend metadata without hardcoding', () => {
@@ -56,11 +57,14 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
 
   test('reports exact 5 exercise format availability states without faking unsupported types', () => {
     expect(PRACTICE_FORMATS.map((f) => f.title)).toEqual([
-      'Sắp xếp từ thành câu hoàn chỉnh',
+      'Chọn đáp án',
       'Điền từ vào chỗ trống',
+      'Sắp xếp câu',
+      'Nối cặp tương ứng',
+      'Nghe và chọn',
       'Nghe điền từ còn thiếu',
-      'Nghe và sắp xếp nội dung theo thứ tự',
-      'Đọc hiểu và suy đoán điền từ',
+      'Nghe và sắp xếp câu',
+      'Đọc và điền nhiều chỗ trống',
     ]);
 
     const sampleMeta: AdaptiveRecommendationsResponse = {
@@ -69,16 +73,22 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
       publishedBySkill: { vocabulary: 102, grammar: 65, listening: 55, reading: 57, sentence: 58 },
       publishedByDifficulty: { EASY: 100, MEDIUM: 150, HARD: 87 },
       publishedByType: {
+        'multiple-choice': 9,
         'sentence-order': 59,
         'fill-blank': 64,
+        matching: 12,
+        'listen-choice': 8,
         'listen-fill-blank': 0,
         'listen-order': 0,
         'reading-cloze': 0,
       },
       availableHskLevels: [1, 2, 3, 4],
       availableHskLevelsByType: {
+        'multiple-choice': [1, 2],
         'sentence-order': [1, 2, 3, 4],
         'fill-blank': [1, 2, 3, 4],
+        matching: [1, 2],
+        'listen-choice': [1, 2],
         'listen-fill-blank': [],
         'listen-order': [],
         'reading-cloze': [],
@@ -93,13 +103,16 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
     }));
 
     expect(states[0].isAvailable).toBe(true);
-    expect(states[0].count).toBe(59);
+    expect(states[0].count).toBe(9);
     expect(states[1].isAvailable).toBe(true);
     expect(states[1].count).toBe(64);
-    expect(states[2].isAvailable).toBe(false);
-    expect(states[2].statusLabel).toBe('Chưa khả dụng');
-    expect(states[3].isAvailable).toBe(false);
-    expect(states[4].isAvailable).toBe(false);
+    expect(states[2].count).toBe(59);
+    expect(states[3].count).toBe(12);
+    expect(states[4].count).toBe(8);
+    expect(states[5].isAvailable).toBe(false);
+    expect(states[5].statusLabel).toBe('Chưa khả dụng');
+    expect(states[6].isAvailable).toBe(false);
+    expect(states[7].isAvailable).toBe(false);
   });
 
   test('HSKFilterSection does not hardcode hskLevels = [1, 2, 3, 4]', () => {

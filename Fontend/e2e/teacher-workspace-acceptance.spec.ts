@@ -71,10 +71,10 @@ test.describe('TEACHER-13 Full-Stack Live Browser Acceptance (ZhongWenHub_Test)'
     await expect(page.getByRole('heading', { name: 'Chấm điểm & Nhận xét' })).toBeVisible({ timeout: 15000 });
 
     await page.goto(`${BASE_PATH}/management/teacher/ai-analytics`);
-    await expect(page.getByRole('heading', { name: /AI Phân tích/i })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: /Tiến độ học tập/i })).toBeVisible({ timeout: 15000 });
 
     await page.goto(`${BASE_PATH}/management/teacher/support`);
-    await expect(page.getByRole('heading', { name: 'Hỗ trợ vận hành' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Trung tâm hỗ trợ' })).toBeVisible({ timeout: 15000 });
   });
 
   test('5. Scenario I — Security: Student cannot access Teacher APIs; Teacher cannot access Admin APIs', async ({ page }) => {
@@ -109,6 +109,6 @@ test.describe('TEACHER-13 Full-Stack Live Browser Acceptance (ZhongWenHub_Test)'
   test('7. Scenario J — Admin Dashboard regression check', async ({ page }) => {
     await uiLogin(page, testCredentials.admin.email, testCredentials.admin.password());
     await page.goto(`${BASE_PATH}/management/admin/dashboard`);
-    await expect(page.getByRole('heading', { name: 'Dashboard Quản trị' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Tổng quan quản trị' })).toBeVisible({ timeout: 15000 });
   });
 });

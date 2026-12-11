@@ -3,8 +3,6 @@ import { Navigate } from 'react-router-dom';
 import { ManagementLayout } from '../../layouts/ManagementLayout';
 import { AdminDashboardPage } from '../../management/admin/pages/AdminDashboardPage';
 import { AdminOperationsPage } from '../../management/admin/pages/AdminOperationsPage';
-import { AdminVietQrPaymentsPage } from '../../management/admin/pages/AdminVietQrPaymentsPage';
-import { TeacherVietQrRevenuePage } from '../../management/teacher/pages/TeacherVietQrRevenuePage';
 import {
   TeacherDashboardPage,
   TeacherClassesPage,
@@ -12,10 +10,12 @@ import {
   TeacherAssignmentsPage,
 } from '../../management/teacher';
 import { TeacherPackagesPage } from '../../management/teacher/pages/TeacherPackagesPage';
+import { TeacherVietQrRevenuePage } from '../../management/teacher/pages/TeacherVietQrRevenuePage';
 import { TeacherCalendarPage } from '../../management/teacher/pages/TeacherCalendarPage';
 import { TeacherStudentsPage } from '../../management/teacher/pages/TeacherStudentsPage';
 import { TeacherStudentDetailPage } from '../../management/teacher/pages/TeacherStudentDetailPage';
 import { TeacherLessonsPage } from '../../management/teacher/pages/TeacherLessonsPage';
+import { TeacherCurriculaPage } from '../../management/teacher/pages/TeacherCurriculaPage';
 import { TeacherGradingPage } from '../../management/teacher/pages/TeacherGradingPage';
 import { TeacherAIAnalyticsPage } from '../../management/teacher/pages/TeacherAIAnalyticsPage';
 import { TeacherSupportPage } from '../../management/teacher/pages/TeacherSupportPage';
@@ -26,6 +26,8 @@ import {
   AdminUserDetailPage,
   AdminUserEditPage,
 } from '../../management/admin/users';
+import { AdminWalletPage } from '../../management/admin/users/pages/AdminWalletPage';
+import { AdminVietQrPaymentsPage } from '../../management/admin/pages/AdminVietQrPaymentsPage';
 import { AdminTeachersPage } from '../../management/admin/teachers/pages/AdminTeachersPage';
 import { AdminRolesPage } from '../../management/admin/roles/pages/AdminRolesPage';
 import { AdminHskRepositoryPage } from '../../management/admin/content/pages/AdminHskRepositoryPage';
@@ -37,7 +39,6 @@ import { AdminExamRepositoryPage } from '../../management/admin/content/pages/Ad
 import { ContentManagerDashboardPage } from '../../management/content-manager/pages/ContentManagerDashboardPage';
 import { ContentModerationPage } from '../../management/content-manager/pages/ContentModerationPage';
 import { ContentIssuesPage } from '../../management/content-manager/pages/ContentIssuesPage';
-import { ContentAuditHistoryPage } from '../../management/content-manager/pages/ContentAuditHistoryPage';
 import { ContentQualityMetricsPage } from '../../management/content-manager/pages/ContentQualityMetricsPage';
 import { VideoManagementPage } from '../../management/content-manager/pages/VideoManagementPage';
 import {
@@ -66,7 +67,6 @@ export const managementRoutes: RouteObject[] = [
       {
         path: 'admin',
         children: [
-          { path: 'payments', element: <ManagementRouteGuard requiredRole="ADMIN"><AdminVietQrPaymentsPage /></ManagementRouteGuard> },
           {
             index: true,
             element: <Navigate to="/management/admin/dashboard" replace />,
@@ -85,6 +85,22 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole="ADMIN">
                 <AdminUsersPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'wallet',
+            element: (
+              <ManagementRouteGuard requiredRole="ADMIN">
+                <AdminWalletPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'payments',
+            element: (
+              <ManagementRouteGuard requiredRole="ADMIN">
+                <AdminVietQrPaymentsPage />
               </ManagementRouteGuard>
             ),
           },
@@ -219,7 +235,6 @@ export const managementRoutes: RouteObject[] = [
       {
         path: 'teacher',
         children: [
-          { path: 'payments', element: <ManagementRouteGuard requiredRole="TEACHER"><TeacherVietQrRevenuePage /></ManagementRouteGuard> },
           {
             index: true,
             element: <Navigate to="/management/teacher/dashboard" replace />,
@@ -273,6 +288,14 @@ export const managementRoutes: RouteObject[] = [
             ),
           },
           {
+            path: 'curricula',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherCurriculaPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
             path: 'lessons',
             element: (
               <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
@@ -301,6 +324,14 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
                 <TeacherPackagesPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'payments',
+            element: (
+              <ManagementRouteGuard requiredRole={['TEACHER', 'ADMIN']}>
+                <TeacherVietQrRevenuePage />
               </ManagementRouteGuard>
             ),
           },
@@ -348,7 +379,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'dashboard',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <ContentManagerDashboardPage />
               </ManagementRouteGuard>
             ),
@@ -356,7 +387,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'hsk-repository',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <AdminHskRepositoryPage />
               </ManagementRouteGuard>
             ),
@@ -364,7 +395,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'curriculum',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <AdminCurriculumPage />
               </ManagementRouteGuard>
             ),
@@ -372,7 +403,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'curriculum/lessons/:lessonId/edit',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <AdminLessonEditorPage />
               </ManagementRouteGuard>
             ),
@@ -384,7 +415,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'grammar',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <AdminGrammarManagementPage />
               </ManagementRouteGuard>
             ),
@@ -392,7 +423,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'question-bank',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <AdminExerciseBankPage />
               </ManagementRouteGuard>
             ),
@@ -400,7 +431,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'exams',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <AdminExamRepositoryPage />
               </ManagementRouteGuard>
             ),
@@ -412,7 +443,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'videos',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <VideoManagementPage />
               </ManagementRouteGuard>
             ),
@@ -420,7 +451,7 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'moderation',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <ContentModerationPage />
               </ManagementRouteGuard>
             ),
@@ -428,23 +459,15 @@ export const managementRoutes: RouteObject[] = [
           {
             path: 'issues',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <ContentIssuesPage />
-              </ManagementRouteGuard>
-            ),
-          },
-          {
-            path: 'audit-history',
-            element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
-                <ContentAuditHistoryPage />
               </ManagementRouteGuard>
             ),
           },
           {
             path: 'quality-metrics',
             element: (
-              <ManagementRouteGuard requiredRole={['CONTENT_MANAGER', 'ADMIN']}>
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <ContentQualityMetricsPage />
               </ManagementRouteGuard>
             ),

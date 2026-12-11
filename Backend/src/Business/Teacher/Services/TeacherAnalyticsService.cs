@@ -5,7 +5,9 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.AITutor;
+using ZhongWenHub.Business.Notifications;
 using ZhongWenHub.Business.Teacher.DTOs;
 using ZhongWenHub.Business.Users;
 using ZhongWenHub.Data.Constants;
@@ -19,17 +21,23 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
     private readonly ICurrentUserService _currentUserService;
     private readonly IAIProvider _aiProvider;
     private readonly IAIUsageLogger _aiUsageLogger;
+    private readonly INotificationService? _notificationService;
+    private readonly ILogger<TeacherAnalyticsService>? _logger;
 
     public TeacherAnalyticsService(
         ApplicationDbContext dbContext,
         ICurrentUserService currentUserService,
         IAIProvider aiProvider,
-        IAIUsageLogger aiUsageLogger)
+        IAIUsageLogger aiUsageLogger,
+        INotificationService? notificationService = null,
+        ILogger<TeacherAnalyticsService>? logger = null)
     {
         _dbContext = dbContext;
         _currentUserService = currentUserService;
         _aiProvider = aiProvider;
         _aiUsageLogger = aiUsageLogger;
+        _notificationService = notificationService;
+        _logger = logger;
     }
 
     private (Guid UserId, bool IsAdmin) GetCurrentUserInfo()
@@ -76,6 +84,7 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
             .AsNoTracking()
             .Include(t => t.Assignment)
             .Where(t => studentClassIds.Contains(t.ClassId)
+                && (t.StudentId == null || t.StudentId == studentId)
                 && (t.Assignment.Status == "PUBLISHED" || t.Assignment.Status == "CLOSED")
                 && t.AssignedAt <= toUtc)
             .Select(t => t.AssignmentId)
@@ -93,7 +102,7 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
             .OrderBy(s => s.SubmittedAt ?? s.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        var graded = submissions.Where(s => s.Status == "GRADED" && s.MaxScore > 0).ToList();
+        var graded = submissions.Where(s => s.Status == "GRADED" && s.IsResultPublished && s.MaxScore > 0).ToList();
         var distinctSubmitted = submissions.Where(s => eligibleSet.Contains(s.AssignmentId)).Select(s => s.AssignmentId).Distinct().Count();
         var completionRate = assignedCount > 0 ? Math.Min(100.0, Math.Round((double)distinctSubmitted / assignedCount * 100.0, 1)) : 0.0;
 
@@ -176,7 +185,7 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
             .Where(s => (s.SubmittedAt ?? s.CreatedAt) >= fromUtc && (s.SubmittedAt ?? s.CreatedAt) <= toUtc)
             .ToListAsync(cancellationToken);
 
-        var graded = submissions.Where(s => s.Status == "GRADED" && s.MaxScore > 0).ToList();
+        var graded = submissions.Where(s => s.Status == "GRADED" && s.IsResultPublished && s.MaxScore > 0).ToList();
         double? avgScore = graded.Count > 0 ? Math.Round(graded.Average(s => (s.Score / s.MaxScore) * 100.0), 1) : null;
         double? passRate = graded.Count > 0 ? Math.Round((double)graded.Count(s => s.IsPassed) / graded.Count * 100.0, 1) : null;
 
@@ -331,7 +340,9 @@ Trả về JSON hợp lệ (không markdown):
             {
                 await _aiUsageLogger.LogAsync(userId, "teacher_analytics", response, false, "INVALID_SCHEMA", cancellationToken);
                 targetDto.InterpretationStatus = "UNAVAILABLE";
-                targetDto.InterpretationError = "AI trả về dữ liệu phân tích không hợp lệ.";
+                targetDto.InterpretationErrorCode = "AI_UNAVAILABLE";
+                targetDto.InterpretationError = "AI_UNAVAILABLE";
+                await NotifyAdminAiFailureAsync("INVALID_SCHEMA", cancellationToken);
                 return;
             }
 
@@ -341,11 +352,45 @@ Trả về JSON hợp lệ (không markdown):
             targetDto.InterpretationStatus = "READY";
             await _aiUsageLogger.LogAsync(userId, "teacher_analytics", response, true, null, cancellationToken);
         }
+        catch (JsonException ex)
+        {
+            _logger?.LogWarning(ex, "AI Analytics returned malformed JSON for teacher {TeacherId}", userId);
+            await _aiUsageLogger.LogAsync(userId, "teacher_analytics", response, false, "MALFORMED_JSON", cancellationToken);
+            targetDto.InterpretationStatus = "UNAVAILABLE";
+            targetDto.InterpretationErrorCode = "AI_UNAVAILABLE";
+            targetDto.InterpretationError = "AI_UNAVAILABLE";
+            await NotifyAdminAiFailureAsync("MALFORMED_JSON", cancellationToken);
+        }
         catch (Exception ex)
         {
-            await _aiUsageLogger.LogAsync(userId, "teacher_analytics", response, false, "PROVIDER_ERROR", cancellationToken);
+            var errorTag = ex is TimeoutException || ex is TaskCanceledException ? "PROVIDER_TIMEOUT" : "PROVIDER_ERROR";
+            _logger?.LogWarning(ex, "AI Analytics provider failure ({ErrorTag}) for teacher {TeacherId}", errorTag, userId);
+            await _aiUsageLogger.LogAsync(userId, "teacher_analytics", response, false, errorTag, cancellationToken);
             targetDto.InterpretationStatus = "UNAVAILABLE";
-            targetDto.InterpretationError = ex.Message;
+            targetDto.InterpretationErrorCode = "AI_UNAVAILABLE";
+            targetDto.InterpretationError = "AI_UNAVAILABLE";
+            await NotifyAdminAiFailureAsync(errorTag, cancellationToken);
+        }
+    }
+
+    private async Task NotifyAdminAiFailureAsync(string errorTag, CancellationToken cancellationToken)
+    {
+        if (_notificationService == null) return;
+        try
+        {
+            var hourBucket = DateTime.UtcNow.ToString("yyyyMMddHH");
+            await _notificationService.CreateIdempotentNotificationsForRoleAsync(
+                RoleConstants.Admin,
+                $"ai-analytics-error:{errorTag}:{hourBucket}",
+                "Cảnh báo lỗi dịch vụ AI Analytics",
+                $"Dịch vụ AI Analytics gặp sự cố ({errorTag}). Vui lòng kiểm tra cấu hình hoặc trạng thái nhà cung cấp AI.",
+                "WARNING",
+                "/management/admin/ai",
+                cancellationToken);
+        }
+        catch (Exception notifyEx)
+        {
+            _logger?.LogWarning(notifyEx, "Failed to send AI Analytics error notification to Admin");
         }
     }
 

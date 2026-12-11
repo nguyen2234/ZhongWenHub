@@ -1,6 +1,6 @@
 /* ==========================================================================
    LessonPracticeModal.css - Stable Practice Modal Layout
-   Brand: Viettel Red #E60012 | Clean EdTech Modernism
+   Lesson theme tokens are supplied by the Student lesson workspace.
    ========================================================================== */
 
 /* 1. Backdrop Overlay */
@@ -8,7 +8,7 @@
   position: fixed;
   inset: 0;
   z-index: 1100; /* Must sit above sticky TOC (z-index 30/40) and student sidebar */
-  background-color: rgba(15, 23, 42, 0.65);
+  background-color: var(--lesson-overlay);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   display: flex;
@@ -24,9 +24,9 @@
   position: relative;
   width: min(1040px, calc(100vw - 48px));
   height: min(760px, calc(100dvh - 48px));
-  background-color: #ffffff;
-  border-radius: 20px;
-  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(226, 232, 240, 0.8);
+  background-color: var(--lesson-surface);
+  border-radius: 12px;
+  box-shadow: var(--lesson-shadow-modal), 0 0 0 1px var(--lesson-border);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -37,8 +37,8 @@
 /* 3. Modal Header - Fixed at Top */
 .zh-practice-modal-header {
   flex-shrink: 0;
-  background-color: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background-color: var(--lesson-surface);
+  border-bottom: 1px solid var(--lesson-border);
   padding: 14px 24px 10px;
   display: flex;
   flex-direction: column;
@@ -65,8 +65,8 @@
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 800;
-  color: var(--primary, #E60012);
-  background-color: #FFF0F1;
+  color: var(--lesson-study);
+  background-color: var(--lesson-study-soft);
   padding: 3px 8px;
   border-radius: 6px;
   letter-spacing: 0.04em;
@@ -77,7 +77,7 @@
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--lesson-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -87,7 +87,7 @@
   flex-shrink: 0;
   font-size: 12.5px;
   font-weight: 600;
-  color: #475569;
+  color: var(--lesson-text-secondary);
 }
 
 .zh-practice-modal-header-actions {
@@ -130,31 +130,31 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background-color: #f8fafc;
-  color: #475569;
+  border: 1px solid var(--lesson-border);
+  background-color: var(--lesson-bg-subtle);
+  color: var(--lesson-text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .zh-practice-modal-close-btn:hover {
-  background-color: #fee2e2;
-  color: var(--primary, #E60012);
-  border-color: #fca5a5;
+  background-color: var(--lesson-error-soft);
+  color: var(--lesson-study);
+  border-color: var(--lesson-error-border);
 }
 
 /* Modal Progress Bar */
 .zh-practice-modal-progress-track {
   width: 100%;
   height: 4px;
-  background-color: #f1f5f9;
+  background-color: var(--lesson-bg-subtle);
   border-radius: 9999px;
   overflow: hidden;
 }
 
 .zh-practice-modal-progress-bar {
   height: 100%;
-  background-color: var(--primary, #E60012);
+  background-color: var(--lesson-study);
   border-radius: 9999px;
   transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -167,7 +167,7 @@
   overflow-x: hidden;
   padding: 24px;
   box-sizing: border-box;
-  background-color: #ffffff;
+  background-color: var(--lesson-surface);
   display: flex;
   flex-direction: column;
 }
@@ -184,8 +184,8 @@
 /* 5. Modal Footer - Fixed at Bottom */
 .zh-practice-modal-footer {
   flex-shrink: 0;
-  background-color: #ffffff;
-  border-top: 1px solid #e2e8f0;
+  background-color: var(--lesson-surface);
+  border-top: 1px solid var(--lesson-border);
   padding: 14px 24px;
   display: flex;
   align-items: center;
@@ -201,7 +201,7 @@
   gap: 6px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #16a34a;
+  color: var(--lesson-success);
 }
 
 /* Animations */

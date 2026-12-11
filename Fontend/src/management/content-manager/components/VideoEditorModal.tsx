@@ -418,9 +418,9 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
                     style={{
                       padding: '10px 4px',
                       borderRadius: '10px',
-                      border: isSelected ? '2px solid var(--primary, #E60012)' : '1px solid #e2e8f0',
+                      border: isSelected ? '2px solid var(--primary, #641c2b)' : '1px solid #e2e8f0',
                       backgroundColor: isSelected ? '#FFF0F1' : '#ffffff',
-                      color: isSelected ? 'var(--primary, #E60012)' : '#475569',
+                      color: isSelected ? 'var(--primary, #641c2b)' : '#475569',
                       fontSize: '13px',
                       fontWeight: 800,
                       cursor: isSubmitting ? 'not-allowed' : 'pointer',
@@ -496,7 +496,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
                   style={{
                     fontSize: '12px',
                     fontWeight: 700,
-                    color: 'var(--primary, #E60012)',
+                    color: 'var(--primary, #641c2b)',
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
@@ -574,7 +574,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
                 onDrop={handleDrop}
                 onClick={() => pdfFileInputRef.current?.click()}
                 style={{
-                  border: isDragOver ? '2px dashed var(--primary, #E60012)' : '2px dashed #cbd5e1',
+                  border: isDragOver ? '2px dashed var(--primary, #641c2b)' : '2px dashed #cbd5e1',
                   borderRadius: '12px',
                   padding: '28px 16px',
                   textAlign: 'center',
@@ -637,7 +637,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
                     style={{
                       width: `${uploadProgress}%`,
                       height: '100%',
-                      backgroundColor: 'var(--primary, #E60012)',
+                      backgroundColor: 'var(--primary, #641c2b)',
                       transition: 'width 0.2s ease',
                     }}
                   />
@@ -682,7 +682,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
                 padding: '10px 24px',
                 borderRadius: '10px',
                 border: 'none',
-                backgroundColor: isSubmitting ? '#94a3b8' : 'var(--primary, #E60012)',
+                backgroundColor: isSubmitting ? '#94a3b8' : 'var(--primary, #641c2b)',
                 color: '#ffffff',
                 fontSize: '13px',
                 fontWeight: 800,

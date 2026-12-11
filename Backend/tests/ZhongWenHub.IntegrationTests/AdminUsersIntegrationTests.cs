@@ -107,11 +107,11 @@ public class AdminUsersIntegrationTests : IClassFixture<CustomWebApplicationFact
         var token = await GetAdminTokenAsync();
 
         // 1. Get student user
-        var listReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/users?search=student@example.com");
+        var listReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/users?search=student@zhongwenhub.edu.vn");
         listReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var listRes = await _client.SendAsync(listReq);
         var listBody = await listRes.Content.ReadFromJsonAsync<PagedResponse<AdminUserListItemDto>>(_jsonOptions);
-        var student = listBody!.Items.FirstOrDefault(u => u.Email == "student@example.com");
+        var student = listBody!.Items.FirstOrDefault(u => u.Email == "student@zhongwenhub.edu.vn");
         Assert.NotNull(student);
 
         // 2. Lock student
@@ -126,26 +126,31 @@ public class AdminUsersIntegrationTests : IClassFixture<CustomWebApplicationFact
         Assert.Equal("LOCKED", lockedDetail!.Status);
         Assert.Equal("Integration test lock", lockedDetail.LockReason);
 
-        // 3. Try to login with locked student - must receive 403 Forbidden
-        var loginAttempt = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
+        try
         {
-            UsernameOrEmail = "student@example.com",
-            Password = "ExamplePassword123!"
-        });
-        Assert.Equal(HttpStatusCode.Forbidden, loginAttempt.StatusCode);
-
-        // 4. Unlock student
-        var unlockReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/users/{student.Id}/unlock");
-        unlockReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var unlockRes = await _client.SendAsync(unlockReq);
-        Assert.Equal(HttpStatusCode.OK, unlockRes.StatusCode);
-        var unlockedDetail = await unlockRes.Content.ReadFromJsonAsync<AdminUserDetailDto>(_jsonOptions);
-        Assert.Equal("ACTIVE", unlockedDetail!.Status);
-        Assert.Null(unlockedDetail.LockReason);
+            // 3. Try to login with locked student - anti-enumeration returns 401 Unauthorized
+            var loginAttempt = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto
+            {
+                UsernameOrEmail = "student@zhongwenhub.edu.vn",
+                Password = "StudentPassword123!"
+            });
+            Assert.Equal(HttpStatusCode.Unauthorized, loginAttempt.StatusCode);
+        }
+        finally
+        {
+            // 4. Always unlock student so subsequent tests can log in
+            var unlockReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/users/{student.Id}/unlock");
+            unlockReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var unlockRes = await _client.SendAsync(unlockReq);
+            Assert.Equal(HttpStatusCode.OK, unlockRes.StatusCode);
+            var unlockedDetail = await unlockRes.Content.ReadFromJsonAsync<AdminUserDetailDto>(_jsonOptions);
+            Assert.Equal("ACTIVE", unlockedDetail!.Status);
+            Assert.Null(unlockedDetail.LockReason);
+        }
     }
 
     [Fact]
-    public async Task Admin_AttemptingToElevateAnotherUserToAdmin_Returns403Forbidden()
+    public async Task Admin_MultipleRolesRejected400_And_SelfRoleUpdateRejected403()
     {
         var token = await GetAdminTokenAsync();
 
@@ -156,15 +161,29 @@ public class AdminUsersIntegrationTests : IClassFixture<CustomWebApplicationFact
         var listBody = await listRes.Content.ReadFromJsonAsync<PagedResponse<AdminUserListItemDto>>(_jsonOptions);
         var student = listBody!.Items.First();
 
-        // Try to assign ADMIN
-        var rolesReq = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/admin/users/{student.Id}/roles")
+        // 1. Multiple roles must be rejected with 400 BadRequest (single-role policy)
+        var multiRolesReq = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/admin/users/{student.Id}/roles")
         {
             Content = JsonContent.Create(new UpdateUserRolesDto { Roles = new List<string> { "ADMIN", "STUDENT" } })
         };
-        rolesReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var response = await _client.SendAsync(rolesReq);
+        multiRolesReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var multiRes = await _client.SendAsync(multiRolesReq);
+        Assert.Equal(HttpStatusCode.BadRequest, multiRes.StatusCode);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        // 2. Admin attempting to modify their own roles must be rejected with 403 Forbidden
+        var selfReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/users?search=admin@gmail.com");
+        selfReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var selfRes = await _client.SendAsync(selfReq);
+        var selfBody = await selfRes.Content.ReadFromJsonAsync<PagedResponse<AdminUserListItemDto>>(_jsonOptions);
+        var adminUser = selfBody!.Items.First();
+
+        var selfRoleReq = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/admin/users/{adminUser.Id}/roles")
+        {
+            Content = JsonContent.Create(new UpdateUserRolesDto { Roles = new List<string> { "STUDENT" } })
+        };
+        selfRoleReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var selfRoleRes = await _client.SendAsync(selfRoleReq);
+        Assert.Equal(HttpStatusCode.Forbidden, selfRoleRes.StatusCode);
     }
 
     [Fact]

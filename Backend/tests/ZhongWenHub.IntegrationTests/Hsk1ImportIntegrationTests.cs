@@ -29,12 +29,12 @@ public class Hsk1ImportIntegrationTests : IClassFixture<CustomWebApplicationFact
         _client = factory.CreateClient();
     }
 
-    private async Task<string> GetAdminTokenAsync()
+    private async Task<string> GetContentManagerTokenAsync()
     {
         var loginReq = new LoginRequestDto
         {
-            UsernameOrEmail = "admin@gmail.com",
-            Password = "admin"
+            UsernameOrEmail = "contentmanager@zhongwenhub.edu.vn",
+            Password = "ContentManager123!"
         };
         var res = await _client.PostAsJsonAsync("/api/v1/auth/login", loginReq);
         var body = await res.Content.ReadFromJsonAsync<LoginResponseDto>(_jsonOptions);
@@ -103,7 +103,7 @@ public class Hsk1ImportIntegrationTests : IClassFixture<CustomWebApplicationFact
             }
         }
 
-        var adminToken = await GetAdminTokenAsync();
+        var cmToken = await GetContentManagerTokenAsync();
         var studentToken = await GetStudentTokenAsync();
 
         // 4. Record Vocabulary count before import
@@ -139,7 +139,7 @@ public class Hsk1ImportIntegrationTests : IClassFixture<CustomWebApplicationFact
         var realCsvContent = await File.ReadAllTextAsync(csvPath!, Encoding.UTF8);
 
         var importReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/vocabularies/import-csv");
-        importReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        importReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
         importReq.Content = CreateCsvMultipartContent(realCsvContent, "hsk-1.csv");
 
         var importRes = await _client.SendAsync(importReq);
@@ -176,7 +176,7 @@ public class Hsk1ImportIntegrationTests : IClassFixture<CustomWebApplicationFact
 
         // 7. Re-import same file: verify no duplicates created!
         var reimportReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/vocabularies/import-csv");
-        reimportReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        reimportReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
         reimportReq.Content = CreateCsvMultipartContent(realCsvContent, "hsk-1.csv");
 
         var reimportRes = await _client.SendAsync(reimportReq);
@@ -225,7 +225,7 @@ public class Hsk1ImportIntegrationTests : IClassFixture<CustomWebApplicationFact
 
         // Attempting to publish without MeaningVi must fail
         var invalidPublishReq = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/admin/vocabularies/{vocabIdToPublish}");
-        invalidPublishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        invalidPublishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
         invalidPublishReq.Content = JsonContent.Create(new UpdateVocabularyDto
         {
             HskLevel = 1,
@@ -239,7 +239,7 @@ public class Hsk1ImportIntegrationTests : IClassFixture<CustomWebApplicationFact
 
         // Publish with valid MeaningVi
         var validPublishReq = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/admin/vocabularies/{vocabIdToPublish}");
-        validPublishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        validPublishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
         validPublishReq.Content = JsonContent.Create(new UpdateVocabularyDto
         {
             HskLevel = 1,
@@ -267,7 +267,7 @@ public class Hsk1ImportIntegrationTests : IClassFixture<CustomWebApplicationFact
         // 13. Try importing an HSK 7-9 row, verify Backend REJECTS the file (400 Bad Request)
         string hsk7Csv = "id,level,hanzi,pinyin,part_of_speech\n9999,7-9,测试,cèshì,动\n";
         var hsk7ImportReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/vocabularies/import-csv");
-        hsk7ImportReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        hsk7ImportReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cmToken);
         hsk7ImportReq.Content = CreateCsvMultipartContent(hsk7Csv, "hsk-7-invalid.csv");
         var hsk7ImportRes = await _client.SendAsync(hsk7ImportReq);
         Assert.Equal(HttpStatusCode.BadRequest, hsk7ImportRes.StatusCode);

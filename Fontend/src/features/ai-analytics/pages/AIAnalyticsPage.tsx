@@ -14,7 +14,7 @@ import {
 
 const SKILL_COLORS: Record<string, string> = {
   vocabulary: '#4338ca',
-  grammar: '#be123c',
+  grammar: 'var(--primary)',
   hanzi: '#d97706',
   pinyin: '#8b5cf6',
   reading: '#0284c7',

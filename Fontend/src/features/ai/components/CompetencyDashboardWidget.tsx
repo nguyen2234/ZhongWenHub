@@ -19,7 +19,7 @@ import {
 
 const SKILL_COLOR_MAP: Record<string, string> = {
   vocabulary: '#4338ca', // Indigo
-  grammar: '#be123c',    // Rose
+  grammar: 'var(--primary)', // Student brand
   hanzi: '#d97706',      // Amber
   pinyin: '#8b5cf6',     // Violet
   reading: '#0284c7',    // Sky

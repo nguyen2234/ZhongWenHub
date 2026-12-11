@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Volume2, RotateCcw, AlertCircle, Bookmark } from 'lucide-react';
 import type { SharedExerciseItem, AIExplanationContext } from '../types';
 import { AnswerFeedback } from './AnswerFeedback';
 import { isExerciseTypeSupported } from '../utils/exercise-capability';
+import { pronunciationPlayback } from '../../lesson/audio-playback';
 
 export type ExerciseRendererMode = 'practice' | 'exam';
 
@@ -58,40 +59,16 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   onRightClick,
 }) => {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const playbackKey = useId();
+  useEffect(() => () => pronunciationPlayback.stopIfActive(playbackKey), [playbackKey]);
 
   const isExam = mode === 'exam';
   // In exam mode, immediate answer checking and explanation revelation are STRICTLY disabled
   const showCheckedFeedback = !isExam && Boolean(hasChecked);
   const capability = isExerciseTypeSupported(exercise.type);
 
-  const playSpeechSynthesisFallback = () => {
-    if ('speechSynthesis' in window && exercise.promptHanzi) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(exercise.promptHanzi);
-      utterance.lang = 'zh-CN';
-      utterance.rate = 0.85;
-      utterance.onend = () => setIsPlayingAudio(false);
-      utterance.onerror = () => setIsPlayingAudio(false);
-      window.speechSynthesis.speak(utterance);
-    } else {
-      setTimeout(() => setIsPlayingAudio(false), 1200);
-    }
-  };
-
   const handlePlayAudio = () => {
-    setIsPlayingAudio(true);
-    if (exercise.audioUrl) {
-      const base = (import.meta.env?.BASE_URL || '/').replace(/\/$/, '');
-      const resolvedUrl = exercise.audioUrl.startsWith('http')
-        ? exercise.audioUrl
-        : `${base}/${exercise.audioUrl.replace(/^\//, '')}`;
-      const audio = new Audio(resolvedUrl);
-      audio.onended = () => setIsPlayingAudio(false);
-      audio.onerror = () => playSpeechSynthesisFallback();
-      audio.play().catch(() => playSpeechSynthesisFallback());
-      return;
-    }
-    playSpeechSynthesisFallback();
+    pronunciationPlayback.play({ key: playbackKey, text: exercise.promptHanzi || exercise.instruction, audioUrl: exercise.audioUrl, onStateChange: setIsPlayingAudio });
   };
 
   // Prepare AI Context (practice mode only)

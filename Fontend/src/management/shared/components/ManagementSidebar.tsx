@@ -104,7 +104,7 @@ export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
           }}
           title="ZhongWenHub Admin Console"
         >
-          {/* Brand Seal Icon (Viettel Red #E60012) */}
+          {/* Role-scoped primary brand mark */}
           <div
             style={{
               width: '38px',
@@ -118,7 +118,7 @@ export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
               fontFamily: 'var(--font-hanzi)',
               fontWeight: 800,
               fontSize: '19px',
-              boxShadow: '0 3px 10px rgba(230, 0, 18, 0.25)',
+              boxShadow: currentRole === 'CONTENT_MANAGER' ? '0 3px 10px rgba(104, 28, 53, 0.2)' : '0 3px 10px rgba(230, 0, 18, 0.25)',
               flexShrink: 0,
             }}
           >

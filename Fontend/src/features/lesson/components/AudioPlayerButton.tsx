@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Volume2, Play } from 'lucide-react';
+import { pronunciationPlayback } from '../audio-playback';
 
 interface AudioPlayerButtonProps {
   textToSpeak: string;
@@ -21,57 +22,13 @@ export const AudioPlayerButton: React.FC<AudioPlayerButtonProps> = ({
   label,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
+  const playbackKey = useId();
 
-  const playSpeechFallback = () => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel(); // cancel any ongoing speech
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      utterance.lang = 'zh-CN';
-      utterance.rate = isSlow ? 0.65 : 0.95;
-
-      // Try finding a Chinese voice
-      const voices = window.speechSynthesis.getVoices();
-      const zhVoice = voices.find(
-        (v) => v.lang.includes('zh') || v.lang.includes('cmn') || v.name.includes('Chinese')
-      );
-      if (zhVoice) {
-        utterance.voice = zhVoice;
-      }
-
-      utterance.onstart = () => setIsPlaying(true);
-      utterance.onend = () => setIsPlaying(false);
-      utterance.onerror = () => setIsPlaying(false);
-
-      window.speechSynthesis.speak(utterance);
-    } else {
-      // Fallback visual simulation if browser lacks speechSynthesis
-      setIsPlaying(true);
-      setTimeout(() => setIsPlaying(false), 1200);
-    }
-  };
+  useEffect(() => () => pronunciationPlayback.stopIfActive(playbackKey), [playbackKey]);
 
   const handleSpeak = (e: React.MouseEvent) => {
     e.stopPropagation();
-
-    if (audioUrl) {
-      const resolvedUrl = audioUrl.startsWith('http')
-        ? audioUrl
-        : `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${audioUrl.replace(/^\//, '')}`;
-      const audio = new Audio(resolvedUrl);
-      setIsPlaying(true);
-      audio.onended = () => setIsPlaying(false);
-      audio.onerror = () => {
-        setIsPlaying(false);
-        playSpeechFallback();
-      };
-      audio.play().catch(() => {
-        setIsPlaying(false);
-        playSpeechFallback();
-      });
-      return;
-    }
-
-    playSpeechFallback();
+    pronunciationPlayback.play({ key: playbackKey, text: textToSpeak, audioUrl, isSlow, onStateChange: setIsPlaying });
   };
 
   // Sizing styles

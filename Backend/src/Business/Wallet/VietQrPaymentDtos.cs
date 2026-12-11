@@ -46,7 +46,6 @@ public class CreateVietQrOrderRequestDto
     public string TargetId { get; set; } = string.Empty;
 
     public decimal? AmountVnd { get; set; }
-
     [MaxLength(500)]
     public string? StudentNote { get; set; }
 }

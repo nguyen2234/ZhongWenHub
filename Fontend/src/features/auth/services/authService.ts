@@ -2,14 +2,15 @@ import type {
   LoginRequest,
   RegisterRequest,
   ResetPasswordRequest,
+  ChangePasswordRequest,
   AuthResponse,
   AuthUser,
 } from '../types/auth.types';
 import type { UserRole } from '../../../types/roles';
-import { defaultApiConfig } from '../../../core/api/client/api-config';
+import { resolveAuthMockEnabled } from '../../../core/api/client/api-config';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
+import { httpClient } from '../../../core/api/client/http-client';
 import { managementAuthService } from '../../../management/shared/services/management-auth.service';
-import { adminRolePermissionService } from '../../../management/admin/roles/services/role-permission.service';
 import { setDevStudentIdentity, clearStudentIdentity, DEFAULT_DEMO_STUDENT_ID } from './student-identity.adapter';
 import { studentAttemptService } from '../../homework/services/student-attempt.service';
 
@@ -20,19 +21,18 @@ function getApiUrl(endpoint: string): string {
   return `${cleanBase}/${cleanEndpoint}`;
 }
 
-function resolvePrimaryRole(roles?: string[]): UserRole {
-  if (!roles || roles.length === 0) return 'STUDENT';
-  if (roles.includes('ADMIN')) return 'ADMIN';
-  if (roles.includes('CONTENT_MANAGER')) return 'CONTENT_MANAGER';
-  if (roles.includes('TEACHER')) return 'TEACHER';
-  return 'STUDENT';
-}
+const isAuthMockTestRuntime = resolveAuthMockEnabled(
+  typeof (globalThis as unknown as { Bun?: unknown }).Bun !== 'undefined',
+  import.meta.env?.MODE
+);
 
-function getSystemRoleCode(role: string): 'ADMIN' | 'CONTENT_MANAGER' | 'TEACHER' | 'STUDENT' {
-  if (role === 'ADMIN') return 'ADMIN';
-  if (role === 'CONTENT_MANAGER') return 'CONTENT_MANAGER';
-  if (role === 'TEACHER') return 'TEACHER';
-  return 'STUDENT';
+function resolvePrimaryRole(roles?: string[]): UserRole {
+  const normalized = (roles ?? []).map((role) => role.trim().toUpperCase());
+  const supportedRoles = new Set<UserRole>(['ADMIN', 'CONTENT_MANAGER', 'TEACHER', 'STUDENT']);
+  if (normalized.length !== 1 || !supportedRoles.has(normalized[0] as UserRole)) {
+    throw new Error('Vai trò tài khoản không hợp lệ. Vui lòng liên hệ quản trị viên.');
+  }
+  return normalized[0] as UserRole;
 }
 
 interface BackendUserPayload {
@@ -49,7 +49,10 @@ interface BackendUserPayload {
 }
 
 function mapBackendUserToAuthUser(user: BackendUserPayload): AuthUser {
-  const roles: string[] = user?.roles || ['STUDENT'];
+  if (!user?.id || !user.email) {
+    throw new Error('Máy chủ trả về thông tin tài khoản không hợp lệ.');
+  }
+  const roles: string[] = user.roles ?? [];
   const primaryRole = resolvePrimaryRole(roles);
 
   let hskLevel = 1;
@@ -74,6 +77,17 @@ function mapBackendUserToAuthUser(user: BackendUserPayload): AuthUser {
   };
 }
 
+function syncManagementSession(authUser: AuthUser): void {
+  managementAuthService.setSession({
+    id: authUser.id,
+    name: authUser.fullName,
+    email: authUser.email,
+    role: authUser.role as UserRole,
+    permissions: [],
+    avatarUrl: authUser.avatarUrl,
+  });
+}
+
 let inFlightRefreshPromise: Promise<AuthResponse | null> | null = null;
 
 export const authService = {
@@ -89,7 +103,7 @@ export const authService = {
       throw new Error('Mật khẩu không được để trống.');
     }
 
-    if (defaultApiConfig.useMock) {
+    if (isAuthMockTestRuntime) {
       const emailLower = emailTrimmed.toLowerCase();
       let role: UserRole = 'STUDENT';
       let id = `usr-${emailLower.split('@')[0]}`;
@@ -136,7 +150,7 @@ export const authService = {
         name: mockUser.fullName,
         email: mockUser.email,
         role: mockUser.role as UserRole,
-        permissions: adminRolePermissionService.getRoleByCode(getSystemRoleCode(role))?.permissions || [],
+        permissions: [],
         avatarUrl: mockUser.avatarUrl,
       });
 
@@ -159,7 +173,6 @@ export const authService = {
         },
         credentials: 'include',
         body: JSON.stringify({
-          email: emailTrimmed,
           usernameOrEmail: emailTrimmed,
           password: request.password,
           rememberMe: Boolean(request.rememberMe),
@@ -192,25 +205,17 @@ export const authService = {
 
       const data = await response.json();
 
-      // Store access token in memory
-      if (data.accessToken) {
-        authTokenService.setSession({
-          accessToken: data.accessToken,
-          expiresAt: Date.now() + ((data.expiresIn || 900) * 1000),
-        });
-      }
-
       const authUser = mapBackendUserToAuthUser(data.user);
+      if (typeof data.accessToken !== 'string' || !data.accessToken) {
+        throw new Error('Máy chủ không trả về phiên đăng nhập hợp lệ.');
+      }
+      authTokenService.setSession({
+        accessToken: data.accessToken,
+        expiresAt: Date.now() + ((data.expiresIn || 900) * 1000),
+      });
 
       // Sync management session
-      managementAuthService.setSession({
-        id: data.user.id,
-        name: data.user.displayName || data.user.username || 'Người dùng',
-        email: data.user.email,
-        role: authUser.role as UserRole,
-        permissions: adminRolePermissionService.getRoleByCode(getSystemRoleCode(authUser.role || 'STUDENT'))?.permissions || [],
-        avatarUrl: data.user.avatarUrl,
-      });
+      syncManagementSession(authUser);
 
       // Sync student identity
       setDevStudentIdentity(data.user.id);
@@ -253,23 +258,15 @@ export const authService = {
         }
 
         const data = await response.json();
-        if (data.accessToken) {
-          authTokenService.setSession({
-            accessToken: data.accessToken,
-            expiresAt: Date.now() + ((data.expiresIn || 900) * 1000),
-          });
-        }
-
         const authUser = mapBackendUserToAuthUser(data.user);
-
-        managementAuthService.setSession({
-          id: data.user.id,
-          name: data.user.displayName || data.user.username || 'Người dùng',
-          email: data.user.email,
-          role: authUser.role as UserRole,
-          permissions: adminRolePermissionService.getRoleByCode(getSystemRoleCode(authUser.role || 'STUDENT'))?.permissions || [],
-          avatarUrl: data.user.avatarUrl,
+        if (typeof data.accessToken !== 'string' || !data.accessToken) {
+          throw new Error('Máy chủ không trả về phiên đăng nhập hợp lệ.');
+        }
+        authTokenService.setSession({
+          accessToken: data.accessToken,
+          expiresAt: Date.now() + ((data.expiresIn || 900) * 1000),
         });
+        syncManagementSession(authUser);
 
         setDevStudentIdentity(data.user.id);
 
@@ -333,7 +330,7 @@ export const authService = {
    */
   async logout(): Promise<void> {
     try {
-      if (!defaultApiConfig.useMock) {
+      if (!isAuthMockTestRuntime) {
         await fetch(getApiUrl('auth/logout'), {
           method: 'POST',
           headers: {
@@ -418,6 +415,28 @@ export const authService = {
     return updatedUser;
   },
 
+  async uploadAvatar(file: File): Promise<AuthUser> {
+    const accepted = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (!accepted.has(file.type)) throw new Error('Chỉ chấp nhận ảnh JPG, PNG hoặc WebP.');
+    if (file.size <= 0 || file.size > 2 * 1024 * 1024) throw new Error('Ảnh đại diện phải có kích thước từ 1 byte đến 2 MB.');
+
+    const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const isJpeg = file.type === 'image/jpeg' && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+    const isPng = file.type === 'image/png' && header.length >= 8 && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47 && header[4] === 0x0d && header[5] === 0x0a && header[6] === 0x1a && header[7] === 0x0a;
+    const isWebp = file.type === 'image/webp' && header.length >= 12 && String.fromCharCode(...header.slice(0, 4)) === 'RIFF' && String.fromCharCode(...header.slice(8, 12)) === 'WEBP';
+    if (!isJpeg && !isPng && !isWebp) throw new Error('Nội dung tệp không khớp định dạng ảnh được hỗ trợ.');
+
+    const form = new FormData();
+    form.append('file', file, file.name);
+    // HttpClient detects FormData and deliberately leaves Content-Type unset so
+    // the browser supplies the multipart boundary.
+    const data = await httpClient.post<BackendUserPayload>('/auth/me/avatar', form);
+    const updatedUser = mapBackendUserToAuthUser(data);
+    const session = managementAuthService.getSession();
+    if (session) managementAuthService.setSession({ ...session, name: updatedUser.fullName, avatarUrl: updatedUser.avatarUrl });
+    return updatedUser;
+  },
+
   /**
    * Real ASP.NET Core Registration with SQL Server
    */
@@ -436,7 +455,7 @@ export const authService = {
       throw new Error('Mật khẩu xác nhận không khớp.');
     }
 
-    if (defaultApiConfig.useMock) {
+    if (isAuthMockTestRuntime) {
       const mockId = `usr-st-${Date.now()}`;
       const mockUser: AuthUser = {
         id: mockId,
@@ -460,7 +479,7 @@ export const authService = {
         name: mockUser.fullName,
         email: mockUser.email,
         role: 'STUDENT',
-        permissions: adminRolePermissionService.getRoleByCode('STUDENT')?.permissions || [],
+        permissions: [],
       });
 
       setDevStudentIdentity(mockUser.id);
@@ -484,7 +503,6 @@ export const authService = {
         body: JSON.stringify({
           fullName: request.fullName.trim(),
           email: emailTrimmed,
-          username: emailTrimmed.split('@')[0],
           password: request.password,
           confirmPassword: request.confirmPassword,
         }),
@@ -516,24 +534,20 @@ export const authService = {
 
       const data = await response.json();
 
-      if (data.accessToken) {
-        authTokenService.setSession({
-          accessToken: data.accessToken,
-          expiresAt: Date.now() + ((data.expiresIn || 900) * 1000),
-        });
-      }
-
       const authUser = mapBackendUserToAuthUser(data.user);
-
-      // Sync management session
-      managementAuthService.setSession({
-        id: data.user.id,
-        name: data.user.displayName || data.user.username || 'Người dùng',
-        email: data.user.email,
-        role: authUser.role as UserRole,
-        permissions: adminRolePermissionService.getRoleByCode(getSystemRoleCode(authUser.role || 'STUDENT'))?.permissions || [],
-        avatarUrl: data.user.avatarUrl,
+      if (typeof data.accessToken !== 'string' || !data.accessToken) {
+        throw new Error('Máy chủ không trả về phiên đăng nhập hợp lệ.');
+      }
+      if (authUser.role !== 'STUDENT') {
+        throw new Error('Máy chủ trả về vai trò đăng ký không hợp lệ.');
+      }
+      authTokenService.setSession({
+        accessToken: data.accessToken,
+        expiresAt: Date.now() + ((data.expiresIn || 900) * 1000),
       });
+
+      // Registration is public and backend assigns STUDENT; never accept a client role.
+      syncManagementSession(authUser);
 
       // Sync student identity
       setDevStudentIdentity(data.user.id);
@@ -553,51 +567,6 @@ export const authService = {
   },
 
   /**
-   * Google OAuth login
-   */
-  async loginWithGoogle(): Promise<AuthResponse> {
-    if (defaultApiConfig.useMock) {
-      const mockUser: AuthUser = {
-        id: 'usr-google-demo',
-        fullName: 'Học viên Google (Demo)',
-        email: 'student.google@zhongwenhub.edu.vn',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop',
-        currentHskLevel: 2,
-        streakDays: 5,
-        xpPoints: 350,
-        roles: ['STUDENT'],
-        role: 'STUDENT',
-      };
-
-      const mockToken = 'mock-google-token-demo';
-      authTokenService.setSession({
-        accessToken: mockToken,
-        expiresAt: Date.now() + 86400000,
-      });
-
-      managementAuthService.setSession({
-        id: mockUser.id,
-        name: mockUser.fullName,
-        email: mockUser.email,
-        role: 'STUDENT',
-        permissions: adminRolePermissionService.getRoleByCode('STUDENT')?.permissions || [],
-        avatarUrl: mockUser.avatarUrl,
-      });
-
-      setDevStudentIdentity(mockUser.id);
-
-      return {
-        success: true,
-        message: 'Đăng nhập Google thành công (Demo Mode)! Đang chuyển hướng...',
-        user: mockUser,
-        accessToken: mockToken,
-      };
-    }
-
-    throw new Error('Tính năng đăng nhập với Google trên máy chủ ASP.NET Core yêu cầu cấu hình Google OAuth ClientId và RedirectURI.');
-  },
-
-  /**
    * Forgot password (anti-enumeration protected)
    */
   async forgotPassword(email: string): Promise<{ success: boolean; message: string }> {
@@ -606,7 +575,7 @@ export const authService = {
       throw new Error('Vui lòng cung cấp địa chỉ email hợp lệ.');
     }
 
-    if (defaultApiConfig.useMock) {
+    if (isAuthMockTestRuntime) {
       return {
         success: true,
         message: 'Nếu địa chỉ email tồn tại trên hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi đến hòm thư của bạn.',
@@ -661,11 +630,14 @@ export const authService = {
     if (!payload.newPassword) {
       throw new Error('Mật khẩu mới không được để trống.');
     }
-    if (payload.confirmPassword && payload.newPassword !== payload.confirmPassword) {
+    if (!payload.confirmPassword) {
+      throw new Error('Mật khẩu xác nhận không được để trống.');
+    }
+    if (payload.newPassword !== payload.confirmPassword) {
       throw new Error('Mật khẩu xác nhận không khớp.');
     }
 
-    if (defaultApiConfig.useMock) {
+    if (isAuthMockTestRuntime) {
       return {
         success: true,
         message: 'Đặt lại mật khẩu thành công (Demo Mode)! Bạn có thể đăng nhập bằng mật khẩu mới.',
@@ -683,6 +655,7 @@ export const authService = {
           email: emailTrimmed,
           token: payload.token.trim(),
           newPassword: payload.newPassword,
+          confirmPassword: payload.confirmPassword,
         }),
       });
 
@@ -712,5 +685,24 @@ export const authService = {
       if (err instanceof Error) throw err;
       throw new Error('Không thể kết nối đến máy chủ Backend.');
     }
+  },
+
+  async changePassword(payload: ChangePasswordRequest): Promise<{ success: boolean; message: string }> {
+    if (!payload.currentPassword || !payload.newPassword || !payload.confirmPassword) {
+      throw new Error('Vui lòng nhập đầy đủ mật khẩu hiện tại, mật khẩu mới và mật khẩu xác nhận.');
+    }
+    if (payload.newPassword !== payload.confirmPassword) {
+      throw new Error('Mật khẩu xác nhận không khớp.');
+    }
+    if (isAuthMockTestRuntime) {
+      return { success: true, message: 'Đổi mật khẩu thành công.' };
+    }
+
+    const response = await httpClient.post<{ message?: string }>(
+      'auth/change-password',
+      payload,
+      { credentials: 'include' }
+    );
+    return { success: true, message: response?.message || 'Đổi mật khẩu thành công.' };
   },
 };

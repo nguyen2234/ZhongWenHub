@@ -27,6 +27,9 @@ public class UserNotification : BaseEntity
     [MaxLength(300)]
     public string? LinkUrl { get; set; }
 
+    [MaxLength(200)]
+    public string? EventKey { get; set; }
+
     public bool IsRead { get; set; } = false;
 
     public DateTime? ReadAt { get; set; }

@@ -82,7 +82,7 @@ export const AdminSystemSettingsView: React.FC = () => {
 
         <section className="a09-settings__section" aria-labelledby="a09-brand-title">
           <header className="a09-settings__section-head"><span className="a09-settings__section-icon"><Palette size={18}/></span><div><h3 id="a09-brand-title">Nhận diện thương hiệu</h3><p>Những phần giao diện và tài sản thương hiệu hiện chưa có API chỉnh sửa tại đây.</p></div><span className="a09-settings__section-index">02</span></header>
-          <div className="a09-settings__brand-preview"><span className="a09-settings__brand-mark">中</span><div className="a09-settings__brand-copy"><span>NHẬN DIỆN ĐANG ÁP DỤNG</span><strong>{form.platformName || 'ZhongWenHub'}</strong><small>{form.slogan || 'Chưa thiết lập slogan'}</small></div><div className="a09-settings__brand-color"><i/><span>Burgundy<strong>#642638</strong></span></div><span className="a09-settings__status a09-settings__status--fixed"><LockKeyhole size={13}/>Cố định trong giao diện</span></div>
+          <div className="a09-settings__brand-preview"><span className="a09-settings__brand-mark">中</span><div className="a09-settings__brand-copy"><span>NHẬN DIỆN ĐANG ÁP DỤNG</span><strong>{form.platformName || 'ZhongWenHub'}</strong><small>{form.slogan || 'Chưa thiết lập slogan'}</small></div><div className="a09-settings__brand-color"><i/><span>Burgundy<strong>#641c2b</strong></span></div><span className="a09-settings__status a09-settings__status--fixed"><LockKeyhole size={13}/>Cố định trong giao diện</span></div>
           <p className="a09-settings__note">Logo, màu chủ đạo và kiểu chữ được quản lý trong frontend. Tải lên hoặc đổi bộ nhận diện chưa được hỗ trợ qua API cài đặt.</p>
         </section>
 

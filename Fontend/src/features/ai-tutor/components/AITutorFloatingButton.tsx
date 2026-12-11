@@ -25,22 +25,22 @@ export const AITutorFloatingButton: React.FC<AITutorFloatingButtonProps> = ({
         gap: '8px',
         padding: '8px 18px 8px 12px',
         borderRadius: 'var(--radius-full)',
-        backgroundColor: 'var(--primary)',
+        backgroundColor: 'var(--student-primary)',
         color: '#ffffff',
         border: 'none',
         fontSize: 'var(--text-sm)',
         fontWeight: 700,
         cursor: 'pointer',
-        boxShadow: '0 8px 24px rgba(67, 56, 202, 0.4)',
+        boxShadow: 'none',
         transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.transform = 'translateY(-2px)';
-        e.currentTarget.style.boxShadow = '0 12px 28px rgba(67, 56, 202, 0.5)';
+        e.currentTarget.style.boxShadow = 'none';
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.transform = 'translateY(0)';
-        e.currentTarget.style.boxShadow = '0 8px 24px rgba(67, 56, 202, 0.4)';
+        e.currentTarget.style.boxShadow = 'none';
       }}
       title="Mở Trợ giảng AI ZhongWen"
     >

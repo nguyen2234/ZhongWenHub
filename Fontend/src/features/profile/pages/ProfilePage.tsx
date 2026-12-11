@@ -1,487 +1,150 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  Edit3,
-  Check,
-  Shield,
-  BookOpen,
-  PenTool,
-  TrendingUp,
-  Users,
-  Settings,
-  ChevronRight,
-  Loader2,
-  AlertCircle,
-} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, CircleUserRound, Crown, KeyRound, LoaderCircle, LogOut, RefreshCw, Save, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
 import { authService } from '../../auth/services/authService';
-import { useLearningState } from '../../learning';
-import { learningApiService } from '../../learning/services/learning-api.service';
+import { useAuthContext } from '../../auth/context/AuthContext';
+import { resolveSafeAvatarUrl } from '../../auth/services/avatar-url';
 import type { AuthUser } from '../../auth/types/auth.types';
-import '../../student-account.css';
+import { subscriptionService, type UserSubscriptionSummaryDto } from '../../subscription/services/subscription.service';
+import '../../student-account-pages.css';
+import './student-profile-page.css';
 
-function getInitials(name?: string): string {
-  if (!name || !name.trim()) return 'ZH';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+const initialsFrom = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('vi') || 'ZH';
 
-function formatStudentCode(id?: string): string {
-  if (!id) return 'ZWH-2026';
-  const clean = id.replace(/-/g, '').toUpperCase();
-  return `ZWH-${clean.substring(0, 8)}`;
-}
+const joinedDate = (date?: string) => {
+  if (!date) return null;
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? null : new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long' }).format(parsed);
+};
 
-function formatJoinDate(dateStr?: string): string {
-  if (!dateStr) return 'Tháng 11/2026';
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return 'Tháng 11/2026';
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const year = d.getFullYear();
-    return `Tháng ${month}/${year}`;
-  } catch {
-    return 'Tháng 11/2026';
-  }
-}
-
-export const ProfilePage: React.FC = () => {
+export const ProfilePage = () => {
   const navigate = useNavigate();
-  const { state: learningState, selectHskLevel } = useLearningState();
-
+  const { logout, updateUser, user: sessionUser } = useAuthContext();
+  const profileRequest = useRef(0);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [name, setName] = useState<string>('');
-  const [email, setEmail] = useState<string>('');
-  const [hskGoal, setHskGoal] = useState<number>(3);
-  const [dailyGoalMinutes, setDailyGoalMinutes] = useState<number>(30);
+  const [subscription, setSubscription] = useState<UserSubscriptionSummaryDto | null>(null);
+  const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const savingRef = useRef(false);
 
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [isSaved, setIsSaved] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Sync initial user profile from real backend
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
-
-    authService.getCurrentUser()
-      .then((currUser) => {
-        if (!isMounted) return;
-        if (currUser) {
-          setUser(currUser);
-          setName(currUser.fullName || '');
-          setEmail(currUser.email || '');
-        }
-      })
-      .catch((err) => {
-        console.warn('[ProfilePage] Error fetching current user:', err);
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Sync initial learning goals from learning state
-  useEffect(() => {
-    if (learningState.selectedHskLevel) {
-      setHskGoal(learningState.selectedHskLevel);
+  const loadProfile = useCallback(async () => {
+    const requestId = ++profileRequest.current;
+    const expectedUserId = sessionUser?.id;
+    setLoading(true); setUser(null); setSubscription(null);
+    setLoadError(null);
+    setSubscriptionError(null);
+    if (!expectedUserId) { setLoading(false); return; }
+    try {
+      const [currentUser, currentSubscription] = await Promise.all([
+        authService.getCurrentUser(),
+        subscriptionService.getMySubscription().catch((error: unknown) => {
+          setSubscriptionError(error instanceof Error ? error.message : 'Không thể tải thông tin gói hiện tại.');
+          return null;
+        }),
+      ]);
+      if (!currentUser || currentUser.id !== expectedUserId || requestId !== profileRequest.current) return;
+      setUser(currentUser);
+      setName(currentUser.fullName);
+      setSubscription(currentSubscription);
+    } catch (error) {
+      if (requestId === profileRequest.current) setLoadError(error instanceof Error ? error.message : 'Không thể tải hồ sơ tài khoản.');
+    } finally {
+      if (requestId === profileRequest.current) setLoading(false);
     }
-    if (learningState.dailyGoal?.targetMinutes) {
-      setDailyGoalMinutes(learningState.dailyGoal.targetMinutes);
-    }
-  }, [learningState.selectedHskLevel, learningState.dailyGoal?.targetMinutes]);
+  }, [sessionUser?.id]);
 
-  const secondaryShortcuts = [
-    { label: 'Sổ từ vựng SRS', desc: 'Ôn tập Spaced Repetition thông minh', path: '/vocabulary', icon: BookOpen, color: '#0284c7', bg: '#f0f9ff' },
-    { label: 'Luyện tập & Đề thi', desc: 'Ngân hàng bài tập HSK & kỹ năng', path: '/practice', icon: PenTool, color: '#7c3aed', bg: '#f5f3ff' },
-    { label: 'Tiến độ học tập', desc: 'Thống kê XP, Streak & bài hoàn thành', path: '/progress', icon: TrendingUp, color: '#16a34a', bg: '#f0fdf4' },
-    { label: 'Lớp học của tôi', desc: 'Lớp học trực tuyến & giảng viên', path: '/classes', icon: Users, color: '#ea580c', bg: '#fff7ed' },
-    { label: 'Cài đặt hệ thống', desc: 'Tùy chọn hiển thị Pinyin, âm thanh & thông báo', path: '/settings', icon: Settings, color: '#475569', bg: '#f8fafc' },
-  ];
+  useEffect(() => { void loadProfile(); }, [loadProfile]);
 
-  const handleSave = async () => {
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      setErrorMessage('Họ và tên không được để trống.');
+  useEffect(() => {
+    if (!avatarFile) { setAvatarPreview(null); return; }
+    const url = URL.createObjectURL(avatarFile);
+    setAvatarPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [avatarFile]);
+
+  const uploadAvatar = async () => {
+    if (!avatarFile || avatarUploading) return;
+    setAvatarUploading(true); setAvatarError(null);
+    try {
+      const expectedUserId = sessionUser?.id;
+      const updated = await authService.uploadAvatar(avatarFile);
+      if (!user || !expectedUserId || updated.id !== expectedUserId || updated.id !== user.id) throw new Error('Máy chủ trả về hồ sơ không khớp tài khoản hiện tại.');
+      setUser(updated); updateUser({ avatarUrl: updated.avatarUrl }); setAvatarFile(null);
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : 'Không thể tải ảnh đại diện lên.');
+    } finally { setAvatarUploading(false); }
+  };
+
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (savingRef.current) return;
+    const displayName = name.trim();
+    if (displayName.length < 2 || displayName.length > 100) {
+      setSaveError('Tên hiển thị cần có từ 2 đến 100 ký tự.');
+      setSaved(false);
       return;
     }
-
-    setIsSaving(true);
-    setErrorMessage(null);
-
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError(null);
+    setSaved(false);
     try {
-      // 1. Update personal information (DisplayName) in SQL Server via Backend API
-      const updatedUser = await authService.updateProfile({
-        displayName: trimmedName,
-      });
-      setUser(updatedUser);
-
-      // 2. Update learning goals in SQL Server via Learning API & Context
-      selectHskLevel(hskGoal);
-      await learningApiService.updatePreferences({
-        selectedHskLevel: hskGoal,
-        targetDailyMinutes: dailyGoalMinutes,
-      });
-
-      // 3. Mark success
-      setIsSaved(true);
-      setTimeout(() => setIsSaved(false), 2500);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể lưu thay đổi. Vui lòng thử lại.';
-      setErrorMessage(msg);
+      const expectedUserId = sessionUser?.id;
+      const updated = await authService.updateProfile({ displayName });
+      if (!expectedUserId || updated.id !== expectedUserId) throw new Error('Hồ sơ đã đổi tài khoản trong lúc lưu. Tải lại trang để tiếp tục.');
+      setUser(updated);
+      setName(updated.fullName);
+      setSaved(true);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Không thể cập nhật hồ sơ. Nội dung đang nhập vẫn được giữ lại.');
     } finally {
-      setIsSaving(false);
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
-  const initials = getInitials(name || user?.fullName);
-  const studentCode = formatStudentCode(user?.id);
-  const joinDate = formatJoinDate(user?.createdAt);
-  const roleLabel = user?.roles?.includes('ADMIN') ? 'QUẢN TRỊ VIÊN' : 'HỌC VIÊN CHÍNH THỨC';
+  if (loading) return <main className="student-content-container student-profile-page"><div className="account-page-state" role="status"><LoaderCircle className="account-spin" size={22} />Đang tải hồ sơ của bạn…</div></main>;
+  if (loadError || !user) return <main className="student-content-container student-profile-page"><section className="account-page-state account-page-error" role="alert"><RefreshCw size={23} /><h1>Chưa tải được hồ sơ</h1><p>{loadError || 'Không tìm thấy hồ sơ tài khoản.'}</p><button type="button" onClick={() => void loadProfile()}>Thử lại</button></section></main>;
 
   return (
-    <div className="student-content-container profile-page-root" style={{ maxWidth: '960px' }}>
-      {/* Banner */}
-      <div
-        className="profile-banner-card"
-        style={{
-          background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-          borderRadius: '20px',
-          color: '#ffffff',
-          marginBottom: '28px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '20px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          {user?.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt={name || 'Avatar'}
-              style={{
-                width: '68px',
-                height: '68px',
-                borderRadius: '50%',
-                objectFit: 'cover',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width: '68px',
-                height: '68px',
-                borderRadius: '50%',
-                backgroundColor: '#4338ca',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '24px',
-                fontWeight: 800,
-                boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-              }}
-            >
-              {initials}
-            </div>
-          )}
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(255,255,255,0.15)', padding: '3px 10px', borderRadius: '9999px', fontSize: '11px', fontWeight: 700, marginBottom: '6px' }}>
-              <Shield size={13} />
-              <span>{roleLabel}</span>
-            </div>
-            <h1 style={{ margin: '0 0 4px 0', fontSize: '24px', fontWeight: 800 }}>
-              {isLoading ? 'Đang tải hồ sơ...' : (name || 'Học viên ZhongWenHub')}
-            </h1>
-            <p style={{ margin: 0, fontSize: '13px', opacity: 0.8 }}>
-              Mã học viên: {studentCode} • Tham gia: {joinDate}
-            </p>
-          </div>
+    <main className="student-content-container student-profile-page">
+      <header className="student-account-heading"><div><p className="student-account-eyebrow">TÀI KHOẢN CỦA BẠN</p><h1>Hồ sơ cá nhân</h1><p>Quản lý thông tin, bảo mật và gói đang dùng.</p></div><nav className="student-account-actions" aria-label="Tác vụ tài khoản"><Link className="account-page-link" to="/wallet"><WalletIcon size={15} />Ví của tôi</Link><Link className="account-page-link" to="/change-password"><KeyRound size={15} />Đổi mật khẩu</Link><Link className="account-page-link" to="/settings">Cài đặt <ArrowRight size={16} /></Link></nav></header>
+      <section className="profile-identity-panel" aria-label="Thông tin tài khoản">
+        {(avatarPreview || resolveSafeAvatarUrl(user.avatarUrl)) ? <img className="profile-avatar-image" src={avatarPreview || resolveSafeAvatarUrl(user.avatarUrl) || undefined} alt={`Ảnh đại diện ${user.fullName || name}`} /> : <div className="profile-avatar">{initialsFrom(user.fullName || name)}</div>}
+        <div className="profile-identity-copy"><span><ShieldCheck size={14} />Tài khoản đã đăng nhập</span><h2>{user.fullName || 'Học viên'}</h2><p>{user.email}</p></div>
+        <CircleUserRound className="profile-identity-mark" size={22} aria-hidden="true" />
+        <div className="profile-avatar-tools"><label className="account-page-link">Chọn ảnh<input type="file" accept="image/jpeg,image/png,image/webp" disabled={avatarUploading} onChange={event => { setAvatarError(null); setAvatarFile(event.currentTarget.files?.[0] || null); event.currentTarget.value = ''; }} /></label><span>JPG, PNG hoặc WebP · tối đa 2 MB</span>{avatarFile && <button type="button" className="account-primary-button" disabled={avatarUploading} onClick={() => void uploadAvatar()}>{avatarUploading ? <><LoaderCircle size={15} className="account-spin" />Đang tải…</> : 'Lưu ảnh đại diện'}</button>}{avatarError && <small role="alert">{avatarError}</small>}</div>
+      </section>
+
+      <section className="profile-membership-panel" aria-labelledby="profile-membership-title">
+        <div className="profile-membership-title"><span><Crown size={17} /></span><div><p className="student-account-eyebrow">GÓI DỊCH VỤ</p><h2 id="profile-membership-title">{subscriptionError ? 'Chưa tải được gói hiện tại' : subscription?.effectivePlan || subscription?.plan || 'Thông tin gói'}</h2></div></div>
+        <div className="profile-membership-meta">{subscriptionError ? <p role="alert">{subscriptionError}</p> : subscription ? <><span>{subscription.isActive ? 'Đang có hiệu lực' : 'Không có gói trả phí đang hoạt động'}</span><span>{subscription.endDate ? `Hết hạn ${new Date(subscription.endDate).toLocaleDateString('vi-VN')}` : 'Không có ngày hết hạn'}</span></> : <span>Thông tin gói chưa sẵn sàng.</span>}</div>
+        <nav aria-label="Ví và gói dịch vụ"><Link className="account-page-link" to="/wallet"><WalletIcon size={15} />Số dư ví</Link><Link className="account-page-link" to="/subscription">Quản lý gói VIP <ArrowRight size={15} /></Link></nav>
+        <p className="profile-membership-note">Lịch sử đăng ký và thanh toán chưa có API dành cho tài khoản học viên.</p>
+      </section>
+
+      <form className="profile-edit-panel" onSubmit={(event) => void saveProfile(event)}>
+        <div className="account-section-heading"><div><p className="student-account-eyebrow">THÔNG TIN CƠ BẢN</p><h2>Thông tin cá nhân</h2></div></div>
+        {saveError && <div className="account-form-error" role="alert">{saveError}</div>}
+        {saved && <div className="account-form-success" role="status">Thông tin hiển thị đã được cập nhật.</div>}
+        <div className="profile-form-grid">
+          <label className="account-field"><span>Tên hiển thị</span><input name="displayName" type="text" value={name} minLength={2} maxLength={100} autoComplete="name" required disabled={saving} onChange={(event) => { setName(event.target.value); setSaved(false); setSaveError(null); }} /><small>Tên này xuất hiện trong lớp học và các hoạt động của bạn.</small></label>
+          <label className="account-field"><span>Email đăng nhập</span><input type="email" value={user.email} disabled readOnly /><small>Email được quản lý bởi hệ thống xác thực.</small></label>
         </div>
-      </div>
-
-      {/* Secondary Features Access (FE-8 Mobile Access to non-bottom nav features) */}
-      <div style={{ marginBottom: '28px' }}>
-        <h3 style={{ margin: '0 0 12px 0', fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>
-          Tính năng Học tập & Quản lý
-        </h3>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
-            gap: '12px',
-          }}
-        >
-          {secondaryShortcuts.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.path}
-                type="button"
-                onClick={() => navigate(item.path)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '14px 16px',
-                  backgroundColor: '#ffffff',
-                  border: '1.5px solid #e2e8f0',
-                  borderRadius: '16px',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'all 0.15s ease',
-                  minHeight: '48px',
-                  touchAction: 'manipulation',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--primary, #E60012)';
-                  e.currentTarget.style.transform = 'translateY(-1px)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = '#e2e8f0';
-                  e.currentTarget.style.transform = 'none';
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                  <div
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '12px',
-                      backgroundColor: item.bg,
-                      color: item.color,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Icon size={20} />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a' }}>
-                      {item.label}
-                    </div>
-                    <div style={{ fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {item.desc}
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} color="#94a3b8" style={{ flexShrink: 0 }} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Settings Card */}
-      <div
-        className="profile-settings-card"
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '20px',
-          border: '1.5px solid #e2e8f0',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '24px',
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
-          Thông tin Cá nhân & Mục tiêu Học tập
-        </h3>
-
-        {/* Error message alert */}
-        {errorMessage && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '12px 16px',
-              backgroundColor: '#fef2f2',
-              color: '#b91c1c',
-              border: '1px solid #fecaca',
-              borderRadius: '10px',
-              fontSize: '13px',
-              fontWeight: 600,
-            }}
-          >
-            <AlertCircle size={16} />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '20px' }}>
-          {/* Full Name */}
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '6px' }}>
-              Họ và tên học viên
-            </label>
-            <input
-              type="text"
-              value={name}
-              disabled={isLoading || isSaving}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nhập họ và tên..."
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: '10px',
-                border: '1.5px solid #cbd5e1',
-                fontSize: '14px',
-                outline: 'none',
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-
-          {/* Email */}
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '6px' }}>
-              Địa chỉ Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              disabled
-              title="Địa chỉ email được bảo vệ và không thể thay đổi trực tiếp."
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: '10px',
-                border: '1.5px solid #e2e8f0',
-                backgroundColor: '#f8fafc',
-                color: '#64748b',
-                fontSize: '14px',
-                outline: 'none',
-                boxSizing: 'border-box',
-                cursor: 'not-allowed',
-              }}
-            />
-          </div>
-
-          {/* HSK Goal Target */}
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '6px' }}>
-              Mục tiêu chứng chỉ HSK tiếp theo
-            </label>
-            <select
-              value={hskGoal}
-              disabled={isLoading || isSaving}
-              onChange={(e) => setHskGoal(Number(e.target.value))}
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: '10px',
-                border: '1.5px solid #cbd5e1',
-                fontSize: '14px',
-                outline: 'none',
-                backgroundColor: '#ffffff',
-                boxSizing: 'border-box',
-              }}
-            >
-              <option value={1}>HSK 1 (150 từ - Căn bản)</option>
-              <option value={2}>HSK 2 (300 từ - Giao tiếp hàng ngày)</option>
-              <option value={3}>HSK 3 (600 từ - Trung cấp 1)</option>
-              <option value={4}>HSK 4 (1200 từ - Lưu loát)</option>
-              <option value={5}>HSK 5 (2500 từ - Nâng cao)</option>
-              <option value={6}>HSK 6 (5000+ từ - Chuyên gia)</option>
-            </select>
-          </div>
-
-          {/* Daily Goal Minutes */}
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '6px' }}>
-              Mục tiêu học mỗi ngày
-            </label>
-            <select
-              value={dailyGoalMinutes}
-              disabled={isLoading || isSaving}
-              onChange={(e) => setDailyGoalMinutes(Number(e.target.value))}
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: '10px',
-                border: '1.5px solid #cbd5e1',
-                fontSize: '14px',
-                outline: 'none',
-                backgroundColor: '#ffffff',
-                boxSizing: 'border-box',
-              }}
-            >
-              <option value={15}>15 phút / ngày (Nhẹ nhàng)</option>
-              <option value={30}>30 phút / ngày (Tiêu chuẩn)</option>
-              <option value={45}>45 phút / ngày (Chuyên sâu)</option>
-              <option value={60}>60 phút / ngày (Cấp tốc)</option>
-            </select>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
-          <button
-            type="button"
-            disabled={isLoading || isSaving}
-            onClick={handleSave}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '10px 24px',
-              borderRadius: '10px',
-              border: 'none',
-              backgroundColor: isSaved ? '#16a34a' : (isSaving ? '#6366f1' : '#4338ca'),
-              color: '#ffffff',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: isSaving ? 'wait' : 'pointer',
-              transition: 'all 0.2s ease',
-              opacity: isSaving ? 0.8 : 1,
-            }}
-          >
-            {isSaving ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                <span>Đang lưu...</span>
-              </>
-            ) : isSaved ? (
-              <>
-                <Check size={16} />
-                <span>Đã lưu thay đổi!</span>
-              </>
-            ) : (
-              <>
-                <Edit3 size={16} />
-                <span>Lưu thông tin</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-      <style>{`
-        .profile-banner-card {
-          padding: 28px 32px;
-        }
-        .profile-settings-card {
-          padding: 28px;
-        }
-        @media (max-width: 640px) {
-          .profile-banner-card {
-            padding: 20px 16px !important;
-          }
-          .profile-settings-card {
-            padding: 18px 14px !important;
-          }
-        }
-      `}</style>
-    </div>
+        {joinedDate(user.createdAt) && <p className="profile-joined-date">Tham gia từ {joinedDate(user.createdAt)}</p>}
+        <footer className="account-form-footer"><span>Thay đổi tên sẽ được lưu vào hồ sơ tài khoản.</span><button className="account-primary-button" type="submit" disabled={saving || name.trim() === user.fullName}>{saving ? <><LoaderCircle size={16} className="account-spin" />Đang lưu…</> : <><Save size={16} />Lưu hồ sơ</>}</button></footer>
+      </form>
+      <footer className="profile-security-footer"><span><ShieldCheck size={16} />Bảo mật tài khoản</span><Link to="/change-password"><KeyRound size={15} />Đổi mật khẩu</Link><button type="button" onClick={async () => { await logout(); navigate('/login', { replace: true }); }}><LogOut size={15} />Đăng xuất</button></footer>
+    </main>
   );
 };
 

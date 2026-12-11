@@ -202,4 +202,22 @@ describe('Exercise Grading & HSK 1-4 Curriculum Regression Suite', () => {
     expect(exStepSrc).toContain('useEffect(');
     expect(exStepSrc).toContain('gradeExerciseSubmission');
   });
+
+  it('does not synthesize lesson sections or practice content when the Backend has none', () => {
+    const lesson = adaptLessonDetailToPlayer({
+      id: '44444444-0001-0001-0001-000000000001',
+      courseLevelId: 'level-1', unitId: 'unit-1', lessonNumber: 1, status: 'PUBLISHED',
+      hskLevel: { id: 'level-1', code: 'HSK1', name: 'HSK 1', standardCode: 'HSK_2_0', standardVersion: '2.0' },
+      intro: { titleZh: '你好', titleVi: 'Xin chào', summary: '', durationMinutes: 0, xpReward: 0, objectives: [] },
+      vocabularies: [], grammars: [], dialogue: { id: 'dialogue-1', title: '', lines: [] }, listenings: [], exercises: [],
+    });
+
+    expect(lesson.vocabulary).toHaveLength(0);
+    expect(lesson.grammar.title).toBe('');
+    expect(lesson.grammar.quickPractice.options).toHaveLength(0);
+    expect(lesson.dialogue.lines).toHaveLength(0);
+    expect(lesson.listening.options).toHaveLength(0);
+    expect(lesson.exercises).toHaveLength(0);
+    expect(lesson.quiz).toHaveLength(0);
+  });
 });

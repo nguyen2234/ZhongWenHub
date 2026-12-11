@@ -1,5 +1,4 @@
 import type { UserRole } from '../../../types/roles';
-import { adminRolePermissionService } from '../../admin/roles/services/role-permission.service';
 
 export interface ManagementSession {
   id: string;
@@ -19,28 +18,28 @@ const DEFAULT_SESSIONS: Record<UserRole, ManagementSession> = {
     name: 'Quản Trị Viên (Admin)',
     email: 'admin@gmail.com',
     role: 'ADMIN',
-    permissions: adminRolePermissionService.getRoleByCode('ADMIN')?.permissions || [],
+    permissions: [],
   },
   CONTENT_MANAGER: {
     id: 'usr-cm-01',
     name: 'Nguyễn Văn Minh (CM)',
     email: 'content.lead@zhongwenhub.edu.vn',
     role: 'CONTENT_MANAGER',
-    permissions: adminRolePermissionService.getRoleByCode('CONTENT_MANAGER')?.permissions || [],
+    permissions: [],
   },
   TEACHER: {
     id: 'usr-teacher-01',
     name: 'Trần Thị Mai (Teacher)',
     email: 'teacher.mai@zhongwenhub.edu.vn',
     role: 'TEACHER',
-    permissions: adminRolePermissionService.getRoleByCode('TEACHER')?.permissions || [],
+    permissions: [],
   },
   STUDENT: {
     id: 'usr-student-01',
     name: 'Học Viên (Student)',
     email: 'student@zhongwenhub.edu.vn',
     role: 'STUDENT',
-    permissions: adminRolePermissionService.getRoleByCode('STUDENT')?.permissions || [],
+    permissions: [],
   },
 };
 
@@ -79,12 +78,9 @@ class ManagementAuthService {
       return;
     }
 
-    const roleCode = session.role;
-    const catalogPermissions = adminRolePermissionService.getRoleByCode(roleCode)?.permissions || [];
-
     this.currentSession = {
       ...session,
-      permissions: catalogPermissions.length > 0 ? catalogPermissions : session.permissions,
+      permissions: session.permissions ?? [],
     };
 
     if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -140,29 +136,13 @@ class ManagementAuthService {
     return roles.includes(this.currentSession.role);
   }
 
-  public hasPermission(permission: string): boolean {
-    if (!this.currentSession) return false;
-    if (this.currentSession.role === 'ADMIN') return true;
-    return this.currentSession.permissions.includes(permission);
-  }
-
-  public hasAnyPermission(permissions: string[]): boolean {
-    if (!this.currentSession) return false;
-    if (this.currentSession.role === 'ADMIN') return true;
-    return permissions.some((p) => this.currentSession?.permissions.includes(p) ?? false);
-  }
-
   /**
-   * Kiểm tra quyền quản trị / biên tập học liệu:
-   * Yêu cầu role CONTENT_MANAGER hoặc ADMIN, hoặc có permission CONTENT_VIEW kèm quyền sửa/duyệt.
+   * Kiểm tra quyền quản trị / biên tập học liệu theo native RBAC:
+   * Yêu cầu vai trò ADMIN hoặc CONTENT_MANAGER.
    */
   public canManageContent(): boolean {
     if (!this.currentSession) return false;
-    if (this.currentSession.role === 'ADMIN' || this.currentSession.role === 'CONTENT_MANAGER') {
-      return true;
-    }
-    const perms = this.currentSession.permissions;
-    return perms.includes('CONTENT_VIEW') && (perms.includes('CONTENT_APPROVE') || perms.includes('CONTENT_PUBLISH'));
+    return this.currentSession.role === 'ADMIN' || this.currentSession.role === 'CONTENT_MANAGER';
   }
 
   /**

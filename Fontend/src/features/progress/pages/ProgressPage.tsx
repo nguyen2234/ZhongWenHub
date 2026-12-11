@@ -1,856 +1,309 @@
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  TrendingUp,
-  Flame,
-  Zap,
-  BookOpen,
-  CheckCircle2,
-  RotateCcw,
-  AlertCircle,
+  Activity,
   ArrowRight,
-  Target,
-  Sparkles,
   ArrowUpRight,
-  ArrowDownRight,
-  Minus,
-  Check,
+  BookOpenCheck,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Flame,
+  GraduationCap,
+  Languages,
+  LoaderCircle,
+  RefreshCw,
+  Target,
+  Trophy,
+  Zap,
 } from 'lucide-react';
-import '../../results/student-results-page.css';
 import { useNavigate } from 'react-router-dom';
-import { useLearningState } from '../../learning';
-import { HSK_CURRICULUM, type CurriculumHskLevel } from '../../learning/data/curriculumData';
-import type { DailyActivityRecord, PracticeAttemptRecord, WeakKnowledgeRecord } from '../../learning/types/learning-state.types';
-import { StudentSecondaryNav } from '../../../layouts/components/StudentSecondaryNav';
-import { STUDENT_MAIN_NAV_ITEMS } from '../../../config/student-navigation.config';
+import type { StudentLearningState, HskCourseProgressDTO } from '../../learning/types/learning-state.types';
+import type { PersonalizedLearningPath } from '../../learning-path/services/learning-path.service';
+import type { PracticeSessionHistoryItem } from '../../practice/services/practice-question-bank.service';
+import {
+  formatDateOnly,
+  getCompletedLessonCount,
+  getHskProgressDisplay,
+  getHskProgressRows,
+  getKnowledgeHighlights,
+  getOfficialPracticeSessions,
+  getRecentActivities,
+  STUDENT_PROGRESS_ROUTES,
+  summarizeHomework,
+  summarizeVocabulary,
+} from '../services/progress-view-model';
+import {
+  initialProgressSources,
+  loadStudentProgressSources,
+  type ProgressResource,
+  type ProgressHomeworkItem,
+  type StudentProgressSources,
+} from '../services/student-progress.service';
+import './progress-page.css';
 
-export const ProgressPage: React.FC = () => {
-  const navigate = useNavigate();
-  const {
-    state,
-    xpTotal,
-    streakDays,
-    completedLessonIds,
-    learnedVocabCount,
-    masteredVocabCount,
-    weakKnowledge,
-    resetDemoProgress,
-  } = useLearningState();
+function hasData<T>(resource: ProgressResource<T>): resource is Extract<ProgressResource<T>, { status: 'success' }> {
+  return resource.status === 'success';
+}
 
-  const [showResetModal, setShowResetModal] = useState(false);
-  const [resetSuccess, setResetSuccess] = useState(false);
-
-  // Calculate practice accuracy from attempts
-  const practiceAccuracy = useMemo(() => {
-    const attempts = state.exerciseAttempts || [];
-    if (attempts.length === 0) {
-      return null;
-    }
-    const correctCount = attempts.filter((a: PracticeAttemptRecord) => a.isCorrect).length;
-    return Math.round((correctCount / attempts.length) * 100);
-  }, [state.exerciseAttempts]);
-
-  // Aggregate weekly study time (last 7 days from dailyActivityHistory or default days)
-  const weeklyData = useMemo(() => {
-    const historyEntries = Object.values(state.dailyActivityHistory || {});
-    if (historyEntries.length > 0) {
-      const slice = historyEntries.slice(-7);
-      return slice.map((entry: DailyActivityRecord) => {
-        const parts = entry.date.split('-');
-        const dateStr = parts.length === 3 ? `${parts[2]}/${parts[1]}` : entry.date;
-        const dayOfWeek = new Date(entry.date).toLocaleDateString('vi-VN', { weekday: 'short' });
-        return {
-          day: dayOfWeek.toUpperCase(),
-          date: dateStr,
-          minutes: entry.minutes,
-          xp: entry.xpEarned,
-          lessons: entry.completedLessons.length,
-          vocab: entry.reviewsCompleted,
-        };
-      });
-    }
-
-    // Default fallback placeholder matching local demo
-    return [
-      { day: 'T2', date: '08/10', minutes: 25, xp: 60, lessons: 1, vocab: 10 },
-      { day: 'T3', date: '09/10', minutes: 35, xp: 80, lessons: 1, vocab: 15 },
-      { day: 'T4', date: '10/10', minutes: 20, xp: 40, lessons: 0, vocab: 20 },
-      { day: 'T5', date: '11/10', minutes: 45, xp: 110, lessons: 1, vocab: 25 },
-      { day: 'T6', date: '12/10', minutes: 30, xp: 75, lessons: 1, vocab: 15 },
-      { day: 'T7', date: '13/10', minutes: 60, xp: 150, lessons: 2, vocab: 30 },
-      { day: 'CN', date: '14/10', minutes: 40, xp: 90, lessons: 1, vocab: 20 },
-    ];
-  }, [state.dailyActivityHistory]);
-
-  const totalWeeklyMinutes = weeklyData.reduce((acc: number, cur) => acc + cur.minutes, 0);
-  const maxWeeklyMinutes = Math.max(1, ...weeklyData.map((d) => d.minutes));
-
-  // Compute HSK level completion stats
-  const hskProgressStats = useMemo(() => {
-    return Object.values(HSK_CURRICULUM).map((level: CurriculumHskLevel) => {
-      let totalLessonsInLevel = 0;
-      let completedInLevel = 0;
-
-      level.units.forEach((u) => {
-        u.lessons.forEach((l) => {
-          totalLessonsInLevel++;
-          if (completedLessonIds.includes(l.id)) {
-            completedInLevel++;
-          }
-        });
-      });
-
-      const percent =
-        totalLessonsInLevel > 0
-          ? Math.round((completedInLevel / totalLessonsInLevel) * 100)
-          : 0;
-
-      return {
-        level: level.level,
-        title: level.name,
-        color: level.color,
-        badgeText: level.vietnameseName,
-        totalLessons: totalLessonsInLevel,
-        completedLessons: completedInLevel,
-        percent,
-      };
-    });
-  }, [completedLessonIds]);
-
-  const handleConfirmReset = () => {
-    resetDemoProgress();
-    setShowResetModal(false);
-    setResetSuccess(true);
-    setTimeout(() => {
-      setResetSuccess(false);
-    }, 3500);
-  };
-
+function ResourceError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="student-content-container">
-      {/* Toast Notification */}
-      {resetSuccess && (
-        <div
-          style={{
-            position: 'fixed',
-            top: '20px',
-            right: '20px',
-            zIndex: 9999,
-            backgroundColor: '#16a34a',
-            color: '#ffffff',
-            padding: '12px 20px',
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-            fontWeight: 700,
-            fontSize: '13px',
-          }}
-        >
-          <Check size={18} />
-          <span>Đã đặt lại toàn bộ tiến độ học tập Demo thành công!</span>
-        </div>
-      )}
+    <div className="progress-error" role="alert">
+      <span>{message}</span>
+      <button type="button" onClick={onRetry} aria-label="Thử tải lại dữ liệu này"><RefreshCw size={15} /> Thử lại</button>
+    </div>
+  );
+}
 
-      {/* Secondary Sub-navigation for Tiến độ */}
-      <div style={{ marginBottom: '20px' }}>
-        <StudentSecondaryNav
-          title="Tiến độ"
-          items={STUDENT_MAIN_NAV_ITEMS.find((i) => i.id === 'progress')?.secondaryFeatures || []}
-        />
-      </div>
+function SectionLoading({ label }: { label: string }) {
+  return <div className="progress-loading" role="status"><LoaderCircle size={17} className="progress-spin" /> Đang tải {label}…</div>;
+}
 
-      {/* Banner */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #4338ca 0%, #312e81 100%)',
-          borderRadius: '20px',
-          padding: '28px 32px',
-          color: '#ffffff',
-          marginBottom: '28px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '20px',
-        }}
-      >
-        <div>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              backgroundColor: 'rgba(255,255,255,0.15)',
-              padding: '4px 12px',
-              borderRadius: '9999px',
-              fontSize: '11px',
-              fontWeight: 700,
-              marginBottom: '8px',
-            }}
-          >
-            <TrendingUp size={14} />
-            <span>THỐNG KÊ & TIẾN ĐỘ HỌC TẬP</span>
+function HskProgressRow({ course }: { course: HskCourseProgressDTO }) {
+  const { percent, activityLabel } = getHskProgressDisplay(course);
+  return (
+    <div className="hsk-progress-row">
+      <div className="hsk-progress-level">HSK {course.hskLevel}</div>
+      <div className="hsk-progress-main">
+        <div className="hsk-progress-heading"><strong>{course.title || `Giáo trình HSK ${course.hskLevel}`}</strong><span>{activityLabel}</span></div>
+        {percent === null ? <div className="hsk-progress-track is-coming" aria-label={`HSK ${course.hskLevel}, chưa mở nội dung`} /> : (
+          <div className="hsk-progress-track" role="progressbar" aria-label={`Tiến độ HSK ${course.hskLevel}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+            <span style={{ width: `${percent}%` }} />
           </div>
-          <h1 style={{ margin: '0 0 8px 0', fontSize: '26px', fontWeight: 800 }}>
-            Tiến Độ Học Tập Cá Nhân
-          </h1>
-          <p style={{ margin: 0, fontSize: '13px', opacity: 0.9, maxWidth: '640px', lineHeight: 1.5 }}>
-            Theo dõi dữ liệu thực tế: bài học hoàn thành, từ vựng ghi nhớ Spaced Repetition, độ chính xác làm bài và phân tích kiến thức còn yếu.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <div
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              backdropFilter: 'blur(8px)',
-              padding: '12px 20px',
-              borderRadius: '14px',
-              textAlign: 'center',
-            }}
-          >
-            <div style={{ fontSize: '22px', fontWeight: 800 }}>
-              {Math.round(totalWeeklyMinutes / 60)}h {totalWeeklyMinutes % 60}m
-            </div>
-            <div style={{ fontSize: '11px', opacity: 0.8 }}>Thời lượng tuần này</div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowResetModal(true)}
-            style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.2)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              color: '#fecaca',
-              padding: '10px 16px',
-              borderRadius: '12px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              transition: 'all 0.15s ease',
-            }}
-            title="Đặt lại tiến độ mẫu"
-          >
-            <RotateCcw size={14} />
-            <span>Đặt lại Demo</span>
-          </button>
-        </div>
+        )}
       </div>
+      <strong className="hsk-progress-percent">{percent === null ? '—' : `${percent}%`}</strong>
+    </div>
+  );
+}
 
-      {/* 4 Summary Metric Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '16px',
-          marginBottom: '28px',
-        }}
-      >
-        {[
-          {
-            label: 'Chuỗi học liên tiếp',
-            value: `${streakDays} Ngày`,
-            sub: `Hoạt động gần nhất hôm nay`,
-            icon: Flame,
-            color: '#ea580c',
-            bg: '#ffedd5',
-          },
-          {
-            label: 'Tổng điểm kinh nghiệm',
-            value: `${xpTotal.toLocaleString()} XP`,
-            sub: 'Tích lũy từ bài học & SRS',
-            icon: Zap,
-            color: '#4338ca',
-            bg: '#eef2ff',
-          },
-          {
-            label: 'Bài học đã xong',
-            value: `${completedLessonIds.length} bài`,
-            sub: `Đã mở khóa các bài kế tiếp`,
-            icon: BookOpen,
-            color: '#16a34a',
-            bg: '#dcfce7',
-          },
-          {
-            label: 'Từ vựng trong SRS',
-            value: `${learnedVocabCount} từ`,
-            sub: `${masteredVocabCount} từ đã thuộc vững`,
-            icon: CheckCircle2,
-            color: '#0284c7',
-            bg: '#e0f2fe',
-          },
-        ].map((m, idx) => {
-          const Icon = m.icon;
+function ActivityChart({ history }: { history: Record<string, StudentLearningState['dailyActivityHistory'][string]> }) {
+  const rows = getRecentActivities(history, 14);
+  if (rows.length === 0) return <div className="progress-empty"><CalendarDays size={19} /><strong>Chưa có ngày học được ghi nhận</strong><span>Khi hoạt động học tập được lưu trên máy chủ, biểu đồ sẽ xuất hiện tại đây.</span></div>;
+  const maxMinutes = Math.max(...rows.map((row) => row.minutes));
+  return (
+    <>
+      <div className="activity-chart" role="img" aria-label="Số phút học của các ngày có dữ liệu gần nhất">
+        {rows.map((row) => {
+          const height = maxMinutes > 0 ? (Math.max(0, row.minutes) / maxMinutes) * 100 : 0;
           return (
-            <div
-              key={idx}
-              style={{
-                backgroundColor: '#ffffff',
-                borderRadius: '16px',
-                border: '1.5px solid #e2e8f0',
-                padding: '20px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '16px',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
-              }}
-            >
-              <div
-                style={{
-                  width: '48px',
-                  height: '48px',
-                  borderRadius: '12px',
-                  backgroundColor: m.bg,
-                  color: m.color,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Icon size={24} />
-              </div>
-              <div>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
-                  {m.label}
-                </div>
-                <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a', margin: '2px 0' }}>
-                  {m.value}
-                </div>
-                <div style={{ fontSize: '11px', color: '#94a3b8' }}>{m.sub}</div>
-              </div>
+            <div className="activity-column" key={row.date} title={`${formatDateOnly(row.date)}: ${row.minutes} phút`}>
+              <span className="activity-value">{row.minutes}</span>
+              <div className="activity-bar-track"><span className={row.minutes === 0 ? 'is-zero' : ''} style={{ height: `${height}%` }} /></div>
+              <span className="activity-date">{formatDateOnly(row.date)}</span>
             </div>
           );
         })}
       </div>
+      <div className="activity-legend"><span><i /> Phút học trong ngày</span><span>{rows.length} ngày có bản ghi</span></div>
+      <p className="progress-source-note">Dữ liệu theo ngày Việt Nam do máy chủ ghi nhận; ngày không có bản ghi không được tự tạo thành số liệu.</p>
+    </>
+  );
+}
 
-      {/* Grid: Study Chart + Accuracy & Goal */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px', marginBottom: '28px' }}>
-        {/* Study Time Chart */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '20px',
-            border: '1.5px solid #e2e8f0',
-            padding: '24px 28px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-            <div>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
-                Thời Gian Học 7 Ngày Gần Nhất
-              </h3>
-              <span style={{ fontSize: '12px', color: '#64748b' }}>
-                Trung bình mỗi ngày: <strong>{Math.round(totalWeeklyMinutes / Math.max(1, weeklyData.length))} phút</strong>
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#64748b' }}>
-              <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#4338ca' }} />
-              <span>Thời lượng (phút)</span>
-            </div>
-          </div>
-
-          {/* Visual Bar Chart */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              height: '180px',
-              paddingTop: '20px',
-              borderBottom: '1px solid #e2e8f0',
-              gap: '12px',
-            }}
-          >
-            {weeklyData.map((d, idx: number) => {
-              const heightPercent = Math.max(8, Math.round((d.minutes / maxWeeklyMinutes) * 100));
-
-              return (
-                <div
-                  key={idx}
-                  style={{
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    height: '100%',
-                    justifyContent: 'flex-end',
-                    gap: '8px',
-                  }}
-                >
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#4338ca' }}>
-                    {d.minutes}m
-                  </span>
-                  <div
-                    style={{
-                      width: '100%',
-                      maxWidth: '44px',
-                      height: `${heightPercent}%`,
-                      borderRadius: '8px 8px 0 0',
-                      backgroundColor: d.minutes >= 30 ? '#4338ca' : '#818cf8',
-                      transition: 'height 0.4s ease',
-                    }}
-                    title={`${d.day}: ${d.minutes} phút · +${d.xp} XP`}
-                  />
-                </div>
-              );
-            })}
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px' }}>
-            {weeklyData.map((d, idx: number) => (
-              <div key={idx} style={{ flex: 1, textAlign: 'center' }}>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a' }}>{d.day}</div>
-                <div style={{ fontSize: '10px', color: '#94a3b8' }}>{d.date}</div>
-              </div>
-            ))}
-          </div>
-
-          <div style={{ marginTop: '14px', fontSize: '11px', color: '#94a3b8', textAlign: 'right' }}>
-            * Dữ liệu thời gian học lưu trực tiếp tại Local Storage trình duyệt.
-          </div>
-        </div>
-
-        {/* Practice Performance & Accuracy Tile */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '20px',
-            border: '1.5px solid #e2e8f0',
-            padding: '24px 28px',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-              <Target size={20} style={{ color: '#4338ca' }} />
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
-                Hiệu Suất Luyện Tập Bài Tập
-              </h3>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '20px',
-                padding: '16px',
-                borderRadius: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #f1f5f9',
-                marginBottom: '16px',
-              }}
-            >
-              <div
-                style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '50%',
-                  backgroundColor: practiceAccuracy !== null && practiceAccuracy >= 80 ? '#dcfce7' : '#eef2ff',
-                  color: practiceAccuracy !== null && practiceAccuracy >= 80 ? '#16a34a' : '#4338ca',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '20px',
-                  fontWeight: 900,
-                  flexShrink: 0,
-                }}
-              >
-                {practiceAccuracy !== null ? `${practiceAccuracy}%` : '--'}
-              </div>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
-                  {practiceAccuracy !== null
-                    ? practiceAccuracy >= 80
-                      ? 'Độ chính xác rất tốt!'
-                      : 'Đang tiếp tục cải thiện'
-                    : 'Chưa có lượt làm bài'}
-                </div>
-                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                  {state.exerciseAttempts?.length || 0} lượt trả lời câu hỏi được ghi nhận từ các phiên luyện tập.
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: '#f1f5f9' }}>
-                <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Số câu đã đúng</span>
-                <span style={{ fontSize: '18px', fontWeight: 800, color: '#16a34a' }}>
-                  {state.exerciseAttempts?.filter((a: PracticeAttemptRecord) => a.isCorrect).length || 0} câu
-                </span>
-              </div>
-              <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: '#f1f5f9' }}>
-                <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Số câu cần lưu ý</span>
-                <span style={{ fontSize: '18px', fontWeight: 800, color: '#ea580c' }}>
-                  {state.exerciseAttempts?.filter((a: PracticeAttemptRecord) => !a.isCorrect).length || 0} câu
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/practice')}
-            style={{
-              marginTop: '20px',
-              width: '100%',
-              backgroundColor: '#4338ca',
-              color: '#ffffff',
-              border: 'none',
-              padding: '12px',
-              borderRadius: '12px',
-              fontWeight: 700,
-              fontSize: '13px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-            }}
-          >
-            <span>Tới Trung Tâm Luyện Tập</span>
-            <ArrowRight size={16} />
-          </button>
-        </div>
-      </div>
-
-      {/* HSK Roadmap Completion Grid */}
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '20px',
-          border: '1.5px solid #e2e8f0',
-          padding: '24px 28px',
-          marginBottom: '28px',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <div>
-            <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
-              Tiến Độ Từng Cấp Độ HSK
-            </h3>
-            <span style={{ fontSize: '12px', color: '#64748b' }}>
-              Chinh phục từ cơ bản HSK 1 đến nâng cao HSK 7–9.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/learning-path')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#4338ca',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <span>Xem lộ trình</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '14px' }}>
-          {hskProgressStats.map((item) => {
-            const isCompleted = item.percent === 100;
-            const inProgress = item.percent > 0 && item.percent < 100;
-
-            return (
-              <div
-                key={item.level}
-                style={{
-                  padding: '16px',
-                  borderRadius: '16px',
-                  backgroundColor: isCompleted ? '#ecfdf5' : inProgress ? '#f0fdfa' : '#f8fafc',
-                  border: isCompleted
-                    ? '1.5px solid #a7f3d0'
-                    : inProgress
-                    ? '1.5px solid #5eead4'
-                    : '1px solid #e2e8f0',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      backgroundColor: item.color,
-                      color: '#ffffff',
-                    }}
-                  >
-                    HSK {item.level}
-                  </span>
-                  {isCompleted ? (
-                    <Check size={14} style={{ color: '#059669' }} />
-                  ) : inProgress ? (
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#0d9488' }} />
-                  ) : null}
-                </div>
-
-                <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
-                  {item.title}
-                </div>
-
-                <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '8px' }}>
-                  {item.completedLessons}/{item.totalLessons} bài học ({item.percent}%)
-                </div>
-
-                {/* Progress bar */}
-                <div style={{ width: '100%', height: '6px', backgroundColor: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${item.percent}%`,
-                      height: '100%',
-                      backgroundColor: item.color,
-                      borderRadius: '9999px',
-                      transition: 'width 0.3s ease',
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Weak Knowledge Analysis Section */}
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '20px',
-          border: '1.5px solid #e2e8f0',
-          padding: '24px 28px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-          <AlertCircle size={20} style={{ color: '#ea580c' }} />
-          <div>
-            <h3 style={{ margin: '0 0 2px 0', fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
-              Phân Tích Kiến Thức Cần Cải Thiện (Adaptive Weak Knowledge)
-            </h3>
-            <span style={{ fontSize: '12px', color: '#64748b' }}>
-              Thuật toán phân tích tất cả lần làm sai, tỷ lệ giải đúng gần nhất và tần suất xuất hiện (Không dùng AI bên ngoài).
-            </span>
-          </div>
-        </div>
-
-        {weakKnowledge.length === 0 ? (
-          <div
-            style={{
-              padding: '32px',
-              textAlign: 'center',
-              backgroundColor: '#f8fafc',
-              borderRadius: '16px',
-              border: '1px dashed #cbd5e1',
-            }}
-          >
-            <Sparkles size={32} style={{ color: '#16a34a', margin: '0 auto 12px auto' }} />
-            <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
-              Không có điểm kiến thức yếu nào cần cảnh báo!
-            </div>
-            <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
-              Bạn đang hoàn thành các bài học và bài tập với độ chính xác cao. Tiếp tục giữ vững phong độ nhé!
-            </p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {weakKnowledge.map((item: WeakKnowledgeRecord) => {
-              const isWeak = item.masteryLevel === 'WEAK';
-              const isRecovering = item.masteryLevel === 'RECOVERING';
-
-              return (
-                <div
-                  key={item.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '16px 20px',
-                    borderRadius: '16px',
-                    backgroundColor: isWeak ? '#fff7ed' : isRecovering ? '#f0fdf4' : '#f8fafc',
-                    border: isWeak ? '1.5px solid #fdba74' : isRecovering ? '1.5px solid #86efac' : '1px solid #e2e8f0',
-                    flexWrap: 'wrap',
-                    gap: '14px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: '220px' }}>
-                    <div
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: '8px',
-                        backgroundColor: isWeak ? '#ea580c' : '#16a34a',
-                        color: '#ffffff',
-                        fontSize: '11px',
-                        fontWeight: 800,
-                      }}
-                    >
-                      {item.category.toUpperCase()}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
-                        {item.topicTitle}
-                      </div>
-                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                        {item.evidence}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Accuracy & Trend Badge */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '14px', fontWeight: 900, color: isWeak ? '#ea580c' : '#16a34a' }}>
-                        {item.accuracy}% đúng
-                      </div>
-                      <div style={{ fontSize: '11px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '3px', justifyContent: 'flex-end' }}>
-                        {item.trend === 'improving' ? (
-                          <>
-                            <ArrowUpRight size={13} style={{ color: '#16a34a' }} />
-                            <span>Đang cải thiện</span>
-                          </>
-                        ) : item.trend === 'declining' ? (
-                          <>
-                            <ArrowDownRight size={13} style={{ color: '#dc2626' }} />
-                            <span>Cần chú ý thêm</span>
-                          </>
-                        ) : (
-                          <>
-                            <Minus size={13} style={{ color: '#64748b' }} />
-                            <span>Ổn định</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => navigate(item.suggestedPractice.route || '/practice')}
-                      style={{
-                        backgroundColor: '#ffffff',
-                        border: '1.5px solid #cbd5e1',
-                        color: '#0f172a',
-                        padding: '8px 14px',
-                        borderRadius: '10px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                      }}
-                    >
-                      <span>Luyện tập</span>
-                      <ArrowRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Confirmation Reset Modal */}
-      {showResetModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.6)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: '20px',
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '20px',
-              padding: '28px',
-              maxWidth: '460px',
-              width: '100%',
-              boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)',
-            }}
-          >
-            <div
-              style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: '#fee2e2',
-                color: '#dc2626',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '16px',
-              }}
-            >
-              <RotateCcw size={24} />
-            </div>
-
-            <h3 style={{ margin: '0 0 8px 0', fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>
-              Đặt lại tiến độ học tập Demo?
-            </h3>
-
-            <p style={{ margin: '0 0 24px 0', fontSize: '13px', color: '#64748b', lineHeight: 1.5 }}>
-              Hành động này sẽ xóa dữ liệu học tập đã lưu trong trình duyệt (localStorage), bao gồm bài học đã xong, thẻ SRS, điểm XP và lịch sử luyện tập, sau đó khôi phục lại dữ liệu mẫu ban đầu.
-            </p>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-              <button
-                type="button"
-                onClick={() => setShowResetModal(false)}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: '12px',
-                  border: '1.5px solid #cbd5e1',
-                  backgroundColor: '#ffffff',
-                  color: '#475569',
-                  fontWeight: 700,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
-              >
-                Hủy bỏ
-              </button>
-
-              <button
-                type="button"
-                onClick={handleConfirmReset}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: '12px',
-                  border: 'none',
-                  backgroundColor: '#dc2626',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 4px rgba(220, 38, 38, 0.3)',
-                }}
-              >
-                Xác nhận đặt lại
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+function PracticeHistory({ sessions, onNavigate }: { sessions: PracticeSessionHistoryItem[]; onNavigate: () => void }) {
+  const items = getOfficialPracticeSessions(sessions).slice(0, 5);
+  if (!items.length) return <div className="progress-empty compact"><Activity size={18} /><strong>Chưa có phiên luyện tập được lưu</strong><span>Kết quả thi thử trên thiết bị không được tính vào lịch sử chính thức.</span></div>;
+  return (
+    <div className="progress-session-list">
+      {items.map((item) => {
+        const completed = item.status.toUpperCase() === 'COMPLETED';
+        return (
+          <article className="progress-session-row" key={item.sessionId}>
+            <span className={`session-mark ${completed ? 'is-complete' : ''}`}>{completed ? <CheckCircle2 size={16} /> : <Clock3 size={16} />}</span>
+            <div className="session-detail"><strong>{item.hskLevel ? `HSK ${item.hskLevel}` : 'Luyện tập tổng hợp'}{item.skill ? ` · ${item.skill}` : ''}</strong><span>{new Date(item.startedAt).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' })}</span></div>
+            <div className="session-result"><strong>{completed ? `${Math.round(item.accuracy)}%` : 'Đang làm'}</strong><span>{completed ? `${item.correctCount}/${item.totalQuestions} câu đúng` : `${item.totalQuestions} câu`}</span></div>
+          </article>
+        );
+      })}
+      <button className="progress-text-link" type="button" onClick={onNavigate}>Mở trung tâm luyện tập <ArrowUpRight size={15} /></button>
     </div>
+  );
+}
+
+function PathOverview({ path, progress, goal, onNavigate, onRetry }: {
+  path: PersonalizedLearningPath | null;
+  progress: StudentProgressSources['pathProgress'];
+  goal: StudentProgressSources['goal'];
+  onNavigate: () => void;
+  onRetry: () => void;
+}) {
+  const savedGoal = hasData(goal) && Boolean(goal.data.updatedAt) ? goal.data : null;
+  if (!path) {
+    return (
+      <div className="path-empty">
+        <div className="path-empty-icon"><Target size={21} /></div>
+        <div><span className="section-eyebrow">LỘ TRÌNH CÁ NHÂN</span><h3>Chưa có lộ trình đang hoạt động</h3><p>Tiến độ lộ trình sẽ hiện ở đây sau khi bạn tạo lộ trình học trong khu vực Học HSK.{savedGoal ? ` Mục tiêu bạn đã lưu: HSK ${savedGoal.targetHskLevel}, ${savedGoal.dailyStudyMinutes} phút/ngày.` : ''}</p><button type="button" className="progress-primary-link" onClick={onNavigate}>Mở khu vực Học HSK <ArrowRight size={16} /></button></div>
+      </div>
+    );
+  }
+
+  if (progress.status === 'error') return <ResourceError message={progress.error} onRetry={onRetry} />;
+  if (progress.status === 'loading') return <SectionLoading label="tiến độ lộ trình" />;
+  const percent = Math.max(0, Math.min(100, Number(progress.data.pathProgressPercent) || 0));
+  const explicitGoal = savedGoal;
+  return (
+    <div className="path-overview">
+      <div className="path-overview-top"><span className="path-tag">{path.status === 'COMPLETED' ? 'ĐÃ HOÀN TẤT' : 'ĐANG THEO HỌC'}</span><span>{path.totalEstimatedWeeks > 0 ? `${path.totalEstimatedWeeks} tuần dự kiến` : 'Lộ trình cá nhân'}</span></div>
+      <h3>{path.title}</h3>
+      <div className="path-progress-line"><div className="path-progress-track" role="progressbar" aria-label="Tiến độ lộ trình cá nhân" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div><strong>{percent}%</strong></div>
+      <div className="path-meta"><span><BookOpenCheck size={15} /> {path.completedLessonsCount} / {path.totalLessonsCount} bài trong lộ trình</span><span><Target size={15} /> {progress.data.completedMilestones} / {progress.data.totalMilestones} chặng</span></div>
+      <div className="path-foot"><span>{explicitGoal ? `Mục tiêu HSK ${explicitGoal.targetHskLevel} · ${explicitGoal.dailyStudyMinutes} phút/ngày` : goal.status === 'error' ? 'Không tải được mục tiêu đã lưu' : 'Chưa lưu mục tiêu học tập riêng'}</span><button type="button" onClick={onNavigate}>Xem lộ trình <ArrowRight size={15} /></button></div>
+    </div>
+  );
+}
+
+function VocabularyPanel({ state }: { state: StudentLearningState }) {
+  const summary = summarizeVocabulary(state);
+  const entries = Object.entries(summary.byStatus).sort((a, b) => {
+    const order = ['new', 'learning', 'reviewing', 'mastered'];
+    return order.indexOf(a[0]) - order.indexOf(b[0]);
+  });
+  if (!summary.total) return <div className="progress-empty compact"><Languages size={18} /><strong>Chưa có từ vựng trong SRS</strong><span>Từ được đưa vào ôn tập sẽ được tổng hợp từ dữ liệu tài khoản.</span></div>;
+  return (
+    <>
+      <div className="vocab-summary"><div><strong>{summary.total}</strong><span>từ đã lưu</span></div><div><strong>{summary.due}</strong><span>đến hạn ôn</span></div><div><strong>{summary.mastered}</strong><span>đã thuộc vững</span></div></div>
+      <div className="vocab-progress-track" role="progressbar" aria-label="Tỷ lệ từ đã thuộc vững trong số từ đã lưu" aria-valuemin={0} aria-valuemax={100} aria-valuenow={summary.masteryPercent ?? 0}><span style={{ width: `${summary.masteryPercent ?? 0}%` }} /></div>
+      <div className="vocab-status-list">{entries.map(([status, count]) => <span key={status}><i className={`status-dot status-${status}`} />{status === 'new' ? 'Mới' : status === 'learning' ? 'Đang học' : status === 'reviewing' ? 'Đang ôn' : status === 'mastered' ? 'Đã vững' : 'Khác'} <b>{count}</b></span>)}</div>
+    </>
+  );
+}
+
+function HomeworkPanel({ items, onNavigate }: { items: ProgressHomeworkItem[]; onNavigate: () => void }) {
+  const summary = summarizeHomework(items);
+  if (!summary.uniqueAssignments) return <div className="progress-empty compact"><GraduationCap size={18} /><strong>Chưa có bài tập được giao</strong><span>Khi lớp giao bài, trạng thái và kết quả sẽ được cập nhật tại đây.</span></div>;
+  return (
+    <>
+      <div className="homework-summary"><div><strong>{summary.uniqueAssignments}</strong><span>bài tập trong danh sách hiện tại</span></div><div><strong>{summary.gradedCount}</strong><span>đã được giáo viên chấm</span></div></div>
+      {summary.averageBestScore !== null && <div className="homework-grade"><span>Điểm tốt nhất trung bình của bài đã chấm</span><strong>{summary.averageBestScore}<small> điểm</small></strong></div>}
+      <button className="progress-text-link" type="button" onClick={onNavigate}>Xem bài tập và nhận xét <ArrowUpRight size={15} /></button>
+      <p className="progress-source-note">Mỗi bài tập chỉ tính một lần; điểm lấy từ bestScore do máy chủ trả về. Bài chưa chấm không được tính điểm.</p>
+    </>
+  );
+}
+
+function KnowledgeInsightsPanel({ state, onNavigate }: { state: StudentLearningState; onNavigate: () => void }) {
+  const insights = getKnowledgeHighlights(state.weakKnowledgePoints ?? []);
+  const renderRecord = (record: StudentLearningState['weakKnowledgePoints'][number]) => (
+    <article className="knowledge-record" key={record.id}>
+      <div><strong>{record.topicTitle}</strong><span>HSK {record.hskLevel} · {record.category}</span></div>
+      <div className="knowledge-record-value"><strong>{Math.round(record.accuracy)}%</strong><span>{record.correctAttempts}/{record.totalAttempts} câu đúng</span></div>
+    </article>
+  );
+  return (
+    <section className="progress-panel knowledge-panel">
+      <div className="progress-panel-heading"><div><span className="section-eyebrow">PHÂN TÍCH TỪ BÀI LUYỆN ĐÃ LƯU</span><h2>Điểm mạnh và nội dung cần củng cố</h2></div><Target size={19} /></div>
+      {insights.strengths.length || insights.needsPractice.length ? (
+        <div className="knowledge-columns">
+          <div className="knowledge-group"><h3>Cần luyện thêm <span>{insights.needsPractice.length}</span></h3>{insights.needsPractice.length ? insights.needsPractice.slice(0, 4).map(renderRecord) : <p className="knowledge-empty">Chưa có nội dung cần củng cố được Backend đánh dấu.</p>}</div>
+          <div className="knowledge-group"><h3>Đã vững <span>{insights.strengths.length}</span></h3>{insights.strengths.length ? insights.strengths.slice(0, 4).map(renderRecord) : <p className="knowledge-empty">Chưa có điểm mạnh được Backend đánh dấu.</p>}</div>
+        </div>
+      ) : (
+        <div className="progress-empty compact"><Activity size={18} /><strong>Chưa đủ dữ liệu để phân tích kiến thức</strong><span>Kết quả luyện tập cần được Backend ghi nhận trước khi đánh giá điểm mạnh hoặc nội dung cần ôn.</span></div>
+      )}
+      {insights.insufficient.length > 0 && <p className="progress-source-note">Còn {insights.insufficient.length} mục đang chờ thêm lượt làm để phân loại.</p>}
+      <button className="progress-text-link" type="button" onClick={onNavigate}>Mở trung tâm luyện tập <ArrowUpRight size={15} /></button>
+    </section>
+  );
+}
+
+export const ProgressPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [sources, setSources] = useState<StudentProgressSources>(initialProgressSources);
+  const loadRequestId = useRef(0);
+
+  useEffect(() => {
+    const requestId = ++loadRequestId.current;
+    loadStudentProgressSources().then((result) => {
+      if (loadRequestId.current === requestId) setSources(result);
+    });
+    return () => { loadRequestId.current += 1; };
+  }, []);
+
+  const reload = useCallback(() => {
+    setSources(initialProgressSources());
+    const requestId = ++loadRequestId.current;
+    loadStudentProgressSources().then((result) => {
+      if (loadRequestId.current === requestId) setSources(result);
+    });
+  }, []);
+  const loading = Object.values(sources).some((resource) => resource.status === 'loading');
+
+  const learning = hasData(sources.learning) ? sources.learning.data : null;
+  const hskRows = useMemo(() => learning ? getHskProgressRows(learning) : [], [learning]);
+  const path = hasData(sources.currentPath) ? sources.currentPath.data : null;
+  const homeworks = hasData(sources.homework) ? sources.homework.data : [];
+
+  return (
+    <main className="student-progress-page">
+      <header className="progress-page-header">
+        <div><span className="section-eyebrow">HỌC TẬP CỦA BẠN</span><h1>Tiến độ học tập</h1><p>Tổng hợp những gì đã được lưu trên tài khoản của bạn.</p></div>
+        <button className="progress-refresh" type="button" onClick={reload} disabled={loading} aria-label="Làm mới dữ liệu tiến độ"><RefreshCw size={16} className={loading ? 'progress-spin' : ''} /> Làm mới</button>
+      </header>
+
+      {sources.learning.status === 'error' ? (
+        <section className="progress-primary-error"><div><Activity size={21} /><h2>Không tải được tiến độ học tập</h2><p>{sources.learning.error}</p></div><button type="button" onClick={reload}>Thử tải lại <RefreshCw size={15} /></button></section>
+      ) : sources.learning.status === 'loading' ? (
+        <div className="progress-summary-skeleton" role="status"><LoaderCircle size={18} className="progress-spin" /> Đang tải dữ liệu học tập…</div>
+      ) : (
+        <>
+          <section className="progress-metrics" aria-label="Tổng quan dữ liệu học tập đã ghi nhận">
+            <article><span><BookOpenCheck size={16} /> Bài đã hoàn thành</span><strong>{getCompletedLessonCount(sources.learning.data)}</strong><small>Từ hồ sơ học tập máy chủ</small></article>
+            <article><span><Languages size={16} /> Từ trong SRS</span><strong>{Object.keys(sources.learning.data.userVocabStates ?? {}).length}</strong><small>Được lưu cho tài khoản này</small></article>
+            <article><span><Zap size={16} /> Kinh nghiệm</span><strong>{(sources.learning.data.xpTotal ?? 0).toLocaleString('vi-VN')} <small>XP</small></strong><small>Điểm do máy chủ ghi nhận</small></article>
+            <article><span><Flame size={16} /> Chuỗi học</span><strong>{sources.learning.data.streakDays ?? 0} <small>ngày</small></strong><small>Chuỗi hiện tại từ hồ sơ</small></article>
+          </section>
+
+          <div className="progress-primary-grid">
+            <section className="progress-panel path-panel">
+              <div className="progress-panel-heading"><div><span className="section-eyebrow">KẾ HOẠCH CÁ NHÂN</span><h2>Lộ trình học</h2></div><Target size={19} /></div>
+              {sources.currentPath.status === 'loading' ? <SectionLoading label="lộ trình" />
+                : sources.currentPath.status === 'error' ? <ResourceError message={sources.currentPath.error} onRetry={() => void reload()} />
+                  : <PathOverview path={path} progress={sources.pathProgress} goal={sources.goal} onNavigate={() => navigate(STUDENT_PROGRESS_ROUTES.learningPath)} onRetry={reload} />}
+            </section>
+
+            <section className="progress-panel activity-panel">
+              <div className="progress-panel-heading"><div><span className="section-eyebrow">NHỊP HỌC GẦN ĐÂY</span><h2>Thời gian học</h2></div><Activity size={19} /></div>
+              <ActivityChart history={sources.learning.data.dailyActivityHistory ?? {}} />
+            </section>
+          </div>
+
+          <div className="progress-secondary-grid">
+            <section className="progress-panel hsk-panel">
+              <div className="progress-panel-heading"><div><span className="section-eyebrow">GIÁO TRÌNH</span><h2>Tiến độ theo cấp độ HSK</h2></div><GraduationCap size={19} /></div>
+              {hskRows.length ? <div className="hsk-progress-list">{hskRows.map((course) => <HskProgressRow key={course.courseId} course={course} />)}</div>
+                : <div className="progress-empty compact"><BookOpenCheck size={18} /><strong>Chưa có tiến độ giáo trình</strong><span>Máy chủ chưa trả về khóa học có dữ liệu tiến độ.</span></div>}
+              {sources.learning.status === 'success' && sources.learning.data.hskProgress === undefined && <p className="progress-source-note">Dữ liệu cấp độ chưa được cung cấp trong phản hồi máy chủ.</p>}
+            </section>
+
+            <section className="progress-panel vocabulary-panel">
+              <div className="progress-panel-heading"><div><span className="section-eyebrow">ÔN TẬP CÁ NHÂN</span><h2>Trạng thái từ vựng</h2></div><Languages size={19} /></div>
+              <VocabularyPanel state={sources.learning.data} />
+              <button className="progress-text-link" type="button" onClick={() => navigate(STUDENT_PROGRESS_ROUTES.vocabulary)}>Mở kho từ vựng <ArrowUpRight size={15} /></button>
+            </section>
+          </div>
+
+          <div className="progress-secondary-grid lower-grid">
+            <section className="progress-panel practice-panel">
+              <div className="progress-panel-heading"><div><span className="section-eyebrow">LUYỆN TẬP CÁ NHÂN</span><h2>Lịch sử luyện tập</h2></div><Trophy size={19} /></div>
+              {sources.practiceHistory.status === 'loading' ? <SectionLoading label="lịch sử luyện tập" />
+                : sources.practiceHistory.status === 'error' ? <ResourceError message={sources.practiceHistory.error} onRetry={reload} />
+                  : <PracticeHistory sessions={sources.practiceHistory.data} onNavigate={() => navigate(STUDENT_PROGRESS_ROUTES.practice)} />}
+              <p className="progress-source-note">Chỉ gồm phiên luyện tập do API Question Bank lưu; không gồm kết quả thi thử tính trên thiết bị.</p>
+            </section>
+
+            <section className="progress-panel homework-panel">
+              <div className="progress-panel-heading"><div><span className="section-eyebrow">LỚP HỌC</span><h2>Bài tập được giao</h2></div><GraduationCap size={19} /></div>
+              {sources.homework.status === 'loading' ? <SectionLoading label="bài tập" />
+                : sources.homework.status === 'error' ? <ResourceError message={sources.homework.error} onRetry={reload} />
+                  : <HomeworkPanel items={homeworks} onNavigate={() => navigate(STUDENT_PROGRESS_ROUTES.homework)} />}
+            </section>
+          </div>
+
+          <KnowledgeInsightsPanel state={sources.learning.data} onNavigate={() => navigate(STUDENT_PROGRESS_ROUTES.practice)} />
+
+        </>
+      )}
+    </main>
   );
 };
 

@@ -11,6 +11,7 @@ using ZhongWenHub.Business.Authorization;
 using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Content;
 using ZhongWenHub.Business.Content.DTOs;
+using ZhongWenHub.Business.Content.Helpers;
 using ZhongWenHub.Business.Content.Services.Storage;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities.Content;
@@ -374,6 +375,67 @@ public class VideosController : BaseApiController
 
         result.UploadId = asset.Id;
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Phục vụ tệp video/thumbnail/transcript cục bộ có kiểm tra phân quyền và trạng thái xuất bản
+    /// </summary>
+    [HttpGet("/uploads/{assetFolder}/{**relativePath}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetAuthorizedLocalMedia(
+        string assetFolder,
+        string relativePath,
+        CancellationToken cancellationToken)
+    {
+        var folder = (assetFolder ?? string.Empty).Trim().ToLowerInvariant();
+        if (folder is not ("videos" or "thumbnails" or "transcripts") || string.IsNullOrWhiteSpace(relativePath))
+        {
+            return NotFound();
+        }
+
+        var normalizedRelative = $"{folder}/{relativePath.Replace('\\', '/').TrimStart('/')}";
+        var contentRoot = HttpContext?.RequestServices.GetService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>()?.ContentRootPath
+            ?? Directory.GetCurrentDirectory();
+        var uploadsRoot = Path.Combine(contentRoot, "wwwroot", "uploads");
+
+        string fullPath;
+        try
+        {
+            fullPath = StoragePathSecurity.ResolveAndVerifyLocalPath(uploadsRoot, normalizedRelative);
+        }
+        catch
+        {
+            return NotFound();
+        }
+
+        if (!System.IO.File.Exists(fullPath))
+        {
+            return NotFound();
+        }
+
+        if (!IsStaff())
+        {
+            var isPublishedMedia = await _videoService.CanPublicAccessLocalMediaAsync(normalizedRelative, cancellationToken);
+            if (!isPublishedMedia)
+            {
+                return User.Identity?.IsAuthenticated == true ? Forbid() : Unauthorized();
+            }
+        }
+
+        var ext = Path.GetExtension(fullPath).ToLowerInvariant();
+        var contentType = ext switch
+        {
+            ".mp4" => "video/mp4",
+            ".webm" => "video/webm",
+            ".mov" => "video/quicktime",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".pdf" => "application/pdf",
+            _ => "application/octet-stream",
+        };
+
+        return PhysicalFile(fullPath, contentType, enableRangeProcessing: true);
     }
 
     /// <summary>

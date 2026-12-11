@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import type { AITutorContext, AITutorMessage } from '../types';
 import { ContextBuilder } from '../services/ContextBuilder';
@@ -57,6 +58,23 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
   const isNearBottomRef = useRef(true);
   const forceScrollRef = useRef(false);
   const isSendingRef = useRef(false);
+  const pendingRequestRef = useRef<AbortController | null>(null);
+  const location = useLocation();
+
+  const cancelPendingRequest = useCallback(() => {
+    const pendingRequest = pendingRequestRef.current;
+    if (!pendingRequest) return;
+    pendingRequest.abort();
+    pendingRequestRef.current = null;
+    isSendingRef.current = false;
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    cancelPendingRequest();
+  }, [location.pathname, cancelPendingRequest]);
+
+  useEffect(() => () => pendingRequestRef.current?.abort(), []);
 
   const handleChatScroll = () => {
     const el = chatScrollRef.current;
@@ -93,6 +111,8 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
       if (!trimmed || isSendingRef.current) return false;
 
       isSendingRef.current = true;
+      const controller = new AbortController();
+      pendingRequestRef.current = controller;
       forceScrollRef.current = true;
       setSendError(null);
       setLastFailedPrompt(null);
@@ -118,7 +138,9 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
           mode: 'ASK',
           context: safeContext,
           history,
-        });
+        }, { signal: controller.signal });
+
+        if (controller.signal.aborted) return false;
 
         const aiMsg: AITutorMessage = {
           id: `msg-ai-${Date.now()}`,
@@ -132,18 +154,24 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
         setMessages((prev) => [...prev, aiMsg]);
         return true;
       } catch (err) {
+        if (controller.signal.aborted) return false;
         // Roll back pending user bubble so draft stays in input ready for retry without duplication
         setMessages((prev) => prev.filter((m) => m.id !== userMsgId));
         setLastFailedPrompt(trimmed);
         setSendError(AITutorService.getErrorMessage(err));
         return false;
       } finally {
+        if (pendingRequestRef.current === controller) pendingRequestRef.current = null;
         isSendingRef.current = false;
         setIsLoading(false);
       }
     },
     [context]
   );
+
+  useEffect(() => {
+    if (!isOpen) cancelPendingRequest();
+  }, [isOpen, cancelPendingRequest]);
 
   // Initialize welcome message ONCE per conversation & handle contextual initialQuestion
   useEffect(() => {

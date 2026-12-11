@@ -97,6 +97,7 @@ describe('Phase FE-4: Simplified Student Dashboard and Navigation', () => {
       expect(paths).toContain('/profile');
       expect(paths).toContain('/settings');
       expect(paths).toContain('/classes');
+      expect(paths).toContain('/wallet');
     });
   });
 

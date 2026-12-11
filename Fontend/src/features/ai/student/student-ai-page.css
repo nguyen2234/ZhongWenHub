@@ -1,2 +1,2 @@
-.student-ai-page button:focus-visible, .student-ai-page a:focus-visible, .student-ai-page textarea:focus-visible { outline: 3px solid rgba(230,0,18,.3); outline-offset: 3px; }
+.student-ai-page button:focus-visible, .student-ai-page a:focus-visible, .student-ai-page textarea:focus-visible { outline: 3px solid var(--ring-focus); outline-offset: 3px; }
 @media (max-width: 640px) { .student-ai-page { padding-bottom: 88px !important; } .student-ai-page h1 { font-size: 24px !important; } }

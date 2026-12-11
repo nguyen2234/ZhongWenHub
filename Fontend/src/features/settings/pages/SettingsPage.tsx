@@ -1,262 +1,83 @@
-import React, { useState } from 'react';
-import {
-  Settings,
-  Languages,
-  Volume2,
-  Bell,
-  Check,
-} from 'lucide-react';
-import '../../student-account.css';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, BookOpen, Clock3, LoaderCircle, RefreshCw, Save } from 'lucide-react';
+import { useLearningState } from '../../learning';
+import { studentLearningPreferencesService } from '../services/student-learning-preferences.service';
+import '../../student-account-pages.css';
+import './student-settings-page.css';
 
-export const SettingsPage: React.FC = () => {
-  const [pinyinDefault, setPinyinDefault] = useState(true);
-  const [characterStyle, setCharacterStyle] = useState<'simplified' | 'traditional'>('simplified');
-  const [audioSpeed, setAudioSpeed] = useState<number>(1.0);
-  const [soundEffects, setSoundEffects] = useState(true);
-  const [dailyReminder, setDailyReminder] = useState(true);
-  const [isSaved, setIsSaved] = useState(false);
+const hskLevels = Array.from({ length: 9 }, (_, index) => index + 1);
 
-  const handleSave = () => {
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2000);
+export const SettingsPage = () => {
+  const { syncWithServer } = useLearningState();
+  const [selectedHskLevel, setSelectedHskLevel] = useState(1);
+  const [dailyMinutes, setDailyMinutes] = useState(30);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+
+  const loadPreferences = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const state = await studentLearningPreferencesService.get();
+      setSelectedHskLevel(state.selectedHskLevel);
+      setDailyMinutes(state.dailyGoal.targetMinutes);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Không thể tải mục tiêu học tập.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadPreferences(); }, [loadPreferences]);
+
+  const savePreferences = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (savingRef.current) return;
+    if (!Number.isInteger(selectedHskLevel) || selectedHskLevel < 1 || selectedHskLevel > 9 || !Number.isFinite(dailyMinutes) || dailyMinutes < 1) {
+      setSaveError('Chọn cấp độ HSK từ 1 đến 9 và mục tiêu thời gian lớn hơn 0.');
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    setSaved(false);
+    setSaveError(null);
+    try {
+      const updated = await studentLearningPreferencesService.update({ selectedHskLevel, targetDailyMinutes: dailyMinutes });
+      setSelectedHskLevel(updated.selectedHskLevel);
+      setDailyMinutes(updated.dailyGoal.targetMinutes);
+      await syncWithServer?.();
+      setSaved(true);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Không thể lưu mục tiêu học tập. Thay đổi chưa được xác nhận.');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
+  if (loading) return <main className="student-content-container student-settings-page"><div className="account-page-state" role="status"><LoaderCircle className="account-spin" size={22} />Đang tải mục tiêu học tập…</div></main>;
+  if (loadError) return <main className="student-content-container student-settings-page"><section className="account-page-state account-page-error" role="alert"><RefreshCw size={23} /><h1>Chưa tải được cài đặt</h1><p>{loadError}</p><button type="button" onClick={() => void loadPreferences()}>Thử lại</button></section></main>;
+
   return (
-    <div style={{ maxWidth: '960px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
-      {/* Banner */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
-          borderRadius: '20px',
-          padding: '28px 32px',
-          color: '#ffffff',
-          marginBottom: '28px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '20px',
-        }}
-      >
-        <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(255,255,255,0.15)', padding: '4px 12px', borderRadius: '9999px', fontSize: '11px', fontWeight: 700, marginBottom: '8px' }}>
-            <Settings size={14} />
-            <span>TÙY CHỈNH HỆ THỐNG & GIAO DIỆN</span>
-          </div>
-          <h1 style={{ margin: '0 0 8px 0', fontSize: '26px', fontWeight: 800 }}>
-            Cài Đặt Hệ Thống
-          </h1>
-          <p style={{ margin: 0, fontSize: '13px', opacity: 0.9, maxWidth: '640px', lineHeight: 1.5 }}>
-            Tùy biến hiển thị phiên âm Pinyin, kiểu chữ Hán, tốc độ phát âm thanh bản ngữ và thông báo học tập.
-          </p>
+    <main className="student-content-container student-settings-page">
+      <header className="student-account-heading"><div><p className="student-account-eyebrow">CÁ NHÂN HÓA VIỆC HỌC</p><h1>Mục tiêu học tập</h1><p>Các mục tiêu này được lưu trong hồ sơ học tập của bạn.</p></div><Link className="account-page-link" to="/profile">Hồ sơ cá nhân <ArrowRight size={16} /></Link></header>
+      <form className="settings-preferences-panel" onSubmit={(event) => void savePreferences(event)}>
+        <div className="account-section-heading"><div><p className="student-account-eyebrow">LỘ TRÌNH CỦA BẠN</p><h2>Ưu tiên học tập</h2><p>Những giá trị hiện tại được tải từ hồ sơ học tập trên máy chủ.</p></div><BookOpen size={21} /></div>
+        {saveError && <div className="account-form-error" role="alert">{saveError}</div>}
+        {saved && <div className="account-form-success" role="status">Mục tiêu đã được lưu vào hồ sơ học tập.</div>}
+        <div className="settings-fields-grid">
+          <label className="account-field"><span>Cấp độ đang học</span><select value={selectedHskLevel} disabled={saving} onChange={(event) => { setSelectedHskLevel(Number(event.target.value)); setSaved(false); setSaveError(null); }}>{hskLevels.map((level) => <option key={level} value={level}>HSK {level}</option>)}</select><small>Chọn cấp độ hiện tại để điều chỉnh lộ trình và nội dung gợi ý.</small></label>
+          <label className="account-field"><span>Mục tiêu học mỗi ngày</span><div className="settings-number-field"><input type="number" min={1} step={1} value={dailyMinutes} disabled={saving} onChange={(event) => { setDailyMinutes(Number(event.target.value)); setSaved(false); setSaveError(null); }} /><span>phút / ngày</span><Clock3 size={16} /></div><small>Đây là số phút mục tiêu đã lưu; hệ thống không tạo nhắc giờ cố định.</small></label>
         </div>
-      </div>
-
-      {/* Settings Sections Card */}
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '20px',
-          border: '1.5px solid #e2e8f0',
-          padding: '28px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '24px',
-        }}
-      >
-        {/* Section 1: Chinese typography & Pinyin */}
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Languages size={18} color="#4338ca" />
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>
-              Hiển thị Ngôn ngữ & Chữ viết
-            </h3>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', paddingLeft: '26px' }}>
-            {/* Pinyin Toggle */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                  Luôn hiển thị phiên âm Pinyin mặc định
-                </div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>
-                  Tự động hiển thị Pinyin phía trên hoặc bên cạnh các từ chữ Hán trong bài học
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={pinyinDefault}
-                onChange={(e) => setPinyinDefault(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: '#4338ca', cursor: 'pointer' }}
-              />
-            </div>
-
-            {/* Character Style */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #f1f5f9', paddingTop: '12px' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                  Hệ thống Hán tự
-                </div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>
-                  Chọn chữ Giản thể (Trung Quốc đại lục) hoặc Phồn thể (Đài Loan, Hồng Kông)
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => setCharacterStyle('simplified')}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    border: characterStyle === 'simplified' ? '1.5px solid #4338ca' : '1px solid #cbd5e1',
-                    backgroundColor: characterStyle === 'simplified' ? '#eef2ff' : '#ffffff',
-                    color: characterStyle === 'simplified' ? '#4338ca' : '#475569',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Giản thể (简体)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCharacterStyle('traditional')}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    border: characterStyle === 'traditional' ? '1.5px solid #4338ca' : '1px solid #cbd5e1',
-                    backgroundColor: characterStyle === 'traditional' ? '#eef2ff' : '#ffffff',
-                    color: characterStyle === 'traditional' ? '#4338ca' : '#475569',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Phồn thể (繁體)
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 2: Audio & Pronunciation */}
-        <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Volume2 size={18} color="#059669" />
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>
-              Âm thanh & Phát âm Bản xứ
-            </h3>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', paddingLeft: '26px' }}>
-            {/* Speed */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                  Tốc độ phát âm mẫu
-                </div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>
-                  Điều chỉnh tốc độ giọng đọc của gia sư AI và đoạn ghi âm từ vựng
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                {[0.75, 1.0, 1.25].map((spd) => (
-                  <button
-                    key={spd}
-                    type="button"
-                    onClick={() => setAudioSpeed(spd)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      border: audioSpeed === spd ? '1.5px solid #059669' : '1px solid #cbd5e1',
-                      backgroundColor: audioSpeed === spd ? '#ecfdf5' : '#ffffff',
-                      color: audioSpeed === spd ? '#059669' : '#475569',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {spd}x
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Sound effects */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #f1f5f9', paddingTop: '12px' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                  Hiệu ứng âm thanh khi làm bài tập
-                </div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>
-                  Phát âm thanh chúc mừng khi chọn đúng hoặc tiếng nhắc khi chọn sai
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={soundEffects}
-                onChange={(e) => setSoundEffects(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: '#059669', cursor: 'pointer' }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Section 3: Notifications */}
-        <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Bell size={18} color="#d97706" />
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>
-              Nhắc nhở & Thông báo
-            </h3>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', paddingLeft: '26px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                  Nhắc nhở duy trì chuỗi học tập (Streak) hàng ngày
-                </div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>
-                  Gửi thông báo nhắc nhở vào lúc 20:00 nếu bạn chưa hoàn thành bài học
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={dailyReminder}
-                onChange={(e) => setDailyReminder(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: '#d97706', cursor: 'pointer' }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Save button */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
-          <button
-            type="button"
-            onClick={handleSave}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '10px 24px',
-              borderRadius: '10px',
-              border: 'none',
-              backgroundColor: isSaved ? '#16a34a' : '#4338ca',
-              color: '#ffffff',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            {isSaved ? <Check size={16} /> : null}
-            <span>{isSaved ? 'Đã lưu cấu hình!' : 'Lưu cấu hình'}</span>
-          </button>
-        </div>
-      </div>
-    </div>
+        <div className="settings-current-summary"><span>Cấp độ hiện tại</span><strong>HSK {selectedHskLevel}</strong><span className="settings-summary-divider" aria-hidden="true" /><span>Mục tiêu mỗi ngày</span><strong>{dailyMinutes} phút</strong></div>
+        <footer className="account-form-footer"><span>Các thay đổi sẽ được đồng bộ với lộ trình học sau khi máy chủ xác nhận.</span><button className="account-primary-button" type="submit" disabled={saving}>{saving ? <><LoaderCircle size={16} className="account-spin" />Đang lưu…</> : <><Save size={16} />Lưu mục tiêu</>}</button></footer>
+      </form>
+    </main>
   );
 };
 

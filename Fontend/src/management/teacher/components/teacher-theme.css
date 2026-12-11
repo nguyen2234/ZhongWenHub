@@ -1,0 +1,43 @@
+/* Teacher-only application theme. Shared management roles keep their own tokens. */
+.management-layout-root[data-management-role='TEACHER'] {
+  --primary: #641c2b;
+  --primary-hover: #48121e;
+  --primary-dark: #48121e;
+  --primary-light: #f7edf0;
+  --brand-secondary: #863447;
+  --primary-foreground: #ffffff;
+  --background: #faf9f7;
+  --surface: #ffffff;
+  --surface-hover: #f7edf0;
+  --surface-overlay: #ffffff;
+  --foreground: #292527;
+  --muted: #777176;
+  --border: #e8e2e4;
+  --border-strong: #d8cdd1;
+  --border-focus: #641c2b;
+  --ring-focus: rgb(100 28 43 / 20%);
+  --secondary: #f7edf0;
+  --secondary-hover: #efe1e5;
+  --button-hover: #f7edf0;
+  --button-hover-page: #efe1e5;
+}
+
+.management-layout-root[data-management-role='TEACHER'] .management-header-root {
+  background: #fff;
+}
+
+@media (max-width: 640px) {
+  .management-layout-root[data-management-role='TEACHER'] .management-header-root { gap: 6px; padding: 0 12px !important; }
+  .management-layout-root[data-management-role='TEACHER'] .management-header-leading { flex: 1 1 auto; gap: 4px !important; overflow: hidden; }
+  .management-layout-root[data-management-role='TEACHER'] .management-breadcrumb { flex: 1 1 auto; gap: 4px !important; overflow: hidden; }
+  .management-layout-root[data-management-role='TEACHER'] .management-breadcrumb .breadcrumb-prefix,
+  .management-layout-root[data-management-role='TEACHER'] .management-breadcrumb .breadcrumb-group,
+  .management-layout-root[data-management-role='TEACHER'] .management-breadcrumb .breadcrumb-separator { display: none; }
+  .management-layout-root[data-management-role='TEACHER'] .management-breadcrumb .management-breadcrumb-title { flex: 1 1 auto; min-width: 0; }
+  .management-layout-root[data-management-role='TEACHER'] .management-header-actions { flex: 0 0 auto; gap: 6px !important; }
+  .management-layout-root[data-management-role='TEACHER'] .management-header-report { width: 36px; min-width: 36px; justify-content: center; padding: 0 !important; }
+  .management-layout-root[data-management-role='TEACHER'] .management-header-report-label { display: none; }
+  .management-layout-root[data-management-role='TEACHER'] main {
+    padding: 14px 12px 28px !important;
+  }
+}

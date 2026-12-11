@@ -1,207 +1,154 @@
+import React, { useEffect, useState } from 'react';
+import { AlertCircle, BarChart3, CheckCircle2, Clock3, RefreshCw } from 'lucide-react';
 import { ContentOperationsHeader } from '../components/ContentOperationsHeader';
-import React, { useMemo, useState, useEffect } from 'react';
+import { ExcelImportExport } from '../components/ExcelImportExport';
 import {
-  TrendingUp,
-  CheckCircle2,
-  Clock,
-  ShieldCheck,
-} from 'lucide-react';
-import { contentAuditService } from '../services/content-audit.service';
+  qualityMetricsService,
+  type ContentQualityMetrics,
+  type QualityContentStatus,
+  type QualityContentType,
+  type QualityMetricsFilters,
+} from '../services/quality-metrics.service';
 import '../components/content-manager.css';
 
+interface MetricsRequest {
+  filters: QualityMetricsFilters;
+  attempt: number;
+}
+type MetricsState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: ContentQualityMetrics };
+
+const EMPTY_FILTERS: QualityMetricsFilters = { contentType: 'ALL', status: 'ALL' };
+
 export const ContentQualityMetricsPage: React.FC = () => {
-  const [dataTick, setDataTick] = useState(0);
+  const [request, setRequest] = useState<MetricsRequest>({ filters: EMPTY_FILTERS, attempt: 0 });
+  const [state, setState] = useState<MetricsState>({ status: 'loading' });
 
   useEffect(() => {
     let active = true;
-    void contentAuditService.fetchAuditData().then(() => {
-      if (active) setDataTick((t) => t + 1);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+    qualityMetricsService.fetch(request.filters)
+      .then((data) => { if (active) setState({ status: 'ready', data }); })
+      .catch((error: unknown) => {
+        if (active) setState({ status: 'error', message: error instanceof Error ? error.message : 'Không thể tải thống kê chất lượng.' });
+      });
+    return () => { active = false; };
+  }, [request]);
 
-  const metrics = useMemo(() => {
-    return contentAuditService.getQualityMetrics();
-  }, [dataTick]);
+  const updateFilter = (key: keyof QualityMetricsFilters, value: QualityMetricsFilters[keyof QualityMetricsFilters]) => {
+    setState({ status: 'loading' });
+    setRequest((current) => ({ filters: { ...current.filters, [key]: value }, attempt: current.attempt + 1 }));
+  };
+
+  const retry = () => {
+    setState({ status: 'loading' });
+    setRequest((current) => ({ ...current, attempt: current.attempt + 1 }));
+  };
+
+  const data = state.status === 'ready' ? state.data : null;
+  const isNoData = data?.qualityStatus === 'NO_DATA' || (data?.totalContentItems === 0);
+  const issueTime = data?.avgIssueResolutionHours == null ? '—' : `${data.avgIssueResolutionHours.toLocaleString('vi-VN')} giờ`;
+  const metricCards = [
+    { title: 'Tổng học liệu', value: data?.totalContentItems, note: `${data?.totalCourses ?? 0} giáo trình · ${data?.totalLessons ?? 0} bài học`, tone: 'wine' },
+    { title: 'Đạt kiểm tra chất lượng', value: data?.qualityPassRate == null ? '—' : `${data.qualityPassRate}%`, note: data?.formulaDescription || 'Tỷ lệ do máy chủ tổng hợp', tone: 'green' },
+    { title: 'Thiếu trường bắt buộc', value: data?.missingRequiredFieldsCount, note: `${data?.incompleteCount ?? 0} mục chưa đầy đủ`, tone: 'amber' },
+    { title: 'Đáp án không hợp lệ', value: data?.invalidAnswerExercisesCount, note: 'Câu hỏi cần rà soát', tone: 'neutral' },
+  ];
 
   return (
-    <div className="cm-container lcm-quality-page">
-      <ContentOperationsHeader section="CHẤT LƯỢNG" title="Chất lượng học liệu" description="Độ phủ chuẩn HSK, chất lượng nội dung và hiệu suất xử lý lỗi."/>
+    <div className="cm-container lcm-quality-page lcm-quality">
+      <ContentOperationsHeader section="CHẤT LƯỢNG" title="Chất lượng học liệu" description="Số liệu tổng hợp theo bộ lọc, trực tiếp từ Quality Metrics API." />
+      <ExcelImportExport module="quality-metrics" />
 
-      {/* 2. Top Highlights */}
-      <div className="cm-metrics-grid">
-        <div className="cm-metric-card" style={{ borderLeft: '4px solid #047857' }}>
-          <div className="cm-metric-header">
-            <span>Độ chính xác toàn hệ thống</span>
-            <div className="cm-metric-icon-wrap" style={{ color: '#047857', backgroundColor: '#ecfdf5' }}>
-              <TrendingUp size={16} />
-            </div>
-          </div>
-          <div className="cm-metric-value" style={{ color: '#047857' }}>
-            {metrics.accuracyRate}%
-          </div>
-          <div className="cm-metric-meta">
-            <span>Đạt chuẩn kiểm định EdTech AA</span>
-          </div>
+      <section className="lcm-quality-toolbar" aria-label="Bộ lọc thống kê chất lượng">
+        <label>HSK
+          <select value={request.filters.hskLevel ?? 'ALL'} onChange={(event) => updateFilter('hskLevel', event.target.value === 'ALL' ? undefined : Number(event.target.value))}>
+            <option value="ALL">Tất cả cấp độ</option>
+            {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>HSK {level}</option>)}
+          </select>
+        </label>
+        <label>Loại học liệu
+          <select value={request.filters.contentType ?? 'ALL'} onChange={(event) => updateFilter('contentType', event.target.value as QualityContentType)}>
+            <option value="ALL">Tất cả loại</option><option value="COURSE">Giáo trình</option><option value="LESSON">Bài học</option>
+            <option value="VOCABULARY">Từ vựng</option><option value="GRAMMAR">Ngữ pháp</option><option value="EXERCISE">Bài tập</option><option value="EXAM">Đề thi</option>
+          </select>
+        </label>
+        <label>Trạng thái
+          <select value={request.filters.status ?? 'ALL'} onChange={(event) => updateFilter('status', event.target.value as QualityContentStatus)}>
+            <option value="ALL">Tất cả trạng thái</option><option value="DRAFT">Bản nháp</option><option value="PENDING_REVIEW">Chờ xử lý</option><option value="PUBLISHED">Đã xuất bản</option><option value="ARCHIVED">Đã lưu trữ</option>
+          </select>
+        </label>
+        <label>Từ ngày
+          <input type="date" value={request.filters.from?.slice(0, 10) ?? ''} onChange={(event) => updateFilter('from', event.target.value ? new Date(`${event.target.value}T00:00:00.000Z`).toISOString() : undefined)} />
+        </label>
+        <label>Đến ngày
+          <input type="date" value={request.filters.to?.slice(0, 10) ?? ''} onChange={(event) => updateFilter('to', event.target.value ? new Date(`${event.target.value}T23:59:59.999Z`).toISOString() : undefined)} />
+        </label>
+        <button type="button" className="cm-btn cm-btn-outline" onClick={retry} disabled={state.status === 'loading'}>
+          <RefreshCw size={15} className={state.status === 'loading' ? 'cm-spin' : ''} /> Làm mới
+        </button>
+      </section>
+
+      {state.status === 'error' && (
+        <div className="cm-feedback cm-feedback-error" role="alert">
+          <AlertCircle size={17} /><span>{state.message}</span><button type="button" onClick={retry}>Thử lại</button>
         </div>
+      )}
 
-        <div className="cm-metric-card" style={{ borderLeft: '4px solid #0284c7' }}>
-          <div className="cm-metric-header">
-            <span>Thời gian xử lý lỗi (MTTR)</span>
-            <div className="cm-metric-icon-wrap" style={{ color: '#0284c7', backgroundColor: '#e0f2fe' }}>
-              <Clock size={16} />
-            </div>
-          </div>
-          <div className="cm-metric-value" style={{ color: '#0284c7' }}>
-            {metrics.avgResolutionHours} giờ
-          </div>
-          <div className="cm-metric-meta">
-            <span>Trung bình từ lúc Support chuyển lên</span>
-          </div>
-        </div>
+      {state.status === 'loading' ? (
+        <div className="lcm-quality-loading" role="status" aria-live="polite"><span className="cm-spin"><RefreshCw size={17} /></span> Đang tải thống kê từ máy chủ…</div>
+      ) : state.status === 'ready' && isNoData ? (
+        <div className="cm-empty-state lcm-quality-empty" role="status"><span><BarChart3 size={20} /></span><strong>Chưa có dữ liệu cho bộ lọc này</strong><p>Không có mục học liệu trong phạm vi đã chọn. Thử thay đổi bộ lọc để xem số liệu khác.</p></div>
+      ) : state.status === 'ready' && data ? (
+        <>
+          <section className="cm-metrics-grid lcm-quality-kpis" aria-label="Chỉ số chất lượng">
+            {metricCards.map((metric) => (
+              <article className={`cm-metric-card tone-${metric.tone}`} key={metric.title}>
+                <span className="cm-metric-header">{metric.title}</span>
+                <strong className="cm-metric-value">{typeof metric.value === 'number' ? metric.value.toLocaleString('vi-VN') : metric.value}</strong>
+                <span className="cm-metric-meta">{metric.note}</span>
+              </article>
+            ))}
+          </section>
 
-        <div className="cm-metric-card" style={{ borderLeft: '4px solid #b45309' }}>
-          <div className="cm-metric-header">
-            <span>Tỷ lệ duyệt thành công</span>
-            <div className="cm-metric-icon-wrap" style={{ color: '#b45309', backgroundColor: '#fef3c7' }}>
-              <ShieldCheck size={16} />
-            </div>
-          </div>
-          <div className="cm-metric-value">
-            94.6%
-          </div>
-          <div className="cm-metric-meta">
-            <span>Bài giáo viên đạt ngay lần gửi 1</span>
-          </div>
-        </div>
-
-        <div className="cm-metric-card" style={{ borderLeft: '4px solid var(--primary)' }}>
-          <div className="cm-metric-header">
-            <span>Đã giải quyết</span>
-            <div className="cm-metric-icon-wrap" style={{ color: 'var(--primary)', backgroundColor: 'var(--primary-light)' }}>
-              <CheckCircle2 size={16} />
-            </div>
-          </div>
-          <div className="cm-metric-value" style={{ color: 'var(--primary)' }}>
-            {metrics.resolvedIssuesCount} lỗi
-          </div>
-          <div className="cm-metric-meta">
-            <span>Đã phát hành bản vá cho học viên</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. HSK Standards Verification Progress */}
-      <div className="cm-card">
-        <div className="cm-card-header">
-          <div>
-            <h2 className="cm-card-title">Mức độ chuẩn hóa theo khung chương trình HSK 1 - HSK 6</h2>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-              Tiến độ rà soát từ vựng, ngữ pháp, audio và bài tập theo quy chuẩn Hanban
-            </span>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {metrics.hskDistribution.map((hsk) => (
-            <div
-              key={hsk.level}
-              style={{
-                padding: '14px',
-                borderRadius: '10px',
-                backgroundColor: 'var(--background, #f8fafc)',
-                border: '1px solid var(--border-strong, #e2e8f0)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span
-                    style={{
-                      padding: '3px 10px',
-                      borderRadius: '6px',
-                      backgroundColor: 'var(--surface)',
-                      border: '1px solid var(--border-strong)',
-                      fontSize: '13px',
-                      fontWeight: 700,
-                      color: 'var(--foreground)',
-                    }}
-                  >
-                    HSK {hsk.level}
-                  </span>
-                  <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--foreground)' }}>
-                    {hsk.count.toLocaleString('vi-VN')} học liệu đã phát hành
-                  </span>
-                </div>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#047857' }}>
-                  {hsk.verifiedPercent}% đạt chuẩn
-                </span>
+          <section className="lcm-quality-grid">
+            <article className="cm-card lcm-quality-card">
+              <header><div><span className="cm-section-kicker">TRẠNG THÁI NỘI DUNG</span><h2 className="cm-card-title">Phân bố học liệu</h2></div><BarChart3 size={18} aria-hidden="true" /></header>
+              <div className="lcm-status-breakdown">
+                <MetricRow label="Đã xuất bản" value={data.publishedCount} />
+                <MetricRow label="Bản nháp" value={data.draftCount} />
+                <MetricRow label="Chờ xử lý" value={data.pendingReviewCount} />
+                <MetricRow label="Đã lưu trữ" value={data.archivedCount} />
               </div>
+              <div className="lcm-quality-formula"><strong>Cách tính</strong><p>{data.formulaDescription}</p></div>
+            </article>
 
-              {/* Progress Bar */}
-              <div style={{ height: '8px', width: '100%', backgroundColor: 'var(--border-strong)', borderRadius: '9999px', overflow: 'hidden' }}>
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${hsk.verifiedPercent}%`,
-                    backgroundColor: hsk.level <= 2 ? '#047857' : hsk.level <= 4 ? '#0284c7' : 'var(--primary, #E60012)',
-                    borderRadius: '9999px',
-                    transition: 'width 0.3s ease',
-                  }}
-                />
+            <article className="cm-card lcm-quality-card">
+              <header><div><span className="cm-section-kicker">HỖ TRỢ HỌC LIỆU</span><h2 className="cm-card-title">Báo cáo được chuyển tiếp</h2></div><Clock3 size={18} aria-hidden="true" /></header>
+              <div className="lcm-status-breakdown">
+                <MetricRow label="Đang mở" value={data.escalatedIssuesOpenCount} />
+                <MetricRow label="Quá hạn" value={data.escalatedIssuesOverdueCount} />
+                <MetricRow label="Đã xử lý" value={data.escalatedIssuesResolvedCount} />
+                <MetricRow label="Thời gian xử lý trung bình" value={issueTime} />
               </div>
-            </div>
-          ))}
-        </div>
-      </div>
+            </article>
+          </section>
 
-      {/* 4. Error Categories Distribution */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-        <div className="cm-card">
-          <h3 className="cm-card-title">Phân bố loại lỗi học liệu phản ánh</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-              <span>1. Sai Pinyin / Thanh điệu</span>
-              <strong style={{ color: '#be123c' }}>38%</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-              <span>2. Sai đáp án trắc nghiệm</span>
-              <strong style={{ color: '#b45309' }}>26%</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-              <span>3. Giải nghĩa tiếng Việt chưa sát</span>
-              <strong style={{ color: '#0284c7' }}>18%</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-              <span>4. Lỗi âm thanh Audio</span>
-              <strong style={{ color: '#64748b' }}>12%</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-              <span>5. Lỗi hiển thị giao diện</span>
-              <strong style={{ color: '#64748b' }}>6%</strong>
-            </div>
-          </div>
-        </div>
-
-        <div className="cm-card">
-          <h3 className="cm-card-title">Chính sách cam kết chất lượng (SLA)</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: 'var(--foreground)' }}>
-            <div style={{ padding: '8px 10px', backgroundColor: '#fff1f2', borderRadius: '8px', borderLeft: '3px solid #be123c' }}>
-              <strong>Lỗi khẩn cấp (URGENT):</strong> Xử lý và xuất bản bản vá trong vòng <strong>2 giờ</strong> làm việc.
-            </div>
-            <div style={{ padding: '8px 10px', backgroundColor: '#fef3c7', borderRadius: '8px', borderLeft: '3px solid #b45309' }}>
-              <strong>Lỗi cao (HIGH):</strong> Xử lý và xuất bản bản vá trong vòng <strong>6 giờ</strong> làm việc.
-            </div>
-            <div style={{ padding: '8px 10px', backgroundColor: 'var(--background)', borderRadius: '8px', borderLeft: '3px solid var(--border-strong)' }}>
-              <strong>Lỗi trung bình/thấp:</strong> Hoàn tất trong vòng <strong>24 giờ</strong> và thông báo kết quả cho Support.
-            </div>
-          </div>
-        </div>
-      </div>
+          <section className="cm-card lcm-quality-card lcm-hsk-quality" aria-labelledby="hsk-quality-title">
+            <header><div><span className="cm-section-kicker">PHÂN BỐ THEO CẤP ĐỘ</span><h2 className="cm-card-title" id="hsk-quality-title">Tỷ lệ xuất bản theo HSK</h2><p className="cm-card-description">Tổng số và số mục đã xuất bản được máy chủ trả về theo từng cấp độ.</p></div><CheckCircle2 size={18} aria-hidden="true" /></header>
+            {data.hskDistribution.length === 0 ? <p className="lcm-quality-muted">API chưa trả về phân bố theo HSK cho bộ lọc hiện tại.</p> : (
+              <div className="lcm-hsk-table-wrap"><table className="lcm-hsk-table"><thead><tr><th>Cấp độ</th><th>Tổng mục</th><th>Đã xuất bản</th><th>Tỷ lệ</th></tr></thead><tbody>
+                {data.hskDistribution.map((row) => <tr key={row.hskLevel}><th scope="row">HSK {row.hskLevel}</th><td>{row.totalCount.toLocaleString('vi-VN')}</td><td>{row.publishedCount.toLocaleString('vi-VN')}</td><td><div className="lcm-hsk-progress"><span>{row.verifiedPercent}%</span><div role="progressbar" aria-label={`HSK ${row.hskLevel} đã xuất bản`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, row.verifiedPercent))}><i style={{ width: `${Math.max(0, Math.min(100, row.verifiedPercent))}%` }} /></div></div></td></tr>)}
+              </tbody></table></div>
+            )}
+          </section>
+        </>
+      ) : null}
     </div>
   );
 };
+
+const MetricRow: React.FC<{ label: string; value: number | string }> = ({ label, value }) => (
+  <div className="lcm-quality-row"><span>{label}</span><strong>{typeof value === 'number' ? value.toLocaleString('vi-VN') : value}</strong></div>
+);

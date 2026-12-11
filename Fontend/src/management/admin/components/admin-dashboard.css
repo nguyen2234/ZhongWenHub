@@ -5,10 +5,10 @@
 .a01-heading,.a01-filter-top,.a01-panel-head { display:flex;align-items:center;justify-content:space-between;gap:16px; }
 .a01-heading h1 { margin:2px 0 0;font-size:26px;font-weight:650;letter-spacing:-.035em; }
 .a01-eyebrow { margin:0;color:var(--admin-burgundy);font-size:10px;letter-spacing:.14em;font-weight:750; }
-.a01-action,.a01-reset { display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 13px;border:1px solid var(--admin-line);border-radius:10px;background:#fffdfb;color:var(--admin-ink);font-size:13px;font-weight:600;white-space:nowrap; }
+.a01-action,.a01-reset { display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 13px;border:1px solid var(--admin-line);border-radius:10px;background:#ffffff;color:var(--admin-ink);font-size:13px;font-weight:600;white-space:nowrap; }
 .a01-action:hover,.a01-reset:hover { background:#f2ece9; }
 .a01-action:disabled { opacity:.55;cursor:default; }
-.a01-filters,.a01-panel { background:#fffdfb;border:1px solid var(--admin-line);border-radius:14px; }
+.a01-filters,.a01-panel { background:#ffffff;border:1px solid var(--admin-line);border-radius:14px; }
 .a01-filters { padding:17px 20px;display:grid;gap:16px; }
 .a01-range { display:flex;flex-wrap:wrap;gap:5px; }
 .a01-range button { border:0;border-radius:8px;background:transparent;min-height:34px;padding:0 11px;color:#62575a;font-size:13px; }
@@ -16,16 +16,16 @@
 .a01-range button.selected { background:#efe5e7;color:var(--admin-burgundy);font-weight:700; }
 .a01-selects { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px; }
 .a01-selects label,.a01-dates label,.a01-chart-picker { display:grid;gap:6px;color:var(--admin-muted);font-size:11px;font-weight:650; }
-.a01-selects select,.a01-dates input,.a01-chart-picker select { width:100%;height:38px;border:1px solid var(--admin-line);border-radius:9px;background:#fffdfb;color:var(--admin-ink);padding:0 10px;font:500 13px Inter,Arial,sans-serif; }
+.a01-selects select,.a01-dates input,.a01-chart-picker select { width:100%;height:38px;border:1px solid var(--admin-line);border-radius:9px;background:#ffffff;color:var(--admin-ink);padding:0 10px;font:500 13px Inter,Arial,sans-serif; }
 .a01-dates { display:flex;flex-wrap:wrap;gap:12px; }
 .a01-dates label { min-width:165px; }
 .a01-error { display:flex;align-items:center;gap:12px;padding:16px 20px;border:1px solid #e5bfc7;background:#fff4f4;color:#8e293b;border-radius:12px;font-size:13px; }
 .a01-error span { flex:1; }
-.a01-error button { border:1px solid #e5bfc7;background:#fffdfb;padding:8px 12px;border-radius:8px;color:inherit; }
+.a01-error button { border:1px solid #e5bfc7;background:#ffffff;padding:8px 12px;border-radius:8px;color:inherit; }
 .a01-loading,.a01-empty { padding:42px 16px;text-align:center;color:var(--admin-muted);font-size:13px; }
-.a01-overview { display:grid;grid-template-columns:minmax(250px,.95fr) minmax(0,2fr);background:#fffdfb;border:1px solid var(--admin-line);border-radius:14px;overflow:hidden; }
+.a01-overview { display:grid;grid-template-columns:minmax(250px,.95fr) minmax(0,2fr);background:#ffffff;border:1px solid var(--admin-line);border-radius:14px;overflow:hidden; }
 .a01-overview--metrics-only { grid-template-columns:1fr; }
-.a01-lead-metric { display:flex;flex-direction:column;justify-content:center;gap:11px;padding:28px 30px;background:#642638;color:#fff; }
+.a01-lead-metric { display:flex;flex-direction:column;justify-content:center;gap:11px;padding:28px 30px;background:#641c2b;color:#fff; }
 .a01-lead-metric span { color:#ead5da;font-size:13px; }
 .a01-lead-metric strong { font-size:clamp(25px,2.5vw,38px);font-weight:650;letter-spacing:-.035em;overflow-wrap:anywhere; }
 .a01-lead-metric small { color:#ead5da;font-size:12px; }
@@ -61,7 +61,7 @@
 .a01-ai-row strong { font-size:12px;font-weight:650;overflow-wrap:anywhere; }
 .a01-ai-row small { font-size:11px;color:var(--admin-muted); }
 .a01-recent { display:grid;grid-template-columns:1fr 1fr;gap:16px; }
-.a01-recent .operations-card { background:#fffdfb;border:1px solid var(--admin-line);border-radius:14px;padding:22px 24px;min-width:0; }
+.a01-recent .operations-card { background:#ffffff;border:1px solid var(--admin-line);border-radius:14px;padding:22px 24px;min-width:0; }
 .a01-recent .operations-card-header { display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:12px; }
 .a01-recent .operations-card-title { font-size:16px;font-weight:650;margin:0; }
 .a01-recent .operations-card-action { color:var(--admin-burgundy);font-size:12px;text-decoration:none;white-space:nowrap; }

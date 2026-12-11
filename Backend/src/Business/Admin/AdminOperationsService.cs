@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.Admin.DTOs;
 using ZhongWenHub.Data.Constants;
@@ -25,6 +26,7 @@ public class AdminOperationsService : IAdminOperationsService
     private readonly Func<string, CancellationToken, Task<System.Net.IPAddress[]>>? _dnsResolver;
     private readonly ZhongWenHub.Business.AITutor.GeminiOptions? _geminiOptions;
     private readonly IAdminSupportEmailSender? _supportEmailSender;
+    private readonly IHostEnvironment? _hostEnvironment;
     private static readonly SemaphoreSlim _settingsLock = new(1, 1);
     private static readonly string SettingsFilePath = Path.Combine(AppContext.BaseDirectory, "system-settings.json");
 
@@ -35,7 +37,8 @@ public class AdminOperationsService : IAdminOperationsService
         System.Net.Http.HttpMessageHandler? httpMessageHandler = null,
         Func<string, CancellationToken, Task<System.Net.IPAddress[]>>? dnsResolver = null,
         Microsoft.Extensions.Options.IOptions<ZhongWenHub.Business.AITutor.GeminiOptions>? geminiOptions = null,
-        IAdminSupportEmailSender? supportEmailSender = null)
+        IAdminSupportEmailSender? supportEmailSender = null,
+        IHostEnvironment? hostEnvironment = null)
     {
         _dbContext = dbContext;
         _userManager = userManager;
@@ -44,6 +47,7 @@ public class AdminOperationsService : IAdminOperationsService
         _dnsResolver = dnsResolver;
         _geminiOptions = geminiOptions?.Value;
         _supportEmailSender = supportEmailSender;
+        _hostEnvironment = hostEnvironment;
     }
 
     public async Task<IReadOnlyList<AdminSupportRequestDto>> GetAdminSupportRequestsAsync(string? status, string? search, CancellationToken cancellationToken = default)
@@ -784,6 +788,17 @@ public class AdminOperationsService : IAdminOperationsService
             throw new ArgumentException("Provider phải là 'Gemini', 'OpenAI' hoặc 'Mock'.", nameof(dto.Provider));
         }
 
+        var hasMockProfile = dto.Providers?.Any(p => string.Equals(p.Provider?.Trim(), "Mock", StringComparison.OrdinalIgnoreCase)) == true;
+        if (string.Equals(provider, "Mock", StringComparison.OrdinalIgnoreCase) || hasMockProfile)
+        {
+            var isAllowedEnv = _hostEnvironment != null
+                && (_hostEnvironment.IsDevelopment() || _hostEnvironment.IsEnvironment("Testing"));
+            if (!isAllowedEnv)
+            {
+                throw new ArgumentException("MockAIProvider chỉ được phép cấu hình trong môi trường Development hoặc Testing.", nameof(dto.Provider));
+            }
+        }
+
         var baseUrl = dto.BaseUrl?.Trim() ?? string.Empty;
         ValidatePublicAiBaseUrl(baseUrl);
 
@@ -1229,6 +1244,10 @@ public class AdminOperationsService : IAdminOperationsService
                 TargetClassId = p.LinkedClassId,
                 TargetClassName = cls != null ? cls.Name : null,
                 p.Status,
+                p.SubmittedForApprovalAt,
+                p.ReviewedByAdminId,
+                p.ReviewedAt,
+                p.RejectionReason,
                 p.CreatedAt
             }
         ).ToListAsync(cancellationToken);
@@ -1259,6 +1278,10 @@ public class AdminOperationsService : IAdminOperationsService
                 PendingEnrollments = pkgEnrollments.Count(e => e.Status == "PENDING"),
                 ApprovedEnrollments = pkgEnrollments.Count(e => e.Status == "APPROVED"),
                 Status = p.Status,
+                SubmittedForApprovalAt = p.SubmittedForApprovalAt,
+                ReviewedByAdminId = p.ReviewedByAdminId,
+                ReviewedAt = p.ReviewedAt,
+                RejectionReason = p.RejectionReason,
                 CreatedAt = p.CreatedAt
             };
         }).ToList();
@@ -1267,15 +1290,73 @@ public class AdminOperationsService : IAdminOperationsService
     public async Task<AdminTeachingPackageOversightDto?> UpdateAdminTeachingPackageStatusAsync(Guid packageId, string status, CancellationToken cancellationToken = default)
     {
         var normalized = (status ?? string.Empty).Trim().ToUpperInvariant();
-        if (normalized != "DRAFT" && normalized != "PUBLISHED" && normalized != "ARCHIVED")
+        if (normalized != "DRAFT" &&
+            normalized != "PENDING_APPROVAL" &&
+            normalized != "APPROVED" &&
+            normalized != "REJECTED" &&
+            normalized != "PUBLISHED" &&
+            normalized != "ARCHIVED")
         {
-            throw new ArgumentException("Trạng thái gói dạy học không hợp lệ (DRAFT, PUBLISHED, ARCHIVED).");
+            throw new ArgumentException("Trạng thái gói dạy học không hợp lệ (DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, PUBLISHED, ARCHIVED).");
         }
 
         var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
         if (pkg == null) return null;
 
         pkg.Status = normalized;
+        if (normalized == "APPROVED" || normalized == "REJECTED")
+        {
+            pkg.ReviewedAt = DateTime.UtcNow;
+        }
+        pkg.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var all = await GetAdminTeachingPackagesAsync(cancellationToken);
+        return all.FirstOrDefault(x => x.Id == packageId);
+    }
+
+    public async Task<AdminTeachingPackageOversightDto?> ApproveTeachingPackageAsync(Guid packageId, Guid adminId, CancellationToken cancellationToken = default)
+    {
+        var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
+        if (pkg == null) return null;
+
+        if (!string.Equals(pkg.Status, "PENDING_APPROVAL", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("Chỉ có thể duyệt gói giảng dạy đang ở trạng thái chờ duyệt (PENDING_APPROVAL).");
+        }
+
+        pkg.Status = "APPROVED";
+        pkg.ReviewedByAdminId = adminId;
+        pkg.ReviewedAt = DateTime.UtcNow;
+        pkg.RejectionReason = null;
+        pkg.UpdatedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var all = await GetAdminTeachingPackagesAsync(cancellationToken);
+        return all.FirstOrDefault(x => x.Id == packageId);
+    }
+
+    public async Task<AdminTeachingPackageOversightDto?> RejectTeachingPackageAsync(Guid packageId, Guid adminId, string reason, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("Vui lòng nhập lý do từ chối gói giảng dạy.");
+        }
+
+        var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
+        if (pkg == null) return null;
+
+        if (!string.Equals(pkg.Status, "PENDING_APPROVAL", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(pkg.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("Chỉ có thể từ chối gói giảng dạy đang ở trạng thái chờ duyệt (PENDING_APPROVAL).");
+        }
+
+        pkg.Status = "REJECTED";
+        pkg.ReviewedByAdminId = adminId;
+        pkg.ReviewedAt = DateTime.UtcNow;
+        pkg.RejectionReason = reason.Trim();
         pkg.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync(cancellationToken);
 

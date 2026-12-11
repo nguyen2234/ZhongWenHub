@@ -11,9 +11,10 @@ import {
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
-import { PageHeader, Pagination } from '../../shared/components';
+import { ConfirmDialog, PageHeader, Pagination } from '../../shared/components';
 import { teacherPortalService } from '../services';
 import type { ClassSummaryDTO } from '../types';
+import './teacher-grading.css';
 
 interface GradingQueueItem {
   submissionId?: string | null;
@@ -102,6 +103,7 @@ export const TeacherGradingPage: React.FC = () => {
   const [feedbackInput, setFeedbackInput] = useState<string>('');
   const [questionPoints, setQuestionPoints] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
+  const [publishConfirmationOpen, setPublishConfirmationOpen] = useState(false);
 
   // AI Assist
   const [aiAssist, setAiAssist] = useState<AIGradingAssist | null>(null);
@@ -165,10 +167,19 @@ export const TeacherGradingPage: React.FC = () => {
   }, [initialSubmissionId, openSubmission]);
 
   const handleSaveGrade = async (publishImmediately: boolean, requestRetake = false) => {
-    if (!selectedDetail) return;
+    if (!selectedDetail || saving) return;
+
     const numericScore = Number(scoreInput);
     if (Number.isNaN(numericScore) || numericScore < 0 || numericScore > selectedDetail.maxScore) {
       setError(`Điểm phải nằm trong khoảng 0 đến ${selectedDetail.maxScore}.`);
+      return;
+    }
+    const invalidQuestionGrade = selectedDetail.answers.find((answer) => {
+      const points = questionPoints[answer.questionId] ?? answer.pointsEarned;
+      return !Number.isFinite(points) || points < 0 || points > answer.maxPoints;
+    });
+    if (invalidQuestionGrade) {
+      setError(`Điểm câu hỏi phải nằm trong khoảng 0 đến ${invalidQuestionGrade.maxPoints}.`);
       return;
     }
 
@@ -208,7 +219,7 @@ export const TeacherGradingPage: React.FC = () => {
   };
 
   const handleAskAIAssist = async () => {
-    if (!selectedDetail) return;
+    if (!selectedDetail || loadingAI) return;
     try {
       setLoadingAI(true);
       setError(null);
@@ -230,7 +241,7 @@ export const TeacherGradingPage: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+    <div className="teacher-grading" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       <PageHeader
         title="Chấm điểm & Nhận xét"
         subtitle="Quản lý bài nộp theo lớp, chấm điểm thủ công hoặc có gợi ý AI (giáo viên luôn xác nhận điểm cuối cùng)."
@@ -271,7 +282,7 @@ export const TeacherGradingPage: React.FC = () => {
         </select>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: selectedDetail ? 'minmax(0, 1.2fr) minmax(360px, 1fr)' : '1fr', gap: 'var(--space-4)', alignItems: 'start' }}>
+      <div className={`teacher-grading-layout ${selectedDetail ? 'with-detail' : ''}`}>
         {/* Queue Table */}
         <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflowX: 'auto' }}>
           {loading ? (
@@ -282,7 +293,8 @@ export const TeacherGradingPage: React.FC = () => {
               <div>Không có bài nộp nào phù hợp.</div>
             </div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
+            <>
+            <table className="teacher-grading-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--muted)', fontSize: 'var(--text-xs)' }}>
                   <th style={{ padding: '12px 14px' }}>Học sinh</th>
@@ -319,6 +331,12 @@ export const TeacherGradingPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            <div className="teacher-grading-cards">{items.map((item, index) => <article className="teacher-grading-card" key={item.submissionId || `${item.assignmentId}-${item.studentId}-${index}`}>
+              <div className="teacher-grading-card-head"><div><strong>{item.studentName}</strong><span>{item.assignmentTitle}</span></div><span className={`teacher-grading-status ${item.isResultPublished ? 'published' : ''}`}>{item.isResultPublished ? 'Đã trả kết quả' : item.status === 'GRADED' ? 'Đã chấm · chờ công bố' : item.status === 'GRADING' ? 'Đang chấm nháp' : item.status === 'SUBMITTED' ? 'Chờ chấm' : item.status}</span></div>
+              <div className="teacher-grading-card-meta"><span>{item.className}</span><strong>{item.score != null ? `${item.score}/${item.maxScore}` : 'Chưa có điểm'}</strong></div>
+              {item.submissionId && <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => openSubmission(item.submissionId!)}>Mở bài nộp</button>}
+            </article>)}</div>
+            </>
           )}
         </div>
 
@@ -409,7 +427,7 @@ export const TeacherGradingPage: React.FC = () => {
               <button type="button" disabled={saving} onClick={() => handleSaveGrade(false, false)} className="ds-btn ds-btn-outline ds-btn-sm" style={{ gap: '4px' }}>
                 <Save size={13} /> Lưu nháp
               </button>
-              <button type="button" disabled={saving} onClick={() => handleSaveGrade(true, false)} className="ds-btn ds-btn-primary ds-btn-sm" style={{ gap: '4px' }}>
+              <button type="button" disabled={saving} onClick={() => setPublishConfirmationOpen(true)} className="ds-btn ds-btn-primary ds-btn-sm" style={{ gap: '4px' }}>
                 <Send size={13} /> <CheckCircle2 size={13} /> Công bố & Trả bài
               </button>
             </div>
@@ -418,6 +436,7 @@ export const TeacherGradingPage: React.FC = () => {
       </div>
 
       <Pagination currentPage={page} totalPages={totalPages} totalItems={totalItems} pageSize={15} onPageChange={setPage} />
+      <ConfirmDialog isOpen={publishConfirmationOpen} title="Công bố kết quả cho học viên?" message="Xác nhận công bố kết quả và gửi thông báo cho học viên." confirmLabel="Công bố & trả bài" cancelLabel="Hủy" isLoading={saving} errorMessage={publishConfirmationOpen ? error : null} onCancel={() => { if (!saving) setPublishConfirmationOpen(false); }} onConfirm={() => { void handleSaveGrade(true, false).then(() => setPublishConfirmationOpen(false)); }} />
     </div>
   );
 };

@@ -68,6 +68,12 @@ class ContentModerationService {
       httpClient.get<PagedResult<RawGrammar>>('/content/grammar?pageSize=100'),
     ]);
 
+    const failedSources = [lessonsRes, vocabsRes, grammarRes].filter((result) => result.status === 'rejected');
+    if (failedSources.length > 0) {
+      this.items = [];
+      throw new Error('Không thể tải đầy đủ học liệu để kiểm duyệt. Hãy thử tải lại.');
+    }
+
     const mapped: ModerationItem[] = [];
 
     if (lessonsRes.status === 'fulfilled') {
@@ -83,7 +89,6 @@ class ContentModerationService {
           authorRole: 'TEACHER',
           status: normalizeStatus(l.status),
           priority: 'MEDIUM',
-          version: 1,
           submittedAt: l.createdAt || new Date().toISOString(),
           updatedAt: l.updatedAt || l.createdAt || new Date().toISOString(),
           reviewedBy: l.reviewedByName,
@@ -111,7 +116,6 @@ class ContentModerationService {
           authorRole: 'CONTENT_MANAGER',
           status: normalizeStatus(v.status),
           priority: 'MEDIUM',
-          version: 1,
           submittedAt: v.createdAt || new Date().toISOString(),
           updatedAt: v.updatedAt || v.createdAt || new Date().toISOString(),
           changesSummary: `Từ vựng HSK ${v.hskLevel ?? 1}`,
@@ -137,7 +141,6 @@ class ContentModerationService {
           authorRole: 'CONTENT_MANAGER',
           status: normalizeStatus(g.status),
           priority: 'MEDIUM',
-          version: 1,
           submittedAt: g.createdAt || new Date().toISOString(),
           updatedAt: g.updatedAt || g.createdAt || new Date().toISOString(),
           changesSummary: g.structure || 'Điểm ngữ pháp HSK',
@@ -258,57 +261,7 @@ class ContentModerationService {
     return updated;
   }
 
-  async restoreItem(id: string): Promise<ModerationItem> {
-    return this.approveAndPublish(id, 'Khôi phục xuất bản');
-  }
 
-  async selfPublish(payload: {
-    contentId: string;
-    contentType: ModerationContentType;
-    title: string;
-    hskLevel: number;
-    previewData: ModerationItem['previewData'];
-    changesSummary: string;
-  }): Promise<ModerationItem> {
-    if (payload.contentType === 'HSK_CHARACTER') {
-      const created = await httpClient.post<{ id: string }>('/content/vocabularies', {
-        hanzi: payload.previewData.hanzi || payload.title,
-        pinyin: payload.previewData.pinyin || 'hànzì',
-        meaningVi: payload.previewData.meaning || payload.title,
-        hskLevel: payload.hskLevel,
-        status: 'PUBLISHED',
-      });
-      await this.fetchModerationItems();
-      const found = this.items.find((i) => i.contentId === created.id);
-      if (!found) {
-        throw new Error('Không thể tải lại học liệu từ vựng vừa tạo.');
-      }
-      return found;
-    }
-
-    if (payload.contentType === 'GRAMMAR_POINT') {
-      const created = await httpClient.post<{ id: string }>('/content/grammar', {
-        code: payload.contentId || `GR-HSK${payload.hskLevel}-${Date.now().toString().slice(-4)}`,
-        title: payload.title,
-        pinyinTitle: payload.previewData.pinyin || payload.title,
-        category: 'Ngữ pháp',
-        structureFormula: payload.previewData.structure || payload.title,
-        explanation: payload.previewData.explanation || payload.changesSummary,
-        hskLevel: payload.hskLevel,
-        status: 'PUBLISHED',
-      });
-      await this.fetchModerationItems();
-      const found = this.items.find((i) => i.contentId === created.id);
-      if (!found) {
-        throw new Error('Không thể tải lại điểm ngữ pháp vừa tạo.');
-      }
-      return found;
-    }
-
-    throw new Error(
-      `Loại học liệu '${payload.contentType}' chưa hỗ trợ tự xuất bản nhanh. Vui lòng tạo từ mục quản lý chuyên biệt.`
-    );
-  }
 }
 
 export const contentModerationService = new ContentModerationService();

@@ -36,9 +36,6 @@ const ROLE_OPTIONS: Array<{ value: UserRole; label: string; desc: string }> = [
   { value: 'ADMIN', label: 'Quản trị viên (ADMIN)', desc: 'Toàn quyền quản trị hệ thống' },
 ];
 
-const isSoleAdmin = (email: string) => {
-  return email.trim().toLowerCase() === 'admin@gmail.com';
-};
 
 export const AdminUserEditPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -120,11 +117,6 @@ export const AdminUserEditPage: React.FC = () => {
       errors.email = 'Địa chỉ email là bắt buộc.';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       errors.email = 'Địa chỉ email không đúng định dạng.';
-    }
-
-    // Security Guard: Prevent assigning ADMIN role to other users
-    if (user && !isSoleAdmin(user.email) && formData.role === 'ADMIN') {
-      errors.role = 'Hệ thống chỉ duy trì một tài khoản Quản trị viên duy nhất (admin@gmail.com). Không thể cấp vai trò ADMIN cho tài khoản khác.';
     }
 
     setFormErrors(errors);
@@ -218,7 +210,7 @@ export const AdminUserEditPage: React.FC = () => {
     );
   }
 
-  const isAdmin = isSoleAdmin(user.email);
+  const isAdmin = user.role === 'ADMIN' || user.roles?.includes('ADMIN');
 
   return <div className="a03-page a03-edit-page">
     <header className="a03-heading"><div><button type="button" className="a03-back" onClick={() => navigate(`/management/admin/users/${id}`)}><ArrowLeft size={16} /> Chi tiết người dùng</button><p className="a03-eyebrow">CHỈNH SỬA TÀI KHOẢN</p><h1>{user.name}</h1><p className="a03-secondary">{user.email} · {user.id}</p></div><div className="a03-heading-actions"><button type="button" className="a03-button" onClick={() => navigate(`/management/admin/users/${id}`)} disabled={isSaving}>Hủy bỏ</button><button type="button" className="a03-button a03-primary" onClick={handleSubmit} disabled={isSaving}><Save size={16} />{isSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div></header>

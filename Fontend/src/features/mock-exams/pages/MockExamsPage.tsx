@@ -1,763 +1,596 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  GraduationCap,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Play,
-  Volume2,
+  ArrowLeft, ArrowRight, BookOpenCheck, Check, CheckCircle2, ChevronLeft, ChevronRight,
+  CircleAlert, Clock3, Flag, History, LoaderCircle, Search, X,
 } from 'lucide-react';
-import { MOCK_HSK_EXAMS } from '../mock/mockExamData';
-import type { HSKExam, ExamQuestion } from '../types/exam.types';
-import { httpClient } from '../../../core/api/client/http-client';
+import { mockExamReadService } from '../services/mock-exam.service';
+import { ExamAudioPlayer } from '../components/ExamAudioPlayer';
+import type {
+  ExamAnswer,
+  ExamDetail,
+  ExamQuestionItem,
+  ExamSummary,
+  ServerExamAnswerPayload,
+  ServerExamAttempt,
+  ServerExamResult,
+  StudentExamHistoryItem,
+} from '../types/exam.types';
+import {
+  getExamQuestionMode,
+  getExamUnsupportedReasons,
+  parseExamOptions,
+} from '../utils/exam-session';
 import '../mock-exams-page.css';
 
-function isIsolatedTestRuntime(): boolean {
-  const mode = (import.meta as any)?.env?.MODE;
-  const g = globalThis as any;
-  const nodeEnv = g?.process?.env?.NODE_ENV;
-  const isBun = typeof g?.Bun !== 'undefined';
-  return mode === 'test' || nodeEnv === 'test' || isBun;
+const PAGE_SIZE = 10;
+const HSK_LEVELS = [1, 2, 3, 4, 5, 6];
+type Screen = 'catalog' | 'detail' | 'exam' | 'result';
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
-function normalizeSectionName(raw?: string | null): 'Nghe hiểu' | 'Đọc hiểu' | 'Viết' {
-  const val = String(raw || '').toLowerCase();
-  if (val.includes('nghe') || val.includes('listen')) return 'Nghe hiểu';
-  if (val.includes('viết') || val.includes('writ') || val.includes('sắp')) return 'Viết';
-  return 'Đọc hiểu';
+function formatClock(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return String(Math.floor(safe / 60)).padStart(2, '0') + ':' + String(safe % 60).padStart(2, '0');
 }
 
-function mapExamSummaryToHSKExam(dto: any): HSKExam {
-  const totalQ = Number(dto.questionCount || 0);
-  return {
-    id: String(dto.id),
-    title: String(dto.title || ''),
-    hskLevel: Number(dto.hskLevel || 1),
-    durationMinutes: Number(dto.durationMinutes || 30),
-    totalQuestions: totalQ,
-    passingScore: Number(dto.passingScore || 120),
-    sections: [{ name: 'Đọc hiểu', questionCount: totalQ, durationMinutes: Number(dto.durationMinutes || 30) }],
-    questions: [],
-  };
+function countSections(questions: ExamQuestionItem[]): Record<string, number> {
+  return questions.reduce<Record<string, number>>((groups, question) => {
+    const name = question.sectionName && question.sectionName.trim() ? question.sectionName.trim() : 'Chưa phân phần';
+    groups[name] = (groups[name] ?? 0) + 1;
+    return groups;
+  }, {});
 }
 
-function mapExamDetailToHSKExam(dto: any): HSKExam {
-  const rawQuestions = Array.isArray(dto.questions) ? dto.questions : [];
-  const sectionCounts: Record<'Nghe hiểu' | 'Đọc hiểu' | 'Viết', number> = {
-    'Nghe hiểu': 0,
-    'Đọc hiểu': 0,
-    'Viết': 0,
-  };
-  const questions: ExamQuestion[] = rawQuestions.map((q: any, idx: number) => {
-    const section = normalizeSectionName(q.sectionName);
-    sectionCounts[section] += 1;
-    let options: string[] = [];
-    if (typeof q.optionsJson === 'string' && q.optionsJson.trim()) {
-      try {
-        const parsed = JSON.parse(q.optionsJson);
-        if (Array.isArray(parsed)) options = parsed.map(String);
-      } catch {
-        // Ignore malformed optionsJson
-      }
+function questionPrompt(question: ExamQuestionItem): string {
+  return question.promptVietnamese?.trim() || question.promptHanzi?.trim() || question.exerciseTitle || 'Câu hỏi';
+}
+
+function isListeningQuestion(question: ExamQuestionItem): boolean {
+  const type = question.exerciseType.trim().toLowerCase().replaceAll('_', '-');
+  return type.startsWith('listen')
+    || type === 'listening'
+    || question.exerciseSkill.toLowerCase().includes('listen')
+    || question.sectionName.toLowerCase().includes('nghe');
+}
+
+function toUiAnswers(raw: Record<string, ServerExamAnswerPayload>): Record<string, ExamAnswer> {
+  const mapped: Record<string, ExamAnswer> = {};
+  for (const [qId, payload] of Object.entries(raw ?? {})) {
+    if (payload.kind === 'text') {
+      mapped[qId] = { kind: 'text', value: payload.textValue ?? '' };
+    } else if (typeof payload.optionIndex === 'number') {
+      mapped[qId] = { kind: 'option', value: payload.optionIndex };
     }
-    return {
-      id: String(q.id || `q-${idx + 1}`),
-      section,
-      questionNumber: Number(q.orderIndex || idx + 1),
-      prompt: String(q.promptVietnamese || q.promptHanzi || q.exerciseTitle || ''),
-      pinyin: q.promptPinyin ? String(q.promptPinyin) : undefined,
-      audioText: section === 'Nghe hiểu' && q.promptHanzi ? String(q.promptHanzi) : undefined,
-      options,
-      correctOptionIndex: typeof q.correctOptionIndex === 'number' ? q.correctOptionIndex : 0,
-    };
-  });
+  }
+  return mapped;
+}
 
-  const sections = (Object.entries(sectionCounts) as Array<['Nghe hiểu' | 'Đọc hiểu' | 'Viết', number]>)
-    .filter(([, count]) => count > 0)
-    .map(([name, count]) => ({
-      name,
-      questionCount: count,
-      durationMinutes: Math.max(5, Math.round((Number(dto.durationMinutes || 30) * count) / Math.max(1, questions.length))),
-    }));
+function toServerAnswers(answers: Record<string, ExamAnswer>): Record<string, ServerExamAnswerPayload> {
+  const mapped: Record<string, ServerExamAnswerPayload> = {};
+  for (const [qId, ans] of Object.entries(answers)) {
+    if (ans.kind === 'option') {
+      mapped[qId] = { kind: 'option', optionIndex: ans.value };
+    } else {
+      mapped[qId] = { kind: 'text', textValue: ans.value };
+    }
+  }
+  return mapped;
+}
 
-  return {
-    id: String(dto.id),
-    title: String(dto.title || ''),
-    hskLevel: Number(dto.hskLevel || 1),
-    durationMinutes: Number(dto.durationMinutes || 30),
-    totalQuestions: questions.length || Number(dto.questionCount || 0),
-    passingScore: Number(dto.passingScore || 120),
-    sections: sections.length > 0 ? sections : [{ name: 'Đọc hiểu', questionCount: questions.length, durationMinutes: Number(dto.durationMinutes || 30) }],
-    questions,
-  };
+function parseUtcTimestampMs(value?: string | null): number {
+  if (!value) return Number.NaN;
+  const trimmed = value.trim();
+  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed);
+  return Date.parse(!hasZone && /^\d{4}-\d{2}-\d{2}T/.test(trimmed) ? `${trimmed}Z` : trimmed);
 }
 
 export const MockExamsPage: React.FC = () => {
-  const [exams, setExams] = useState<HSKExam[]>(() =>
-    isIsolatedTestRuntime() ? MOCK_HSK_EXAMS : []
-  );
-  const [isLoadingExams, setIsLoadingExams] = useState<boolean>(() => !isIsolatedTestRuntime());
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedHsk, setSelectedHsk] = useState<number | null>(null);
-  const [activeExam, setActiveExam] = useState<HSKExam | null>(null);
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [userAnswers, setUserAnswers] = useState<Record<string, number>>({});
-  const [timeLeftSeconds, setTimeLeftSeconds] = useState(0);
-  const [isExamCompleted, setIsExamCompleted] = useState(false);
+  const [screen, setScreen] = useState<Screen>('catalog');
+  const [exams, setExams] = useState<ExamSummary[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [hskLevel, setHskLevel] = useState<number | undefined>();
+  const [isLoading, setIsLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [reloadList, setReloadList] = useState(0);
 
-  useEffect(() => {
-    if (isIsolatedTestRuntime()) return;
-    let active = true;
-    setIsLoadingExams(true);
-    setLoadError(null);
-    httpClient
-      .get<any>('/exams', { params: { page: 1, pageSize: 50 } })
-      .then((res) => {
-        if (!active) return;
-        const rows = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
-        setExams(rows.map(mapExamSummaryToHSKExam));
-      })
-      .catch((err: any) => {
-        if (active) setLoadError(err?.message || 'Không thể tải danh sách đề thi từ máy chủ.');
-      })
-      .finally(() => {
-        if (active) setIsLoadingExams(false);
-      });
-    return () => {
-      active = false;
-    };
+  const [selectedExam, setSelectedExam] = useState<ExamDetail | null>(null);
+  const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [startingExamId, setStartingExamId] = useState<string | null>(null);
+
+  const [activeAttempt, setActiveAttempt] = useState<ServerExamAttempt | null>(null);
+  const [answers, setAnswers] = useState<Record<string, ExamAnswer>>({});
+  const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [officialResult, setOfficialResult] = useState<ServerExamResult | null>(null);
+  const [history, setHistory] = useState<StudentExamHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'finish' | 'leave' | null>(null);
+  const [autoFinished, setAutoFinished] = useState(false);
+
+  const clientSeqRef = useRef(0);
+  const clockOffsetMsRef = useRef(0);
+  const saveTimerRef = useRef<number | null>(null);
+  const submittingRef = useRef(false);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await mockExamReadService.getMyAttempts(1, 10);
+      setHistory(res.items);
+    } catch {
+      // Unauthenticated or transient failure; catalog still works
+    } finally {
+      setHistoryLoading(false);
+    }
   }, []);
 
-  // Filter exams by HSK level
-  const filteredExams = selectedHsk
-    ? exams.filter((e) => (selectedHsk === 4 ? e.hskLevel >= 4 : e.hskLevel === selectedHsk))
-    : exams;
-
-  // Countdown timer when exam is running
   useEffect(() => {
-    if (!activeExam || isExamCompleted) return;
+    void loadHistory();
+  }, [loadHistory]);
 
-    const timer = setInterval(() => {
-      setTimeLeftSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          setIsExamCompleted(true);
-          return 0;
-        }
-        return prev - 1;
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(searchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoading(true);
+    setListError(null);
+    mockExamReadService.getExams({ page, pageSize: PAGE_SIZE, hskLevel, search }, controller.signal)
+      .then((response) => {
+        setExams(response.items);
+        setTotalPages(response.totalPages);
+        setTotalCount(response.totalCount);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setListError(errorMessage(error, 'Không tải được danh sách đề thi.'));
+      })
+      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
+  }, [page, hskLevel, search, reloadList]);
+
+  const hydrateAttempt = useCallback((attempt: ServerExamAttempt) => {
+    const serverNowMs = parseUtcTimestampMs(attempt.serverNow);
+    clockOffsetMsRef.current = Number.isNaN(serverNowMs) ? 0 : serverNowMs - Date.now();
+    clientSeqRef.current = attempt.version;
+    setActiveAttempt(attempt);
+    setAnswers(toUiAnswers(attempt.answers));
+    setFlaggedIds(attempt.flaggedQuestionIds ?? []);
+    setCurrentIndex(Math.max(0, Math.min(attempt.questions.length - 1, attempt.currentQuestionIndex || 0)));
+    setRemainingSeconds(attempt.remainingSeconds);
+    setSessionError(null);
+  }, []);
+
+  const handleSubmitAttempt = useCallback(async (automatic = false) => {
+    if (!activeAttempt || submittingRef.current) return;
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setSessionError(null);
+    try {
+      const result = await mockExamReadService.submitAttempt(activeAttempt.attemptId, {
+        currentQuestionIndex: currentIndex,
+        flaggedQuestionIds: flaggedIds,
+        answers: toServerAnswers(answers),
       });
-    }, 1000);
+      setOfficialResult(result);
+      setActiveAttempt(null);
+      setAutoFinished(automatic);
+      setConfirmAction(null);
+      setScreen('result');
+      void loadHistory();
+    } catch (error) {
+      setSessionError(errorMessage(error, 'Không thể nộp bài thi lên máy chủ. Vui lòng thử lại.'));
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  }, [activeAttempt, currentIndex, flaggedIds, answers, loadHistory]);
 
-    return () => clearInterval(timer);
-  }, [activeExam, isExamCompleted]);
+  useEffect(() => {
+    if (screen !== 'exam' || !activeAttempt || activeAttempt.status !== 'IN_PROGRESS') return;
+    const expiresMs = parseUtcTimestampMs(activeAttempt.expiresAt);
+    if (Number.isNaN(expiresMs)) return;
 
-  const handleStartExam = async (exam: HSKExam) => {
-    let loadedExam = exam;
-    if (!isIsolatedTestRuntime() && exam.questions.length === 0) {
-      try {
-        const detail = await httpClient.get<any>(`/exams/${exam.id}`);
-        loadedExam = mapExamDetailToHSKExam(detail);
-      } catch (err: any) {
-        setLoadError(err?.message || 'Không thể tải chi tiết câu hỏi của đề thi.');
+    const tick = () => {
+      const estimatedServerNow = Date.now() + clockOffsetMsRef.current;
+      const secs = Math.max(0, Math.ceil((expiresMs - estimatedServerNow) / 1000));
+      setRemainingSeconds(secs);
+      if (secs === 0 && !submittingRef.current) {
+        void handleSubmitAttempt(true);
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [screen, activeAttempt, handleSubmitAttempt]);
+
+  const scheduleAutosave = useCallback((
+    nextAnswers: Record<string, ExamAnswer>,
+    nextFlags: string[],
+    nextIndex: number
+  ) => {
+    if (!activeAttempt || activeAttempt.status !== 'IN_PROGRESS') return;
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    const seq = ++clientSeqRef.current;
+    saveTimerRef.current = window.setTimeout(() => {
+      mockExamReadService.saveAttemptAnswers(activeAttempt.attemptId, {
+        clientSequence: seq,
+        currentQuestionIndex: nextIndex,
+        flaggedQuestionIds: nextFlags,
+        answers: toServerAnswers(nextAnswers),
+      }).catch((error: unknown) => {
+        setSessionError(errorMessage(error, 'Không đồng bộ được bản nháp lên máy chủ.'));
+      });
+    }, 350);
+  }, [activeAttempt]);
+
+  useEffect(() => () => {
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+  }, []);
+
+  const updateLevel = (level?: number) => { setHskLevel(level); setPage(1); };
+
+  const openExamDetail = async (exam: ExamSummary) => {
+    setDetailLoadingId(exam.id);
+    setDetailError(null);
+    setSelectedExam(null);
+    try {
+      const detail = await mockExamReadService.getExamDetail(exam.id);
+      setSelectedExam(detail);
+      setScreen('detail');
+    } catch (error) {
+      setDetailError(errorMessage(error, 'Không tải được cấu trúc và câu hỏi của đề thi.'));
+    } finally {
+      setDetailLoadingId(null);
+    }
+  };
+
+  const startExam = async (exam: ExamDetail) => {
+    setStartingExamId(exam.id);
+    setDetailError(null);
+    try {
+      const attempt = await mockExamReadService.startAttempt(exam.id);
+      hydrateAttempt(attempt);
+      setSelectedExam(null);
+      setOfficialResult(null);
+      setAutoFinished(false);
+      setScreen('exam');
+    } catch (error) {
+      setDetailError(errorMessage(error, 'Không thể bắt đầu lượt thi. Vui lòng đăng nhập và thử lại.'));
+    } finally {
+      setStartingExamId(null);
+    }
+  };
+
+  const resumeAttemptById = async (attemptId: string) => {
+    setSessionError(null);
+    try {
+      const attempt = await mockExamReadService.getAttempt(attemptId);
+      if (attempt.status !== 'IN_PROGRESS') {
+        const res = await mockExamReadService.getAttemptResult(attemptId);
+        setOfficialResult(res);
+        setScreen('result');
         return;
       }
-    }
-    if (loadedExam.questions.length === 0) {
-      setLoadError('Đề thi này chưa có câu hỏi nào.');
-      return;
-    }
-    setActiveExam(loadedExam);
-    setCurrentQuestionIndex(0);
-    setUserAnswers({});
-    setTimeLeftSeconds(loadedExam.durationMinutes * 60);
-    setIsExamCompleted(false);
-  };
-
-  const handleSelectOption = (questionId: string, optionIndex: number) => {
-    if (isExamCompleted) return;
-    setUserAnswers((prev) => ({ ...prev, [questionId]: optionIndex }));
-  };
-
-  const handleFinishExam = () => {
-    setIsExamCompleted(true);
-  };
-
-  const handleExitExam = () => {
-    setActiveExam(null);
-    setIsExamCompleted(false);
-  };
-
-  const speakText = (text: string) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'zh-CN';
-      utterance.rate = 0.85;
-      window.speechSynthesis.speak(utterance);
+      hydrateAttempt(attempt);
+      setOfficialResult(null);
+      setAutoFinished(false);
+      setScreen('exam');
+    } catch (error) {
+      setListError(errorMessage(error, 'Không thể khôi phục lượt thi.'));
     }
   };
 
-  // Calculate score
-  const calculateScore = () => {
-    if (!activeExam) return { score: 0, total: 0, percent: 0, isPassed: false };
-    let correct = 0;
-    activeExam.questions.forEach((q) => {
-      if (userAnswers[q.id] === q.correctOptionIndex) {
-        correct++;
-      }
-    });
-    const percent = Math.round((correct / activeExam.questions.length) * 100);
-    const scaledScore = Math.round((correct / activeExam.questions.length) * 200); // HSK score out of 200 or 300
-    return {
-      score: scaledScore,
-      correctCount: correct,
-      totalCount: activeExam.questions.length,
-      percent,
-      isPassed: scaledScore >= activeExam.passingScore,
-    };
+  const openHistoryResult = async (attemptId: string) => {
+    try {
+      const res = await mockExamReadService.getAttemptResult(attemptId);
+      setOfficialResult(res);
+      setAutoFinished(res.status === 'EXPIRED');
+      setScreen('result');
+    } catch (error) {
+      setListError(errorMessage(error, 'Không tải được kết quả lượt thi.'));
+    }
   };
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  const updateAnswer = (questionId: string, nextAnswer: ExamAnswer) => {
+    const nextAnswers = { ...answers, [questionId]: nextAnswer };
+    setAnswers(nextAnswers);
+    scheduleAutosave(nextAnswers, flaggedIds, currentIndex);
   };
+
+  const toggleFlag = (questionId: string) => {
+    const nextFlags = flaggedIds.includes(questionId)
+      ? flaggedIds.filter((id) => id !== questionId)
+      : [...flaggedIds, questionId];
+    setFlaggedIds(nextFlags);
+    scheduleAutosave(answers, nextFlags, currentIndex);
+  };
+
+  const goToQuestion = (index: number) => {
+    if (!activeAttempt) return;
+    const clamped = Math.max(0, Math.min(activeAttempt.questions.length - 1, Math.trunc(index)));
+    setCurrentIndex(clamped);
+    scheduleAutosave(answers, flaggedIds, clamped);
+    document.querySelector('.mock-exam-question-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const activeQuestion = activeAttempt ? activeAttempt.questions[currentIndex] : undefined;
+  const answeredCount = activeAttempt ? activeAttempt.questions.filter((question) => {
+    const answer = answers[question.id];
+    return answer?.kind === 'option' || (answer?.kind === 'text' && Boolean(answer.value.trim()));
+  }).length : 0;
+  const unsupportedReasons = selectedExam ? getExamUnsupportedReasons(selectedExam) : [];
+  const sectionSummary = activeAttempt ? countSections(activeAttempt.questions) : {};
+  const clearFilters = () => { setSearchInput(''); setSearch(''); updateLevel(undefined); };
+  const inProgressAttempt = history.find((item) => item.status === 'IN_PROGRESS');
 
   return (
-    <div className="student-mock-exams-page" style={{ maxWidth: '1280px', margin: '0 auto', padding: '24px 24px 48px 24px' }}>
-      {/* Banner */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-          borderRadius: '20px',
-          padding: '28px 32px',
-          color: '#ffffff',
-          marginBottom: '28px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '20px',
-        }}
-      >
-        <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(255,255,255,0.15)', padding: '4px 12px', borderRadius: '9999px', fontSize: '11px', fontWeight: 700, marginBottom: '8px' }}>
-            <GraduationCap size={14} />
-            <span>TRUNG TÂM KHẢO THÍ MÔ PHỎNG HSK CHUẨN QUỐC TẾ</span>
-          </div>
-          <h1 style={{ margin: '0 0 8px 0', fontSize: '26px', fontWeight: 800 }}>
-            Phòng Thi Thử HSK Trực Tuyến
-          </h1>
-          <p style={{ margin: 0, fontSize: '13px', opacity: 0.9, maxWidth: '640px', lineHeight: 1.5 }}>
-            Trải nghiệm format thi thực tế, đồng hồ bấm giờ chuẩn xác, phân định từng phần thi Nghe - Đọc - Viết và chấm điểm ngay lập tức.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <div style={{ backgroundColor: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(8px)', padding: '12px 20px', borderRadius: '14px', textAlign: 'center' }}>
-            <div style={{ fontSize: '22px', fontWeight: 800 }}>HSK 1–6</div>
-            <div style={{ fontSize: '11px', opacity: 0.8 }}>Hỗ trợ đề thi</div>
-          </div>
-          <div style={{ backgroundColor: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(8px)', padding: '12px 20px', borderRadius: '14px', textAlign: 'center' }}>
-            <div style={{ fontSize: '22px', fontWeight: 800 }}>Bấm giờ</div>
-            <div style={{ fontSize: '11px', opacity: 0.8 }}>Format thực</div>
-          </div>
-        </div>
-      </div>
-
-      {!activeExam ? (
-        /* Exams Directory View */
-        <>
-          {/* Level Filter Bar */}
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
-              border: '1.5px solid #e2e8f0',
-              padding: '14px 20px',
-              marginBottom: '24px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', marginRight: '6px' }}>Chọn cấp độ HSK:</span>
-            {[
-              { label: 'Tất cả các đề', val: null },
-              { label: 'HSK 1', val: 1 },
-              { label: 'HSK 2', val: 2 },
-              { label: 'HSK 3', val: 3 },
-              { label: 'HSK 4–6', val: 4 },
-            ].map((btn) => (
-              <button
-                key={String(btn.val)}
-                type="button"
-                onClick={() => setSelectedHsk(btn.val)}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '9999px',
-                  fontSize: '12px',
-                  fontWeight: selectedHsk === btn.val ? 700 : 500,
-                  border: selectedHsk === btn.val ? '1.5px solid #4338ca' : '1px solid #e2e8f0',
-                  backgroundColor: selectedHsk === btn.val ? '#eef2ff' : '#ffffff',
-                  color: selectedHsk === btn.val ? '#4338ca' : '#475569',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {btn.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Loading / Error / Empty states */}
-          {isLoadingExams && (
-            <div style={{ padding: '20px', borderRadius: '14px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#475569', marginBottom: '20px' }}>
-              Đang tải danh sách đề thi thử từ máy chủ...
-            </div>
-          )}
-
-          {loadError && (
-            <div style={{ padding: '16px 20px', borderRadius: '14px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', marginBottom: '20px' }}>
-              {loadError}
-            </div>
-          )}
-
-          {!isLoadingExams && !loadError && filteredExams.length === 0 && (
-            <div style={{ padding: '20px', borderRadius: '14px', backgroundColor: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', marginBottom: '20px' }}>
-              Chưa có đề thi thử nào được xuất bản ở cấp độ này.
-            </div>
-          )}
-
-          {/* Exam Cards Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
-            {filteredExams.map((exam) => (
-              <div
-                key={exam.id}
-                style={{
-                  backgroundColor: '#ffffff',
-                  borderRadius: '18px',
-                  border: '1.5px solid #e2e8f0',
-                  padding: '24px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '20px',
-                  boxShadow: '0 4px 6px -1px rgba(0,0,0,0.03)',
-                  transition: 'all 0.2s ease',
-                }}
-              >
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', backgroundColor: '#eef2ff', color: '#4338ca' }}>
-                      HSK CẤP {exam.hskLevel}
-                    </span>
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Clock size={13} />
-                      {exam.durationMinutes} phút
-                    </span>
-                  </div>
-
-                  <h3 style={{ margin: '0 0 10px 0', fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
-                    {exam.title}
-                  </h3>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: '#475569', marginBottom: '16px' }}>
-                    <div>• <strong>Tổng số câu hỏi:</strong> {exam.totalQuestions} câu trắc nghiệm</div>
-                    <div>• <strong>Điểm đạt chuẩn:</strong> {exam.passingScore} / 200 điểm</div>
-                    <div>
-                      • <strong>Cấu trúc bài thi:</strong>{' '}
-                      {exam.sections.map((s) => `${s.name} (${s.questionCount} câu)`).join(', ')}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleStartExam(exam)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    padding: '12px 18px',
-                    borderRadius: '12px',
-                    border: 'none',
-                    backgroundColor: '#4338ca',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 3px 0 0 #312e81',
-                  }}
-                >
-                  <Play size={15} />
-                  <span>Bắt đầu thi thử ngay</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        </>
-      ) : (
-        /* Active Exam Room Runner */
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '20px',
-            border: '1.5px solid #cbd5e1',
-            padding: '24px 28px',
-            boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '24px',
-          }}
-        >
-          {/* Top exam status bar */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1.5px solid #f1f5f9', paddingBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+    <main className="student-mock-exams-page">
+      {screen === 'catalog' && (
+        <section className="mock-catalog">
+          <header className="mock-page-header">
             <div>
-              <span style={{ fontSize: '11px', fontWeight: 800, color: '#4338ca', textTransform: 'uppercase' }}>
-                Đang làm bài: HSK {activeExam.hskLevel}
-              </span>
-              <h2 style={{ margin: '2px 0 0 0', fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>
-                {activeExam.title}
-              </h2>
+              <div className="mock-eyebrow"><BookOpenCheck size={15} /> THI THỬ HSK 2.0</div>
+              <h1>Đề thi thử</h1>
+              <p>Chọn đề theo cấp độ, xem cấu trúc rồi bắt đầu một lượt làm bài chính thức.</p>
             </div>
+            <div className="mock-catalog-total"><strong>{isLoading ? '—' : totalCount}</strong><span>đề đã xuất bản</span></div>
+          </header>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              {/* Timer Pill */}
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '8px 16px',
-                  borderRadius: '9999px',
-                  backgroundColor: timeLeftSeconds < 300 ? '#fef2f2' : '#f8fafc',
-                  border: timeLeftSeconds < 300 ? '1.5px solid #ef4444' : '1.5px solid #cbd5e1',
-                  color: timeLeftSeconds < 300 ? '#dc2626' : '#0f172a',
-                  fontSize: '14px',
-                  fontWeight: 800,
-                  fontFamily: 'monospace',
-                }}
-              >
-                <Clock size={16} />
-                <span>{formatTime(timeLeftSeconds)}</span>
+          {inProgressAttempt && (
+            <aside className="mock-resume-banner">
+              <div>
+                <strong>Bạn có lượt thi đang làm dở: {inProgressAttempt.examTitle}</strong>
+                <p>Tiến độ và thời gian được đồng bộ trên máy chủ. Bạn có thể tiếp tục làm bài ngay.</p>
               </div>
-
-              <button
-                type="button"
-                onClick={handleExitExam}
-                style={{
-                  background: 'none',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  padding: '6px 10px',
-                  color: '#64748b',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Rời phòng thi
-              </button>
-            </div>
-          </div>
-
-          {/* Question Navigator Numbers Bar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', marginRight: '6px' }}>Danh sách câu:</span>
-            {activeExam.questions.map((q, idx) => {
-              const isAnswered = userAnswers[q.id] !== undefined;
-              const isCurrent = idx === currentQuestionIndex;
-
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setCurrentQuestionIndex(idx)}
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '8px',
-                    border: isCurrent ? '2px solid #4338ca' : '1px solid #cbd5e1',
-                    backgroundColor: isCurrent ? '#eef2ff' : isAnswered ? '#f1f5f9' : '#ffffff',
-                    color: isCurrent ? '#4338ca' : isAnswered ? '#0f172a' : '#64748b',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {idx + 1}
+              <div className="mock-resume-actions">
+                <button type="button" className="mock-button mock-button-primary" onClick={() => void resumeAttemptById(inProgressAttempt.attemptId)}>
+                  Tiếp tục làm bài <ArrowRight size={16} />
                 </button>
-              );
-            })}
-          </div>
-
-          {/* Current Question View */}
-          {(() => {
-            const currentQ: ExamQuestion = activeExam.questions[currentQuestionIndex];
-            const currentAnswer = userAnswers[currentQ.id];
-
-            return (
-              <div
-                style={{
-                  padding: '24px',
-                  borderRadius: '16px',
-                  backgroundColor: '#f8fafc',
-                  border: '1.5px solid #e2e8f0',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '20px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', backgroundColor: '#e2e8f0', color: '#334155' }}>
-                    Phần thi: {currentQ.section} • Câu {currentQuestionIndex + 1} / {activeExam.questions.length}
-                  </span>
-                </div>
-
-                <div>
-                  <h4 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
-                    {currentQ.prompt}
-                  </h4>
-
-                  {currentQ.audioText && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '12px' }}>
-                      <button
-                        type="button"
-                        onClick={() => speakText(currentQ.audioText || '')}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '8px 16px',
-                          borderRadius: '8px',
-                          backgroundColor: '#4338ca',
-                          color: '#ffffff',
-                          border: 'none',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Volume2 size={16} />
-                        <span>Nghe đoạn ghi âm bài thi</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {currentQ.pinyin && (
-                    <div style={{ fontSize: '13px', color: '#6366f1', fontWeight: 600, marginTop: '6px' }}>
-                      {currentQ.pinyin}
-                    </div>
-                  )}
-                </div>
-
-                {/* Options List */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {currentQ.options.map((opt, optIdx) => {
-                    const isSelected = currentAnswer === optIdx;
-
-                    return (
-                      <button
-                        key={optIdx}
-                        type="button"
-                        onClick={() => handleSelectOption(currentQ.id, optIdx)}
-                        style={{
-                          padding: '14px 18px',
-                          borderRadius: '12px',
-                          backgroundColor: isSelected ? '#eef2ff' : '#ffffff',
-                          border: isSelected ? '2px solid #4338ca' : '1px solid #cbd5e1',
-                          color: isSelected ? '#4338ca' : '#0f172a',
-                          fontSize: '14px',
-                          fontWeight: isSelected ? 700 : 500,
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '12px',
-                          transition: 'all 0.15s ease',
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: '24px',
-                            height: '24px',
-                            borderRadius: '50%',
-                            border: isSelected ? '2px solid #4338ca' : '1px solid #cbd5e1',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                          }}
-                        >
-                          {String.fromCharCode(65 + optIdx)}
-                        </span>
-                        <span>{opt}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Question Navigation */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: '16px' }}>
-                  <button
-                    type="button"
-                    disabled={currentQuestionIndex === 0}
-                    onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
-                    style={{
-                      padding: '8px 18px',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      backgroundColor: '#ffffff',
-                      color: '#475569',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: currentQuestionIndex === 0 ? 'not-allowed' : 'pointer',
-                      opacity: currentQuestionIndex === 0 ? 0.5 : 1,
-                    }}
-                  >
-                    Câu trước
-                  </button>
-
-                  {currentQuestionIndex < activeExam.questions.length - 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => setCurrentQuestionIndex((prev) => prev + 1)}
-                      style={{
-                        padding: '8px 20px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: '#4338ca',
-                        color: '#ffffff',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Câu tiếp theo
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleFinishExam}
-                      style={{
-                        padding: '8px 24px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: '#16a34a',
-                        color: '#ffffff',
-                        fontSize: '13px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Nộp bài thi ngay
-                    </button>
-                  )}
-                </div>
               </div>
-            );
-          })()}
-        </div>
-      )}
+            </aside>
+          )}
 
-      {/* Result Modal */}
-      {isExamCompleted && activeExam && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 100,
-            backgroundColor: 'rgba(15, 23, 42, 0.6)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
-          }}
-        >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '540px',
-              backgroundColor: '#ffffff',
-              borderRadius: '24px',
-              padding: '32px',
-              textAlign: 'center',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-            }}
-          >
-            {(() => {
-              const res = calculateScore();
+          <section className="mock-catalog-tools" aria-label="Tìm kiếm và lọc đề thi">
+            <label className="mock-search">
+              <Search size={18} aria-hidden="true" />
+              <input type="search" value={searchInput} onChange={(event) => { setSearchInput(event.target.value); setPage(1); }} placeholder="Tìm theo tên hoặc mã đề" aria-label="Tìm theo tên hoặc mã đề" />
+              {searchInput && <button type="button" aria-label="Xóa nội dung tìm kiếm" onClick={() => setSearchInput('')}><X size={16} /></button>}
+            </label>
+            <div className="mock-hsk-filters" role="group" aria-label="Lọc cấp độ HSK">
+              <button type="button" aria-pressed={!hskLevel} onClick={() => updateLevel(undefined)}>Tất cả</button>
+              {HSK_LEVELS.map((level) => <button key={level} type="button" aria-pressed={hskLevel === level} onClick={() => updateLevel(level)}>HSK {level}</button>)}
+            </div>
+          </section>
 
-              return (
-                <div>
-                  <div
-                    style={{
-                      width: '72px',
-                      height: '72px',
-                      borderRadius: '50%',
-                      backgroundColor: res.isPassed ? '#dcfce7' : '#fee2e2',
-                      color: res.isPassed ? '#16a34a' : '#dc2626',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      margin: '0 auto 16px auto',
-                    }}
-                  >
-                    {res.isPassed ? <CheckCircle2 size={40} /> : <AlertCircle size={40} />}
-                  </div>
-
-                  <h3 style={{ margin: '0 0 6px 0', fontSize: '22px', fontWeight: 800, color: '#0f172a' }}>
-                    {res.isPassed ? 'Chúc mừng! Bạn đã đỗ HSK' : 'Chưa đạt chuẩn HSK'}
-                  </h3>
-                  <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '24px' }}>
-                    {activeExam.title}
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '24px' }}>
-                    <div style={{ padding: '16px', borderRadius: '14px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <div style={{ fontSize: '24px', fontWeight: 900, color: '#4338ca' }}>
-                        {res.score} / 200
+          {listError ? (
+            <div className="mock-state mock-state-error" role="alert">
+              <div><strong>Không tải được danh sách đề thi</strong><p>{listError}</p></div>
+              <button type="button" className="mock-button mock-button-outline" onClick={() => setReloadList((value) => value + 1)}><ArrowRight size={15} /> Thử lại</button>
+            </div>
+          ) : isLoading ? (
+            <div className="mock-exam-list" aria-label="Đang tải danh sách đề thi" aria-busy="true">{Array.from({ length: 4 }, (_, index) => <div key={index} className="mock-exam-skeleton" />)}</div>
+          ) : exams.length === 0 ? (
+            <div className="mock-state"><p>{search || hskLevel ? 'Không có đề thi nào khớp với bộ lọc hiện tại.' : 'Chưa có đề thi thử HSK nào được xuất bản.'}</p>{(search || hskLevel) && <button type="button" className="mock-inline-link" onClick={clearFilters}>Xóa bộ lọc</button>}</div>
+          ) : (
+            <>
+              <div className="mock-list-heading"><span>{totalCount} đề thi</span><span>Chọn “Xem cấu trúc” để kiểm tra từng phần</span></div>
+              <div className="mock-exam-list">
+                {exams.map((exam) => (
+                  <article className="mock-exam-row" key={exam.id}>
+                    <div className="mock-exam-level" aria-label={'HSK ' + exam.hskLevel}>{exam.hskLevel}</div>
+                    <div className="mock-exam-copy">
+                      <span className="mock-exam-code">{exam.code}</span>
+                      <h2>{exam.title}</h2>
+                      {exam.description && <p>{exam.description}</p>}
+                      <div className="mock-exam-meta">
+                        <span><Clock3 size={15} /> {exam.durationMinutes} phút</span>
+                        <span><BookOpenCheck size={15} /> {exam.questionCount} câu</span>
+                        <span>{exam.totalPoints} điểm tối đa</span>
                       </div>
-                      <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Điểm thi quy đổi</div>
                     </div>
-                    <div style={{ padding: '16px', borderRadius: '14px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a' }}>
-                        {res.correctCount} / {res.totalCount}
-                      </div>
-                      <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Số câu trả lời đúng</div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-                    <button
-                      type="button"
-                      onClick={handleExitExam}
-                      style={{
-                        padding: '12px 24px',
-                        borderRadius: '12px',
-                        border: 'none',
-                        backgroundColor: '#4338ca',
-                        color: '#ffffff',
-                        fontSize: '13px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Trở về danh sách đề thi
+                    <button type="button" className="mock-button mock-button-outline" disabled={detailLoadingId === exam.id} onClick={() => void openExamDetail(exam)}>
+                      {detailLoadingId === exam.id && <LoaderCircle className="mock-spin" size={16} />}
+                      {detailLoadingId === exam.id ? 'Đang tải' : 'Xem cấu trúc'} <ChevronRight size={16} />
                     </button>
+                  </article>
+                ))}
+              </div>
+              {detailError && <p className="mock-inline-error" role="alert">{detailError}</p>}
+              {totalPages > 1 && (
+                <nav className="mock-pagination" aria-label="Phân trang đề thi">
+                  <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft size={16} /> Trước</button>
+                  <span>Trang {page} / {totalPages}</span>
+                  <button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>Sau <ChevronRight size={16} /></button>
+                </nav>
+              )}
+            </>
+          )}
+
+          {!historyLoading && history.length > 0 && (
+            <section className="mock-detail-section mock-history-section">
+              <div className="mock-section-heading">
+                <h2><History size={17} aria-hidden="true" /> Lịch sử thi gần đây</h2>
+                <span>{history.length} lượt</span>
+              </div>
+              <div className="mock-section-list">
+                {history.map((item) => (
+                  <div key={item.attemptId} className="mock-history-row">
+                    <div>
+                      <strong>{item.examTitle}</strong>
+                      <span>HSK {item.hskLevel} · {item.status === 'IN_PROGRESS' ? 'Đang làm dở' : `${item.score}/${item.maxScore} điểm`}</span>
+                    </div>
+                    {item.status === 'IN_PROGRESS' ? (
+                      <button type="button" className="mock-button mock-button-outline" onClick={() => void resumeAttemptById(item.attemptId)}>Tiếp tục</button>
+                    ) : (
+                      <button type="button" className="mock-button mock-button-outline" onClick={() => void openHistoryResult(item.attemptId)}>Xem kết quả</button>
+                    )}
                   </div>
-                </div>
-              );
-            })()}
-          </div>
-        </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </section>
       )}
-    </div>
+
+      {screen === 'detail' && selectedExam && (
+        <section className="mock-detail">
+          <button type="button" className="mock-back-link" onClick={() => { setScreen('catalog'); setDetailError(null); }}><ArrowLeft size={16} /> Danh sách đề thi</button>
+          <header className="mock-detail-header"><span className="mock-detail-level">HSK {selectedExam.hskLevel} · {selectedExam.code}</span><h1>{selectedExam.title}</h1>{selectedExam.description && <p>{selectedExam.description}</p>}</header>
+          <div className="mock-detail-facts">
+            <div><span>Thời lượng</span><strong>{selectedExam.durationMinutes} phút</strong></div>
+            <div><span>Số câu hỏi</span><strong>{selectedExam.questions.length}</strong></div>
+            <div><span>Tổng điểm</span><strong>{selectedExam.totalPoints}</strong></div>
+            <div><span>Điểm đạt theo đề</span><strong>{selectedExam.passingScore}</strong></div>
+          </div>
+          <section className="mock-detail-section">
+            <div className="mock-section-heading"><h2>Cấu trúc đề</h2><span>{selectedExam.questions.length} câu</span></div>
+            {selectedExam.questions.length === 0 ? <p className="mock-empty-line">Đề thi chưa có câu hỏi.</p> : <div className="mock-section-list">{Object.entries(countSections(selectedExam.questions)).map(([name, count]) => <div key={name}><span>{name}</span><strong>{count} câu</strong></div>)}</div>}
+          </section>
+          {selectedExam.instructions && <section className="mock-detail-section"><h2>Hướng dẫn làm bài</h2><p className="mock-instructions">{selectedExam.instructions}</p></section>}
+          {detailError && <p className="mock-inline-error" role="alert">{detailError}</p>}
+          {unsupportedReasons.length > 0 && <div className="mock-availability-note"><CircleAlert size={18} /><div><strong>Đề này có dạng câu hỏi chưa thể làm trong giao diện hiện tại</strong><ul>{unsupportedReasons.slice(0, 4).map((reason) => <li key={reason}>{reason}</li>)}</ul></div></div>}
+          <footer className="mock-detail-footer">
+            <span>Lượt thi và đáp án được quản lý, chấm điểm và lưu trữ chính thức trên máy chủ.</span>
+            <button
+              type="button"
+              className="mock-button mock-button-primary"
+              disabled={selectedExam.questions.length === 0 || unsupportedReasons.length > 0 || startingExamId === selectedExam.id}
+              onClick={() => void startExam(selectedExam)}
+            >
+              {startingExamId === selectedExam.id ? <LoaderCircle className="mock-spin" size={16} /> : <BookOpenCheck size={16} />}
+              {startingExamId === selectedExam.id ? 'Đang khởi tạo...' : 'Bắt đầu lượt thi'}
+            </button>
+          </footer>
+        </section>
+      )}
+
+      {screen === 'exam' && activeAttempt && activeQuestion && (
+        <section className="mock-exam-room">
+          <header className="mock-room-header">
+            <button type="button" className="mock-icon-button" aria-label="Tạm rời phòng thi" onClick={() => setConfirmAction('leave')}><ArrowLeft size={18} /></button>
+            <div className="mock-room-heading"><span>HSK {activeAttempt.hskLevel} · {activeAttempt.examCode}</span><strong>{activeAttempt.examTitle}</strong></div>
+            <div className={'mock-timer ' + (remainingSeconds <= 300 ? 'is-low' : '')} role="timer" aria-label={'Còn ' + formatClock(remainingSeconds)}><Clock3 size={17} /><span>{formatClock(remainingSeconds)}</span></div>
+          </header>
+          <div className="mock-room-progress" role="progressbar" aria-label="Tiến độ trả lời" aria-valuemin={0} aria-valuemax={activeAttempt.questions.length} aria-valuenow={answeredCount}><span style={{ width: (activeAttempt.questions.length ? answeredCount / activeAttempt.questions.length * 100 : 0) + '%' }} /></div>
+          {sessionError && <p className="mock-inline-error" role="alert">{sessionError}</p>}
+          <div className="mock-exam-layout">
+            <main className="mock-exam-question-panel">
+              <div className="mock-question-context"><span>{activeQuestion.sectionName}</span><span>Câu {currentIndex + 1} / {activeAttempt.questions.length} · {activeQuestion.points} điểm</span></div>
+              <div className="mock-question-heading">
+                <div><span className="mock-question-number">{String(activeQuestion.orderIndex).padStart(2, '0')}</span><h1>{questionPrompt(activeQuestion)}</h1></div>
+                <button type="button" className={'mock-flag-button ' + (flaggedIds.includes(activeQuestion.id) ? 'is-flagged' : '')} aria-pressed={flaggedIds.includes(activeQuestion.id)} onClick={() => toggleFlag(activeQuestion.id)}><Flag size={16} /> {flaggedIds.includes(activeQuestion.id) ? 'Đã đánh dấu' : 'Đánh dấu xem lại'}</button>
+              </div>
+              {isListeningQuestion(activeQuestion) && (
+                <ExamAudioPlayer
+                  attemptId={activeAttempt.attemptId}
+                  questionId={activeQuestion.id}
+                  audioUrl={activeQuestion.audioUrl}
+                />
+              )}
+              {activeQuestion.promptHanzi && activeQuestion.promptHanzi !== questionPrompt(activeQuestion) && <div className="mock-prompt-hanzi" lang="zh">{activeQuestion.promptHanzi}</div>}
+              {activeQuestion.promptPinyin && <p className="mock-prompt-pinyin">{activeQuestion.promptPinyin}</p>}
+              {activeQuestion.promptVietnamese && activeQuestion.promptVietnamese !== questionPrompt(activeQuestion) && <p className="mock-prompt-translation">{activeQuestion.promptVietnamese}</p>}
+              <div className="mock-answer-area">
+                {getExamQuestionMode(activeQuestion) === 'choice' ? (
+                  <div className="mock-option-list" role="radiogroup" aria-label={'Đáp án câu ' + activeQuestion.orderIndex}>
+                    {parseExamOptions(activeQuestion.optionsJson).map((option, index) => {
+                      const answer = answers[activeQuestion.id];
+                      const selected = answer?.kind === 'option' && answer.value === index;
+                      return <button key={String(index) + option} type="button" role="radio" aria-checked={selected} className={selected ? 'is-selected' : ''} onClick={() => updateAnswer(activeQuestion.id, { kind: 'option', value: index })}><span>{String.fromCharCode(65 + index)}</span><strong lang="zh">{option}</strong></button>;
+                    })}
+                  </div>
+                ) : (
+                  <label className="mock-answer-input"><span>{activeQuestion.exerciseType.toLowerCase().includes('sentence') ? 'Câu trả lời' : 'Đáp án của bạn'}</span><textarea rows={3} value={answers[activeQuestion.id]?.kind === 'text' ? answers[activeQuestion.id].value : ''} onChange={(event) => updateAnswer(activeQuestion.id, { kind: 'text', value: event.target.value })} placeholder="Nhập câu trả lời" autoComplete="off" /></label>
+                )}
+              </div>
+              <div className="mock-question-navigation">
+                <button type="button" className="mock-button mock-button-outline" disabled={currentIndex <= 0} onClick={() => goToQuestion(currentIndex - 1)}><ChevronLeft size={17} /> Câu trước</button>
+                {currentIndex < activeAttempt.questions.length - 1 ? <button type="button" className="mock-button mock-button-primary" onClick={() => goToQuestion(currentIndex + 1)}>Câu tiếp <ChevronRight size={17} /></button> : <button type="button" className="mock-button mock-button-primary" disabled={isSubmitting} onClick={() => setConfirmAction('finish')}>Nộp bài <Check size={17} /></button>}
+              </div>
+            </main>
+            <aside className="mock-question-map">
+              <div className="mock-map-heading"><strong>Câu hỏi</strong><span>{answeredCount} / {activeAttempt.questions.length} đã trả lời</span></div>
+              {Object.entries(sectionSummary).map(([section, count]) => {
+                const questions = activeAttempt.questions.map((question, index) => ({ question, index })).filter(({ question }) => (question.sectionName?.trim() || 'Chưa phân phần') === section);
+                return <section className="mock-map-section" key={section}><h2>{section} <span>{count}</span></h2><div>{questions.map(({ question, index }) => {
+                  const answer = answers[question.id];
+                  const answered = answer?.kind === 'option' || (answer?.kind === 'text' && Boolean(answer.value.trim()));
+                  return <button key={question.id} type="button" aria-current={index === currentIndex ? 'step' : undefined} aria-label={'Câu ' + question.orderIndex + (answered ? ', đã trả lời' : ', chưa trả lời') + (flaggedIds.includes(question.id) ? ', cần xem lại' : '')} className={'mock-map-number ' + (answered ? 'is-answered' : '') + (flaggedIds.includes(question.id) ? ' is-flagged' : '')} onClick={() => goToQuestion(index)}>{question.orderIndex}</button>;
+                })}</div></section>;
+              })}
+              <div className="mock-map-legend"><span><i className="is-answered" /> Đã trả lời</span><span><i className="is-flagged" /> Xem lại</span></div>
+              <button type="button" className="mock-finish-link" disabled={isSubmitting} onClick={() => setConfirmAction('finish')}>Kết thúc lượt thi</button>
+            </aside>
+          </div>
+        </section>
+      )}
+
+      {screen === 'result' && officialResult && (
+        <section className="mock-result">
+          <header className="mock-result-header"><span className="mock-detail-level">HSK {officialResult.hskLevel} · {officialResult.examCode}</span><h1>{autoFinished ? 'Hết giờ làm bài' : 'Kết quả thi chính thức'}</h1><p>Điểm số được chấm trực tiếp trên máy chủ và đã lưu vào hồ sơ học tập của bạn.{officialResult.xpAwarded > 0 ? ` (+${officialResult.xpAwarded} XP)` : ''}</p></header>
+          <div className="mock-result-score"><div><span>Điểm chính thức</span><strong>{officialResult.score} <small>/ {officialResult.maxScore}</small></strong><span>Ngưỡng đạt: {officialResult.passingScore}</span></div><span className={'mock-result-status ' + (officialResult.isPassed ? 'is-pass' : 'is-below')}>{officialResult.isPassed ? 'Đạt' : 'Chưa đạt'}</span></div>
+          <div className="mock-result-counts"><div><CheckCircle2 size={17} /><strong>{officialResult.correctCount}</strong><span>Đúng</span></div><div><CircleAlert size={17} /><strong>{officialResult.incorrectCount}</strong><span>Sai</span></div><div><Clock3 size={17} /><strong>{officialResult.unansweredCount}</strong><span>Chưa trả lời</span></div></div>
+          <section className="mock-result-section"><div className="mock-section-heading"><h2>Kết quả theo phần</h2></div>
+            {Object.entries(officialResult.questions.reduce<Record<string, { score: number; max: number; correct: number; total: number }>>((groups, item) => {
+              const group = groups[item.sectionName] ?? { score: 0, max: 0, correct: 0, total: 0 };
+              group.score += item.earnedPoints; group.max += item.points; group.total += 1; if (item.status === 'correct') group.correct += 1;
+              groups[item.sectionName] = group; return groups;
+            }, {})).map(([section, group]) => <div className="mock-result-section-row" key={section}><strong>{section}</strong><span>{group.correct}/{group.total} câu đúng</span><b>{group.score} / {group.max} điểm</b></div>)}
+          </section>
+          <section className="mock-result-review"><div className="mock-section-heading"><h2>Đáp án và giải thích</h2><span>{officialResult.questions.length} câu</span></div>
+            {officialResult.questions.map((question, index) => (
+              <article className={'mock-review-row is-' + question.status} key={question.questionId}>
+                <span className="mock-review-number">{index + 1}</span>
+                <div>
+                  <strong>{question.promptVietnamese?.trim() || question.promptHanzi?.trim() || question.exerciseTitle || 'Câu ' + (index + 1)}</strong>
+                  <p>
+                    Trả lời: {question.studentAnswerLabel || 'Chưa trả lời'}
+                    {question.status !== 'correct' && <><br />Đáp án: {question.correctAnswerLabel || 'Không có dữ liệu đáp án'}</>}
+                  </p>
+                  {question.explanation && <p className="mock-review-explanation">{question.explanation}</p>}
+                </div>
+                <span className="mock-review-points">{question.earnedPoints} / {question.points}</span>
+              </article>
+            ))}
+          </section>
+          <footer className="mock-result-footer"><p>Kết quả đã được ghi nhận vào lịch sử thi cá nhân.</p><button type="button" className="mock-button mock-button-primary" onClick={() => { setOfficialResult(null); setScreen('catalog'); }}>Về danh sách đề <ArrowRight size={16} /></button></footer>
+        </section>
+      )}
+
+      {confirmAction && <div className="mock-dialog-backdrop"><section className="mock-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="mock-confirm-title" aria-describedby="mock-confirm-description">
+        <button type="button" className="mock-dialog-close" aria-label="Đóng hộp thoại" onClick={() => setConfirmAction(null)}><X size={18} /></button>
+        <h2 id="mock-confirm-title">{confirmAction === 'finish' ? 'Nộp lượt thi này?' : 'Tạm rời phòng thi?'}</h2>
+        <p id="mock-confirm-description">{confirmAction === 'finish' ? 'Bạn đã trả lời ' + answeredCount + '/' + (activeAttempt?.questions.length ?? 0) + ' câu. Hệ thống sẽ chấm điểm chính thức và mở đáp án.' : 'Đáp án đã được lưu trên máy chủ. Đồng hồ vẫn tính thời gian khi bạn quay lại.'}</p>
+        <div className="mock-dialog-actions"><button type="button" className="mock-button mock-button-outline" onClick={() => setConfirmAction(null)}>Tiếp tục làm</button>
+          {confirmAction === 'finish' ? (
+            <button type="button" className="mock-button mock-button-primary" disabled={isSubmitting} onClick={() => void handleSubmitAttempt(false)}>
+              {isSubmitting ? 'Đang nộp...' : 'Nộp bài'}
+            </button>
+          ) : (
+            <button type="button" className="mock-button mock-button-primary" onClick={() => { setConfirmAction(null); setScreen('catalog'); void loadHistory(); }}>Rời phòng</button>
+          )}
+        </div>
+      </section></div>}
+    </main>
   );
 };
 

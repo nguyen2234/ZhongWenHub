@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router-dom';
 import { Navigate } from 'react-router-dom';
 import { StudentLayout } from '../../layouts/StudentLayout';
+import { StudentRouteGuard } from './StudentRouteGuard';
 import { DashboardPage } from '../../features/dashboard';
 import { LearningPathPage } from '../../features/learning-path';
 import { PracticePage } from '../../features/practice';
@@ -19,7 +20,9 @@ import { GrammarPage } from '../../features/grammar';
 import { MockExamsPage } from '../../features/mock-exams';
 import { LearningGamesPage } from '../../features/games';
 import { StudentClassesPage } from '../../features/classes/pages/StudentClassesPage';
+import { StudentClassDetailPage } from '../../features/classes/pages/StudentClassDetailPage';
 import { StudentPackagesPage } from '../../features/classes/pages/StudentPackagesPage';
+import { StudentNotificationsPage } from '../../features/notifications/pages/StudentNotificationsPage';
 import { LearningResultsPage } from '../../features/results/pages/LearningResultsPage';
 import { AILivePage } from '../../features/ai-live/pages/AILivePage';
 import { AIGradingPage } from '../../features/ai-grading/pages/AIGradingPage';
@@ -30,29 +33,37 @@ import { AchievementsPage } from '../../features/achievements/pages/Achievements
 import { ProfilePage } from '../../features/profile/pages/ProfilePage';
 import { SettingsPage } from '../../features/settings/pages/SettingsPage';
 import { SubscriptionPage } from '../../features/subscription/pages/SubscriptionPage';
+import { WalletPage } from '../../features/wallet/pages/WalletPage';
 import { StudentSupportPage } from '../../features/support/pages/StudentSupportPage';
 import { VideoLibraryPage, VideoDetailPage } from '../../features/videos';
 
 export const studentRoutes: RouteObject[] = [
-  // Focus Mode 1: Pure Standalone Learning Mode for Lesson (no dashboard header/footer distraction)
+  // Focus Modes (protected by StudentRouteGuard + scoped Student theme)
   {
-    path: '/lesson/focus',
-    element: <LessonPage />,
-  },
-  {
-    path: '/lesson/:lessonId/focus',
-    element: <LessonPage />,
-  },
-  // Focus Mode 2: Student Homework / Assignment Runner (zero distraction, no navbar, no footer)
-  {
-    path: '/homework/:assignmentId/run',
-    element: <StudentAssignmentRunnerPage />,
+    element: <StudentRouteGuard applyThemeScope />,
+    children: [
+      {
+        path: '/lesson/focus',
+        element: <LessonPage />,
+      },
+      {
+        path: '/lesson/:lessonId/focus',
+        element: <LessonPage />,
+      },
+      {
+        path: '/homework/:assignmentId/run',
+        element: <StudentAssignmentRunnerPage />,
+      },
+    ],
   },
   // Standard Student Shell Routes (Header + Collapsible Sidebar + Content + Footer)
   {
     path: '/',
-    element: <StudentLayout />,
+    element: <StudentRouteGuard />,
     children: [
+      {
+        element: <StudentLayout />,
+        children: [
       {
         index: true,
         element: <Navigate to="/dashboard" replace />,
@@ -114,8 +125,16 @@ export const studentRoutes: RouteObject[] = [
         element: <StudentClassesPage />,
       },
       {
+        path: 'classes/:classId',
+        element: <StudentClassDetailPage />,
+      },
+      {
         path: 'packages',
         element: <StudentPackagesPage />,
+      },
+      {
+        path: 'notifications',
+        element: <StudentNotificationsPage />,
       },
       {
         path: 'homework',
@@ -136,6 +155,10 @@ export const studentRoutes: RouteObject[] = [
       {
         path: 'subscription',
         element: <SubscriptionPage />,
+      },
+      {
+        path: 'wallet',
+        element: <WalletPage />,
       },
       {
         path: 'support',
@@ -204,6 +227,8 @@ export const studentRoutes: RouteObject[] = [
       {
         path: 'design-system',
         element: <DesignSystemShowcasePage />,
+      },
+    ],
       },
     ],
   },

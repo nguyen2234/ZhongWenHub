@@ -163,6 +163,150 @@ public class AIPhase4SqlServerIntegrationTests
             await db.SaveChangesAsync();
         }
 
+        // Ensure a published HSK 2 course, unit, and lessons exist in the test database
+        var hasPublishedHsk2Lesson = await db.Lessons.AnyAsync(l =>
+            l.Status == "PUBLISHED" &&
+            db.Courses.Any(c => c.Id == l.CourseId && c.HskLevel == 2 && c.Status == "PUBLISHED"));
+
+        if (!hasPublishedHsk2Lesson)
+        {
+            var hsk2Course = await db.Courses.FirstOrDefaultAsync(c => c.HskLevel == 2);
+            if (hsk2Course == null)
+            {
+                hsk2Course = new ZhongWenHub.Data.Entities.Content.CourseEntity
+                {
+                    Id = Guid.NewGuid(),
+                    Code = $"HSK2-P4-{Guid.NewGuid():N}".Substring(0, 16),
+                    Title = "HSK 2 Test Curriculum",
+                    Description = "Self-contained HSK 2 course for Phase 4 SQL integration test.",
+                    HskLevel = 2,
+                    OrderIndex = 2,
+                    Status = "PUBLISHED"
+                };
+                db.Courses.Add(hsk2Course);
+                await db.SaveChangesAsync();
+            }
+            else if (hsk2Course.Status != "PUBLISHED")
+            {
+                hsk2Course.Status = "PUBLISHED";
+                await db.SaveChangesAsync();
+            }
+
+            var hsk2Unit = await db.Units.FirstOrDefaultAsync(u => u.CourseId == hsk2Course.Id);
+            if (hsk2Unit == null)
+            {
+                hsk2Unit = new ZhongWenHub.Data.Entities.Content.UnitEntity
+                {
+                    Id = Guid.NewGuid(),
+                    CourseId = hsk2Course.Id,
+                    UnitNumber = 1,
+                    TitleZh = "HSK2 单元一",
+                    TitleVi = "Bài 1 HSK 2",
+                    Description = "Unit kiểm thử HSK 2",
+                    OrderIndex = 1,
+                    Status = "PUBLISHED"
+                };
+                db.Units.Add(hsk2Unit);
+                await db.SaveChangesAsync();
+            }
+
+            var hsk2Lessons = await db.Lessons.Where(l => l.CourseId == hsk2Course.Id).ToListAsync();
+            if (hsk2Lessons.Count == 0)
+            {
+                db.Lessons.AddRange(
+                    new ZhongWenHub.Data.Entities.Content.LessonEntity
+                    {
+                        Id = Guid.NewGuid(),
+                        CourseId = hsk2Course.Id,
+                        UnitId = hsk2Unit.Id,
+                        LessonNumber = 1,
+                        TitleZh = "九月去北京旅游最好",
+                        TitleVi = "Tháng 9 đi Bắc Kinh du lịch là tốt nhất",
+                        Pinyin = "Jiǔyuè qù Běijīng lǚyóu zuì hǎo",
+                        Summary = "Bài học HSK 2 test 1",
+                        DurationMinutes = 15,
+                        XpReward = 50,
+                        OrderIndex = 1,
+                        Status = "PUBLISHED"
+                    },
+                    new ZhongWenHub.Data.Entities.Content.LessonEntity
+                    {
+                        Id = Guid.NewGuid(),
+                        CourseId = hsk2Course.Id,
+                        UnitId = hsk2Unit.Id,
+                        LessonNumber = 2,
+                        TitleZh = "我每天六点起床",
+                        TitleVi = "Mỗi ngày tôi dậy lúc 6 giờ",
+                        Pinyin = "Wǒ měitiān liù diǎn qǐchuáng",
+                        Summary = "Bài học HSK 2 test 2",
+                        DurationMinutes = 15,
+                        XpReward = 50,
+                        OrderIndex = 2,
+                        Status = "PUBLISHED"
+                    });
+                await db.SaveChangesAsync();
+            }
+            else if (hsk2Course.Code.StartsWith("HSK2-P4-", StringComparison.Ordinal))
+            {
+                foreach (var hl in hsk2Lessons)
+                {
+                    hl.DurationMinutes = 15;
+                }
+                await db.SaveChangesAsync();
+            }
+        }
+
+        // Also ensure at least 1 published HSK 1 lesson exists (DurationMinutes <= 15)
+        var hasPublishedHsk1Lesson = await db.Lessons.AnyAsync(l =>
+            l.Status == "PUBLISHED" &&
+            db.Courses.Any(c => c.Id == l.CourseId && c.HskLevel == 1 && c.Status == "PUBLISHED"));
+        if (!hasPublishedHsk1Lesson)
+        {
+            var hsk1Course = new ZhongWenHub.Data.Entities.Content.CourseEntity
+            {
+                Id = Guid.NewGuid(),
+                Code = $"HSK1-P4-{Guid.NewGuid():N}".Substring(0, 16),
+                Title = "HSK 1 Test Curriculum",
+                Description = "Self-contained HSK 1 course for Phase 4 SQL integration test.",
+                HskLevel = 1,
+                OrderIndex = 1,
+                Status = "PUBLISHED"
+            };
+            db.Courses.Add(hsk1Course);
+            await db.SaveChangesAsync();
+
+            var hsk1Unit = new ZhongWenHub.Data.Entities.Content.UnitEntity
+            {
+                Id = Guid.NewGuid(),
+                CourseId = hsk1Course.Id,
+                UnitNumber = 1,
+                TitleZh = "HSK1 单元一",
+                TitleVi = "Bài 1 HSK 1",
+                Description = "Unit kiểm thử HSK 1",
+                OrderIndex = 1,
+                Status = "PUBLISHED"
+            };
+            db.Units.Add(hsk1Unit);
+            await db.SaveChangesAsync();
+
+            db.Lessons.Add(new ZhongWenHub.Data.Entities.Content.LessonEntity
+            {
+                Id = Guid.NewGuid(),
+                CourseId = hsk1Course.Id,
+                UnitId = hsk1Unit.Id,
+                LessonNumber = 1,
+                TitleZh = "你好",
+                TitleVi = "Chào bạn",
+                Pinyin = "Nǐ hǎo",
+                Summary = "Bài học HSK 1 test 1",
+                DurationMinutes = 15,
+                XpReward = 50,
+                OrderIndex = 1,
+                Status = "PUBLISHED"
+            });
+            await db.SaveChangesAsync();
+        }
+
         // Clean up any existing tasks for clean test isolation
         var oldTasks = await db.DailyLearningTasks.Where(t => t.UserId == user.Id).ToListAsync();
         if (oldTasks.Count > 0)

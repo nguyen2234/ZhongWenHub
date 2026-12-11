@@ -19,7 +19,8 @@ public class ResetPasswordRequestDto
     public string Token { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Mật khẩu mới không được để trống.")]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu phải có từ 6 đến 100 ký tự.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu phải có từ 8 đến 100 ký tự.")]
+    [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$", ErrorMessage = "Mật khẩu phải chứa ít nhất một chữ hoa, một chữ thường và một chữ số.")]
     public string NewPassword { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Mật khẩu xác nhận không được để trống.")]

@@ -1,0 +1,240 @@
+.student-app-shell,
+.student-theme-scope {
+  --primary: var(--student-primary);
+  --primary-hover: var(--student-primary-hover);
+  --primary-light: var(--student-primary-light);
+  --primary-dark: var(--student-primary-dark);
+  --primary-foreground: var(--student-primary-foreground);
+  --accent: var(--student-secondary);
+  --color-primary: var(--student-primary);
+  --color-primary-dark: var(--student-primary-dark);
+  --color-secondary: var(--student-secondary);
+  --color-accent-bg: var(--student-accent);
+  --color-background: var(--student-background);
+  --color-surface: var(--student-surface);
+  --color-text: var(--student-text);
+  --color-muted: var(--student-muted);
+  --color-border: var(--student-border);
+  --border-focus: var(--student-border-focus);
+  --ring-focus: var(--student-ring-focus);
+  --seal: var(--student-primary);
+  --seal-bg: var(--student-primary-light);
+  --seal-border: var(--student-primary-border);
+  --background: var(--student-background);
+  --surface: var(--student-surface);
+  --surface-overlay: var(--student-surface);
+  --surface-hover: var(--student-accent);
+  --foreground: var(--student-text);
+  --muted: var(--student-muted);
+  --border: var(--student-border);
+  --border-strong: var(--student-border);
+  --secondary: var(--student-accent);
+  --secondary-hover: color-mix(in srgb, var(--student-accent) 92%, var(--student-primary));
+  --button-hover: var(--student-accent);
+  --button-hover-page: var(--student-background);
+  --item-hover: var(--student-accent);
+  --student-ink: var(--student-text);
+  --student-wine: var(--student-primary);
+  --student-paper: var(--student-background);
+  --student-line: var(--student-border);
+  background: var(--student-paper) !important;
+  color: var(--student-ink);
+  font-family: Inter, Arial, sans-serif;
+}
+
+/* AITutorDrawer is rendered beside the route shell, so give that Student-only
+   overlay the same tokens directly instead of relying on ancestor inheritance. */
+.ai-tutor-drawer {
+  --primary: var(--student-primary);
+  --primary-hover: var(--student-primary-hover);
+  --primary-light: var(--student-primary-light);
+  --primary-dark: var(--student-primary-dark);
+  --primary-foreground: var(--student-primary-foreground);
+  --accent: var(--student-secondary);
+  --color-primary: var(--student-primary);
+  --color-primary-dark: var(--student-primary-dark);
+  --color-secondary: var(--student-secondary);
+  --color-accent-bg: var(--student-accent);
+  --color-background: var(--student-background);
+  --color-surface: var(--student-surface);
+  --color-text: var(--student-text);
+  --color-muted: var(--student-muted);
+  --color-border: var(--student-border);
+  --border-focus: var(--student-border-focus);
+  --ring-focus: var(--student-ring-focus);
+  --seal: var(--student-primary);
+  --seal-bg: var(--student-primary-light);
+  --seal-border: var(--student-primary-border);
+  --background: var(--student-background);
+  --surface: var(--student-surface);
+  --surface-overlay: var(--student-surface);
+  --surface-hover: var(--student-accent);
+  --foreground: var(--student-text);
+  --muted: var(--student-muted);
+  --border: var(--student-border);
+  --border-strong: var(--student-border);
+  --secondary: var(--student-accent);
+  --secondary-hover: color-mix(in srgb, var(--student-accent) 92%, var(--student-primary));
+  --button-hover: var(--student-accent);
+  --item-hover: var(--student-accent);
+}
+
+html:has(.student-app-shell),
+html:has(.student-theme-scope),
+html:has(.auth-split-layout),
+body:has(.student-app-shell),
+body:has(.student-theme-scope),
+body:has(.auth-split-layout) {
+  background: var(--student-background);
+}
+
+.student-app-header {
+  height: 72px !important;
+  padding-inline: 8px;
+  border-bottom-color: var(--student-line) !important;
+  background: var(--student-surface) !important;
+}
+
+.student-sidebar-wrapper {
+  border-right: 1px solid var(--student-line);
+  background: var(--student-background);
+}
+
+.student-sidebar-container {
+  border-right: 0 !important;
+  background: transparent !important;
+}
+
+.student-sidebar-brand-header {
+  border-bottom-color: var(--student-line) !important;
+}
+
+.student-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--student-border) transparent;
+}
+
+.mobile-sidebar-drawer {
+  border-right: 1px solid var(--student-line);
+  background: var(--student-surface) !important;
+}
+
+.mobile-sidebar-drawer-overlay {
+  background: #251d2055 !important;
+}
+
+.student-app-header .header-search-full,
+.student-app-header .header-search-compact {
+  border-color: var(--student-line) !important;
+  border-radius: 9px !important;
+  background: var(--student-paper) !important;
+  color: var(--student-muted) !important;
+}
+
+.student-app-header :is(button, a):focus-visible,
+.student-sidebar-container :is(button, a):focus-visible {
+  outline: 2px solid var(--student-wine);
+  outline-offset: 2px;
+}
+
+.student-sidebar-wrapper button[aria-current='page'],
+.mobile-sidebar-drawer button[aria-current='page'] {
+  border-color: var(--student-line) !important;
+  background: var(--student-accent) !important;
+  color: var(--student-wine) !important;
+}
+
+.student-sidebar-wrapper button[aria-current='page'] > div:first-child,
+.mobile-sidebar-drawer button[aria-current='page'] > div:first-child {
+  background: var(--student-wine) !important;
+}
+
+.student-sidebar-container button:hover {
+  color: var(--student-wine) !important;
+}
+
+.student-app-shell .mobile-header-left .auth-brand-mark {
+  background: var(--student-wine);
+}
+
+.student-app-shell .student-app-header .header-right-actions {
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .student-app-header {
+    height: 64px !important;
+    padding-inline: 4px;
+  }
+}
+
+.student-sidebar-brand-header > button > div {
+  border-radius: 9px !important;
+  background: var(--student-wine) !important;
+  box-shadow: none !important;
+}
+
+.student-sidebar-scroll > div > button {
+  color: var(--student-muted) !important;
+  letter-spacing: .055em;
+}
+
+.student-sidebar-scroll > div > div > button {
+  min-height: 40px;
+  border-radius: 8px !important;
+  color: var(--student-ink) !important;
+  font-weight: 550 !important;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.student-sidebar-scroll > div > div > button:hover {
+  background: var(--student-accent) !important;
+}
+
+.student-sidebar-scroll > div > div > button[aria-current='page'] {
+  background: var(--student-accent) !important;
+  color: var(--student-wine) !important;
+  font-weight: 700 !important;
+}
+
+.student-portal-switcher [data-portal-id='STUDENT'] {
+  border-color: var(--student-primary-border) !important;
+  background: var(--student-accent) !important;
+}
+
+.student-portal-switcher [data-portal-id='STUDENT'] > div:first-child {
+  background: var(--student-primary) !important;
+  color: var(--student-primary-foreground) !important;
+}
+
+.student-portal-switcher [data-portal-id='STUDENT'] > div:nth-child(2) > div:first-child,
+.student-portal-switcher [data-portal-id='STUDENT'] > span {
+  color: var(--student-primary) !important;
+}
+
+.student-portal-switcher [data-portal-id='STUDENT'] > span {
+  border-color: var(--student-primary-border) !important;
+}
+
+.student-portal-switcher > div:nth-child(2) > span {
+  color: var(--student-primary) !important;
+  background: var(--student-accent) !important;
+}
+
+.student-sidebar-scroll > div > div > button[aria-current='page'] > span {
+  color: var(--student-wine) !important;
+}
+
+.student-sidebar-scroll > div > div > button > div > span {
+  color: inherit;
+}
+
+.student-sidebar-landscape-footer {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .student-sidebar-scroll > div > div > button {
+    min-height: 44px;
+  }
+}

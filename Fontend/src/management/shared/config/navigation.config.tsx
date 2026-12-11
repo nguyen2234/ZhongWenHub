@@ -4,6 +4,7 @@ import {
   GraduationCap,
   ShieldCheck,
   BookOpen,
+  BookCopy,
   FolderKanban,
   FileText,
   CheckSquare,
@@ -12,12 +13,12 @@ import {
   Bot,
   Video,
   ShieldAlert,
-  History,
   Calendar,
   Package,
   ClipboardCheck,
   ClipboardList,
   LifeBuoy,
+  Wallet,
   Banknote,
 } from 'lucide-react';
 import type { ManagementNavGroup } from '../types';
@@ -45,6 +46,20 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Quản lý người dùng',
         path: '/management/admin/users',
         icon: <Users size={17} />,
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'admin-wallet',
+        label: 'Giao dịch ví',
+        path: '/management/admin/wallet',
+        icon: <Wallet size={17} />,
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'admin-vietqr-payments',
+        label: 'Quản lý thanh toán',
+        path: '/management/admin/payments',
+        icon: <Banknote size={17} />,
         roles: ['ADMIN'],
       },
       {
@@ -119,7 +134,6 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
     id: 'teacher-overview',
     title: 'TỔNG QUAN',
     items: [
-      { id: 'teacher-payments', label: 'Doanh thu VietQR', path: '/management/teacher/payments', icon: <Banknote size={17} />, roles: ['TEACHER'] },
       {
         id: 'teacher-dashboard',
         label: 'Tổng quan giảng dạy',
@@ -161,12 +175,26 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
         icon: <Package size={17} />,
         roles: ['TEACHER'],
       },
+      {
+        id: 'teacher-payments',
+        label: 'Doanh thu & Thanh toán',
+        path: '/management/teacher/payments',
+        icon: <Banknote size={17} />,
+        roles: ['TEACHER'],
+      },
     ],
   },
   {
     id: 'teacher-professional',
     title: 'NGHIỆP VỤ CHUYÊN MÔN',
     items: [
+      {
+        id: 'teacher-curricula',
+        label: 'Giáo trình',
+        path: '/management/teacher/curricula',
+        icon: <BookCopy size={17} />,
+        roles: ['TEACHER'],
+      },
       {
         id: 'teacher-lessons',
         label: 'Soạn bài',
@@ -296,7 +324,6 @@ export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Kiểm duyệt & Xuất bản',
         path: '/management/content-manager/moderation',
         icon: <ShieldCheck size={17} />,
-        badge: 7,
         roles: ['CONTENT_MANAGER'],
       },
       {
@@ -304,14 +331,6 @@ export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Báo cáo lỗi học liệu (Support)',
         path: '/management/content-manager/issues',
         icon: <ShieldAlert size={17} />,
-        badge: 5,
-        roles: ['CONTENT_MANAGER'],
-      },
-      {
-        id: 'cm-audit',
-        label: 'Lịch sử phiên bản',
-        path: '/management/content-manager/audit-history',
-        icon: <History size={17} />,
         roles: ['CONTENT_MANAGER'],
       },
       {

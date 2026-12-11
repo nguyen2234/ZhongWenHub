@@ -28,5 +28,19 @@ public interface IExamService
     Task<ExamDetailDto?> ReviewExamAsync(Guid id, ReviewExamDto dto, Guid? currentUserId, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteExamAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<StudentExamAttemptDto> StartOrResumeAttemptAsync(Guid examId, Guid userId, CancellationToken cancellationToken = default);
+
+    Task<StudentExamAttemptDto?> GetAttemptAsync(Guid attemptId, Guid userId, CancellationToken cancellationToken = default);
+
+    Task<SaveExamAnswersResponseDto> SaveAttemptAnswersAsync(Guid attemptId, Guid userId, SaveExamAnswersRequestDto dto, CancellationToken cancellationToken = default);
+
+    Task<StudentExamResultDto> SubmitAttemptAsync(Guid attemptId, Guid userId, SubmitExamAttemptRequestDto? dto, CancellationToken cancellationToken = default);
+
+    Task<StudentExamResultDto?> GetAttemptResultAsync(Guid attemptId, Guid userId, CancellationToken cancellationToken = default);
+
+    Task<PagedResponse<StudentExamHistoryItemDto>> GetMyAttemptsAsync(Guid userId, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
+
+    Task<string?> GetAuthorizedAttemptQuestionAudioUrlAsync(Guid attemptId, Guid questionId, Guid userId, CancellationToken cancellationToken = default);
 }
 

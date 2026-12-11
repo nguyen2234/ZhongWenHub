@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   LifeBuoy,
+  KeyRound,
 } from 'lucide-react';
 import type { UserRole } from '../../../types';
 import { authService } from '../../../features/auth/services/authService';
@@ -81,10 +82,24 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     if (path.includes('/content-manager/videos')) return { group: 'Học liệu & Biên tập', title: 'Học liệu video', link: '/management/content-manager/videos' };
     if (path.includes('/content-manager/moderation')) return { group: 'Kiểm duyệt & Vận hành', title: 'Kiểm duyệt & Xuất bản', link: '/management/content-manager/moderation' };
     if (path.includes('/content-manager/issues')) return { group: 'Kiểm duyệt & Vận hành', title: 'Báo cáo lỗi học liệu', link: '/management/content-manager/issues' };
-    if (path.includes('/content-manager/audit-history')) return { group: 'Kiểm duyệt & Vận hành', title: 'Lịch sử phiên bản', link: '/management/content-manager/audit-history' };
     if (path.includes('/content-manager/quality-metrics')) return { group: 'Kiểm duyệt & Vận hành', title: 'Thống kê chất lượng', link: '/management/content-manager/quality-metrics' };
 
+    // Teacher routes (resolve before generic Admin paths such as /settings).
+    if (path.includes('/teacher/dashboard')) return { group: 'Tổng quan', title: 'Tổng quan giảng dạy', link: '/management/teacher/dashboard' };
+    if (path.includes('/teacher/calendar')) return { group: 'Tổng quan', title: 'Lịch giảng dạy', link: '/management/teacher/calendar' };
+    if (path.includes('/teacher/classes')) return { group: 'Quản lý giảng dạy', title: 'Lớp học của tôi', link: '/management/teacher/classes' };
+    if (path.includes('/teacher/students')) return { group: 'Quản lý giảng dạy', title: 'Học viên', link: '/management/teacher/students' };
+    if (path.includes('/teacher/packages')) return { group: 'Quản lý giảng dạy', title: 'Gói dạy học', link: '/management/teacher/packages' };
+    if (path.includes('/teacher/curricula')) return { group: 'Nghiệp vụ chuyên môn', title: 'Giáo trình', link: '/management/teacher/curricula' };
+    if (path.includes('/teacher/lessons')) return { group: 'Nghiệp vụ chuyên môn', title: 'Giáo trình & soạn bài', link: '/management/teacher/lessons' };
+    if (path.includes('/teacher/assignments')) return { group: 'Nghiệp vụ chuyên môn', title: 'Bài tập giao lớp', link: '/management/teacher/assignments' };
+    if (path.includes('/teacher/grading')) return { group: 'Nghiệp vụ chuyên môn', title: 'Chấm điểm & nhận xét', link: '/management/teacher/grading' };
+    if (path.includes('/teacher/ai-analytics') || path.includes('/teacher/ai-workspace')) return { group: 'Hỗ trợ chuyên môn', title: 'AI Phân tích', link: '/management/teacher/ai-analytics' };
+    if (path.includes('/teacher/support')) return { group: 'Hỗ trợ', title: 'Hỗ trợ vận hành', link: '/management/teacher/support' };
+    if (path.includes('/teacher/settings')) return { group: 'Tài khoản', title: 'Cài đặt cá nhân', link: '/management/teacher/settings' };
+
     // Group: Người dùng & Tổ chức (Admin)
+    if (path.includes('/admin/wallet')) return { group: 'Người dùng & Tổ chức', title: 'Giao dịch ví', link: '/management/admin/wallet' };
     if (path.includes('/users')) return { group: 'Người dùng & Tổ chức', title: 'Quản lý người dùng', link: '/management/admin/users' };
     if (path.includes('/teachers')) return { group: 'Người dùng & Tổ chức', title: 'Đội ngũ Giáo viên', link: '/management/admin/teachers' };
     if (path.includes('/roles')) return { group: 'Người dùng & Tổ chức', title: 'Vai trò & Phân quyền', link: '/management/admin/roles' };
@@ -98,11 +113,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     if (path.includes('/support-requests')) return { group: 'Vận hành & Hệ thống', title: 'Hỗ trợ vận hành', link: '/management/admin/support-requests' };
     if (path.includes('/settings')) return { group: 'Vận hành & Hệ thống', title: 'Cấu hình hệ thống', link: '/management/admin/settings' };
 
-    // Teacher routes
-    if (path.includes('/teacher/classes')) return { group: 'Giảng dạy', title: 'Lớp học của tôi', link: '/management/teacher/classes' };
-    if (path.includes('/teacher/assignments')) return { group: 'Giảng dạy', title: 'Bài tập giao lớp', link: '/management/teacher/assignments' };
-    if (path.includes('/teacher/ai-workspace')) return { group: 'Trợ lý AI', title: 'Không gian soạn bài AI', link: '/management/teacher/ai-workspace' };
-
     // Default: Dashboard
     return {
       group: 'Tổng quan',
@@ -113,6 +123,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
 
   return (
     <header
+      className="management-header-root"
       style={{
         height: 'var(--app-header-height)',
         backgroundColor: 'var(--surface)',
@@ -130,7 +141,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
       {/* =====================================================================
           LEFT: SIDEBAR TOGGLE & BREADCRUMB HIERARCHY
           ===================================================================== */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
+      <div className="management-header-leading" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
         {/* Mobile Hamburger Trigger (< 1024px) */}
         <button
           type="button"
@@ -176,6 +187,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
 
         {/* Structured Breadcrumb */}
         <nav
+          className="management-breadcrumb"
           aria-label="Breadcrumb"
           style={{
             display: 'flex',
@@ -186,12 +198,12 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           }}
         >
           <span
+            className="breadcrumb-current"
             style={{
               color: 'var(--muted)',
               whiteSpace: 'nowrap',
               fontWeight: 500,
             }}
-            className="breadcrumb-prefix"
           >
             Quản trị {currentRole}
           </span>
@@ -208,8 +220,9 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           >
             {breadcrumb.group}
           </span>
-          <span style={{ color: 'var(--muted)', opacity: 0.5 }}>/</span>
+          <span style={{ color: 'var(--muted)', opacity: 0.5 }} className="breadcrumb-separator">/</span>
           <span
+            className="management-breadcrumb-title"
             style={{
               fontWeight: 600,
               color: 'var(--foreground)',
@@ -226,7 +239,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
       {/* =====================================================================
           RIGHT: ENVIRONMENT BADGE, SEARCH, NOTIFICATIONS, USER MENU
           ===================================================================== */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+      <div className="management-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
 
         {/* Search Shortcut */}
         <div
@@ -268,6 +281,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
         {/* Support Report Entry (All Management Roles) */}
         <button
           type="button"
+          className="management-header-report"
           onClick={() => navigate('/support')}
           title="Gửi báo cáo sự cố & xem phản hồi"
           style={{
@@ -286,7 +300,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           }}
         >
           <LifeBuoy size={14} />
-          <span className="hidden md:inline">Báo cáo sự cố</span>
+          <span className="hidden md:inline management-header-report-label">Báo cáo sự cố</span>
         </button>
 
         {/* Real-time Notifications Bell */}
@@ -472,6 +486,29 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
               >
                 <Settings size={14} style={{ color: 'var(--muted)' }} />
                 <span>{canAccessAdminSettings ? 'Cài đặt hệ thống' : 'Cài đặt tài khoản'}</span>
+              </Link>
+
+              <Link
+                to="/change-password"
+                onClick={() => setIsUserMenuOpen(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  width: '100%',
+                  padding: '8px 10px',
+                  background: 'none',
+                  border: 'none',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '12px',
+                  color: 'var(--foreground)',
+                  cursor: 'pointer',
+                  textDecoration: 'none',
+                }}
+                className="dropdown-item"
+              >
+                <KeyRound size={14} style={{ color: 'var(--muted)' }} />
+                <span>Đổi mật khẩu</span>
               </Link>
 
               <PortalSwitcher

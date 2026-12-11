@@ -12,7 +12,6 @@ using ZhongWenHub.Data.Persistence;
 namespace ZhongWenHub.Data.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261104130000_AddVocabularySourceMetadata")]
     partial class AddVocabularySourceMetadata
     {
         /// <inheritdoc />

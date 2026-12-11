@@ -655,21 +655,28 @@ describe('Teacher Class Management Phase 1 - Real API & Contracts', () => {
   it('23. Student Homework hiển thị tên lớp thật và xử lý lỗi API đúng', async () => {
     authTokenService.setSession({ accessToken: 'student-token-hw' });
 
-    // Mock enrolled classes returning real class name
+    // The student homework endpoint returns the class ownership label directly.
     globalThis.fetch = mock(async (url: any) => {
       const urlStr = String(url);
-      if (urlStr.includes('/teacher/my-enrolled-classes')) {
+      if (urlStr.includes('/student/homework')) {
         return new Response(
           JSON.stringify([
             {
-              id: 'cls-001',
-              name: 'Lớp HSK 1 Cơ Bản Real Database',
-              code: 'CLS-HSK1-REAL',
+              assignmentId: 'hw-001',
+              title: 'Bài HSK 1',
+              description: 'Luyện bài 1',
+              classId: 'cls-001',
+              className: 'Lớp HSK 1 Cơ Bản Real Database',
               hskLevelId: 'level-hsk-1',
-              teacherName: 'Thầy Hoàng',
-              status: 'ACTIVE',
-              locationType: 'ONLINE',
-              startDate: '2026-09-01',
+              dueDate: null,
+              timeLimitMinutes: 0,
+              maxAttempts: 2,
+              attemptsUsed: 0,
+              status: 'NOT_STARTED',
+              bestScore: null,
+              maxScore: 100,
+              isPassed: null,
+              lastSubmissionId: null,
             },
           ]),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -682,7 +689,7 @@ describe('Teacher Class Management Phase 1 - Real API & Contracts', () => {
     const matched = homeworks.find((h) => h.classId === 'cls-001');
     expect(matched).toBeDefined();
     expect(matched?.className).toBe('Lớp HSK 1 Cơ Bản Real Database');
-    expect(matched?.classCode).toBe('CLS-HSK1-REAL');
+    expect(matched?.classCode).toBeUndefined();
 
     // When API returns 500:
     globalThis.fetch = mock(async () => {
@@ -697,7 +704,7 @@ describe('Teacher Class Management Phase 1 - Real API & Contracts', () => {
     });
 
     // Calling getMyAssignments throws error rather than converting to []
-    expect(studentHomeworkService.getMyAssignments('student-real-guid')).rejects.toThrow('Database unreachable');
+    await expect(studentHomeworkService.getMyAssignments('student-real-guid')).rejects.toThrow('Database unreachable');
   });
 
   it('24. Request API hoàn thành sau khi logout không ghi lại cache cũ', async () => {
@@ -804,5 +811,13 @@ describe('Teacher Class Management Phase 1 - Real API & Contracts', () => {
     await expect(teacherPortalService.getActiveClassIdsForStudentAsync('any-student')).rejects.toThrow(
       'Dữ liệu lớp học từ máy chủ không đúng định dạng danh sách'
     );
+  });
+
+  it('27. archiveClass preserves the backend eligibility conflict for the UI confirmation state', async () => {
+    globalThis.fetch = mock(async () => new Response(
+      JSON.stringify({ status: 400, title: 'Bad Request', detail: 'Lớp còn học viên đang theo học.' }),
+      { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+    ));
+    await expect(teacherPortalService.archiveClass('class-owned-by-teacher')).rejects.toThrow('Lớp còn học viên đang theo học.');
   });
 });

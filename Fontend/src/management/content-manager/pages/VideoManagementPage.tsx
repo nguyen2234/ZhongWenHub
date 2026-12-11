@@ -370,7 +370,7 @@ export const VideoManagementPage: React.FC = () => {
                 borderRadius: '8px',
                 border: '1px solid #fecdd3',
                 backgroundColor: '#fff1f2',
-                color: 'var(--primary, #E60012)',
+                color: 'var(--primary, #641C2B)',
                 fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -386,7 +386,7 @@ export const VideoManagementPage: React.FC = () => {
       {/* Main Content: Loading, Error, Empty, or Table */}
       {loading ? (
         <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '48px', textAlign: 'center' }}>
-          <RefreshCw size={24} className="animate-spin" style={{ color: 'var(--primary, #E60012)', margin: '0 auto 12px auto' }} />
+          <RefreshCw size={24} className="animate-spin" style={{ color: 'var(--primary, #641C2B)', margin: '0 auto 12px auto' }} />
           <p style={{ margin: 0, fontSize: '14px', color: '#64748b', fontWeight: 600 }}>
             Đang tải danh sách video quản trị...
           </p>
@@ -405,7 +405,7 @@ export const VideoManagementPage: React.FC = () => {
               padding: '8px 16px',
               borderRadius: '8px',
               border: 'none',
-              backgroundColor: 'var(--primary, #E60012)',
+              backgroundColor: 'var(--primary, #641C2B)',
               color: '#ffffff',
               fontSize: '13px',
               fontWeight: 700,
@@ -451,7 +451,7 @@ export const VideoManagementPage: React.FC = () => {
                 padding: '8px 18px',
                 borderRadius: '8px',
                 border: 'none',
-                backgroundColor: 'var(--primary, #E60012)',
+                backgroundColor: 'var(--primary, #641C2B)',
                 color: '#ffffff',
                 fontSize: '13px',
                 fontWeight: 700,
@@ -553,7 +553,7 @@ export const VideoManagementPage: React.FC = () => {
                             padding: '3px 8px',
                             borderRadius: '6px',
                             backgroundColor: '#fff1f2',
-                            color: 'var(--primary, #E60012)',
+                            color: 'var(--primary, #641C2B)',
                           }}
                         >
                           HSK {v.hskLevel}
@@ -601,7 +601,7 @@ export const VideoManagementPage: React.FC = () => {
                                   style={{
                                     fontSize: '10.5px',
                                     fontWeight: 700,
-                                    color: 'var(--primary, #E60012)',
+                                    color: 'var(--primary, #641C2B)',
                                     textDecoration: 'none',
                                     display: 'inline-block',
                                   }}

@@ -6,6 +6,7 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   params?: Record<string, string | number | boolean | undefined | null>;
   timeoutMs?: number;
   credentials?: RequestCredentials;
+  responseType?: 'json' | 'blob';
 }
 
 /**
@@ -227,7 +228,7 @@ export class HttpClient {
 
     // Initialize headers using Headers API for case-insensitive operations
     const headers = new Headers();
-    headers.set('Accept', 'application/json, application/problem+json');
+    headers.set('Accept', options.responseType === 'blob' ? '*/*' : 'application/json, application/problem+json');
 
     if (options.headers) {
       if (options.headers instanceof Headers) {
@@ -279,7 +280,7 @@ export class HttpClient {
       : 'omit';
 
     try {
-      const { headers: _ignoredHeaders, credentials: _ignoredCredentials, ...restOptions } = options;
+      const { headers: _ignoredHeaders, credentials: _ignoredCredentials, responseType: _ignoredResponseType, ...restOptions } = options;
       const response = await fetch(url, {
         ...restOptions,
         method,
@@ -294,9 +295,20 @@ export class HttpClient {
         return undefined as unknown as T;
       }
 
-      // Parse JSON response safely or fallback to text (empty/malformed JSON must preserve HTTP status!).
+      // Binary endpoints share the same trusted-origin, auth, CSRF and error handling as JSON APIs.
       // NOTE: timeoutId remains active during this phase to guard against slow-drain / hung sockets.
       const contentType = response.headers.get('content-type') || '';
+      if (response.ok && contentType.toLowerCase().includes('text/html')) {
+        throw new ApiClientError(
+          'Máy chủ trả về trang HTML thay vì dữ liệu API. Vui lòng kiểm tra địa chỉ API.',
+          response.status
+        );
+      }
+      if (response.ok && options.responseType === 'blob') {
+        return await response.blob() as T;
+      }
+
+      // Parse JSON response safely or fallback to text (empty/malformed JSON must preserve HTTP status!).
       const isJson = contentType.includes('application/json') || contentType.includes('application/problem+json');
       let responseData: unknown;
       if (typeof response.text === 'function') {
@@ -340,6 +352,13 @@ export class HttpClient {
           authTokenService.clearTokens();
         }
         throw ApiClientError.fromResponse(response.status, responseData);
+      }
+
+      if (contentType.toLowerCase().includes('text/html')) {
+        throw new ApiClientError(
+          'Máy chủ trả về trang HTML thay vì dữ liệu API. Vui lòng kiểm tra địa chỉ API.',
+          response.status
+        );
       }
 
       return responseData as T;

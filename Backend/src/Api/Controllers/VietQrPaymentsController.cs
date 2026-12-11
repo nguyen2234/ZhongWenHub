@@ -116,7 +116,6 @@ public class VietQrPaymentsController : BaseApiController
         catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
-
     [HttpGet("api/v1/payments/vietqr/orders/me/{orderId:guid}")]
     [Authorize(Policy = PolicyConstants.StudentAccess)]
     [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]

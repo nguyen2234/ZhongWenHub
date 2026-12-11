@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Play, Users } from 'lucide-react';
 import { type DialogueLine } from '../types';
 import { AudioPlayerButton } from '../components/AudioPlayerButton';
 import { ReadingPassageCard } from '../components/ReadingPassageCard';
+import { pronunciationPlayback } from '../audio-playback';
 import type { LessonReadingPassageDTO } from '../types/lesson-content.types';
 
 interface DialogueStepProps {
@@ -18,13 +19,14 @@ export const DialogueStep: React.FC<DialogueStepProps> = ({ dialogue, readingPas
   const [showPinyin, setShowPinyin] = useState(true);
   const [showMeaning, setShowMeaning] = useState(true);
   const [activeSpeakingLineId, setActiveSpeakingLineId] = useState<number | null>(null);
+  const queueGeneration = useRef(0);
+  useEffect(() => () => { queueGeneration.current += 1; pronunciationPlayback.stop(); }, []);
 
   const handlePlayFullDialogue = (isSlow = false) => {
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-
+    const queueId = ++queueGeneration.current;
     let currentIndex = 0;
     const playNext = () => {
+      if (queueGeneration.current !== queueId) return;
       if (currentIndex >= dialogue.lines.length) {
         setActiveSpeakingLineId(null);
         return;
@@ -33,19 +35,17 @@ export const DialogueStep: React.FC<DialogueStepProps> = ({ dialogue, readingPas
       const line = dialogue.lines[currentIndex];
       setActiveSpeakingLineId(line.id);
 
-      const utterance = new SpeechSynthesisUtterance(line.hanzi);
-      utterance.lang = 'zh-CN';
-      utterance.rate = isSlow ? 0.7 : 0.95;
-
-      utterance.onend = () => {
+      pronunciationPlayback.play({
+        key: `dialogue-full:${queueId}`,
+        text: line.hanzi,
+        audioUrl: line.audioUrl,
+        isSlow,
+        onFinished: () => {
+          if (queueGeneration.current !== queueId) return;
         currentIndex++;
-        setTimeout(playNext, 400); // short pause between sentences
-      };
-      utterance.onerror = () => {
-        setActiveSpeakingLineId(null);
-      };
-
-      window.speechSynthesis.speak(utterance);
+          setTimeout(playNext, 400);
+        },
+      });
     };
 
     playNext();

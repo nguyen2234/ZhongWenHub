@@ -333,7 +333,7 @@ test.describe('Simple VietQR Final E2E Acceptance (ZhongWenHub_Test)', () => {
     };
 
     await page.goto('/ZhongWenHub/management/admin/payments');
-    await expect(page.getByText('Chờ đối soát trùng')).toBeVisible();
+    await expect(page.getByText('Chờ đối soát trùng').first()).toBeVisible();
     const initialRevenue = await (await page.request.get('/api/v1/admin/payments/vietqr/revenue', { headers: auth })).json();
     expect(initialRevenue.reconcileDuplicateCount).toBeGreaterThanOrEqual(3);
 

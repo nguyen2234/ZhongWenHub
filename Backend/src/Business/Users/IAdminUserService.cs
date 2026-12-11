@@ -15,6 +15,8 @@ public interface IAdminUserService
 
     Task<AdminUserDetailDto?> GetUserByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<PagedResponse<AuthAuditRecordDto>> GetAuthAuditAsync(AuthAuditFilterDto filter, CancellationToken cancellationToken = default);
+
     Task<(bool Success, AdminUserDetailDto? User, string? ErrorMessage, int StatusCode)> CreateUserAsync(
         CreateAdminUserDto dto,
         Guid currentUserId,

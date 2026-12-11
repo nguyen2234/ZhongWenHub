@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using ZhongWenHub.Data.Persistence;
 
@@ -18,13 +19,15 @@ public sealed class ConfigurableAIProvider : IAIProvider
     private readonly MockAIProvider _mockProvider;
     private readonly GeminiOptions _options;
     private readonly ApplicationDbContext? _dbContext;
+    private readonly IHostEnvironment? _hostEnvironment;
 
     public ConfigurableAIProvider(
         GeminiProvider geminiProvider,
         MockAIProvider mockProvider,
         IOptions<GeminiOptions> options,
         OpenAICompatibleProvider? openAiProvider = null,
-        ApplicationDbContext? dbContext = null)
+        ApplicationDbContext? dbContext = null,
+        IHostEnvironment? hostEnvironment = null)
     {
         _geminiProvider = geminiProvider;
         _mockProvider = mockProvider;
@@ -33,6 +36,7 @@ public sealed class ConfigurableAIProvider : IAIProvider
             new HttpClient(AiEndpointSafetyGuard.CreatePinnedPublicHttpHandler()),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenAICompatibleProvider>.Instance);
         _dbContext = dbContext;
+        _hostEnvironment = hostEnvironment;
     }
 
     public async Task<AIProviderResponse> GenerateContentAsync(
@@ -138,6 +142,12 @@ public sealed class ConfigurableAIProvider : IAIProvider
 
         if (string.Equals(providerName, "Mock", StringComparison.OrdinalIgnoreCase))
         {
+            var isAllowedEnv = _hostEnvironment != null
+                && (_hostEnvironment.IsDevelopment() || _hostEnvironment.IsEnvironment("Testing"));
+            if (!isAllowedEnv)
+            {
+                throw new InvalidOperationException("MockAIProvider chỉ được phép sử dụng trong môi trường Development hoặc Testing.");
+            }
             return await _mockProvider.GenerateContentAsync(request, cancellationToken);
         }
 

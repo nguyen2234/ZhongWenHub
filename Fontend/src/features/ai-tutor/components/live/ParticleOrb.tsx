@@ -79,7 +79,7 @@ export const ParticleOrb: React.FC<ParticleOrbProps> = ({
         case 'PAUSED':
           return ['#94a3b8', '#64748b', '#cbd5e1', '#e2e8f0']; // Subdued Slate
         case 'ERROR':
-          return ['#ef4444', '#dc2626', '#f87171', '#b91c1c']; // Crimson Warning
+          return ['#ef4444', '#dc2626', '#f87171', '#b91c1c']; // Error state
         case 'IDLE':
         default:
           return ['#6366f1', '#8b5cf6', '#a855f7', '#818cf8', '#c084fc']; // Ambient Cosmic Indigo

@@ -1,0 +1,82 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="917fb81f-820b-47a1-8a25-875462cd0d12" name="nguyen@DESKTOP-CFII6FK 2026-12-04 15:08:20" runUser="DESKTOP-CFII6FK\nguyen" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-04T15:08:20.4825125+07:00" queuing="2026-12-04T15:08:20.4825130+07:00" start="2026-12-04T15:08:16.5977778+07:00" finish="2026-12-04T15:08:29.0724385+07:00" />
+  <TestSettings name="default" id="f3db8400-b19e-4c34-b4c4-9c734dac2262">
+    <Deployment runDeploymentRoot="nguyen_DESKTOP-CFII6FK_2026-12-04_15_08_20" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="55da735d-1da0-418f-b9e2-4a949a4c0660" testId="f811ea0c-7e6e-8751-fb59-a28077976415" testName="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests.NonPublished_VideoThumbnailTranscript_BlocksUnauthorizedUsers_AllowsStaff(status: &quot;Draft&quot;)" computerName="DESKTOP-CFII6FK" duration="00:00:01.1679472" startTime="2026-12-04T15:08:26.3154946+07:00" endTime="2026-12-04T15:08:27.5034431+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="55da735d-1da0-418f-b9e2-4a949a4c0660" />
+    <UnitTestResult executionId="0e9a68cc-aafe-404d-8dbe-a42d5b9c6f35" testId="e5301568-e44b-db1d-a684-360bf8c5034a" testName="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests.Published_VideoThumbnailTranscript_IsAccessibleToStudent" computerName="DESKTOP-CFII6FK" duration="00:00:06.6640162" startTime="2026-12-04T15:08:19.6334493+07:00" endTime="2026-12-04T15:08:26.3081644+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0e9a68cc-aafe-404d-8dbe-a42d5b9c6f35" />
+    <UnitTestResult executionId="54262928-81fa-41b5-9450-c05085fa40df" testId="5406dde6-5916-c1df-8aed-d60824e7b423" testName="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests.NonPublished_VideoThumbnailTranscript_BlocksUnauthorizedUsers_AllowsStaff(status: &quot;PENDING_REVIEW&quot;)" computerName="DESKTOP-CFII6FK" duration="00:00:01.2430251" startTime="2026-12-04T15:08:27.5040350+07:00" endTime="2026-12-04T15:08:28.7839491+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="54262928-81fa-41b5-9450-c05085fa40df" />
+    <UnitTestResult executionId="264375e3-4c1d-487c-ba29-7a95a8f5e0f2" testId="0b3335c6-feb1-0cf2-a919-e1436ed211e9" testName="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests.Wwwroot_IsNotPubliclyExposed_And_AvatarsScopeIsAccessible" computerName="DESKTOP-CFII6FK" duration="00:00:01.4530110" startTime="2026-12-04T15:08:18.0649061+07:00" endTime="2026-12-04T15:08:19.6026537+07:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="264375e3-4c1d-487c-ba29-7a95a8f5e0f2" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests.Published_VideoThumbnailTranscript_IsAccessibleToStudent" storage="d:\zhongwenhub\backend\tests\zhongwenhub.integrationtests\bin\debug\net10.0\zhongwenhub.integrationtests.dll" id="e5301568-e44b-db1d-a684-360bf8c5034a">
+      <Execution id="0e9a68cc-aafe-404d-8dbe-a42d5b9c6f35" />
+      <TestMethod codeBase="d:\ZhongWenHub\Backend\tests\ZhongWenHub.IntegrationTests\bin\Debug\net10.0\ZhongWenHub.IntegrationTests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests" name="Published_VideoThumbnailTranscript_IsAccessibleToStudent" />
+    </UnitTest>
+    <UnitTest name="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests.Wwwroot_IsNotPubliclyExposed_And_AvatarsScopeIsAccessible" storage="d:\zhongwenhub\backend\tests\zhongwenhub.integrationtests\bin\debug\net10.0\zhongwenhub.integrationtests.dll" id="0b3335c6-feb1-0cf2-a919-e1436ed211e9">
+      <Execution id="264375e3-4c1d-487c-ba29-7a95a8f5e0f2" />
+      <TestMethod codeBase="d:\ZhongWenHub\Backend\tests\ZhongWenHub.IntegrationTests\bin\Debug\net10.0\ZhongWenHub.IntegrationTests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests" name="Wwwroot_IsNotPubliclyExposed_And_AvatarsScopeIsAccessible" />
+    </UnitTest>
+    <UnitTest name="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests.NonPublished_VideoThumbnailTranscript_BlocksUnauthorizedUsers_AllowsStaff(status: &quot;PENDING_REVIEW&quot;)" storage="d:\zhongwenhub\backend\tests\zhongwenhub.integrationtests\bin\debug\net10.0\zhongwenhub.integrationtests.dll" id="5406dde6-5916-c1df-8aed-d60824e7b423">
+      <Execution id="54262928-81fa-41b5-9450-c05085fa40df" />
+      <TestMethod codeBase="d:\ZhongWenHub\Backend\tests\ZhongWenHub.IntegrationTests\bin\Debug\net10.0\ZhongWenHub.IntegrationTests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests" name="NonPublished_VideoThumbnailTranscript_BlocksUnauthorizedUsers_AllowsStaff" />
+    </UnitTest>
+    <UnitTest name="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests.NonPublished_VideoThumbnailTranscript_BlocksUnauthorizedUsers_AllowsStaff(status: &quot;Draft&quot;)" storage="d:\zhongwenhub\backend\tests\zhongwenhub.integrationtests\bin\debug\net10.0\zhongwenhub.integrationtests.dll" id="f811ea0c-7e6e-8751-fb59-a28077976415">
+      <Execution id="55da735d-1da0-418f-b9e2-4a949a4c0660" />
+      <TestMethod codeBase="d:\ZhongWenHub\Backend\tests\ZhongWenHub.IntegrationTests\bin\Debug\net10.0\ZhongWenHub.IntegrationTests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ZhongWenHub.IntegrationTests.StaticFilesSecurityIntegrationTests" name="NonPublished_VideoThumbnailTranscript_BlocksUnauthorizedUsers_AllowsStaff" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="f811ea0c-7e6e-8751-fb59-a28077976415" executionId="55da735d-1da0-418f-b9e2-4a949a4c0660" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e5301568-e44b-db1d-a684-360bf8c5034a" executionId="0e9a68cc-aafe-404d-8dbe-a42d5b9c6f35" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5406dde6-5916-c1df-8aed-d60824e7b423" executionId="54262928-81fa-41b5-9450-c05085fa40df" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0b3335c6-feb1-0cf2-a919-e1436ed211e9" executionId="264375e3-4c1d-487c-ba29-7a95a8f5e0f2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="4" executed="4" passed="4" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.0.2+dd36e86129 (64-bit .NET 10.0.15)&#xD;
+[xUnit.net 00:00:00.26]   Discovering: ZhongWenHub.IntegrationTests&#xD;
+[xUnit.net 00:00:00.38]   Discovered:  ZhongWenHub.IntegrationTests&#xD;
+[xUnit.net 00:00:00.45]   Starting:    ZhongWenHub.IntegrationTests&#xD;
+info: ZhongWenHub.Api[0]&#xD;
+      AI Tutor Startup Diagnostic | EnvironmentName=Testing | GeminiKeyConfigured=False | GeminiOptionsKeyConfigured=False | GeminiModel=gemini-3-flash-preview&#xD;
+info: ZhongWenHub.Business.Content.Services.Storage.VideoStorageCleanupWorker[0]&#xD;
+      VideoStorageCleanupWorker background service started.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application started. Press Ctrl+C to shut down.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Hosting environment: Testing&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Content root path: d:\ZhongWenHub\Backend\src\Api&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'ApplicationUser' has a global query filter defined and is the required end of a relationship with the entity 'SupportTicket'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'ApplicationUser' has a global query filter defined and is the required end of a relationship with the entity 'TeacherCurriculum'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'ApplicationUser' has a global query filter defined and is the required end of a relationship with the entity 'TeacherLessonPlan'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'ApplicationUser' has a global query filter defined and is the required end of a relationship with the entity 'TeacherStudentNote'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'ApplicationUser' has a global query filter defined and is the required end of a relationship with the entity 'TeachingClass'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'ApplicationUser' has a global query filter defined and is the required end of a relationship with the entity 'TeachingClassMember'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'ApplicationUser' has a global query filter defined and is the required end of a relationship with the entity 'TeachingPackageEnrollment'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'ApplicationUser' has a global query filter defined and is the required end of a relationship with the entity 'UserNotification'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+info: Microsoft.Hosting.Lifetime[0]&#xD;
+      Application is shutting down...&#xD;
+info: ZhongWenHub.Business.Content.Services.Storage.VideoStorageCleanupWorker[0]&#xD;
+      VideoStorageCleanupWorker background service stopped.&#xD;
+[xUnit.net 00:00:11.37]   Finished:    ZhongWenHub.IntegrationTests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

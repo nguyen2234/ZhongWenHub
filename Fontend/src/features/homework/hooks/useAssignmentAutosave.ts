@@ -6,12 +6,14 @@ export type AutosaveStatus = 'IDLE' | 'PENDING' | 'SAVING' | 'SAVED' | 'FAILED';
 
 export interface UseAssignmentAutosaveProps {
   attemptId: string;
+  studentId: string;
   onSaveSuccess?: () => void;
   onSaveError?: (error: unknown) => void;
 }
 
 export function useAssignmentAutosave({
   attemptId,
+  studentId,
   onSaveSuccess,
   onSaveError,
 }: UseAssignmentAutosaveProps) {
@@ -33,6 +35,7 @@ export function useAssignmentAutosave({
       try {
         const result = await studentAttemptService.saveAttemptAnswers(
           attemptId,
+          studentId,
           answersToSave,
           seqNum
         );
@@ -53,7 +56,7 @@ export function useAssignmentAutosave({
         isSavingRef.current = false;
       }
     },
-    [attemptId, onSaveSuccess, onSaveError]
+    [attemptId, studentId, onSaveSuccess, onSaveError]
   );
 
   // Trigger debounced autosave

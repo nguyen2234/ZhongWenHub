@@ -194,6 +194,21 @@ public sealed class TeachingPackageService : ITeachingPackageService
         var (title, description, feeVnd, totalSessions, scheduleSummary) =
             ValidatePackageInput(dto.Title, dto.Description, dto.FeeVnd, dto.TotalSessions, dto.ScheduleSummary);
         var hskLevelId = ValidateHskLevelId(dto.HskLevelId, pkg.HskLevelId);
+        var newTemplatesJson = JsonSerializer.Serialize(dto.AssignmentTemplates ?? [], JsonOptions);
+
+        var hasApprovedEnrollments = await _dbContext.TeachingPackageEnrollments
+            .AsNoTracking()
+            .AnyAsync(e => e.PackageId == packageId && e.Status == "APPROVED", cancellationToken);
+
+        if (hasApprovedEnrollments &&
+            (pkg.FeeVnd != feeVnd ||
+             pkg.TotalSessions != totalSessions ||
+             !string.Equals(pkg.ScheduleSummary, scheduleSummary, StringComparison.Ordinal) ||
+             pkg.LinkedClassId != dto.LinkedClassId ||
+             pkg.CourseId != dto.CourseId))
+        {
+            throw new InvalidOperationException("Không thể thay đổi học phí, số buổi, lịch học, giáo trình hoặc lớp liên kết của gói đã có học viên tham gia.");
+        }
 
         if (dto.CourseId.HasValue)
         {
@@ -214,6 +229,17 @@ public sealed class TeachingPackageService : ITeachingPackageService
             }
         }
 
+        var significantChanged =
+            !string.Equals(pkg.Title, title, StringComparison.Ordinal) ||
+            !string.Equals(pkg.Description, description, StringComparison.Ordinal) ||
+            !string.Equals(pkg.HskLevelId, hskLevelId, StringComparison.Ordinal) ||
+            pkg.CourseId != dto.CourseId ||
+            pkg.FeeVnd != feeVnd ||
+            pkg.TotalSessions != totalSessions ||
+            !string.Equals(pkg.ScheduleSummary, scheduleSummary, StringComparison.Ordinal) ||
+            pkg.LinkedClassId != dto.LinkedClassId ||
+            !string.Equals(pkg.AssignmentTemplatesJson, newTemplatesJson, StringComparison.Ordinal);
+
         pkg.Title = title;
         pkg.Description = description;
         pkg.HskLevelId = hskLevelId;
@@ -222,10 +248,51 @@ public sealed class TeachingPackageService : ITeachingPackageService
         pkg.TotalSessions = totalSessions;
         pkg.ScheduleSummary = scheduleSummary;
         pkg.LinkedClassId = dto.LinkedClassId;
-        pkg.AssignmentTemplatesJson = JsonSerializer.Serialize(dto.AssignmentTemplates ?? [], JsonOptions);
+        pkg.AssignmentTemplatesJson = newTemplatesJson;
         pkg.Version += 1;
         pkg.UpdatedAt = DateTime.UtcNow;
 
+        if (significantChanged &&
+            (string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase)))
+        {
+            pkg.Status = "DRAFT";
+            pkg.SubmittedForApprovalAt = null;
+            pkg.ReviewedByAdminId = null;
+            pkg.ReviewedAt = null;
+            pkg.RejectionReason = null;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return await GetPackageByIdAsync(pkg.Id, teacherId, cancellationToken);
+    }
+
+    public async Task<TeachingPackageDto> SubmitForApprovalAsync(Guid packageId, Guid teacherId, CancellationToken cancellationToken = default)
+    {
+        var pkg = await _dbContext.TeachingPackages
+            .FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Không tìm thấy gói giảng dạy '{packageId}'.");
+
+        if (pkg.TeacherId != teacherId)
+        {
+            throw new UnauthorizedAccessException("Bạn không có quyền gửi duyệt gói giảng dạy này.");
+        }
+
+        if (string.Equals(pkg.Status, "PENDING_APPROVAL", StringComparison.OrdinalIgnoreCase))
+        {
+            return await GetPackageByIdAsync(pkg.Id, teacherId, cancellationToken);
+        }
+
+        if (!string.Equals(pkg.Status, "DRAFT", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(pkg.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Chỉ có thể gửi duyệt gói giảng dạy ở trạng thái DRAFT hoặc REJECTED.");
+        }
+
+        pkg.Status = "PENDING_APPROVAL";
+        pkg.SubmittedForApprovalAt = DateTime.UtcNow;
+        pkg.RejectionReason = null;
+        pkg.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync(cancellationToken);
         return await GetPackageByIdAsync(pkg.Id, teacherId, cancellationToken);
     }
@@ -239,6 +306,16 @@ public sealed class TeachingPackageService : ITeachingPackageService
         if (pkg.TeacherId != teacherId)
         {
             throw new UnauthorizedAccessException("Bạn không có quyền xuất bản gói giảng dạy này.");
+        }
+
+        if (string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase))
+        {
+            return await GetPackageByIdAsync(pkg.Id, teacherId, cancellationToken);
+        }
+
+        if (!string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Gói giảng dạy phải được Admin duyệt (APPROVED) trước khi xuất bản.");
         }
 
         pkg.Status = "PUBLISHED";
@@ -517,10 +594,12 @@ public sealed class TeachingPackageService : ITeachingPackageService
 
         if (_notificationService != null)
         {
-            await _notificationService.CreateNotificationAsync(
+            var classInfo = pkg.LinkedClass != null ? $" (lớp {pkg.LinkedClass.Name})" : string.Empty;
+            await _notificationService.CreateIdempotentNotificationAsync(
                 pkg.TeacherId,
+                $"pkg-enroll:{enrollment.Id}",
                 "Yêu cầu đăng ký gói học mới",
-                $"Học viên {student.DisplayName ?? student.UserName} vừa đăng ký gói \"{pkg.Title}\".",
+                $"Học viên {student.DisplayName ?? student.UserName} vừa đăng ký gói \"{pkg.Title}\"{classInfo} lúc {enrollment.CreatedAt:dd/MM/yyyy HH:mm} UTC.",
                 "INFO",
                 "/management/teacher/packages",
                 cancellationToken);
@@ -631,55 +710,115 @@ public sealed class TeachingPackageService : ITeachingPackageService
             throw new InvalidOperationException("Chỉ có thể duyệt yêu cầu đang ở trạng thái chờ duyệt (PENDING).");
         }
 
-        var classId = dto.TargetClassId ?? enrollment.TargetClassId ?? enrollment.Package!.LinkedClassId;
-        if (classId.HasValue)
+        if (dto.TargetClassId.HasValue)
         {
-            var cls = await _dbContext.TeachingClasses
-                .FirstOrDefaultAsync(c => c.Id == classId.Value && c.TeacherId == teacherId, cancellationToken)
-                ?? throw new UnauthorizedAccessException("Lớp học đích không tồn tại hoặc không thuộc quyền quản lý của bạn.");
-
-            if (string.Equals(cls.Status, "ARCHIVED", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(cls.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(cls.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
+            if (enrollment.TargetClassId.HasValue && dto.TargetClassId.Value != enrollment.TargetClassId.Value)
             {
-                throw new InvalidOperationException("Lớp học đích hiện đã đóng hoặc kết thúc, không thể duyệt học viên vào lớp.");
+                throw new InvalidOperationException("Không thể tự chuyển học viên sang lớp học khác với lớp đã đăng ký.");
             }
 
-            var member = await _dbContext.TeachingClassMembers
-                .FirstOrDefaultAsync(m => m.ClassId == cls.Id && m.StudentId == enrollment.StudentId, cancellationToken);
-
-            var requiresSeat = member == null || !string.Equals(member.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase);
-            if (requiresSeat && cls.Capacity > 0)
+            if (enrollment.Package!.LinkedClassId.HasValue && dto.TargetClassId.Value != enrollment.Package.LinkedClassId.Value)
             {
-                var activeCount = await _dbContext.TeachingClassMembers
-                    .AsNoTracking()
-                    .CountAsync(m => m.ClassId == cls.Id && m.Status == "ACTIVE", cancellationToken);
-                if (activeCount >= cls.Capacity)
+                throw new InvalidOperationException("Không thể tự chuyển học viên sang lớp học khác với lớp của gói giảng dạy.");
+            }
+        }
+
+        var classId = dto.TargetClassId ?? enrollment.TargetClassId ?? enrollment.Package!.LinkedClassId;
+        if (!classId.HasValue)
+        {
+            throw new InvalidOperationException("Gói giảng dạy chưa liên kết với lớp học cụ thể để ghi danh học viên.");
+        }
+
+        var cls = await _dbContext.TeachingClasses
+            .Include(c => c.Schedules)
+            .FirstOrDefaultAsync(c => c.Id == classId.Value && c.TeacherId == teacherId, cancellationToken)
+            ?? throw new UnauthorizedAccessException("Lớp học đích không tồn tại hoặc không thuộc quyền quản lý của bạn.");
+
+        if (string.Equals(cls.Status, "ARCHIVED", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(cls.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(cls.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Lớp học đích hiện đã đóng hoặc kết thúc, không thể duyệt học viên vào lớp.");
+        }
+
+        var member = await _dbContext.TeachingClassMembers
+            .FirstOrDefaultAsync(m => m.ClassId == cls.Id && m.StudentId == enrollment.StudentId, cancellationToken);
+
+        var requiresSeat = member == null || !string.Equals(member.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase);
+        if (requiresSeat && cls.Capacity > 0)
+        {
+            var activeCount = await _dbContext.TeachingClassMembers
+                .AsNoTracking()
+                .CountAsync(m => m.ClassId == cls.Id && m.Status == "ACTIVE", cancellationToken);
+            if (activeCount >= cls.Capacity)
+            {
+                throw new InvalidOperationException("Lớp học đã đạt sĩ số tối đa, không thể duyệt thêm học viên.");
+            }
+        }
+
+        // Ensure official schedule is generated and locked when the first student joins
+        if (!cls.IsScheduleConfirmed)
+        {
+            var templates = cls.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
+            if (templates.Count > 0 && cls.EndDate.HasValue && cls.EndDate.Value.Date >= cls.StartDate.Date)
+            {
+                var existingKeys = new HashSet<string>(
+                    cls.Schedules
+                        .Where(s => s.SessionDate.HasValue)
+                        .Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
+
+                for (var date = cls.StartDate.Date; date <= cls.EndDate.Value.Date; date = date.AddDays(1))
                 {
-                    throw new InvalidOperationException("Lớp học đã đạt sĩ số tối đa, không thể duyệt thêm học viên.");
+                    var dayKey = date.DayOfWeek.ToString().ToUpperInvariant();
+                    foreach (var tpl in templates.Where(t => t.DayOfWeek == dayKey))
+                    {
+                        var key = $"{date:yyyy-MM-dd}:{tpl.StartTime}";
+                        if (existingKeys.Contains(key)) continue;
+
+                        _dbContext.TeachingClassSchedules.Add(new TeachingClassSchedule
+                        {
+                            Id = Guid.NewGuid(),
+                            ClassId = cls.Id,
+                            SessionDate = date,
+                            DayOfWeek = tpl.DayOfWeek,
+                            StartTime = tpl.StartTime,
+                            EndTime = tpl.EndTime,
+                            Timezone = tpl.Timezone,
+                            LocationType = tpl.LocationType,
+                            MeetingUrl = tpl.MeetingUrl,
+                            RoomLocation = tpl.RoomLocation,
+                            Status = "SCHEDULED",
+                            CreatedAt = DateTime.UtcNow
+                        });
+                        existingKeys.Add(key);
+                    }
                 }
             }
 
-            if (member == null)
-            {
-                _dbContext.TeachingClassMembers.Add(new TeachingClassMember
-                {
-                    Id = Guid.NewGuid(),
-                    ClassId = cls.Id,
-                    StudentId = enrollment.StudentId,
-                    Status = "ACTIVE",
-                    EnrolledAt = DateTime.UtcNow,
-                    CreatedAt = DateTime.UtcNow
-                });
-            }
-            else if (!string.Equals(member.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
-            {
-                member.Status = "ACTIVE";
-                member.UpdatedAt = DateTime.UtcNow;
-            }
-
-            enrollment.TargetClassId = cls.Id;
+            cls.IsScheduleConfirmed = true;
+            cls.ScheduleConfirmedAt ??= DateTime.UtcNow;
+            cls.UpdatedAt = DateTime.UtcNow;
         }
+
+        if (member == null)
+        {
+            _dbContext.TeachingClassMembers.Add(new TeachingClassMember
+            {
+                Id = Guid.NewGuid(),
+                ClassId = cls.Id,
+                StudentId = enrollment.StudentId,
+                Status = "ACTIVE",
+                EnrolledAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+        else if (!string.Equals(member.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            member.Status = "ACTIVE";
+            member.UpdatedAt = DateTime.UtcNow;
+        }
+
+        enrollment.TargetClassId = cls.Id;
 
         var now = DateTime.UtcNow;
         var teacherNote = NormalizeAndValidateNote(dto.Note);
@@ -692,8 +831,9 @@ public sealed class TeachingPackageService : ITeachingPackageService
 
         if (_notificationService != null)
         {
-            await _notificationService.CreateNotificationAsync(
+            await _notificationService.CreateIdempotentNotificationAsync(
                 enrollment.StudentId,
+                $"pkg-enroll-approved:{enrollment.Id}",
                 "Đăng ký gói học đã được xác nhận",
                 $"Giảng viên đã duyệt đăng ký gói \"{enrollment.Package.Title}\" của bạn.",
                 "SUCCESS",
@@ -895,7 +1035,11 @@ public sealed class TeachingPackageService : ITeachingPackageService
         LinkedClassName: pkg.LinkedClass?.Name,
         AssignmentTemplates: DeserializeTemplates(pkg.AssignmentTemplatesJson),
         CreatedAt: pkg.CreatedAt,
-        UpdatedAt: pkg.UpdatedAt
+        UpdatedAt: pkg.UpdatedAt,
+        SubmittedForApprovalAt: pkg.SubmittedForApprovalAt,
+        ReviewedByAdminId: pkg.ReviewedByAdminId,
+        ReviewedAt: pkg.ReviewedAt,
+        RejectionReason: pkg.RejectionReason
     );
 
     private static TeachingPackageEnrollmentDto MapEnrollmentToDto(TeachingPackageEnrollment e) => new(

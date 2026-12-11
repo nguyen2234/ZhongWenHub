@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { LearningVideo, LearningVideoQuery } from '../types/video-learning.types';
-import { videoLearningService, STANDARD_VIDEO_TOPICS } from '../services/video-learning.service';
+import { videoLearningService } from '../services/video-learning.service';
 
 export interface UseVideoLibraryOptions {
   initialHskLevel?: number | 'all';
@@ -22,10 +22,11 @@ export function useVideoLibrary(options: UseVideoLibraryOptions = {}) {
   const [selectedLevel, setSelectedLevel] = useState<number | 'all'>(options.initialHskLevel ?? 'all');
   const [selectedTopic, setSelectedTopic] = useState<string>(options.initialTopic ?? 'all');
   const [selectedSource, setSelectedSource] = useState<string>(options.initialSource ?? 'all');
-  const [availableTopics, setAvailableTopics] = useState<string[]>(STANDARD_VIDEO_TOPICS);
+  const [availableTopics, setAvailableTopics] = useState<string[]>([]);
 
   const pageSize = options.pageSize ?? 12;
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestIdRef = useRef(0);
 
   // Debounce search input
   useEffect(() => {
@@ -48,9 +49,9 @@ export function useVideoLibrary(options: UseVideoLibraryOptions = {}) {
   useEffect(() => {
     let mounted = true;
     videoLearningService.fetchTopics().then((topics) => {
-      if (mounted && topics.length > 0) {
-        setAvailableTopics(topics);
-      }
+      if (mounted) setAvailableTopics(topics);
+    }).catch(() => {
+      if (mounted) setAvailableTopics([]);
     });
     return () => {
       mounted = false;
@@ -59,6 +60,7 @@ export function useVideoLibrary(options: UseVideoLibraryOptions = {}) {
 
   // Fetch videos on query or page changes
   const loadVideos = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
 
@@ -73,22 +75,25 @@ export function useVideoLibrary(options: UseVideoLibraryOptions = {}) {
 
     try {
       const response = await videoLearningService.fetchVideos(query);
+      if (requestId !== requestIdRef.current) return;
       setVideos(response.items);
       setTotalItems(response.totalItems);
       setTotalPages(Math.max(1, response.totalPages));
     } catch (err: unknown) {
+      if (requestId !== requestIdRef.current) return;
       const message = err instanceof Error ? err.message : 'Không thể kết nối đến máy chủ video.';
       setError(message);
       setVideos([]);
       setTotalItems(0);
       setTotalPages(1);
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [page, pageSize, debouncedSearch, selectedLevel, selectedTopic, selectedSource]);
 
   useEffect(() => {
-    loadVideos();
+    const timer = setTimeout(() => { void loadVideos(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadVideos]);
 
   const handleLevelChange = (level: number | 'all') => {

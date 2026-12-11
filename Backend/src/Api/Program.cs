@@ -354,6 +354,13 @@ if (app.Environment.IsDevelopment() || (app.Environment.IsEnvironment("Testing")
     });
 }
 
+var avatarUploadsPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads", "avatars");
+Directory.CreateDirectory(avatarUploadsPath);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(avatarUploadsPath),
+    RequestPath = "/uploads/avatars",
+});
 app.UseRouting();
 app.UseCors("DefaultCorsPolicy");
 app.UseRateLimiter();

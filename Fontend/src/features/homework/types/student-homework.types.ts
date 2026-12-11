@@ -1,4 +1,4 @@
-import type { AssignmentStatus, RetakePolicy } from '../../../management/teacher/types/assignment.types';
+import type { RetakePolicy } from '../../../management/teacher/types/assignment.types';
 import type { ExerciseType } from '../../exercise-engine/types';
 
 /**
@@ -82,32 +82,33 @@ export interface StudentHomeworkSummaryDTO {
   description: string;
   classId: string;
   className: string;
-  classCode: string;
-  hskLevelId: string;
-  hskLevelName: string;
-  hskLevelColor: string;
-  status: AssignmentStatus;
+  classCode?: string;
+  hskLevelId?: string;
+  hskLevelName?: string;
+  hskLevelColor?: string;
+  status: string;
   
   // Assignment constraints
   dueDate?: string;
   closeDate?: string;
   timeLimitMinutes?: number;
   maxAttempts: number;
-  passingPoints: number;
-  totalPoints: number;
-  questionCount: number;
+  passingPoints?: number;
+  totalPoints?: number;
+  questionCount?: number;
 
   // Policies
-  allowLateSubmission: boolean;
-  latePenaltyPercent: number;
-  retakePolicy: RetakePolicy;
+  allowLateSubmission?: boolean;
+  latePenaltyPercent?: number;
+  retakePolicy?: RetakePolicy;
 
   // Student-specific derived status
-  isOverdue: boolean;
-  isClosed: boolean;
-  canStartAttempt: boolean;
+  isOverdue?: boolean;
+  isClosed?: boolean;
+  canStartAttempt?: boolean;
   attemptsUsed: number;
   bestScore?: number;
+  lastSubmissionId?: string;
 }
 
 export interface StudentAssignmentDetailDTO {
@@ -116,19 +117,19 @@ export interface StudentAssignmentDetailDTO {
   description: string;
   classId: string;
   className: string;
-  classCode: string;
-  hskLevelId: string;
-  hskLevelName: string;
-  hskLevelColor: string;
-  status: AssignmentStatus;
-  totalPoints: number;
-  passingPoints: number;
-  questionCount: number;
+  classCode?: string;
+  hskLevelId?: string;
+  hskLevelName?: string;
+  hskLevelColor?: string;
+  status: string;
+  totalPoints?: number;
+  passingPoints?: number;
+  questionCount?: number;
   timeLimitMinutes?: number;
   maxAttempts: number;
-  retakePolicy: RetakePolicy;
-  allowLateSubmission: boolean;
-  latePenaltyPercent: number;
+  retakePolicy?: RetakePolicy;
+  allowLateSubmission?: boolean;
+  latePenaltyPercent?: number;
   dueDate?: string;
   closeDate?: string;
   publishedAt?: string;
@@ -140,26 +141,29 @@ export interface StudentAssignmentDetailDTO {
     points: number;
   }>;
 
-  canStartAttempt: boolean;
+  canStartAttempt?: boolean;
   reasonIfBlocked?: string;
   attemptsUsed: number;
 }
 
 export interface StudentAssignmentRunnerDTO {
+  submissionId?: string;
+  startedAt?: string;
+  attemptNumber?: number;
   assignmentId: string;
   title: string;
   description: string;
-  classId: string;
-  className: string;
-  classCode: string;
-  hskLevelId: string;
-  hskLevelName: string;
-  hskLevelColor: string;
+  classId?: string;
+  className?: string;
+  classCode?: string;
+  hskLevelId?: string;
+  hskLevelName?: string;
+  hskLevelColor?: string;
   timeLimitMinutes?: number;
   maxAttempts: number;
   totalPoints: number;
-  passingPoints: number;
-  shuffleQuestions: boolean;
+  passingPoints?: number;
+  shuffleQuestions?: boolean;
   questions: StudentRunnerQuestionDTO[];
 }
 
@@ -167,7 +171,7 @@ export interface StudentAssignmentRunnerDTO {
    3. ATTEMPT & SUBMISSION MODELS (Foundation for Phase 2B.2)
    ========================================================================== */
 
-export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED' | 'GRADED';
+export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'GRADING' | 'GRADED' | 'LATE' | 'EXPIRED';
 
 export interface StudentQuestionAnswer {
   questionId: string;

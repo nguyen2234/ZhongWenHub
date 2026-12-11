@@ -1,7 +1,4 @@
-import { ALL_PERMISSION_CODES, PERMISSION_CATALOG, PERMISSION_MODULE_GROUPS } from '../config/permission-catalog.config';
 import type {
-  PermissionDefinition,
-  PermissionModuleGroup,
   RoleDetail,
   SystemRoleCode,
 } from '../types/role-permission.types';
@@ -14,7 +11,6 @@ function getApiUrl(endpoint: string): string {
   return `${cleanBase}/${cleanEndpoint}`;
 }
 
-// Mock storage for roles
 let INITIAL_ROLES: RoleDetail[] = [
   {
     id: 'role-admin',
@@ -23,7 +19,7 @@ let INITIAL_ROLES: RoleDetail[] = [
     description: 'Toàn quyền điều hành, giám sát hoạt động và cấu hình nền tảng ZhongWenHub.',
     systemRole: true,
     userCount: 0,
-    permissions: [...ALL_PERMISSION_CODES],
+    permissions: [],
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
   },
@@ -34,19 +30,7 @@ let INITIAL_ROLES: RoleDetail[] = [
     description: 'Giảng dạy, quản lý tài liệu học tập, soạn đề thi và chấm điểm bài tập học viên.',
     systemRole: true,
     userCount: 0,
-    permissions: [
-      'TEACHER_VIEW',
-      'CONTENT_VIEW',
-      'CONTENT_CREATE',
-      'CONTENT_UPDATE',
-      'QUESTION_BANK_VIEW',
-      'QUESTION_BANK_CREATE',
-      'QUESTION_BANK_UPDATE',
-      'ASSIGNMENT_VIEW',
-      'ASSIGNMENT_CREATE',
-      'ASSIGNMENT_GRADE',
-      'REPORT_VIEW',
-    ],
+    permissions: [],
     createdAt: '2024-01-15T00:00:00Z',
     updatedAt: '2024-03-20T10:30:00Z',
   },
@@ -57,23 +41,7 @@ let INITIAL_ROLES: RoleDetail[] = [
     description: 'Chuyên trách kho học liệu HSK, ngân hàng câu hỏi, phê duyệt bài học, tự xuất bản và xử lý lỗi từ Support.',
     systemRole: true,
     userCount: 0,
-    permissions: [
-      'CONTENT_VIEW',
-      'CONTENT_CREATE',
-      'CONTENT_UPDATE',
-      'CONTENT_APPROVE',
-      'CONTENT_PUBLISH',
-      'CONTENT_ARCHIVE',
-      'CONTENT_RESTORE',
-      'QUESTION_BANK_VIEW',
-      'QUESTION_BANK_CREATE',
-      'QUESTION_BANK_UPDATE',
-      'CONTENT_ISSUE_VIEW',
-      'CONTENT_ISSUE_ASSIGN',
-      'CONTENT_ISSUE_RESOLVE',
-      'CONTENT_AUDIT_VIEW',
-      'CONTENT_REPORT_VIEW',
-    ],
+    permissions: [],
     createdAt: '2024-03-01T00:00:00Z',
     updatedAt: '2024-03-20T11:00:00Z',
   },
@@ -84,93 +52,22 @@ let INITIAL_ROLES: RoleDetail[] = [
     description: 'Học tập các bài giảng HSK, luyện phát âm, làm bài tập và gửi yêu cầu trợ giúp.',
     systemRole: true,
     userCount: 0,
-    permissions: ['CONTENT_VIEW', 'ASSIGNMENT_VIEW'],
+    permissions: [],
     createdAt: '2024-01-10T00:00:00Z',
     updatedAt: '2024-03-01T09:00:00Z',
   },
 ];
 
 class RolePermissionService {
-  /**
-   * Lấy danh sách toàn bộ các vai trò trong hệ thống
-   * ADMIN luôn tự động đồng bộ sở hữu toàn bộ quyền trong catalog
-   */
   getRoles(): RoleDetail[] {
-    return INITIAL_ROLES.map((role) => {
-      if (role.code === 'ADMIN') {
-        return {
-          ...role,
-          permissions: [...ALL_PERMISSION_CODES],
-        };
-      }
-      return {
-        ...role,
-        permissions: [...role.permissions],
-      };
-    });
+    return INITIAL_ROLES.map((role) => ({ ...role, permissions: [] }));
   }
 
-  /**
-   * Lấy chi tiết một vai trò theo mã code
-   */
   getRoleByCode(code: SystemRoleCode): RoleDetail | undefined {
     const role = INITIAL_ROLES.find((r) => r.code === code);
-    if (!role) return undefined;
-    if (role.code === 'ADMIN') {
-      return {
-        ...role,
-        permissions: [...ALL_PERMISSION_CODES],
-      };
-    }
-    return {
-      ...role,
-      permissions: [...role.permissions],
-    };
+    return role ? { ...role, permissions: [] } : undefined;
   }
 
-  /**
-   * Lấy danh mục quyền hệ thống
-   */
-  getPermissions(): PermissionDefinition[] {
-    return [...PERMISSION_CATALOG];
-  }
-
-  /**
-   * Lấy danh mục quyền gom theo nhóm phân hệ
-   */
-  getPermissionModuleGroups(): PermissionModuleGroup[] {
-    return [...PERMISSION_MODULE_GROUPS];
-  }
-
-  /**
-   * Cập nhật danh sách quyền cho vai trò
-   * ADMIN là vai trò bất biến toàn quyền, không bị sửa đổi
-   */
-  updateRolePermissions(roleCode: SystemRoleCode, permissions: string[]): RoleDetail {
-    if (roleCode === 'ADMIN') {
-      const adminRole = this.getRoleByCode('ADMIN')!;
-      return adminRole;
-    }
-
-    const index = INITIAL_ROLES.findIndex((r) => r.code === roleCode);
-    if (index === -1) {
-      throw new Error(`Không tìm thấy vai trò với mã: ${roleCode}`);
-    }
-
-    const updatedRole: RoleDetail = {
-      ...INITIAL_ROLES[index],
-      permissions: [...permissions],
-      updatedAt: new Date().toISOString(),
-    };
-
-    INITIAL_ROLES[index] = updatedRole;
-    return { ...updatedRole, permissions: [...updatedRole.permissions] };
-  }
-
-  /**
-   * Cập nhật mô tả vai trò
-   * Cho phép chỉnh sửa mô tả cho TEACHER và STUDENT
-   */
   public async syncFromBackend(): Promise<{ success: boolean; error?: string }> {
     try {
       const token = authTokenService.getAccessToken();
@@ -226,9 +123,8 @@ class RolePermissionService {
       throw new Error(`Không tìm thấy vai trò với mã: ${roleCode}`);
     }
 
-    // ADMIN description is read-only according to specifications
     if (roleCode === 'ADMIN') {
-      return { ...INITIAL_ROLES[index], permissions: [...ALL_PERMISSION_CODES] };
+      return { ...INITIAL_ROLES[index], permissions: [] };
     }
 
     const updatedRole: RoleDetail = {
@@ -238,7 +134,7 @@ class RolePermissionService {
     };
 
     INITIAL_ROLES[index] = updatedRole;
-    return { ...updatedRole, permissions: [...updatedRole.permissions] };
+    return { ...updatedRole, permissions: [] };
   }
 }
 

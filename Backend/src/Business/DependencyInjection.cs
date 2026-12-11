@@ -100,8 +100,8 @@ public static class DependencyInjection
                     }
 
                     var tokenStamp = context.Principal?.FindFirst("security_stamp")?.Value;
-                    if (!string.IsNullOrEmpty(user.SecurityStamp) &&
-                        !string.IsNullOrEmpty(tokenStamp) &&
+                    if (string.IsNullOrWhiteSpace(user.SecurityStamp) ||
+                        string.IsNullOrWhiteSpace(tokenStamp) ||
                         !string.Equals(tokenStamp, user.SecurityStamp, StringComparison.Ordinal))
                     {
                         context.Fail("Phiên làm việc đã bị hủy do thay đổi trạng thái hoặc quyền tài khoản.");
@@ -113,6 +113,16 @@ public static class DependencyInjection
                                               join r in dbContext.Roles.AsNoTracking() on ur.RoleId equals r.Id
                                               where ur.UserId == userId
                                               select r.Name).ToListAsync();
+
+                    var allowedRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Teacher, RoleConstants.Student
+                    };
+                    if (currentRoles.Count != 1 || currentRoles[0] is null || !allowedRoles.Contains(currentRoles[0]))
+                    {
+                        context.Fail("Tài khoản phải có chính xác một vai trò hợp lệ.");
+                        return;
+                    }
 
                     if (context.Principal?.Identity is ClaimsIdentity identity)
                     {
@@ -147,13 +157,13 @@ public static class DependencyInjection
                 policy.RequireRole(RoleConstants.Admin));
 
             options.AddPolicy(PolicyConstants.ContentManagementAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.ContentManager));
+                policy.RequireRole(RoleConstants.ContentManager));
 
             options.AddPolicy(PolicyConstants.TeacherAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.Teacher));
+                policy.RequireRole(RoleConstants.Teacher));
 
             options.AddPolicy(PolicyConstants.StudentAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Teacher, RoleConstants.Student));
+                policy.RequireRole(RoleConstants.Student));
 
             options.AddPolicy(PolicyConstants.SystemSettingsManage, policy =>
                 policy.RequireRole(RoleConstants.Admin));
@@ -162,7 +172,7 @@ public static class DependencyInjection
                 policy.RequireRole(RoleConstants.Admin));
 
             options.AddPolicy(PolicyConstants.QuestionBankReadAccess, policy =>
-                policy.RequireRole(RoleConstants.Admin, RoleConstants.ContentManager, RoleConstants.Teacher));
+                policy.RequireRole(RoleConstants.ContentManager, RoleConstants.Teacher));
         });
 
         // Business Services
@@ -176,16 +186,21 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ILearningService, LearningService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<ZhongWenHub.Business.Wallet.IWalletService, ZhongWenHub.Business.Wallet.WalletService>();
+        services.AddScoped<ZhongWenHub.Business.Wallet.IVietQrPaymentService, ZhongWenHub.Business.Wallet.VietQrPaymentService>();
+        services.AddScoped<ZhongWenHub.Business.AILearning.Services.Companion.IAILearningCompanionService, ZhongWenHub.Business.AILearning.Services.Companion.AILearningCompanionService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISupportTicketService, SupportTicketService>();
         services.AddScoped<ISupportWorkspaceService, SupportWorkspaceService>();
         services.AddScoped<IContentService, ContentService>();
+        services.AddScoped<ZhongWenHub.Business.Content.Excel.IContentExcelService, ZhongWenHub.Business.Content.Excel.ContentExcelService>();
         services.AddScoped<IExamService, ExamService>();
         services.AddScoped<IQuestionBankService, QuestionBankService>();
         services.AddScoped<ITeacherClassService, TeacherClassService>();
         services.AddScoped<ITeacherCalendarService, TeacherCalendarService>();
         services.AddScoped<ITeacherStudentService, TeacherStudentService>();
         services.AddScoped<ITeacherLessonService, TeacherLessonService>();
+        services.AddScoped<ITeacherCurriculumService, TeacherCurriculumService>();
         services.AddScoped<ITeacherAnalyticsService, TeacherAnalyticsService>();
         services.AddScoped<ITeachingPackageService, TeachingPackageService>();
         services.AddScoped<ITeacherAttendanceService, TeacherAttendanceService>();
