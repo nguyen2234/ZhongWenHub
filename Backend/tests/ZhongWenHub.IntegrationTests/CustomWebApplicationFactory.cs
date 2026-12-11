@@ -252,11 +252,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         var roleResult = await userManager.AddToRoleAsync(user, role);
         if (!roleResult.Succeeded)
         {
-            var roleResult = await userManager.AddToRoleAsync(user, role);
-            if (!roleResult.Succeeded)
-            {
-                throw new InvalidOperationException($"Failed to assign role '{role}' to '{email}': {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
-            }
+            throw new InvalidOperationException($"Failed to assign role '{role}' to '{email}': {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
         }
 
         return user;
