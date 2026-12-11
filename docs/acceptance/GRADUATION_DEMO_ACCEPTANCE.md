@@ -92,7 +92,7 @@
 ## Bảng tiến độ hiện hành (Codex cập nhật sau mỗi phase)
 | Phase | Trạng thái | PASS/FAIL/BLOCKED/N/A | Commit/evidence | Blocker/next |
 |---|---|---|---|---|
-| P00 Environment | NOT RUN | — | — | Bắt đầu tại đây |
+| P00 Environment | BLOCKED (partial) | PASS: FE page reachable; BLOCKED: backend/DB, role logins, QA data, full inventory | HEAD `7e104a3`; browser `http://localhost:5174/ZhongWenHub/login`; Vite PID 21584; login rendered, API proxy requests returned 502 | Backend is not listening at configured proxy target `127.0.0.1:5000`; cannot verify build/health/Testing DB or safely provision accounts. Need a valid current-build backend on isolated Testing DB before continuing P00. |
 | P01 Auth & Accounts | NOT RUN | — | — | — |
 | P02 Content & Publish | NOT RUN | — | — | — |
 | P03 Self-learning | NOT RUN | — | — | — |
