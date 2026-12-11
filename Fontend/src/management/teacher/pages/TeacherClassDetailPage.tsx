@@ -277,6 +277,10 @@ export const TeacherClassDetailPage: React.FC = () => {
           className={detail.classInfo.name}
           members={members}
           onAttendanceSaved={loadClassDetail}
+          onScheduleConfirmed={async () => {
+            await teacherPortalService.confirmOfficialSchedule(classId!);
+            await loadClassDetail();
+          }}
         />
       )}
       {activeTab === 'curriculum' && (

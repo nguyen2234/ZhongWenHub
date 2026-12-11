@@ -142,6 +142,46 @@ public class TeacherAttendanceServiceTests
     }
 
     [Fact]
+    public async Task RecordClassAttendanceAsync_InvalidStatus_ThrowsAndDoesNotPersist()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var cls = new TeachingClass
+        {
+            Id = Guid.NewGuid(),
+            Name = "QA Attendance",
+            Code = "QA-ATT",
+            TeacherId = teacherId,
+            Capacity = 10
+        };
+        dbContext.TeachingClasses.Add(cls);
+        dbContext.TeachingClassMembers.Add(new TeachingClassMember
+        {
+            Id = Guid.NewGuid(), ClassId = cls.Id, StudentId = studentId,
+            Status = "ACTIVE", AttendanceRate = 100
+        });
+        await dbContext.SaveChangesAsync();
+
+        var service = new TeacherAttendanceService(
+            dbContext,
+            new FakeCurrentUserService { UserId = teacherId },
+            NullLogger<TeacherAttendanceService>.Instance);
+
+        var dto = new RecordClassAttendanceDto
+        {
+            AttendanceDate = DateTime.UtcNow.Date,
+            Records = new List<RecordAttendanceItemDto>
+            {
+                new() { StudentId = studentId, Status = "UNKNOWN" }
+            }
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RecordClassAttendanceAsync(cls.Id, dto));
+        Assert.Empty(await dbContext.TeachingClassAttendances.ToListAsync());
+    }
+
+    [Fact]
     public async Task GetClassAttendanceSummaryAsync_CalculatesSummaryStatsCorrectly()
     {
         using var dbContext = CreateInMemoryDbContext();

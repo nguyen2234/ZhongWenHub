@@ -188,7 +188,7 @@ public class TeacherAttendanceService : ITeacherAttendanceService
             var status = item.Status.ToUpperInvariant();
             if (!validStatuses.Contains(status))
             {
-                status = "PRESENT";
+                throw new ArgumentException($"Trạng thái điểm danh không hợp lệ: {item.Status}. Giá trị cho phép: PRESENT, ABSENT, LATE, EXCUSED.");
             }
 
             if (existingMap.TryGetValue(item.StudentId, out var existing))

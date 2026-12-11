@@ -10,6 +10,7 @@ export interface ClassScheduleTabProps {
   className?: string;
   members?: ClassMemberViewDTO[];
   onAttendanceSaved?: () => void;
+  onScheduleConfirmed?: () => Promise<void>;
 }
 
 export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
@@ -18,8 +19,11 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
   className = 'Lớp học',
   members = [],
   onAttendanceSaved,
+  onScheduleConfirmed,
 }) => {
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   return (
     <div className="tp-card">
@@ -35,17 +39,20 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
         </div>
 
         {classId && (
-          <button
-            type="button"
-            className="ds-btn ds-btn-sm ds-btn-primary"
-            onClick={() => setIsAttendanceOpen(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          >
-            <CheckCheck size={14} />
-            <span>Điểm danh buổi học</span>
-          </button>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            {onScheduleConfirmed && schedules.length > 0 && (
+              <button type="button" className="ds-btn ds-btn-sm ds-btn-outline" disabled={confirming}
+                onClick={async () => { setConfirming(true); setConfirmError(null); try { await onScheduleConfirmed(); } catch (err) { setConfirmError(err instanceof Error ? err.message : 'Không thể xác nhận thời khóa biểu.'); } finally { setConfirming(false); } }}>
+                {confirming ? 'Đang xác nhận…' : 'Xác nhận lịch chính thức'}
+              </button>
+            )}
+            <button type="button" className="ds-btn ds-btn-sm ds-btn-primary" onClick={() => setIsAttendanceOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <CheckCheck size={14} /><span>Điểm danh buổi học</span>
+            </button>
+          </div>
         )}
       </div>
+      {confirmError && <div role="alert" style={{ color: 'var(--danger, #b42318)', fontSize: 'var(--text-sm)', marginBottom: '8px' }}>{confirmError}</div>}
 
       {schedules.length === 0 ? (
         <div

@@ -513,6 +513,22 @@ class TeacherPortalService {
     return await res.json();
   }
 
+  async confirmOfficialSchedule(classId: string): Promise<ClassSchedule[]> {
+    const res = await fetch(getApiUrl(`/teacher/classes/${classId}/schedules/confirm`), {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    if (res.status === 401) {
+      authTokenService.clearTokens();
+      throw new Error('Phiên đăng nhập đã hết hạn.');
+    }
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res, 'Không thể xác nhận thời khóa biểu.');
+      throw new Error(detail);
+    }
+    return await res.json();
+  }
+
   /* ==========================================================================
      5. STUDENT ENROLLED CLASSES (REAL BACKEND INTEGRATION)
      ========================================================================== */
