@@ -48,9 +48,22 @@ public class TeacherEnrollmentRetryTests : IClassFixture<CustomWebApplicationFac
         }
         finally
         {
-            db.TeachingClassMembers.RemoveRange(db.TeachingClassMembers.Where(m => m.ClassId == teachingClass.Id));
-            db.TeachingClasses.Remove(teachingClass);
-            await db.SaveChangesAsync();
+            // Use a fresh context so tracked navigation state from the service
+            // cannot sever the required member relationship during cleanup.
+            await using var cleanupDb = new ApplicationDbContext(options);
+            var members = await cleanupDb.TeachingClassMembers
+                .Where(m => m.ClassId == teachingClass.Id)
+                .ToListAsync();
+            cleanupDb.TeachingClassMembers.RemoveRange(members);
+            await cleanupDb.SaveChangesAsync();
+
+            var cleanupClass = await cleanupDb.TeachingClasses
+                .SingleOrDefaultAsync(c => c.Id == teachingClass.Id);
+            if (cleanupClass is not null)
+            {
+                cleanupDb.TeachingClasses.Remove(cleanupClass);
+                await cleanupDb.SaveChangesAsync();
+            }
         }
     }
 }
