@@ -95,9 +95,10 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             var userManager = sp.GetRequiredService<UserManager<ApplicationUser>>();
             var roleManager = sp.GetRequiredService<RoleManager<ApplicationRole>>();
 
-            await dbContext.Database.EnsureCreatedAsync();
-            // EnsureCreated builds the current model directly; applying migrations on top
-            // of that schema attempts to create the same tables a second time.
+            // Build disposable integration databases through the same migration chain as
+            // deployed environments. EnsureCreated skips migration history and can hide
+            // schema drift, so it is not suitable for the reproducible H01 bootstrap.
+            await dbContext.Database.MigrateAsync();
             await DbInitializer.SeedAsync(dbContext, userManager, roleManager, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, applyMigrations: false);
             foreach (var roleName in RoleConstants.AllRoles)
             {
