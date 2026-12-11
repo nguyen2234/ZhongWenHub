@@ -621,12 +621,12 @@ export const AdminLessonEditorPage: React.FC = () => {
         summary={validationSummary}
         currentStatus={draftLesson.status}
         onPublish={handlePublish}
-        canPublish={savedLesson?.status === 'PENDING_REVIEW' && !isDirty && !isSaving}
+        canPublish={!isDirty && !isSaving && savedLesson?.status !== 'PUBLISHED'}
         publishHint={isDirty
-          ? 'Lưu và gửi duyệt các thay đổi trước khi xuất bản.'
-          : savedLesson?.status !== 'PENDING_REVIEW'
-            ? 'Bài học cần ở trạng thái chờ duyệt để xuất bản.'
-            : 'Người xuất bản phải khác người chỉnh sửa hoặc gửi duyệt gần nhất.'}
+          ? 'Lưu các thay đổi trước khi xuất bản.'
+          : savedLesson?.status === 'PUBLISHED'
+            ? 'Bài học đã ở trạng thái xuất bản.'
+            : 'Xuất bản trực tiếp bài học này cho học viên.'}
         onSubmitForReview={handleSubmitReview}
       />
 

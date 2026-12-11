@@ -13,7 +13,7 @@ export interface CharacterDetailDrawerProps {
   character: ChineseCharacter | null;
   levels: HskLevel[];
   onClose: () => void;
-  onSave: (id: string, dto: UpdateCharacterDTO) => void;
+  onSave: (id: string | null, dto: UpdateCharacterDTO) => void;
 }
 
 export const CharacterDetailDrawer: React.FC<CharacterDetailDrawerProps> = ({
@@ -46,13 +46,25 @@ export const CharacterDetailDrawer: React.FC<CharacterDetailDrawerProps> = ({
       setHskLevelId(character.hskLevelId);
       setStatus(character.status);
       setIsEditing(false);
+    } else if (isOpen) {
+      setCharVal('');
+      setPinyin('');
+      setSinoVietnamese('');
+      setMeaningVi('');
+      setRadical('');
+      setStrokeCount(1);
+      setFrequencyRank(undefined);
+      setHskLevelId(levels[0]?.id || 'level-hsk-1');
+      setStatus('PUBLISHED');
+      setIsEditing(true);
     }
-  }, [character]);
+  }, [character, isOpen, levels]);
 
-  if (!isOpen || !character) return null;
+  if (!isOpen) return null;
 
   const handleSave = () => {
-    onSave(character.id, {
+    if (!charVal.trim() || !pinyin.trim()) return;
+    onSave(character?.id ?? null, {
       character: charVal,
       pinyin,
       sinoVietnamese,

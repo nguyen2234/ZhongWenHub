@@ -73,3 +73,19 @@ Tài khoản kiểm thử chính: `student.an.demo@zhongwenhub.edu.vn` (`38D2FBF
 
 ### F05 (P2 — Bằng chứng P03-01c / P03-03b / P03-03d cần chạy sâu ở lượt B)
 - Cần bổ sung kịch bản Playwright bấm hoàn thành toàn bộ bước bài học (`/lesson/:id/focus` -> kiểm tra `XpTotal` tăng đúng 1 lần trong SQL và không cộng trùng khi làm lại), nộp hoàn chỉnh 1 bài thi thử (`/mock-exams` -> bấm `Kết thúc lượt thi` -> xác nhận `Nộp bài` -> kiểm tra `student_exam_attempts`), và mở chi tiết video (`/videos/:videoId`).
+
+---
+
+## 4. Kết quả khắc phục & tái kiểm thử (P03-B — Sau khi được duyệt)
+
+- **Regression sau sửa cuối:**
+  - Frontend: `oxlint` 0 errors, `tsc -b && vite build` PASS, `bun test src/tests` **615 pass / 0 fail** (91 files).
+  - Backend: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --no-restore` **543 pass / 0 fail / 0 skipped**.
+
+| Finding | Trước khi sửa (P03-A) | Đã sửa (P03-B) | Kết quả tái kiểm thử (Playwright + SQL) |
+|---|---|---|---|
+| `F01` | `useCurrentStudent` gọi `my-enrolled-classes` ở mọi cổng quản trị (`403`). | Guard `session.role !== 'STUDENT'` & `!authTokenService.getAccessToken()` trong `student-identity.adapter.ts`. | **PASS** — `403 my-enrolled-classes count=0` trên cổng Content Manager. |
+| `F02` | `AchievementsPage` dùng mảng tĩnh hardcode ngày `01/10/2026`. | Kết nối `useLearningState()` (`xpTotal`, `completedLessonIds`, `streakDays`, `learnedVocabCount`) + `mockExamReadService.getMyAttempts()`. | **PASS** — hiển thị tiến độ/XP thật (`Đồng bộ trực tiếp từ tiến độ học tập thực tế`), không còn ngày giả. |
+| `F03` | `/leaderboard` hiện placeholder trên menu; `/games` không lưu XP. | Ẩn `/leaderboard` khỏi `student-navigation.config.ts` & `StudentBottomNav.tsx`; nối `LearningGamesPage` với `recordPracticeSession` (idempotent theo `sessionId`). | **PASS** — `Leaderboard links in DOM=0`; game XP dùng cơ chế idempotent `practice_session_<id>`. |
+| `F04` | Bài học còn hint 4-eyes & quota HSK 2.0 chặn tạo bài; `CharacterTab` thiếu tạo mới; đề thi cho xuất bản khi `passingScore > totalPoints`. | Gỡ 4-eyes & quota chặn tạo bài ở `AdminLessonEditorPage.tsx` / `LessonDetailDrawer.tsx`; thêm `POST /api/v1/content/characters` + UI tạo chữ Hán; chặn `passingScore > totalPoints` ở cả `ExamService.cs` và `ExamFormModal.tsx` / `AdminExamRepositoryPage.tsx`. | **PASS** — Tạo chữ Hán `'好'` (`hǎo`) lưu SQL (`dbo.hanzi_characters`); chặn xuất bản đề thi `120 > 20` với thông báo rõ ràng. |
+| `F05` | Chưa có bằng chứng submit mock-exam & đối chiếu XP SQL sau hoàn thành bài. | Chạy Playwright thật hoàn thành bài học focus (`/lesson/aaaaaaaa-1111-1111-1111-111111111111/focus`), nộp bài thi thử (`/mock-exams`), mở chi tiết video (`/videos/55b00a0f-7974-4917-9df0-50940104f4f2`). | **PASS** — SQL `ZhongWenHub_Test`: `XpTotal = 20` (không cộng trùng qua 3 lần chạy), `student_lesson_progress = 1`, `student_exam_attempts` (`C0175B99-...`, `SUBMITTED`). |

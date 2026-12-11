@@ -134,6 +134,10 @@ export const AdminExamRepositoryPage: React.FC = () => {
 
   const handleReviewStatus = async (exam: ExamSummary, status: ContentStatus) => {
     setErrorBanner(null);
+    if (status === 'PUBLISHED' && exam.totalPoints > 0 && exam.passingScore > exam.totalPoints) {
+      setErrorBanner(`Điểm đạt (${exam.passingScore}) không được lớn hơn tổng điểm đề thi (${exam.totalPoints}). Vui lòng điều chỉnh điểm đạt hoặc thêm câu hỏi.`);
+      return;
+    }
     try {
       await examRepositoryService.reviewExam(exam.id, status);
       showSuccess(`Đã chuyển trạng thái đề thi ${exam.code} sang ${status}.`);

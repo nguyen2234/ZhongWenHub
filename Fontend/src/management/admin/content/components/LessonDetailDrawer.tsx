@@ -107,12 +107,6 @@ export const LessonDetailDrawer: React.FC<LessonDetailDrawerProps> = ({
       setSaveError('Điểm thưởng XP không được âm.');
       return;
     }
-    if (isAtStandardCap && !allowExceedStandardLimit) {
-      setSaveError(
-        `HSK ${hskLevel ?? 1} đã đủ định mức ${standardLessonLimit}/${standardLessonLimit} bài theo chuẩn HSK 2.0. Vui lòng đánh dấu xác nhận mở rộng quản trị trước khi tạo thêm bài.`
-      );
-      return;
-    }
 
     setIsSubmitting(true);
     try {

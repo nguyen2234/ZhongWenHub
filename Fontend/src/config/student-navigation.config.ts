@@ -14,7 +14,6 @@ import {
   Settings,
   Users,
   CheckCircle2,
-  Trophy,
   Radio,
   FileCheck,
   BrainCircuit,
@@ -294,12 +293,11 @@ export const STUDENT_MAIN_NAV_ITEMS: StudentNavItem[] = [
     label: 'Tiến độ',
     shortLabel: 'Tiến độ',
     icon: TrendingUp,
-    activeMatchPaths: ['/progress', '/learning-results', '/achievements', '/leaderboard'],
+    activeMatchPaths: ['/progress', '/learning-results', '/achievements'],
     secondaryFeatures: [
       { id: 'progress-overview', path: '/progress', label: 'Tiến độ học tập', icon: TrendingUp },
       { id: 'learning-results', path: '/learning-results', label: 'Kết quả học tập', icon: CheckCircle2 },
       { id: 'achievements', path: '/achievements', label: 'Thành tựu & Huy hiệu', icon: Award },
-      { id: 'leaderboard', path: '/leaderboard', label: 'Bảng xếp hạng', icon: Trophy },
     ],
   },
 ];

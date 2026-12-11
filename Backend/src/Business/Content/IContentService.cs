@@ -62,6 +62,7 @@ public interface IContentService
     // Hanzi Characters
     Task<PagedResponse<HanziCharacterDto>> GetHanziCharactersAsync(int? hskLevel = null, string? search = null, int page = 1, int pageSize = 50, CancellationToken cancellationToken = default);
     Task<HanziCharacterDto?> GetHanziCharacterByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<HanziCharacterDto> CreateHanziCharacterAsync(CreateHanziCharacterDto dto, CancellationToken cancellationToken = default);
     Task<HanziCharacterDto?> UpdateHanziCharacterAsync(Guid id, UpdateHanziCharacterDto dto, CancellationToken cancellationToken = default);
     Task<AdminHanziStatsDto> GetHanziStatsAsync(CancellationToken cancellationToken = default);
 

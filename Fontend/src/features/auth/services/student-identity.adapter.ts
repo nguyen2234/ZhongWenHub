@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { MOCK_STUDENTS_STORE, type MockStudentUser } from '../../../management/teacher/data/mockTeacherPortalData';
 import { teacherPortalService } from '../../../management/teacher/services/teacher-portal.service';
 import { managementAuthService } from '../../../management/shared/services/management-auth.service';
+import { authTokenService } from '../../../core/api/client/auth-token.service';
 
 /**
  * ============================================================================
@@ -138,6 +139,9 @@ export function useCurrentStudent() {
     let isCancelled = false;
 
     const fetchRealEnrollments = async (current: ReturnType<typeof getCurrentStudentIdentity>) => {
+      const session = managementAuthService.getSession();
+      if (session && session.role !== 'STUDENT') return;
+      if (!authTokenService.getAccessToken()) return;
       const isMockStudent = MOCK_STUDENTS_STORE.some((s) => s.id === current.id);
       if (!isMockStudent && current.id) {
         try {

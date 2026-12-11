@@ -3840,6 +3840,53 @@ public class ContentService : IContentService
         };
     }
 
+    public async Task<HanziCharacterDto> CreateHanziCharacterAsync(CreateHanziCharacterDto dto, CancellationToken cancellationToken = default)
+    {
+        var ch = dto.Character?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(ch))
+        {
+            throw new ArgumentException("Chữ Hán không được để trống.");
+        }
+
+        var exists = await _dbContext.HanziCharacters.AnyAsync(x => x.Character == ch, cancellationToken);
+        if (exists)
+        {
+            throw new ArgumentException($"Chữ Hán '{ch}' đã tồn tại trong kho.");
+        }
+
+        var entity = new HanziCharacterEntity
+        {
+            Id = Guid.NewGuid(),
+            Character = ch,
+            Pinyin = dto.Pinyin.Trim(),
+            SinoVietnamese = dto.SinoVietnamese?.Trim(),
+            MeaningVi = dto.MeaningVi?.Trim(),
+            StrokeCount = dto.StrokeCount,
+            Radical = dto.Radical?.Trim(),
+            FirstHskLevel = dto.FirstHskLevel,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.HanziCharacters.Add(entity);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return new HanziCharacterDto
+        {
+            Id = entity.Id,
+            Character = entity.Character,
+            Pinyin = entity.Pinyin,
+            SinoVietnamese = entity.SinoVietnamese,
+            MeaningVi = entity.MeaningVi,
+            StrokeCount = entity.StrokeCount,
+            Radical = entity.Radical,
+            FirstHskLevel = entity.FirstHskLevel,
+            Requirements = new List<HanziRequirementDto>(),
+            CreatedAt = entity.CreatedAt,
+            UpdatedAt = entity.UpdatedAt
+        };
+    }
+
     public async Task<HanziCharacterDto?> UpdateHanziCharacterAsync(Guid id, UpdateHanziCharacterDto dto, CancellationToken cancellationToken = default)
     {
         var h = await _dbContext.HanziCharacters

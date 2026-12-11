@@ -226,16 +226,25 @@ export const AdminHskRepositoryPage: React.FC = () => {
   }, []);
 
   // Handlers for Characters
+  const handleOpenCreateChar = useCallback(() => {
+    setSelectedChar(null);
+    setIsCharDrawerOpen(true);
+  }, []);
+
   const handleOpenChar = useCallback((char: ChineseCharacter) => {
     setSelectedChar(char);
     setIsCharDrawerOpen(true);
   }, []);
 
-  const handleSaveChar = useCallback(async (id: string, dto: UpdateCharacterDTO) => {
-    try {
-      await hskRepositoryService.updateCharacterAsync(id, dto);
-    } catch {
-      hskRepositoryService.updateCharacter(id, dto);
+  const handleSaveChar = useCallback(async (id: string | null, dto: UpdateCharacterDTO) => {
+    if (!id) {
+      await hskRepositoryService.createCharacterAsync(dto);
+    } else {
+      try {
+        await hskRepositoryService.updateCharacterAsync(id, dto);
+      } catch {
+        hskRepositoryService.updateCharacter(id, dto);
+      }
     }
     setDataVersion((v) => v + 1);
     setIsCharDrawerOpen(false);
@@ -319,9 +328,9 @@ export const AdminHskRepositoryPage: React.FC = () => {
             <button
               type="button"
               className="ds-btn ds-btn-primary ds-btn-sm"
-              onClick={handleOpenCreateVocab}
+              onClick={activeTab === 'CHARACTER' ? handleOpenCreateChar : handleOpenCreateVocab}
             >
-              <Plus size={14} /> Thêm từ vựng
+              <Plus size={14} /> {activeTab === 'CHARACTER' ? 'Thêm chữ Hán' : 'Thêm từ vựng'}
             </button>
           </div>
         }

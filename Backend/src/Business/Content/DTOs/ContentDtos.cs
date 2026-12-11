@@ -708,6 +708,23 @@ public class HanziCharacterDto
     public DateTime? UpdatedAt { get; set; }
 }
 
+public class CreateHanziCharacterDto
+{
+    [Required(ErrorMessage = "Chữ Hán không được để trống.")]
+    [MaxLength(16)]
+    public string Character { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Pinyin không được để trống.")]
+    public string Pinyin { get; set; } = string.Empty;
+
+    public string? SinoVietnamese { get; set; }
+    public string? MeaningVi { get; set; }
+    public int? StrokeCount { get; set; }
+    public string? Radical { get; set; }
+    [Range(1, 6)]
+    public int FirstHskLevel { get; set; } = 1;
+}
+
 public class UpdateHanziCharacterDto
 {
     [Required(ErrorMessage = "Pinyin không được để trống.")]

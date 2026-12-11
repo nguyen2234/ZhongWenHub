@@ -573,6 +573,36 @@ class HskRepositoryService {
     }));
   }
 
+  async createCharacterAsync(dto: UpdateCharacterDTO): Promise<ChineseCharacter> {
+    const hskLevel = Number((dto.hskLevelId || 'level-hsk-1').replace('level-hsk-', '')) || 1;
+    const payload = {
+      character: dto.character.trim(),
+      pinyin: dto.pinyin.trim(),
+      sinoVietnamese: dto.sinoVietnamese?.trim(),
+      meaningVi: dto.meaningVi?.trim(),
+      strokeCount: dto.strokeCount,
+      radical: dto.radical?.trim(),
+      firstHskLevel: hskLevel,
+    };
+
+    const res = await httpClient.post<any>('/content/characters', payload);
+    const created: ChineseCharacter = {
+      id: res.id,
+      character: res.character,
+      pinyin: res.pinyin || '',
+      sinoVietnamese: res.sinoVietnamese || '',
+      meaningVi: res.meaningVi || '',
+      radical: res.radical || '',
+      strokeCount: res.strokeCount || 0,
+      hskLevelId: `level-hsk-${res.firstHskLevel || hskLevel}`,
+      status: 'PUBLISHED',
+      createdAt: res.createdAt || new Date().toISOString(),
+      updatedAt: res.updatedAt || new Date().toISOString(),
+    };
+    characters.unshift(created);
+    return created;
+  }
+
   async updateCharacterAsync(id: string, dto: UpdateCharacterDTO): Promise<ChineseCharacter> {
     const hskLevel = Number(dto.hskLevelId.replace('level-hsk-', '')) || 1;
     const payload = {

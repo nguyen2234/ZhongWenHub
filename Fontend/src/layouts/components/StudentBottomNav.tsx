@@ -69,7 +69,6 @@ export const MOBILE_BOTTOM_NAV_ITEMS: BottomNavItem[] = [
       '/classes',
       '/progress',
       '/achievements',
-      '/leaderboard',
       '/learning-results',
       '/homework',
     ],

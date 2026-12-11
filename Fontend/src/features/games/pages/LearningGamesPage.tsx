@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useLearningState } from '../../learning/context/LearningStateContext';
 import '../student-games-page.css';
 import {
   Gamepad2,
@@ -34,6 +35,7 @@ const INITIAL_PAIRS = [
 ];
 
 export const LearningGamesPage: React.FC = () => {
+  const { recordPracticeSession } = useLearningState();
   const [isPlayingGame, setIsPlayingGame] = useState(false);
   const [cards, setCards] = useState<MatchCard[]>([]);
   const [selectedCards, setSelectedCards] = useState<MatchCard[]>([]);
@@ -41,6 +43,8 @@ export const LearningGamesPage: React.FC = () => {
   const [combo, setCombo] = useState(0);
   const [timeLeft, setTimeLeft] = useState(60);
   const [isGameOver, setIsGameOver] = useState(false);
+  const gameSessionIdRef = useRef('');
+  const savedSessionRef = useRef('');
 
   // Initialize and shuffle cards
   const startNewGame = () => {
@@ -73,8 +77,35 @@ export const LearningGamesPage: React.FC = () => {
     setCombo(0);
     setTimeLeft(60);
     setIsGameOver(false);
+    gameSessionIdRef.current = `game-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setIsPlayingGame(true);
   };
+
+  // Persist game completion & XP idempotently (once per game session)
+  useEffect(() => {
+    if (!isPlayingGame || !isGameOver) return;
+    const sessionId = gameSessionIdRef.current;
+    if (!sessionId || savedSessionRef.current === sessionId) return;
+    const matchedPairs = cards.filter((c) => c.type === 'hanzi' && c.isMatched).length;
+    if (matchedPairs <= 0) return;
+    savedSessionRef.current = sessionId;
+    const totalPairs = INITIAL_PAIRS.length;
+    const accuracy = Math.round((matchedPairs / totalPairs) * 100);
+    const xpEarned = Math.min(30, Math.max(5, matchedPairs * 5));
+    recordPracticeSession({
+      sessionId,
+      mode: 'quick',
+      skillTitle: 'Ghép cặp Hán tự (Mini-game)',
+      hskLevel: 1,
+      totalQuestions: totalPairs,
+      correctAnswers: matchedPairs,
+      accuracy,
+      timeSpentSeconds: Math.max(1, 60 - timeLeft),
+      xpEarned,
+      weakPoints: [],
+      mistakeIds: [],
+    });
+  }, [isPlayingGame, isGameOver, cards, timeLeft, recordPracticeSession]);
 
   // Timer
   useEffect(() => {

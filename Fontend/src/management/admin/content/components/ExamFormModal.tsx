@@ -67,6 +67,14 @@ export const ExamFormModal: React.FC<ExamFormModalProps> = ({
       setError('Vui lòng nhập đầy đủ mã đề thi và tên đề thi.');
       return;
     }
+    if (passingScore < 0) {
+      setError('Điểm đạt không thể âm.');
+      return;
+    }
+    if (exam && exam.totalPoints > 0 && passingScore > exam.totalPoints) {
+      setError(`Điểm đạt (${passingScore}) không được lớn hơn tổng điểm đề thi (${exam.totalPoints}).`);
+      return;
+    }
     setIsSaving(true);
     setError(null);
     try {

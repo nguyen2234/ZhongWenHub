@@ -1089,6 +1089,28 @@ public class ContentController : BaseApiController
         return Ok(item);
     }
 
+    [HttpPost("characters")]
+    [HttpPost("/api/v1/admin/characters")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [ProducesResponseType(typeof(HanziCharacterDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CreateHanziCharacter(
+        [FromBody] CreateHanziCharacterDto dto,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        try
+        {
+            var created = await _contentService.CreateHanziCharacterAsync(dto, cancellationToken);
+            return CreatedAtAction(nameof(GetHanziCharacterById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPut("characters/{id:guid}")]
     [HttpPut("/api/v1/admin/characters/{id:guid}")]
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]

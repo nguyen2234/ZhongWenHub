@@ -87,7 +87,7 @@ describe('Phase FE-4: Simplified Student Dashboard and Navigation', () => {
       expect(secondaryPaths).toContain('/progress');
       expect(secondaryPaths).toContain('/learning-results');
       expect(secondaryPaths).toContain('/achievements');
-      expect(secondaryPaths).toContain('/leaderboard');
+      expect(secondaryPaths).not.toContain('/leaderboard');
     });
   });
 

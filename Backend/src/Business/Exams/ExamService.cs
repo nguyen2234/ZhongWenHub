@@ -220,8 +220,15 @@ public class ExamService : IExamService
         ValidateExamMetadata(dto.Code, dto.Title, dto.HskLevel, dto.ExamType, dto.DurationMinutes, dto.PassingScore);
 
         var exam = await _dbContext.Exams
+            .Include(e => e.Questions)
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, cancellationToken);
         if (exam == null) return null;
+
+        var totalPoints = exam.Questions.Sum(q => q.Points);
+        if (exam.Questions.Count > 0 && totalPoints > 0 && dto.PassingScore > totalPoints)
+        {
+            throw new ArgumentException($"Điểm đạt ({dto.PassingScore}) không được lớn hơn tổng điểm đề thi ({totalPoints}).");
+        }
 
         var now = DateTime.UtcNow;
         var hasActiveAttempt = await _dbContext.StudentExamAttempts
@@ -313,6 +320,11 @@ public class ExamService : IExamService
         if (targetStatus == "PUBLISHED")
         {
             ValidateCanPublishExam(exam.Status, exam.UpdatedByUserId, currentUserId, exam.Questions.Count);
+            var totalPoints = exam.Questions.Sum(q => q.Points);
+            if (totalPoints > 0 && exam.PassingScore > totalPoints)
+            {
+                throw new InvalidOperationException($"Điểm đạt ({exam.PassingScore}) không được lớn hơn tổng điểm đề thi ({totalPoints}).");
+            }
 
             exam.Status = "PUBLISHED";
             exam.ReviewedByUserId = currentUserId;
