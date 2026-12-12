@@ -29,7 +29,7 @@
 - `video_learning_progress`: unique UserId/VideoId index.
 - Migration: `20261212044151_AddInteractiveVideoLearning`.
 
-## Verification so far
+## Verification at initial source audit (superseded by runtime update below)
 
 - Test DB read-only precheck confirmed server/database and previous migration before applying the video migration.
 - Explicit EF `--connection` applied only `20261212044151_AddInteractiveVideoLearning` to `ZhongWenHub_Test`.
@@ -37,8 +37,16 @@
 - Backend API build: PASS.
 - Backend UnitTests: 545/545 PASS.
 - Frontend lint: completed with pre-existing warnings; frontend tests 615/615 PASS; TypeScript and production build PASS.
-- No browser workflow, manager UI CRUD/import, YouTube/uploaded playback acceptance, vocabulary UI, or student persistence/re-auth runtime evidence has been collected yet.
+- At that audit point no browser or SQL workflow evidence had been collected; see the dated runtime results below for completed YouTube and role-separated coverage.
 
-## Remaining work
+## Remaining work after runtime update
 
-Persist timestamps in milliseconds, render vocabulary details using the existing repository, add targeted backend/frontend tests, and execute the role-separated browser and SQL workflow using only `ZhongWenHub_Test`. VIDEO-ENH is not a final pass.
+Local uploaded-video playback and broader browser/device coverage remain unverified. VIDEO-ENH is not a final pass.
+
+## Runtime acceptance update — 2026-12-12
+
+- The Test DB preflight passed before browser work; manager and student used separate authenticated browser contexts. No Dev or production writes were made.
+- The manager UI imported/saved millisecond subtitles, reloaded the editor and verified start/end, Chinese, Pinyin, Vietnamese and vocabulary association fields, edited and saved the end time, and confirmed Published state. The student library opened the exact fixture, loaded the persisted subtitle, used the real YouTube iframe controls and subtitle seeking, toggled Pinyin/translation, followed the linked vocabulary to its detail, and resumed after browser refresh and logout/re-login. Mark-complete persisted and stayed complete after refresh.
+- SQL read-back for video `8D130501-15C0-4DD0-847D-04345830F81F` showed Published status, segment 1250–2410 ms with `你好`, `Nǐ hǎo`, `Xin chào`, and vocabulary FK `2872C539-0E38-4002-9C66-810F29AE9E4C`. Student `38D2FBF1-6CA2-4A95-B9C4-7D6CAD08F569` had a progress row with `IsCompleted=1` and viewed time recorded. A second fresh-fixture run on `E3114BE3-A84F-41E9-B4D8-31548B775FDB` read back `PositionSeconds=1.25`, `ViewedSeconds=2.5`, `IsCompleted=1` for the same student, confirming completion retained the resumed playback position.
+- `bunx playwright test e2e/video-enh-real-workflow.spec.ts --project=desktop-1440 --workers=1` passed 1/1 on both the initial and fresh-fixture completed workflows. The run asserts real UI interactions and reload/re-login persistence; SQL read-back supplements those UI steps.
+- Uploaded/local video playback was not exercised because the isolated DB has no suitable local media fixture and the content UI has no local upload path. Physical device/browser variations and other videos remain unverified. VIDEO-ENH is not a final pass.

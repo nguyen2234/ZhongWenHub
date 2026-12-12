@@ -24,6 +24,9 @@ public sealed class SpeechProviderProfileResolver(ApplicationDbContext db, IData
             if (root.TryGetProperty("featureRouting", out var routes) && routes.ValueKind == JsonValueKind.Object)
                 foreach (var route in routes.EnumerateObject())
                     if (string.Equals(route.Name, "AI_CONVERSATION", StringComparison.OrdinalIgnoreCase)) { profileId = route.Value.GetString(); break; }
+            // The Admin UI explicitly documents an empty feature route as "use default provider".
+            // Keep speech resolution consistent with that contract when AI_CONVERSATION is unset.
+            profileId ??= "default";
             if (string.IsNullOrWhiteSpace(profileId) || !root.TryGetProperty("providers", out var providers) || providers.ValueKind != JsonValueKind.Array) return null;
             foreach (var profile in providers.EnumerateArray())
             {

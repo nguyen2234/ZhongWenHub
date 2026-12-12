@@ -38,24 +38,29 @@ public sealed class InteractiveVideoController(ApplicationDbContext db) : BaseAp
         if (request.PositionSeconds < 0 || request.PositionSeconds > Math.Max(video.DurationSeconds, 1) + 5 || request.ViewedDeltaSeconds is < 0 or > 30)
             return BadRequest(new { message = "Vị trí hoặc thời lượng xem không hợp lệ." });
         var userId = GetUserId();
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var progress = await db.VideoLearningProgress.FirstOrDefaultAsync(p => p.VideoId == videoId && p.UserId == userId, ct);
-        if (progress is null)
+        var strategy = db.Database.CreateExecutionStrategy();
+        var saved = await strategy.ExecuteAsync(async () =>
         {
-            progress = new VideoLearningProgress { VideoId = videoId, UserId = userId };
-            db.VideoLearningProgress.Add(progress);
-        }
-        progress.PositionSeconds = request.PositionSeconds;
-        progress.ViewedSeconds += request.ViewedDeltaSeconds;
-        progress.UpdatedAt = DateTime.UtcNow;
-        if (!progress.IsCompleted && request.MarkCompleted)
-        {
-            progress.IsCompleted = true;
-            progress.CompletedAt = DateTime.UtcNow;
-        }
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-        return Ok(new ProgressDto(progress.PositionSeconds, progress.ViewedSeconds, progress.IsCompleted, progress.UpdatedAt, progress.CompletedAt));
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var progress = await db.VideoLearningProgress.FirstOrDefaultAsync(p => p.VideoId == videoId && p.UserId == userId, ct);
+            if (progress is null)
+            {
+                progress = new VideoLearningProgress { VideoId = videoId, UserId = userId };
+                db.VideoLearningProgress.Add(progress);
+            }
+            progress.PositionSeconds = request.PositionSeconds;
+            progress.ViewedSeconds += request.ViewedDeltaSeconds;
+            progress.UpdatedAt = DateTime.UtcNow;
+            if (!progress.IsCompleted && request.MarkCompleted)
+            {
+                progress.IsCompleted = true;
+                progress.CompletedAt = DateTime.UtcNow;
+            }
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return new ProgressDto(progress.PositionSeconds, progress.ViewedSeconds, progress.IsCompleted, progress.UpdatedAt, progress.CompletedAt);
+        });
+        return Ok(saved);
     }
 
     [HttpPut("manage/{videoId:guid}/subtitles"), Authorize(Policy = PolicyConstants.ContentManagementAccess)]
@@ -71,15 +76,19 @@ public sealed class InteractiveVideoController(ApplicationDbContext db) : BaseAp
         var vocabularyIds = subtitles.Where(s => s.VocabularyId.HasValue).Select(s => s.VocabularyId!.Value).Distinct().ToArray();
         if (vocabularyIds.Length > 0 && await db.Vocabularies.CountAsync(v => vocabularyIds.Contains(v.Id) && v.Status == "PUBLISHED", ct) != vocabularyIds.Length)
             return BadRequest(new { message = "Một hoặc nhiều từ vựng không tồn tại hoặc chưa được xuất bản." });
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        db.VideoSubtitleSegments.RemoveRange(db.VideoSubtitleSegments.Where(s => s.VideoId == videoId));
-        db.VideoSubtitleSegments.AddRange(subtitles.Select(s => new VideoSubtitleSegment
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            VideoId = videoId, Order = s.Order, StartMs = s.StartMs, EndMs = s.EndMs,
-            ChineseText = s.ChineseText.Trim(), Pinyin = s.Pinyin?.Trim(), VietnameseText = s.VietnameseText?.Trim(), VocabularyId = s.VocabularyId
-        }));
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            db.VideoSubtitleSegments.RemoveRange(db.VideoSubtitleSegments.Where(s => s.VideoId == videoId));
+            db.VideoSubtitleSegments.AddRange(subtitles.Select(s => new VideoSubtitleSegment
+            {
+                VideoId = videoId, Order = s.Order, StartMs = s.StartMs, EndMs = s.EndMs,
+                ChineseText = s.ChineseText.Trim(), Pinyin = s.Pinyin?.Trim(), VietnameseText = s.VietnameseText?.Trim(), VocabularyId = s.VocabularyId
+            }));
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        });
         return Ok(new { count = subtitles.Count });
     }
 
