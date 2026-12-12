@@ -1,5 +1,13 @@
 # P05 Findings — Teaching, Homework, and Grading
 
+## Isolated runtime update (2026-12-13)
+
+- A disposable SQL Server database `ZhongWenHub_MigrationVerify_941bdc1953d74df89c13aafe20c895b8` was created and migrated through `20261213080000_KH03UnifiedCourseLifecycle` (48 migration-history rows). Dedicated API/UI used Testing and the guarded database; test-only accounts were registered through the API and elevated roles only in this disposable DB.
+- Real desktop Chromium UI: isolated-database preflight **PASS**; Teacher creates and reloads lesson draft **PASS**; Teacher creates and reloads assignment draft **PASS** on focused rerun. Initial combined run exposed HSK validation; focused rerun passed, so retain this as intermittent/investigate if reproduced.
+- Continuous assignment → Student submission → Teacher grading → Student result is **NOT RUN past precondition**. The current local E2E spec hardcodes API origin `http://127.0.0.1:5000` at line 65 while the isolated API is on `5101`; its isolated Teacher bearer token correctly receives 401 from the shared API. Initial invocation also found the expected disposable test-only class/content prerequisite absent. Fix the test routing and establish prerequisites through verified UI operations before retrying; do not point acceptance at port 5000.
+- SQL migration/unit/frontend regression evidence is recorded above and in commits `9505f13`, `1099461`, and `ce6ef9f`. No grade/submission SQL read-back or end-to-end completion is claimed.
+- Current verdict: **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**.
+
 ## Cross-scope verification update (2026-12-13)
 
 - Workspace branch: `feature/course-unification`; HEAD before this update: `7bae5d2`. PR #49 remains Draft to `integration/zhongwenhub-consolidated`.
