@@ -4,7 +4,7 @@ import path from 'node:path';
 import { testCredentials } from './config/test-credentials.config';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
 
-async function login(page: Page, role: 'contentManager' | 'student') {
+async function login(page: Page, role: 'contentManager' | 'student' | 'studentB') {
   const credentials = testCredentials[role];
   await page.goto('/ZhongWenHub/login');
   await page.fill('#login-email', credentials.email);
@@ -87,7 +87,6 @@ test.describe('VIDEO-ENH uploaded HTML5 workflow', () => {
     await subtitles.getByRole('button', { name: 'Lưu phụ đề' }).click();
     await expect(subtitles.getByRole('status')).toContainText('Đã lưu phụ đề');
     await manager.getByRole('button', { name: 'Hủy bỏ' }).click();
-    await manager.close();
 
     const student = await browser.newPage();
     await login(student, 'student');
@@ -142,6 +141,54 @@ test.describe('VIDEO-ENH uploaded HTML5 workflow', () => {
     expect(learningData.subtitles).toEqual(expect.arrayContaining([expect.objectContaining({ startMs: 1250, endMs: 2375, vocabularyId: vocabulary.items[0].id })]));
     expect(learningData.progress.isCompleted).toBe(true);
     expect(learningData.progress.positionSeconds).toBe(1.25);
+
+    // A second authenticated student receives and writes only their own progress row.
+    const secondStudent = await browser.newPage();
+    await login(secondStudent, 'studentB');
+    const secondLearningRequest = secondStudent.waitForRequest((request) => request.url().includes(`/videos/${created.id}/learning-data`));
+    await secondStudent.goto(`/ZhongWenHub/videos/${created.id}`);
+    await expect(secondStudent.getByRole('heading', { name: title })).toBeVisible();
+    const secondAuthHeader = (await secondLearningRequest).headers()['authorization'];
+    const secondaryProfileResponse = await secondStudent.request.get('/api/v1/auth/me', { headers: { authorization: secondAuthHeader! } });
+    expect((await secondaryProfileResponse.json() as { email: string }).email).toBe(testCredentials.studentB.email);
+    const secondInitial = await secondStudent.request.get(`/api/v1/videos/${created.id}/learning-data`, { headers: { authorization: secondAuthHeader! } });
+    expect(secondInitial.status()).toBe(200);
+    const secondInitialData = await secondInitial.json() as Record<string, unknown>;
+    expect(secondInitialData.progress ?? null).toBeNull();
+    const secondSave = await secondStudent.request.put(`/api/v1/videos/${created.id}/progress`, { headers: { authorization: secondAuthHeader! }, data: { positionSeconds: 2, viewedDeltaSeconds: 2 } });
+    expect(secondSave.status()).toBe(200);
+    const secondOwnData = await secondStudent.request.get(`/api/v1/videos/${created.id}/learning-data`, { headers: { authorization: secondAuthHeader! } });
+    expect((await secondOwnData.json() as { progress: { positionSeconds: number } }).progress.positionSeconds).toBe(2);
+    const originalOwnData = await student.request.get(`/api/v1/videos/${created.id}/learning-data`, { headers: { authorization: authHeader! } });
+    expect((await originalOwnData.json() as { progress: { positionSeconds: number; isCompleted: boolean } }).progress).toMatchObject({ positionSeconds: 1.25, isCompleted: true });
+    await secondStudent.close();
+
+    // Published-only read and manager-only publication are enforced at the API boundary.
+    const anonymousRead = await request.get(`/api/v1/videos/${created.id}/learning-data`);
+    expect(anonymousRead.status()).toBe(401);
+    const anonymousStatusChange = await request.patch(`/api/v1/videos/manage/${created.id}/status`, { data: { status: 'Draft' } });
+    expect(anonymousStatusChange.status()).toBe(401);
+    const forbiddenStatusChange = await student.request.patch(`/api/v1/videos/manage/${created.id}/status`, { headers: { authorization: authHeader! }, data: { status: 'Draft' } });
+    expect(forbiddenStatusChange.status()).toBe(403);
+    await manager.goto('/ZhongWenHub/management/content-manager/videos');
+    await manager.getByPlaceholder('Tìm theo tiêu đề hoặc mô tả...').fill(title);
+    const uploadedRow = manager.getByRole('row').filter({ hasText: title }).first();
+    await uploadedRow.getByRole('button', { name: `Chỉnh sửa video ${title}` }).click();
+    const invalidSubtitles = manager.getByRole('region', { name: 'Quản lý phụ đề tương tác' });
+    await invalidSubtitles.getByLabel('Nhập phụ đề JSON').fill(JSON.stringify([{ startMs: 0, endMs: 999999, chineseText: '不应保存', pinyin: 'Bù yīng bǎocún', vietnameseText: 'Không được lưu', vocabularyId: null }]));
+    await invalidSubtitles.getByRole('button', { name: 'Nhập JSON' }).click();
+    const rejectedSubtitleResponse = manager.waitForResponse((response) => response.url().includes(`/videos/manage/${created.id}/subtitles`) && response.request().method() === 'PUT');
+    await invalidSubtitles.getByRole('button', { name: 'Lưu phụ đề' }).click();
+    expect((await rejectedSubtitleResponse).status()).toBe(400);
+    const preservedData = await student.request.get(`/api/v1/videos/${created.id}/learning-data`, { headers: { authorization: authHeader! } });
+    expect((await preservedData.json() as { subtitles: Array<{ chineseText: string }> }).subtitles).toEqual(expect.arrayContaining([expect.objectContaining({ chineseText: '你好' })]));
+    await manager.getByRole('button', { name: 'Hủy bỏ' }).click();
+    const statusSelect = uploadedRow.getByLabel(`Trạng thái video ${title}`);
+    await statusSelect.selectOption('Draft');
+    await expect(statusSelect).toHaveValue('Draft');
+    const unpublishedRead = await student.request.get(`/api/v1/videos/${created.id}/learning-data`, { headers: { authorization: authHeader! } });
+    expect(unpublishedRead.status()).toBe(404);
+    await manager.close();
     await student.close();
   });
 });

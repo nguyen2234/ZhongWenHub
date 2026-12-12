@@ -22,5 +22,6 @@ export const testCredentials = {
   admin: getCredential('E2E_ADMIN_EMAIL', 'admin@gmail.com', 'E2E_ADMIN_PASSWORD'),
   contentManager: getCredential('E2E_CONTENT_MANAGER_EMAIL', 'content.hongphuc.demo@zhongwenhub.edu.vn', 'E2E_CONTENT_MANAGER_PASSWORD'),
   student: getCredential('E2E_STUDENT_EMAIL', 'student.an.demo@zhongwenhub.edu.vn', 'E2E_STUDENT_PASSWORD'),
+  studentB: getCredential('E2E_STUDENT_B_EMAIL', 'student.binh.demo@zhongwenhub.edu.vn', 'E2E_STUDENT_B_PASSWORD'),
   teacher: getCredential('E2E_TEACHER_EMAIL', 'teacher.hung.demo@zhongwenhub.edu.vn', 'E2E_TEACHER_PASSWORD'),
 };
