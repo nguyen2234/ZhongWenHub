@@ -29,7 +29,7 @@ public class MigrationPreflightSqlServerTests
                 $"Refusing to run SQL Server preflight tests against '{baseBuilder.InitialCatalog}'. Only 'ZhongWenHub_Test' server is permitted.");
         }
 
-        var dbName = $"ZhongWenHub_Test_RF07_{Guid.NewGuid():N}"[..32];
+        var dbName = $"ZhongWenHub_MigrationVerify_{Guid.NewGuid():N}";
         var ephBuilder = new SqlConnectionStringBuilder(baseCs) { InitialCatalog = dbName };
         var masterBuilder = new SqlConnectionStringBuilder(baseCs) { InitialCatalog = "master" };
         return (ephBuilder.ConnectionString, masterBuilder.ConnectionString, dbName);
@@ -45,6 +45,7 @@ public class MigrationPreflightSqlServerTests
 
     private static async Task DropDatabaseIfExistsAsync(string masterCs, string dbName)
     {
+        DatabaseSafetyGuard.AssertSafeToDropTestDatabase(new SqlConnectionStringBuilder(masterCs) { InitialCatalog = dbName }.ConnectionString);
         SqlConnection.ClearAllPools();
         await using var conn = new SqlConnection(masterCs);
         await conn.OpenAsync();
@@ -59,10 +60,27 @@ public class MigrationPreflightSqlServerTests
         await cmd.ExecuteNonQueryAsync();
     }
 
+    private static async Task CreateDatabaseForThisInvocationAsync(string masterCs, string dbName)
+    {
+        DatabaseSafetyGuard.AssertSafeToDropTestDatabase(new SqlConnectionStringBuilder(masterCs) { InitialCatalog = dbName }.ConnectionString);
+        await using var conn = new SqlConnection(masterCs);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT DB_ID(@name)";
+        cmd.Parameters.AddWithValue("@name", dbName);
+        var existingDbId = await cmd.ExecuteScalarAsync();
+        if (existingDbId != null && existingDbId != DBNull.Value)
+            throw new InvalidOperationException($"Refusing to use pre-existing migration verification database '{dbName}'.");
+        cmd.Parameters.Clear();
+        cmd.CommandText = $"CREATE DATABASE [{dbName}]";
+        await cmd.ExecuteNonQueryAsync();
+    }
+
     [SqlServerFact]
     public async Task RF07_UpgradeFromPreRf02WithValidData_SucceedsAndCreatesUniqueIndexes()
     {
         var (ephCs, masterCs, dbName) = CreateEphemeralDbConfig();
+        await CreateDatabaseForThisInvocationAsync(masterCs, dbName);
         try
         {
             await using (var db = CreateContext(ephCs))

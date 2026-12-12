@@ -5,9 +5,9 @@ namespace ZhongWenHub.Data.Persistence;
 
 /// <summary>
 /// Runtime fail-closed Database Guard enforcing ENV-01:
-/// - Testing environment MUST connect only to ZhongWenHub_Test, ZhongWenHub_FreshTest, or ZhongWenHub_Clean_{GUID}.
+/// - Testing environment connects to permanent ZhongWenHub_Test or a strictly named migration verification database.
 /// - Development environment MUST NOT automatically connect to disposable/test databases.
-/// - Only ZhongWenHub_Clean_{GUID} disposable databases may be dropped by automated test cleanup.
+/// - Automated cleanup is limited to strictly named migration verification databases created by that test invocation.
 /// </summary>
 public static partial class DatabaseSafetyGuard
 {
@@ -15,6 +15,13 @@ public static partial class DatabaseSafetyGuard
 
     [GeneratedRegex(@"^ZhongWenHub_Clean_([0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DisposableTestDbRegex();
+
+    [GeneratedRegex(@"^ZhongWenHub_MigrationVerify_([0-9a-fA-F]{32})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MigrationVerificationDbRegex();
+
+    public static bool IsMigrationVerificationDatabase(string? databaseName) =>
+        !string.IsNullOrWhiteSpace(databaseName)
+        && MigrationVerificationDbRegex().IsMatch(databaseName.Trim().Trim('[', ']'));
 
     public static string ExtractDatabaseName(string? connectionString)
     {
@@ -62,8 +69,7 @@ public static partial class DatabaseSafetyGuard
 
         var normalized = databaseName.Trim().Trim('[', ']');
         return string.Equals(normalized, "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(normalized, "ZhongWenHub_FreshTest", StringComparison.OrdinalIgnoreCase)
-            || IsDisposableTestDatabase(normalized);
+            || IsMigrationVerificationDatabase(normalized);
     }
 
     public static void ValidateRuntimeConnection(string? connectionString, string? environmentName)
@@ -83,7 +89,7 @@ public static partial class DatabaseSafetyGuard
             {
                 throw new InvalidOperationException(
                     $"DB_SAFETY_VIOLATION: Testing environment rejected database '{dbName}'. " +
-                    "Only ZhongWenHub_Test, ZhongWenHub_FreshTest, or ZhongWenHub_Clean_{GUID} is permitted.");
+                    "Use ZhongWenHub_Test or a controlled ZhongWenHub_MigrationVerify_{32-hex-GUID} database.");
             }
 
             return;
@@ -152,11 +158,11 @@ public static partial class DatabaseSafetyGuard
     public static void AssertSafeToDropTestDatabase(string? connectionString)
     {
         var dbName = ExtractDatabaseName(connectionString);
-        if (!IsDisposableTestDatabase(dbName))
+        if (!IsMigrationVerificationDatabase(dbName))
         {
             throw new InvalidOperationException(
-                $"DB_SAFETY_VIOLATION: Refusing to drop non-disposable database '{dbName}'. " +
-                "Only ZhongWenHub_Clean_{GUID} may be dropped automatically.");
+                $"DB_SAFETY_VIOLATION: Refusing to drop non-migration-verification database '{dbName}'. " +
+                "Only ZhongWenHub_MigrationVerify_{32-hex-GUID} may be dropped after this invocation created it.");
         }
     }
 }

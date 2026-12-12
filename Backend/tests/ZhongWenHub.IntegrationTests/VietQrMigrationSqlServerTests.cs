@@ -15,13 +15,14 @@ public class VietQrMigrationSqlServerTests
     [Fact]
     public async Task EnforceVietQrSingleOpenOrderIndex_DeduplicatesSafely_PreservesReportedTransfers_AndSupportsRollbackReapply()
     {
-        var dbName = $"ZhongWenHub_Clean_{Guid.NewGuid():N}";
+        var dbName = $"ZhongWenHub_MigrationVerify_{Guid.NewGuid():N}";
         var testConnection = new SqlConnectionStringBuilder(
-            Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
+            Environment.GetEnvironmentVariable("ZHONGWENHUB_TEST_SQLSERVER_CS")
+            ?? Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
             ?? "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;");
-        if (!DatabaseSafetyGuard.IsAuthorizedTestDatabase(testConnection.InitialCatalog))
+        if (!string.Equals(testConnection.InitialCatalog, "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("VietQR migration test requires an explicitly authorized isolated test database (ZhongWenHub_Test, ZhongWenHub_FreshTest, or ZhongWenHub_Clean_{GUID}).");
+            throw new InvalidOperationException("VietQR migration verification requires ZhongWenHub_Test as the explicitly verified SQL Server instance anchor.");
         }
 
         var masterConnection = new SqlConnectionStringBuilder(testConnection.ConnectionString) { InitialCatalog = "master" };
@@ -30,13 +31,30 @@ public class VietQrMigrationSqlServerTests
         var masterConnStr = masterConnection.ConnectionString;
 
         DatabaseSafetyGuard.ValidateRuntimeConnection(connStr, "Testing");
+        DatabaseSafetyGuard.AssertSafeToDropTestDatabase(connStr);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(connStr)
             .Options;
 
+        var createdByThisInvocation = false;
         try
         {
+            await using (var masterConn = new SqlConnection(masterConnStr))
+            {
+                await masterConn.OpenAsync();
+                await using var createCmd = masterConn.CreateCommand();
+                createCmd.CommandText = "SELECT DB_ID(@name)";
+                createCmd.Parameters.AddWithValue("@name", dbName);
+                var existingDbId = await createCmd.ExecuteScalarAsync();
+                if (existingDbId != null && existingDbId != DBNull.Value)
+                    throw new InvalidOperationException($"Refusing to use pre-existing migration verification database '{dbName}'.");
+                createCmd.Parameters.Clear();
+                createCmd.CommandText = $"CREATE DATABASE [{dbName}]";
+                await createCmd.ExecuteNonQueryAsync();
+                createdByThisInvocation = true;
+            }
+
             using (var db = new ApplicationDbContext(options))
             {
                 var migrator = db.GetService<IMigrator>();
@@ -257,11 +275,16 @@ WHERE OrderCode = 'ZWHQRMIG01';");
         }
         finally
         {
-            await using var masterConn = new SqlConnection(masterConnStr);
-            await masterConn.OpenAsync();
-            await using var cmd = masterConn.CreateCommand();
-            cmd.CommandText = $"IF DB_ID(N'{dbName}') IS NOT NULL BEGIN ALTER DATABASE [{dbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{dbName}]; END";
-            await cmd.ExecuteNonQueryAsync();
+            if (createdByThisInvocation)
+            {
+                DatabaseSafetyGuard.AssertSafeToDropTestDatabase(connStr);
+                SqlConnection.ClearAllPools();
+                await using var masterConn = new SqlConnection(masterConnStr);
+                await masterConn.OpenAsync();
+                await using var cmd = masterConn.CreateCommand();
+                cmd.CommandText = $"IF DB_ID(N'{dbName}') IS NOT NULL BEGIN ALTER DATABASE [{dbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{dbName}]; END";
+                await cmd.ExecuteNonQueryAsync();
+            }
         }
     }
 

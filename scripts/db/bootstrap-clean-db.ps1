@@ -15,16 +15,31 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-if ($DatabaseName -ieq "ZhongWenHub_Dev") {
-    throw "SAFETY_VIOLATION: bootstrap-clean-db.ps1 refuses to run against ZhongWenHub_Dev."
+if ($DatabaseName -notmatch '^ZhongWenHub_MigrationVerify_[0-9a-fA-F]{32}$') {
+    throw "SAFETY_VIOLATION: DatabaseName must be ZhongWenHub_MigrationVerify_<32 hex GUID>."
+}
+
+$expectedServer = $env:ZH_MIGRATION_EXPECTED_SERVER
+if ([string]::IsNullOrWhiteSpace($expectedServer)) {
+    throw "SAFETY_VIOLATION: Set ZH_MIGRATION_EXPECTED_SERVER to the explicitly verified SQL Server instance."
+}
+if ($ServerInstance -ine $expectedServer) {
+    throw "SAFETY_VIOLATION: ServerInstance must match ZH_MIGRATION_EXPECTED_SERVER."
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $sqlFile = Join-Path $env:TEMP ("zwh-bootstrap-" + $PID + ".sql")
+$createdByThisInvocation = $false
 
 try {
-    sqlcmd -S $ServerInstance -d master -C -Q "IF DB_ID(N'$DatabaseName') IS NULL CREATE DATABASE [$DatabaseName];" -b | Out-Null
+    $existingId = sqlcmd -S $ServerInstance -d master -C -Q "SET NOCOUNT ON; SELECT DB_ID(N'$DatabaseName')" -h -1 -W -b
+    if ($LASTEXITCODE -ne 0) { throw "Failed to verify database identity for $DatabaseName." }
+    if (-not [string]::IsNullOrWhiteSpace(($existingId | Out-String).Trim())) {
+        throw "SAFETY_VIOLATION: Refusing to use pre-existing database $DatabaseName."
+    }
+    sqlcmd -S $ServerInstance -d master -C -Q "CREATE DATABASE [$DatabaseName];" -b | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Failed to create database $DatabaseName." }
+    $createdByThisInvocation = $true
 
     dotnet ef dbcontext script --project (Join-Path $repoRoot "Backend\src\Data") --startup-project (Join-Path $repoRoot "Backend\src\Api") --no-build -o $sqlFile
     if ($LASTEXITCODE -ne 0) { throw "Failed to generate DbContext script." }
@@ -58,4 +73,8 @@ $values;
 }
 finally {
     if (Test-Path $sqlFile) { Remove-Item $sqlFile -Force -ErrorAction SilentlyContinue }
+    if ($createdByThisInvocation) {
+        sqlcmd -S $ServerInstance -d master -C -Q "ALTER DATABASE [$DatabaseName] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$DatabaseName];" -b | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Failed to clean up migration verification database $DatabaseName." }
+    }
 }

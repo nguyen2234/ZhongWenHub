@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +22,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;";
 
     public string TestConnectionString { get; } =
-        Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
+        Environment.GetEnvironmentVariable("ZHONGWENHUB_TEST_SQLSERVER_CS")
+        ?? Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
         ?? DefaultTestConnectionString;
 
     private bool IsDisposableCleanDb =>
@@ -32,13 +32,13 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
     private static readonly SemaphoreSlim SeedLock = new(1, 1);
     private static readonly HashSet<string> SeededConnections = new(StringComparer.OrdinalIgnoreCase);
 
-    private bool ShouldDeleteCleanDbOnDispose =>
-        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING"))
-        && IsDisposableCleanDb;
-
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         DatabaseSafetyGuard.ValidateRuntimeConnection(TestConnectionString, "Testing");
+        if (!string.Equals(DatabaseSafetyGuard.ExtractDatabaseName(TestConnectionString), "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Integration application tests must reuse ZhongWenHub_Test. Only migration verification tests may create controlled temporary databases.");
+        }
         builder.UseEnvironment("Testing");
 
         builder.ConfigureAppConfiguration((context, config) =>
@@ -140,7 +140,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         }
         catch
         {
-            await CleanupDisposableDatabaseAsync();
             throw;
         }
         finally
@@ -258,31 +257,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         return user;
     }
 
-    private async Task CleanupDisposableDatabaseAsync()
-    {
-        if (!ShouldDeleteCleanDbOnDispose)
-        {
-            return;
-        }
-
-        DatabaseSafetyGuard.AssertSafeToDropTestDatabase(TestConnectionString);
-        SqlConnection.ClearAllPools();
-
-        using var scope = Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await dbContext.Database.EnsureDeletedAsync();
-    }
-
     public new async Task DisposeAsync()
     {
-        try
-        {
-            await CleanupDisposableDatabaseAsync();
-        }
-        finally
-        {
-            await base.DisposeAsync();
-        }
+        await base.DisposeAsync();
     }
 
     public HttpClient CreateNoCookieClient()

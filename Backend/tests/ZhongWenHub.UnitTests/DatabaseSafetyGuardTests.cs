@@ -6,9 +6,7 @@ public class DatabaseSafetyGuardTests
 {
     [Theory]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
-    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_FreshTest;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
-    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Clean_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
-    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Clean_01234567-89ab-cdef-0123-456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Prod;Trusted_Connection=True;TrustServerCertificate=True;", "Production")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Staging;Trusted_Connection=True;TrustServerCertificate=True;", "Staging")]
@@ -20,6 +18,8 @@ public class DatabaseSafetyGuardTests
 
     [Theory]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_FreshTest;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Clean_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Prod;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
     [InlineData("Server=.\\SQLEXPRESS;Database=master;Trusted_Connection=True;TrustServerCertificate=True;", "Testing")]
     [InlineData("", "Testing")]
@@ -55,12 +55,12 @@ public class DatabaseSafetyGuardTests
     }
 
     [Fact]
-    public void AssertSafeToDropTestDatabase_AllowsOnlyCleanGuidDatabase()
+    public void AssertSafeToDropTestDatabase_AllowsOnlyControlledMigrationVerificationDatabase()
     {
-        var cleanConn = "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Clean_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;";
-        Assert.Null(Record.Exception(() => DatabaseSafetyGuard.AssertSafeToDropTestDatabase(cleanConn)));
+        var migrationConn = "Server=.\\SQLEXPRESS;Database=ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;";
+        Assert.Null(Record.Exception(() => DatabaseSafetyGuard.AssertSafeToDropTestDatabase(migrationConn)));
 
-        foreach (var protectedDb in new[] { "ZhongWenHub_Dev", "ZhongWenHub_Test", "ZhongWenHub_FreshTest" })
+        foreach (var protectedDb in new[] { "ZhongWenHub_Dev", "ZhongWenHub_Test", "ZhongWenHub_FreshTest", "ZhongWenHub_Clean_0123456789abcdef0123456789abcdef" })
         {
             var conn = $"Server=.\\SQLEXPRESS;Database={protectedDb};Trusted_Connection=True;TrustServerCertificate=True;";
             var ex = Assert.Throws<InvalidOperationException>(() => DatabaseSafetyGuard.AssertSafeToDropTestDatabase(conn));
