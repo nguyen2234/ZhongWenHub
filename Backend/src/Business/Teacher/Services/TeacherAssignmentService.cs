@@ -261,37 +261,54 @@ public class TeacherAssignmentService : ITeacherAssignmentService
             assignment.ShowCorrectAnswers = dto.ShowCorrectAnswers;
         }
 
-        // If draft without submissions/freeze, update questions and targets
+        // Draft associations are reconciled in place so unchanged rows retain their
+        // identities and newly constructed GUID-keyed rows are tracked as Added.
         if (!hasSubmissions && !isFrozen)
         {
-            // Replace questions
-            _context.AssignmentQuestions.RemoveRange(assignment.Questions);
-            assignment.Questions.Clear();
-
-            if (dto.Questions != null && dto.Questions.Count > 0)
+            var unmatchedQuestions = assignment.Questions.ToList();
+            var order = 0;
+            foreach (var q in dto.Questions ?? new List<CreateAssignmentQuestionDto>())
             {
-                int order = 0;
-                foreach (var q in dto.Questions)
+                var question = q.QuestionBankItemId.HasValue
+                    ? unmatchedQuestions.FirstOrDefault(existing => existing.QuestionBankItemId == q.QuestionBankItemId)
+                    : unmatchedQuestions.FirstOrDefault(existing => !existing.QuestionBankItemId.HasValue && existing.OrderIndex == order);
+
+                if (question != null)
                 {
-                    assignment.Questions.Add(new AssignmentQuestion
-                    {
-                        AssignmentId = assignment.Id,
-                        QuestionBankItemId = q.QuestionBankItemId,
-                        Prompt = q.Prompt?.Trim() ?? string.Empty,
-                        QuestionType = string.IsNullOrWhiteSpace(q.QuestionType) ? "SINGLE_CHOICE" : q.QuestionType.ToUpperInvariant(),
-                        OptionsJson = q.Options != null ? JsonSerializer.Serialize(q.Options) : null,
-                        CorrectAnswer = q.CorrectAnswer?.Trim() ?? string.Empty,
-                        Explanation = q.Explanation?.Trim(),
-                        Points = q.Points > 0 ? q.Points : 10.0,
-                        OrderIndex = order++,
-                    });
+                    unmatchedQuestions.Remove(question);
+                    question.Prompt = q.Prompt?.Trim() ?? string.Empty;
+                    question.QuestionType = string.IsNullOrWhiteSpace(q.QuestionType) ? "SINGLE_CHOICE" : q.QuestionType.ToUpperInvariant();
+                    question.OptionsJson = q.Options != null ? JsonSerializer.Serialize(q.Options) : null;
+                    question.CorrectAnswer = q.CorrectAnswer?.Trim() ?? string.Empty;
+                    question.Explanation = q.Explanation?.Trim();
+                    question.Points = q.Points > 0 ? q.Points : 10.0;
+                    question.OrderIndex = order++;
+                    continue;
                 }
+
+                var addedQuestion = new AssignmentQuestion
+                {
+                    AssignmentId = assignment.Id,
+                    QuestionBankItemId = q.QuestionBankItemId,
+                    Prompt = q.Prompt?.Trim() ?? string.Empty,
+                    QuestionType = string.IsNullOrWhiteSpace(q.QuestionType) ? "SINGLE_CHOICE" : q.QuestionType.ToUpperInvariant(),
+                    OptionsJson = q.Options != null ? JsonSerializer.Serialize(q.Options) : null,
+                    CorrectAnswer = q.CorrectAnswer?.Trim() ?? string.Empty,
+                    Explanation = q.Explanation?.Trim(),
+                    Points = q.Points > 0 ? q.Points : 10.0,
+                    OrderIndex = order++,
+                };
+                assignment.Questions.Add(addedQuestion);
+                _context.AssignmentQuestions.Add(addedQuestion);
             }
 
-            // Replace targets
-            _context.AssignmentTargets.RemoveRange(assignment.Targets);
-            assignment.Targets.Clear();
+            foreach (var removedQuestion in unmatchedQuestions)
+            {
+                assignment.Questions.Remove(removedQuestion);
+                _context.AssignmentQuestions.Remove(removedQuestion);
+            }
 
+            var unmatchedTargets = assignment.Targets.ToList();
             var builtTargets = await BuildAndValidateTargetsAsync(
                 assignment.Id,
                 dto.ClassIds,
@@ -303,7 +320,23 @@ public class TeacherAssignmentService : ITeacherAssignmentService
 
             foreach (var target in builtTargets)
             {
+                var existingTarget = unmatchedTargets.FirstOrDefault(existing =>
+                    existing.ClassId == target.ClassId && existing.StudentId == target.StudentId);
+                if (existingTarget != null)
+                {
+                    unmatchedTargets.Remove(existingTarget);
+                    existingTarget.DueDate = target.DueDate;
+                    continue;
+                }
+
                 assignment.Targets.Add(target);
+                _context.AssignmentTargets.Add(target);
+            }
+
+            foreach (var removedTarget in unmatchedTargets)
+            {
+                assignment.Targets.Remove(removedTarget);
+                _context.AssignmentTargets.Remove(removedTarget);
             }
         }
         else

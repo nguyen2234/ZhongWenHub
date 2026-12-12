@@ -99,6 +99,61 @@ public class TeacherAssignmentServiceTests
     }
 
     [Fact]
+    public async Task UpdateAssignmentAsync_DraftReconcilesQuestionAndTargetRowsWithoutLosingIdentity()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var classA = new TeachingClass { Id = Guid.NewGuid(), Name = "Class A", Code = "A", TeacherId = teacherId };
+        var classB = new TeachingClass { Id = Guid.NewGuid(), Name = "Class B", Code = "B", TeacherId = teacherId };
+        var bankQuestionA = Guid.NewGuid();
+        var bankQuestionB = Guid.NewGuid();
+        var originalQuestion = new AssignmentQuestion
+        {
+            Id = Guid.NewGuid(), QuestionBankItemId = bankQuestionA, Prompt = "Old prompt", CorrectAnswer = "A", OrderIndex = 0,
+        };
+        var originalTarget = new AssignmentTarget { Id = Guid.NewGuid(), ClassId = classA.Id };
+        var assignment = new TeachingAssignment
+        {
+            Id = Guid.NewGuid(), TeacherId = teacherId, Title = "Draft", HskLevelId = "level-hsk-1", Status = "DRAFT",
+            Questions = new List<AssignmentQuestion> { originalQuestion },
+            Targets = new List<AssignmentTarget> { originalTarget },
+        };
+        dbContext.TeachingClasses.AddRange(classA, classB);
+        dbContext.TeachingAssignments.Add(assignment);
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        var service = new TeacherAssignmentService(
+            dbContext,
+            new FakeCurrentUserService { UserId = teacherId },
+            NullLogger<TeacherAssignmentService>.Instance);
+
+        await service.UpdateAssignmentAsync(assignment.Id, new UpdateAssignmentDto
+        {
+            Title = "Updated draft",
+            HskLevelId = "level-hsk-1",
+            ClassIds = new List<Guid> { classA.Id, classB.Id },
+            Questions = new List<CreateAssignmentQuestionDto>
+            {
+                new() { QuestionBankItemId = bankQuestionA, Prompt = "Updated prompt", QuestionType = "SINGLE_CHOICE", CorrectAnswer = "B", Options = new List<string> { "A", "B" } },
+                new() { QuestionBankItemId = bankQuestionB, Prompt = "New prompt", QuestionType = "SINGLE_CHOICE", CorrectAnswer = "C", Options = new List<string> { "C", "D" } },
+            },
+        });
+
+        var saved = await dbContext.TeachingAssignments
+            .Include(a => a.Questions)
+            .Include(a => a.Targets)
+            .SingleAsync(a => a.Id == assignment.Id);
+        Assert.Equal(new[] { originalQuestion.Id }, saved.Questions.Where(q => q.QuestionBankItemId == bankQuestionA).Select(q => q.Id));
+        Assert.Equal("Updated prompt", saved.Questions.Single(q => q.QuestionBankItemId == bankQuestionA).Prompt);
+        Assert.Single(saved.Questions, q => q.QuestionBankItemId == bankQuestionB);
+        Assert.Equal(2, saved.Questions.Count);
+        Assert.Contains(saved.Targets, target => target.Id == originalTarget.Id && target.ClassId == classA.Id);
+        Assert.Contains(saved.Targets, target => target.ClassId == classB.Id);
+        Assert.Equal(2, saved.Targets.Count);
+    }
+
+    [Fact]
     public async Task PublishAssignmentAsync_NonOwner_ThrowsUnauthorizedAccessException()
     {
         using var dbContext = CreateInMemoryDbContext();
