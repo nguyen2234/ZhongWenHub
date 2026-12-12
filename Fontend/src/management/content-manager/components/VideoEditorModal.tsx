@@ -35,6 +35,8 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
   // Field 1: YouTube Video URL
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [extractedYoutubeId, setExtractedYoutubeId] = useState<string | null>(null);
+  const [sourceType, setSourceType] = useState<'YouTube' | 'Uploaded'>('YouTube');
+  const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null);
 
   // Field 2: HSK Level (1-6)
   const [hskLevel, setHskLevel] = useState<number>(1);
@@ -65,6 +67,8 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
       setExistingPdfName(video.transcriptPdfName || (video.transcriptPdfPath ? video.transcriptPdfPath.split('/').pop() || null : null));
       setExistingPdfSize(video.transcriptPdfSizeBytes || null);
       setSelectedPdfFile(null);
+      setSourceType(video.sourceType === 'Uploaded' ? 'Uploaded' : 'YouTube');
+      setSelectedVideoFile(null);
     } else {
       // Create mode
       setYoutubeUrl('');
@@ -73,6 +77,8 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
       setSelectedPdfFile(null);
       setExistingPdfName(null);
       setExistingPdfSize(null);
+      setSourceType('YouTube');
+      setSelectedVideoFile(null);
     }
 
     setErrorMessage(null);
@@ -126,22 +132,24 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
     e.preventDefault();
     setErrorMessage(null);
 
-    // Validate Field 1: YouTube URL
+    // Validate the selected video source.
     const parsedYtId = videoManagementService.parseYouTubeUrl(youtubeUrl);
-    if (!parsedYtId) {
+    if (sourceType === 'YouTube' && !parsedYtId) {
       setErrorMessage('Vui lòng nhập đường dẫn YouTube hợp lệ (youtube.com hoặc youtu.be).');
+      return;
+    }
+    if (sourceType === 'Uploaded' && !video && !selectedVideoFile) {
+      setErrorMessage('Vui lòng chọn tệp video MP4, WebM hoặc MOV.');
+      return;
+    }
+    if (selectedVideoFile && (selectedVideoFile.size > 100 * 1024 * 1024 || !['video/mp4', 'video/webm', 'video/quicktime'].includes(selectedVideoFile.type))) {
+      setErrorMessage('Video phải là MP4, WebM hoặc MOV và không vượt quá 100 MB.');
       return;
     }
 
     // Validate Field 2: HSK Level
     if (hskLevel < 1 || hskLevel > 6) {
       setErrorMessage('Vui lòng chọn cấp độ HSK từ 1 đến 6.');
-      return;
-    }
-
-    // Validate Field 3: PDF Transcript
-    if (!video && !selectedPdfFile) {
-      setErrorMessage('Vui lòng tải lên tệp PDF chứa nội dung transcript của video.');
       return;
     }
 
@@ -169,14 +177,24 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
 
       setStatusText('Đang lưu bài học video vào cơ sở dữ liệu...');
 
+      let uploadedVideoStoragePath: string | undefined;
+      let uploadedVideoUploadId: string | undefined;
+      if (!video && sourceType === 'Uploaded' && selectedVideoFile) {
+        setStatusText('Đang tải video lên kho lưu trữ...');
+        const upload = await videoManagementService.uploadVideoFile(selectedVideoFile, (pct) => setUploadProgress(pct));
+        uploadedVideoStoragePath = upload.storagePath;
+        uploadedVideoUploadId = upload.uploadId;
+      }
+
       if (video) {
         // UPDATE existing video
         const updated = await videoManagementService.updateVideoApi(video.id, {
           title: video.title || `HSK ${hskLevel} - Bài học Video (${parsedYtId})`,
-          sourceType: 'YouTube',
-          youtubeUrl: youtubeUrl.trim(),
-          youtubeVideoId: parsedYtId,
-          thumbnailUrl: videoManagementService.getYouTubeHqThumbnail(parsedYtId),
+          sourceType,
+          youtubeUrl: sourceType === 'YouTube' ? youtubeUrl.trim() : undefined,
+          youtubeVideoId: sourceType === 'YouTube' ? parsedYtId! : undefined,
+          storagePath: video.storagePath ?? undefined,
+          thumbnailUrl: sourceType === 'YouTube' ? videoManagementService.getYouTubeHqThumbnail(parsedYtId!) : video.thumbnailUrl,
           hskLevel,
           topic: video.topic || 'Luyện nghe HSK',
           status: (video.status as any) || 'Published',
@@ -190,12 +208,14 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
       } else {
         // CREATE new video
         const created = await videoManagementService.createVideoApi({
-          title: `HSK ${hskLevel} - Bài học Video (${parsedYtId})`,
-          description: `Bài học video tiếng Trung HSK ${hskLevel} kèm tài liệu PDF transcript.`,
-          sourceType: 'YouTube',
-          youtubeUrl: youtubeUrl.trim(),
-          youtubeVideoId: parsedYtId,
-          thumbnailUrl: videoManagementService.getYouTubeHqThumbnail(parsedYtId),
+          title: selectedVideoFile?.name.replace(/\.[^.]+$/, '') || `HSK ${hskLevel} - Bài học Video (${parsedYtId})`,
+          description: `Bài học video tiếng Trung HSK ${hskLevel} kèm phụ đề học tập.`,
+          sourceType,
+          youtubeUrl: sourceType === 'YouTube' ? youtubeUrl.trim() : undefined,
+          youtubeVideoId: sourceType === 'YouTube' ? parsedYtId! : undefined,
+          storagePath: uploadedVideoStoragePath,
+          uploadId: uploadedVideoUploadId,
+          thumbnailUrl: sourceType === 'YouTube' ? videoManagementService.getYouTubeHqThumbnail(parsedYtId!) : undefined,
           hskLevel,
           topic: 'Luyện nghe HSK',
           status: 'Published',
@@ -269,7 +289,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
               {video ? 'Chỉnh sửa video bài học' : 'Thêm video bài học mới'}
             </h2>
             <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: '#64748b' }}>
-              Chỉ cần 3 thông tin: Link video YouTube, Cấp độ HSK và Tệp PDF Transcript
+              Chọn nguồn video và cấp độ HSK; transcript PDF có thể được thêm kèm
             </p>
           </div>
           <button
@@ -315,8 +335,15 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
             </div>
           )}
 
-          {/* TRƯỜNG 1: LINK VIDEO YOUTUBE */}
-          <div>
+          {!video && <label style={{ display: 'block', marginBottom: 14, fontSize: 13, fontWeight: 700 }}>Nguồn video
+            <select aria-label="Nguồn video" value={sourceType} onChange={(e) => setSourceType(e.target.value as 'YouTube' | 'Uploaded')} style={{ display: 'block', width: '100%', marginTop: 6, padding: 10, border: '1px solid #e8e2e4', borderRadius: 8 }}>
+              <option value="YouTube">YouTube</option><option value="Uploaded">Tải video lên</option>
+            </select>
+          </label>}
+          {sourceType === 'Uploaded' && !video ? <label style={{ display: 'block', marginBottom: 18, fontSize: 13, fontWeight: 700 }}>Tệp video (MP4, WebM hoặc MOV; tối đa 100 MB)
+            <input aria-label="Tệp video" type="file" accept="video/mp4,video/webm,video/quicktime" disabled={isSubmitting} onChange={(e) => setSelectedVideoFile(e.target.files?.[0] ?? null)} style={{ display: 'block', width: '100%', marginTop: 8 }} />
+            {selectedVideoFile && <span style={{ display: 'block', marginTop: 6, fontWeight: 500 }}>{selectedVideoFile.name} · {formatFileSize(selectedVideoFile.size)}</span>}
+          </label> : <div>
             <label
               style={{
                 display: 'flex',
@@ -392,7 +419,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
                 Đang chờ đường dẫn YouTube hợp lệ (ví dụ: https://www.youtube.com/watch?v=4lHwBZr66so)
               </div>
             ) : null}
-          </div>
+          </div>}
 
           {/* TRƯỜNG 2: CẤP ĐỘ HSK (1 - 6) */}
           <div>

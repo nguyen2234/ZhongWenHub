@@ -14,8 +14,11 @@ const UploadedVideoPlayer: React.FC<{ src: string; poster?: string; title: strin
 
   useEffect(() => {
     const player = playerRef.current;
+    // Strict Mode replays effects in development. Cleanup releases the media
+    // source, so the replayed setup must restore it before playback can start.
+    if (player && !player.hasAttribute('src')) player.src = src;
     return () => releaseVideoElement(player);
-  }, []);
+  }, [src]);
 
   return <>
     <div className="student-video-player" aria-label="Trình phát video">
