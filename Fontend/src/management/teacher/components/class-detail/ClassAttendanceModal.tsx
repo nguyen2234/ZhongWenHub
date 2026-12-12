@@ -153,11 +153,9 @@ export const ClassAttendanceModal: React.FC<ClassAttendanceModalProps> = ({
       });
 
       setSuccessMessage('Đã lưu dữ liệu điểm danh thành công!');
-      if (onAttendanceSaved) {
-        onAttendanceSaved();
-      }
       setTimeout(() => {
         onClose();
+        onAttendanceSaved?.();
       }, 1000);
     } catch (err: any) {
       setError(err?.message || 'Đã xảy ra lỗi khi lưu kết quả điểm danh.');

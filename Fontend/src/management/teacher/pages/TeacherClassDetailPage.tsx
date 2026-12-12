@@ -58,6 +58,7 @@ export const TeacherClassDetailPage: React.FC = () => {
   // Dialog & Drawer
   const [isEditDrawerOpen, setIsEditDrawerOpen] = useState(false);
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
 
   const loadClassDetail = useCallback(async () => {
     if (!classId) return;
@@ -94,9 +95,14 @@ export const TeacherClassDetailPage: React.FC = () => {
 
   const handleConfirmArchive = async () => {
     if (!classId) return;
-    await teacherPortalService.archiveClass(classId);
-    setIsArchiveDialogOpen(false);
-    navigate('/management/teacher/classes');
+    setArchiveError(null);
+    try {
+      await teacherPortalService.archiveClass(classId);
+      setIsArchiveDialogOpen(false);
+      navigate('/management/teacher/classes');
+    } catch (err: any) {
+      setArchiveError(err?.message || 'Không thể lưu trữ lớp học.');
+    }
   };
 
   if (loading) {
@@ -184,7 +190,10 @@ export const TeacherClassDetailPage: React.FC = () => {
       <ClassDetailHeader
         detail={detail}
         onEdit={() => setIsEditDrawerOpen(true)}
-        onArchive={() => setIsArchiveDialogOpen(true)}
+              onArchive={() => {
+                setArchiveError(null);
+                setIsArchiveDialogOpen(true);
+              }}
       />
 
       {/* 5 Tabs Navigation */}
@@ -315,7 +324,8 @@ export const TeacherClassDetailPage: React.FC = () => {
             className={detail.classInfo.name}
             members={members}
             onAttendanceSaved={() => {
-              setIsAttendanceModalOpen(false);
+              // Keep the modal open long enough for its success confirmation
+              // to be visible; it closes itself after the confirmation delay.
               void loadClassDetail();
             }}
           />
@@ -346,6 +356,7 @@ export const TeacherClassDetailPage: React.FC = () => {
         confirmLabel="Lưu trữ lớp"
         cancelLabel="Hủy bỏ"
         isDestructive={true}
+        errorMessage={archiveError}
         onConfirm={handleConfirmArchive}
         onCancel={() => setIsArchiveDialogOpen(false)}
       />

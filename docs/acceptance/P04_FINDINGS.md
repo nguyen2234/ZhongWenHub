@@ -97,3 +97,14 @@ The backend endpoint exists, but static FE search did not identify a direct serv
 - Required frontend lint, build, and unit suite passed (615/615); backend unit suite passed (545/545). Full FE-12.1 Playwright rerun: 5/5 PASS.
 - Still unverified: Student visibility of the created class/schedule, Teacher B ownership, attendance save/edit/reload with SQL read-back, archive/history behavior, repeated-confirmation/conflict checks, and related data integrity.
 - Current disposition: **IMPLEMENTATION/QA IN PROGRESS — NOT FINAL PASS**. Do not advance to P05.
+
+## Owner-authorized P04 resume — runtime update (2026-12-12)
+
+- Owner directive resumes P04 and authorizes direct transition to P05 once P04 is complete. Codex executed directly without sub-agents. P06 and VIDEO-ENH are deferred; their implementations/evidence remain intact.
+- Fixed attendance modal save ordering so its success confirmation remains visible for the designed delay before close and parent refresh. Real browser save → refresh → edit → save → refresh shows persisted LATE selection.
+- Fixed class archive error handling: failed archive requests now remain in the confirmation dialog with an accessible error message instead of becoming an unhandled rejection. Real UI attempt to archive the active enrolled class was rejected and the class remained present after refresh.
+- Dedicated P04 desktop browser spec: **6/6 PASS** on the verified Testing / `ZhongWenHub_Test` runtime. It covers class create/edit, enrollment and duplicate prevention, schedule confirmation, attendance save/edit/refresh, Student class/schedule visibility after refresh, outsider exclusion, Student denial of Teacher API, and ineligible active-class archive rejection.
+- SQL read-only read-back against the actual browser-created IDs confirms the generated dated session is associated to the class and there is exactly one attendance row for the enrolled Student/session, with the final status `LATE`.
+- Backend service tests already cover ownership denial, archive eligibility and history preservation, attendance status validation/upsert, and archive transaction behavior. The configured runtime credentials have no Teacher B account. Successful archive/history SQL verification and authenticated Teacher B browser isolation remain unclosed; no claim of final P04 acceptance is made.
+- Changes in this batch: `ClassAttendanceModal.tsx`, `TeacherClassDetailPage.tsx`, `p04-classes-attendance-acceptance.spec.ts`. No schema or migration changes. No Dev/production writes.
+- Current verdict: **IMPLEMENTATION/QA IN PROGRESS — NOT FINAL PASS**. Continue remaining P04 ownership/archive and integrity evidence, then proceed directly to P05 as authorized.

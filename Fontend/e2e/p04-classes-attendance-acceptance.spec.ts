@@ -3,14 +3,20 @@ import { testCredentials } from './config/test-credentials.config';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
 
 const BASE = '/ZhongWenHub';
-const password = testCredentials.teacher.password();
+let createdClassId: string;
+let createdClassName: string;
 
-async function login(page: Page, email: string) {
+async function login(page: Page, credential: { email: string; password: () => string }): Promise<string> {
   await page.goto(`${BASE}/login`);
-  await page.locator('input[name="usernameOrEmail"], input[type="email"], input[type="text"]').first().fill(email);
-  await page.locator('input[type="password"]').fill(password);
+  await page.locator('input[name="usernameOrEmail"], input[type="email"], input[type="text"]').first().fill(credential.email);
+  await page.locator('input[type="password"]').fill(credential.password());
+  const loginResponsePromise = page.waitForResponse((response) => response.url().includes('/api/v1/auth/login') && response.request().method() === 'POST');
   await page.getByRole('button', { name: /Đăng nhập/i }).click();
   await page.waitForURL((u) => !u.pathname.endsWith('/login'), { timeout: 15000 });
+  const body = await (await loginResponsePromise).json() as { accessToken?: string; AccessToken?: string };
+  const token = body.accessToken || body.AccessToken || '';
+  expect(token, 'capture access token from the real authenticated login response in memory only').not.toBe('');
+  return token;
 }
 
 test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', () => {
@@ -21,11 +27,12 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
   });
 
   test('P04-01 create and edit class through teacher UI', async ({ page }) => {
-    await login(page, testCredentials.teacher.email);
+    await login(page, testCredentials.teacher);
     await page.goto(`${BASE}/management/teacher/classes`);
     await expect(page.locator('.teacher-classes-page')).toBeVisible({ timeout: 15000 });
     await page.getByRole('button', { name: /Tạo Lớp Mới/i }).first().click();
     const name = `P04 QA ${Date.now()}`;
+    createdClassName = name;
     const createDialog = page.getByRole('dialog', { name: /Tạo Lớp Học Mới/i });
     await createDialog.getByRole('textbox').first().fill(name);
     await page.locator('input[placeholder="CLS-HSK3-024"]').fill(`P04-${Date.now().toString().slice(-8)}`);
@@ -51,7 +58,7 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     await expect(page.getByRole('link', { name }).first()).toBeVisible({ timeout: 15000 });
     await page.getByRole('link', { name }).first().click();
     await expect(page.getByRole('heading', { name }).first()).toBeVisible({ timeout: 15000 });
-    const createdClassId = page.url().match(/\/classes\/([^/?#]+)/)?.[1];
+    createdClassId = page.url().match(/\/classes\/([^/?#]+)/)?.[1] || '';
     expect(createdClassId, 'capture actual browser-created ClassId').toBeTruthy();
     await page.getByRole('button', { name: /Chỉnh sửa/i }).click();
     const description = page.locator('textarea').first();
@@ -86,10 +93,34 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     expect(generatedSessions.length, 'official schedule should return generated session IDs').toBeGreaterThan(0);
     await page.reload();
     await expect(page.getByText(/Thời Khóa Biểu|Lịch Dạy/i).first()).toBeVisible();
+
+    // The class has a dated session for today. Exercise attendance through the
+    // Teacher UI, then reopen after the modal's save/close cycle and edit it.
+    await page.getByRole('tab', { name: /Điểm danh/i }).click();
+    await page.getByRole('button', { name: /Ghi nhận điểm danh/i }).click();
+    const attendance = page.getByRole('dialog');
+    await expect(attendance.getByText(testCredentials.student.email)).toBeVisible({ timeout: 10000 });
+    await attendance.getByRole('button', { name: 'Có mặt', exact: true }).click();
+    await attendance.getByRole('button', { name: /Lưu điểm danh/i }).click();
+    await expect(attendance.getByText(/Đã lưu dữ liệu điểm danh thành công/i)).toBeVisible();
+    await page.waitForTimeout(1100);
+    await page.reload();
+    await page.getByRole('tab', { name: /Điểm danh/i }).click();
+    await page.getByRole('button', { name: /Ghi nhận điểm danh/i }).click();
+    const editAttendance = page.getByRole('dialog');
+    await expect(editAttendance.getByRole('button', { name: 'Có mặt', exact: true })).toHaveCSS('border-color', /5, 150, 105/);
+    await editAttendance.getByRole('button', { name: /Đi muộn/i }).click();
+    await editAttendance.getByRole('button', { name: /Lưu điểm danh/i }).click();
+    await expect(editAttendance.getByText(/Đã lưu dữ liệu điểm danh thành công/i)).toBeVisible();
+    await page.waitForTimeout(1100);
+    await page.reload();
+    await page.getByRole('tab', { name: /Điểm danh/i }).click();
+    await page.getByRole('button', { name: /Ghi nhận điểm danh/i }).click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: /Đi muộn/i })).toHaveCSS('border-color', /217, 119, 6/);
   });
 
   test('P04-02 class detail tabs render schedule and attendance UI', async ({ page }) => {
-    await login(page, testCredentials.teacher.email);
+    await login(page, testCredentials.teacher);
     await page.goto(`${BASE}/management/teacher/classes`);
     const first = page.locator('a[href*="/management/teacher/classes/"]').first();
     await expect(first).toBeVisible({ timeout: 15000 });
@@ -101,10 +132,48 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     await expect(page.getByText(/Điểm danh lớp/i)).toBeVisible();
   });
 
-  test('P04-03 student and teacher role authorization remains enforced', async ({ page }) => {
-    await login(page, testCredentials.student.email);
-    const token = await page.evaluate(() => localStorage.getItem('zhongwenhub_access_token') || '');
+  test('P04-03 active enrolled class cannot be archived and remains visible', async ({ page }) => {
+    expect(createdClassId).toBeTruthy();
+    await login(page, testCredentials.teacher);
+    await page.goto(`${BASE}/management/teacher/classes/${createdClassId}`);
+    await expect(page.getByRole('heading', { name: createdClassName }).first()).toBeVisible({ timeout: 15000 });
+    await page.getByRole('button', { name: /Lưu trữ lớp/i }).click();
+    const dialog = page.getByRole('dialog', { name: /Xác nhận lưu trữ lớp học/i });
+    await dialog.getByRole('button', { name: 'Lưu trữ lớp', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 10000 });
+    await expect(page).toHaveURL(new RegExp(`/classes/${createdClassId}`));
+    await page.reload();
+    await expect(page.getByRole('heading', { name: createdClassName }).first()).toBeVisible({ timeout: 15000 });
+  });
+
+  test('P04-04 student and teacher role authorization remains enforced', async ({ page }) => {
+    const token = await login(page, testCredentials.student);
     const response = await page.request.get('http://127.0.0.1:5000/api/v1/teacher/classes', { headers: { Authorization: `Bearer ${token}` } });
     expect([401, 403]).toContain(response.status());
+  });
+
+  test('P04-05 enrolled Student sees the created class and schedule; outsider is denied', async ({ browser }) => {
+    expect(createdClassId, 'use the actual ClassId from Teacher UI workflow').toBeTruthy();
+    const studentContext = await browser.newContext();
+    const studentPage = await studentContext.newPage();
+    const ownToken = await login(studentPage, testCredentials.student);
+    await studentPage.goto(`${BASE}/classes`);
+    await expect(studentPage.getByText(createdClassName, { exact: true }).first()).toBeVisible({ timeout: 15000 });
+    await studentPage.getByText(createdClassName, { exact: true }).first().click();
+    await expect(studentPage.getByText(createdClassName, { exact: true }).first()).toBeVisible();
+    await expect(studentPage.getByText(/Lịch|Thứ/i).first()).toBeVisible();
+    await studentPage.reload();
+    await expect(studentPage.getByText(createdClassName, { exact: true }).first()).toBeVisible({ timeout: 15000 });
+    const outsiderContext = await browser.newContext();
+    const outsiderPage = await outsiderContext.newPage();
+    const outsiderToken = await login(outsiderPage, testCredentials.studentB);
+    await outsiderPage.goto(`${BASE}/classes`);
+    await expect(outsiderPage.getByText(createdClassName, { exact: true })).toHaveCount(0);
+    const denied = await outsiderPage.request.get(`http://127.0.0.1:5000/api/v1/teacher/my-enrolled-classes/${createdClassId}`, { headers: { Authorization: `Bearer ${outsiderToken}` } });
+    expect([403, 404]).toContain(denied.status());
+    const permitted = await studentPage.request.get(`http://127.0.0.1:5000/api/v1/teacher/my-enrolled-classes/${createdClassId}`, { headers: { Authorization: `Bearer ${ownToken}` } });
+    expect(permitted.ok(), await permitted.text()).toBe(true);
+    await outsiderContext.close();
+    await studentContext.close();
   });
 });
