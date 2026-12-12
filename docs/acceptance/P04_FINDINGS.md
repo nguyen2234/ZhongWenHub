@@ -1,5 +1,11 @@
 # P04 — Classes & Attendance — Audit Findings (REPORT FIRST)
 
+## P04-E implementation/QA progress (2026-12-12)
+
+The project owner approved the complete P04 batch. Workflow rules were clarified in `AGENTS.md` and this tracker: existing findings satisfy REPORT FIRST, and missing tests/evidence are active QA work. A dedicated real-browser spec was added at `Fontend/e2e/p04-classes-attendance-acceptance.spec.ts`.
+
+Latest targeted run against the verified `ZhongWenHub_Test` database: **4/4 PASS**. It verifies the database guard, Teacher A login and class creation, class detail route/header, schedule and attendance tabs, and Student denial of the teacher management API. This is progress evidence only. Full continuous enrollment, schedule creation/confirmation, Student class visibility, attendance save/edit/reload, archive/history read-back, and Teacher B ownership checks remain to be executed before final acceptance.
+
 **Audit date:** 2026-12-11 `n**Workspace/branch:** `D:\\ZhongWenHub`, `integration/zhongwenhub-consolidated` `n**HEAD audited:** `7b2f1959802bc8f6c43f018e314482ad35468af4` `n**Database policy:** no writes to `ZhongWenHub_Dev` or production. Runtime SQL used only the approved isolated `ZhongWenHub_Test` database.
 
 ## Scope
