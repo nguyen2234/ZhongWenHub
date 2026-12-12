@@ -1833,6 +1833,56 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.ToTable("video_storage_cleanup_jobs", (string)null);
                 });
 
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Content.VideoSubtitleSegment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ChineseText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EndMs")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Pinyin")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("StartMs")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("VideoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("VietnameseText")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid?>("VocabularyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VocabularyId");
+
+                    b.HasIndex("VideoId", "Order")
+                        .IsUnique();
+
+                    b.ToTable("video_subtitle_segments", (string)null);
+                });
+
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Content.VideoUploadAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2712,6 +2762,46 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasDatabaseName("idx_xp_transactions_user_event");
 
                     b.ToTable("student_xp_transactions", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Learning.VideoLearningProgress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<double>("PositionSeconds")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VideoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double>("ViewedSeconds")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VideoId");
+
+                    b.HasIndex("UserId", "VideoId")
+                        .IsUnique();
+
+                    b.ToTable("video_learning_progress", (string)null);
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.RefreshToken", b =>
@@ -4480,6 +4570,7 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("datetime2");
+
                     b.Property<string>("OrderCode")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -4922,6 +5013,24 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Content.VideoSubtitleSegment", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.Content.LearningVideo", "Video")
+                        .WithMany()
+                        .HasForeignKey("VideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ZhongWenHub.Data.Entities.Content.VocabularyEntity", "Vocabulary")
+                        .WithMany()
+                        .HasForeignKey("VocabularyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Video");
+
+                    b.Navigation("Vocabulary");
+                });
+
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Content.VideoUploadAsset", b =>
                 {
                     b.HasOne("ZhongWenHub.Data.Entities.Content.LearningVideo", "LinkedVideo")
@@ -5073,6 +5182,21 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Learning.VideoLearningProgress", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ZhongWenHub.Data.Entities.Content.LearningVideo", null)
+                        .WithMany()
+                        .HasForeignKey("VideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.SupportTicket", b =>

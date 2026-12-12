@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { LearningVideoItem } from '../types/video.types';
 import { videoManagementService } from '../services/video-management.service';
+import { InteractiveSubtitleEditor } from './InteractiveSubtitleEditor';
 
 const YoutubeIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
@@ -698,6 +699,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
             </button>
           </div>
         </form>
+        {video && <InteractiveSubtitleEditor videoId={video.id} />}
       </div>
     </div>
   );

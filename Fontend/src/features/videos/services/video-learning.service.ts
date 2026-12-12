@@ -20,6 +20,20 @@ function getAuthHeaders(): HeadersInit {
 }
 
 export class VideoLearningService {
+  public async fetchLearningData(id: string): Promise<{ subtitles: Array<{ id: string; order: number; startMs: number; endMs: number; chineseText: string; pinyin: string | null; vietnameseText: string | null; vocabularyId: string | null; vocabularyHanzi: string | null; vocabularyPinyin: string | null; vocabularyMeaningVi: string | null }>; progress: { positionSeconds: number; viewedSeconds: number; isCompleted: boolean } | null }> {
+    const response = await fetch(getApiUrl(`/videos/${encodeURIComponent(id)}/learning-data`), { headers: getAuthHeaders() });
+    if (!response.ok) throw new Error(`Không tải được phụ đề và tiến độ (${response.status}).`);
+    return response.json();
+  }
+
+  public async saveProgress(id: string, positionSeconds: number, viewedDeltaSeconds: number, markCompleted = false) {
+    const response = await fetch(getApiUrl(`/videos/${encodeURIComponent(id)}/progress`), {
+      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ positionSeconds, viewedDeltaSeconds, markCompleted }),
+    });
+    if (!response.ok) throw new Error(`Không lưu được tiến độ (${response.status}).`);
+    return response.json() as Promise<{ positionSeconds: number; viewedSeconds: number; isCompleted: boolean }>;
+  }
+
   /**
    * Fetch paginated list of published learning videos with search and filters
    */

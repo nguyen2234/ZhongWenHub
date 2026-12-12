@@ -46,6 +46,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<StudentExamAttempt> StudentExamAttempts => Set<StudentExamAttempt>();
     public DbSet<QuestionBankPracticeSessionEntity> QuestionBankPracticeSessions => Set<QuestionBankPracticeSessionEntity>();
     public DbSet<LearningVideo> LearningVideos => Set<LearningVideo>();
+    public DbSet<VideoSubtitleSegment> VideoSubtitleSegments => Set<VideoSubtitleSegment>();
+    public DbSet<VideoLearningProgress> VideoLearningProgress => Set<VideoLearningProgress>();
     public DbSet<VideoStorageCleanupJob> VideoStorageCleanupJobs => Set<VideoStorageCleanupJob>();
     public DbSet<VideoUploadAsset> VideoUploadAssets => Set<VideoUploadAsset>();
     public DbSet<ExcelImportPreviewEntity> ExcelImportPreviews => Set<ExcelImportPreviewEntity>();
@@ -638,6 +640,27 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasIndex(v => v.SourceType).HasDatabaseName("idx_learning_videos_source_type");
             b.HasIndex(v => new { v.Status, v.HskLevel, v.CreatedAt })
                 .HasDatabaseName("idx_learning_videos_status_hsk_created");
+        });
+
+        builder.Entity<VideoSubtitleSegment>(b =>
+        {
+            b.ToTable("video_subtitle_segments");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.ChineseText).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.Pinyin).HasMaxLength(1000);
+            b.Property(x => x.VietnameseText).HasMaxLength(1000);
+            b.HasIndex(x => new { x.VideoId, x.Order }).IsUnique();
+            b.HasOne(x => x.Video).WithMany().HasForeignKey(x => x.VideoId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.Vocabulary).WithMany().HasForeignKey(x => x.VocabularyId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<VideoLearningProgress>(b =>
+        {
+            b.ToTable("video_learning_progress");
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.UserId, x.VideoId }).IsUnique();
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<LearningVideo>().WithMany().HasForeignKey(x => x.VideoId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Video Storage Cleanup Jobs Configuration
