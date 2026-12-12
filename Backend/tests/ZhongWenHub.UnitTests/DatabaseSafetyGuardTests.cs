@@ -67,4 +67,17 @@ public class DatabaseSafetyGuardTests
             Assert.Contains("DB_SAFETY_VIOLATION", ex.Message);
         }
     }
+
+    [Fact]
+    public void DesignTimeMigrationGuard_OnlyAllowsTestWithoutExtraAuthorization()
+    {
+        var test = "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;";
+        var dev = "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;";
+
+        Assert.Null(Record.Exception(() => DatabaseSafetyGuard.AssertSafeForDesignTimeMigration(test, "Testing", false)));
+        Assert.Throws<InvalidOperationException>(() => DatabaseSafetyGuard.AssertSafeForDesignTimeMigration(dev, "Testing", true));
+        Assert.Throws<InvalidOperationException>(() => DatabaseSafetyGuard.AssertSafeForDesignTimeMigration(dev, "Development", false));
+        Assert.Null(Record.Exception(() => DatabaseSafetyGuard.AssertSafeForDesignTimeMigration(dev, "Development", true)));
+        Assert.Throws<InvalidOperationException>(() => DatabaseSafetyGuard.AssertSafeForDesignTimeMigration(test, "Development", true));
+    }
 }

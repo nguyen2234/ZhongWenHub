@@ -130,6 +130,25 @@ public static partial class DatabaseSafetyGuard
         }
     }
 
+    public static void AssertSafeForDesignTimeMigration(string? connectionString, string? environmentName, bool allowDevelopment)
+    {
+        var dbName = ExtractDatabaseName(connectionString);
+        var env = (environmentName ?? string.Empty).Trim();
+        if (string.Equals(env, "Testing", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!IsAuthorizedTestDatabase(dbName))
+                throw new InvalidOperationException("DB_SAFETY_VIOLATION: Design-time migrations in Testing require an authorized test database.");
+            return;
+        }
+
+        if (string.Equals(env, "Development", StringComparison.OrdinalIgnoreCase)
+            && allowDevelopment
+            && string.Equals(dbName, ProtectedDevDatabase, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        throw new InvalidOperationException("DB_SAFETY_VIOLATION: Design-time migrations require Testing with an authorized test database. Development requires explicit ZH_ALLOW_DEVELOPMENT_MIGRATIONS=true and ZhongWenHub_Dev.");
+    }
+
     public static void AssertSafeToDropTestDatabase(string? connectionString)
     {
         var dbName = ExtractDatabaseName(connectionString);
