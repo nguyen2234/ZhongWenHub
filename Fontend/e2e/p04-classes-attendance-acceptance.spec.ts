@@ -51,6 +51,20 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     await page.getByPlaceholder(/student@zhongwenhub/i).fill(studentEmail);
     await page.getByRole('button', { name: /Xác nhận ghi danh/i }).click();
     await expect(enrollmentRows).toHaveCount(enrollmentCount);
+    await page.getByRole('button', { name: /Hủy bỏ/i }).click();
+
+    // Continue the same browser-created class through official schedule confirmation.
+    await page.getByRole('tab', { name: /Lịch Dạy/i }).click();
+    const confirmSchedule = page.getByRole('button', { name: /Xác nhận lịch chính thức/i });
+    if (await confirmSchedule.count()) {
+      const confirmation = page.waitForResponse((response) => response.url().includes('/schedules/confirm') && response.request().method() === 'POST');
+      await confirmSchedule.click();
+      const confirmResponse = await confirmation;
+      const confirmBody = await confirmResponse.text();
+      expect(confirmResponse.ok(), `schedule confirmation failed: ${confirmResponse.status()} ${confirmBody}`).toBe(true);
+    }
+    await page.reload();
+    await expect(page.getByText(/Thời Khóa Biểu|Lịch Dạy/i).first()).toBeVisible();
   });
 
   test('P04-02 class detail tabs render schedule and attendance UI', async ({ page }) => {
