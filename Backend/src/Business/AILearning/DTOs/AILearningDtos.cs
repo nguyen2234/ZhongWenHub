@@ -66,8 +66,10 @@ public sealed class AiConversationMessageDto
     public DateTime CreatedAt { get; init; }
 }
 
-public sealed class AiConversationSessionDto
+public sealed record AiConversationSessionDto
 {
+    /// <summary>Ephemeral WAV data URL returned only for the just-completed voice turn; never persisted.</summary>
+    public string? ResponseAudioDataUrl { get; init; }
     public Guid Id { get; init; }
     public int HskLevel { get; init; }
     public string ScenarioCode { get; init; } = string.Empty;
@@ -80,7 +82,7 @@ public sealed class AiConversationSessionDto
     public DateTime? EndedAt { get; init; }
     public string? SummaryVi { get; init; }
     public bool PronunciationEvaluationSupported { get; init; } = false;
-    public string SpeechCapabilityNote { get; init; } = "V1 hỗ trợ hội thoại văn bản (sẵn sàng mở rộng STT/TTS, chưa đánh giá phát âm).";
+    public string SpeechCapabilityNote { get; init; } = "Hội thoại giọng nói theo lượt qua STT/TTS phía máy chủ; không chấm điểm phát âm.";
     public List<AiConversationMessageDto> Messages { get; init; } = new();
 }
 

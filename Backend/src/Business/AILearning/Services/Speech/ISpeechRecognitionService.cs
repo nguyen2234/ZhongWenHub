@@ -11,6 +11,7 @@ public sealed class SpeechRecognitionResult
     public double? Confidence { get; init; }
     public string ConfidenceStatus { get; init; } = "UNAVAILABLE"; // REAL, UNAVAILABLE
     public string Provider { get; init; } = string.Empty;
+    public string? Model { get; init; }
     public string? ErrorCode { get; init; }
     public string? ErrorMessage { get; init; }
     public int AudioDurationSeconds { get; init; }

@@ -29,6 +29,7 @@ export interface AiConversationMessage {
 }
 
 export interface AiConversationSession {
+  responseAudioDataUrl?: string | null;
   id: string;
   hskLevel: number;
   scenarioCode: string;

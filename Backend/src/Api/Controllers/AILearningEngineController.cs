@@ -129,6 +129,8 @@ public class AILearningEngineController : BaseApiController
 
     [HttpPost("conversations/{sessionId:guid}/messages/audio")]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 10 * 1024 * 1024)]
     [ProducesResponseType(typeof(AiConversationSessionDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> SendConversationAudioMessage(
         Guid sessionId,
@@ -138,9 +140,9 @@ public class AILearningEngineController : BaseApiController
         var userId = _currentUserService.UserId;
         if (!userId.HasValue) return Unauthorized();
 
-        if (form.Audio == null || form.Audio.Length == 0)
+        if (form.Audio == null || form.Audio.Length == 0 || form.Audio.Length > 10 * 1024 * 1024)
         {
-            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Yêu cầu không hợp lệ", "Tệp âm thanh ghi âm không được để trống.");
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Yêu cầu không hợp lệ", "Tệp âm thanh phải có dữ liệu và không vượt quá 10 MB.");
         }
 
         try

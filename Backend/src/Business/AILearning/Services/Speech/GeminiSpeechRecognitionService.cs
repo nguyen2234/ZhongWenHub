@@ -6,8 +6,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using ZhongWenHub.Business.AITutor;
 
 namespace ZhongWenHub.Business.AILearning.Services.Speech;
 
@@ -17,16 +15,16 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
     private const int MaxAudioSizeBytes = 10 * 1024 * 1024; // 10 MB
 
     private readonly HttpClient _httpClient;
-    private readonly GeminiOptions _options;
+    private readonly SpeechProviderProfileResolver _profileResolver;
     private readonly ILogger<GeminiSpeechRecognitionService> _logger;
 
     public GeminiSpeechRecognitionService(
         HttpClient httpClient,
-        IOptions<GeminiOptions> options,
+        SpeechProviderProfileResolver profileResolver,
         ILogger<GeminiSpeechRecognitionService> logger)
     {
         _httpClient = httpClient;
-        _options = options.Value;
+        _profileResolver = profileResolver;
         _logger = logger;
     }
 
@@ -36,8 +34,7 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
     {
         get
         {
-            var key = ResolveApiKey();
-            return !string.IsNullOrWhiteSpace(key);
+            return true; // Availability depends on the routed admin profile; resolution is async.
         }
     }
 
@@ -69,8 +66,8 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
             };
         }
 
-        var apiKey = ResolveApiKey();
-        if (string.IsNullOrWhiteSpace(apiKey))
+        var profile = await _profileResolver.ResolveAsync(cancellationToken);
+        if (profile is null || string.IsNullOrWhiteSpace(profile.ApiKey))
         {
             _logger.LogInformation("Gemini STT called but Gemini API Key is not configured.");
             return new SpeechRecognitionResult
@@ -82,8 +79,18 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
             };
         }
 
-        // Clean content-type (e.g. "audio/webm;codecs=opus" -> "audio/webm")
+        // Reject unsupported formats instead of silently labeling arbitrary bytes as WebM.
         var normalizedMime = NormalizeMimeType(contentType);
+        if (normalizedMime is null)
+        {
+            return new SpeechRecognitionResult
+            {
+                IsSuccess = false,
+                ErrorCode = "UNSUPPORTED_AUDIO_FORMAT",
+                ErrorMessage = "Định dạng âm thanh không được hỗ trợ. Hãy dùng WebM, WAV, MP3, MP4 hoặc OGG.",
+                Provider = ProviderName
+            };
+        }
 
         byte[] audioBytes;
         if (audioStream is MemoryStream ms)
@@ -99,10 +106,11 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
 
         var base64Audio = Convert.ToBase64String(audioBytes);
 
-        var model = string.IsNullOrWhiteSpace(_options.Model) ? "gemini-1.5-flash" : _options.Model.Trim();
-        var baseUrl = string.IsNullOrWhiteSpace(_options.BaseUrl)
-            ? "https://generativelanguage.googleapis.com/v1beta"
-            : _options.BaseUrl.TrimEnd('/');
+        if (!string.Equals(profile.Provider, "Gemini", StringComparison.OrdinalIgnoreCase) || !profile.Model.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase))
+            return new SpeechRecognitionResult { IsSuccess = false, ErrorCode = "STT_UNSUPPORTED_PROFILE", ErrorMessage = "STT yêu cầu hồ sơ AI_CONVERSATION dùng Gemini với model hỗ trợ âm thanh.", Provider = profile.Provider, Model = profile.Model };
+        var apiKey = profile.ApiKey;
+        var model = profile.Model;
+        var baseUrl = profile.BaseUrl;
         var endpoint = $"{baseUrl}/models/{Uri.EscapeDataString(model)}:generateContent";
 
         var payload = new
@@ -145,18 +153,21 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
 
         try
         {
-            using var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
-            var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(profile.TimeoutSeconds));
+            using var response = await _httpClient.SendAsync(httpRequest, timeoutCts.Token);
+            var responseBody = await response.Content.ReadAsStringAsync(timeoutCts.Token);
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Gemini STT request failed with HTTP {StatusCode}: {Body}", (int)response.StatusCode, responseBody);
+                _logger.LogWarning("Gemini STT request failed with HTTP {StatusCode}.", (int)response.StatusCode);
                 return new SpeechRecognitionResult
                 {
                     IsSuccess = false,
                     ErrorCode = "STT_PROVIDER_ERROR",
                     ErrorMessage = "Máy chủ STT trả về lỗi trong quá trình xử lý âm thanh.",
                     Provider = ProviderName
+                    ,Model = model
                 };
             }
 
@@ -186,6 +197,7 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
                 ErrorCode = "EMPTY_TRANSCRIPT",
                 ErrorMessage = "Không thể nhận diện âm thanh được phát ra. Vui lòng phát âm to và rõ hơn.",
                 Provider = ProviderName
+                ,Model = model
             };
         }
         catch (Exception ex)
@@ -201,16 +213,9 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
         }
     }
 
-    private string? ResolveApiKey()
+    private static string? NormalizeMimeType(string contentType)
     {
-        return !string.IsNullOrWhiteSpace(_options.ApiKey)
-            ? _options.ApiKey
-            : Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-    }
-
-    private static string NormalizeMimeType(string contentType)
-    {
-        if (string.IsNullOrWhiteSpace(contentType)) return "audio/webm";
+        if (string.IsNullOrWhiteSpace(contentType)) return null;
         var parts = contentType.Split(';');
         var primary = parts[0].Trim().ToLowerInvariant();
         return primary switch
@@ -220,7 +225,7 @@ public sealed class GeminiSpeechRecognitionService : ISpeechRecognitionService
             "audio/mp3" or "audio/mpeg" => "audio/mp3",
             "audio/mp4" or "audio/m4a" or "audio/x-m4a" => "audio/mp4",
             "audio/ogg" => "audio/ogg",
-            _ => "audio/webm"
+            _ => null
         };
     }
 }

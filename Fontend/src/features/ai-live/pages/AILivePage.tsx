@@ -21,6 +21,7 @@ import {
   type ConversationScenario,
 } from '../../ai/services/ai-learning-engine.service';
 import { pronunciationPlayback } from '../../lesson/audio-playback';
+import { speakingService } from '../../ai/services/speaking.service';
 
 export const AILivePage: React.FC = () => {
   const navigate = useNavigate();
@@ -37,59 +38,100 @@ export const AILivePage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
   const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
-  const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimeoutRef = useRef<number | null>(null);
+  const responseAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [playingResponse, setPlayingResponse] = useState(false);
+
+  const stopAudio = () => {
+    responseAudioRef.current?.pause();
+    responseAudioRef.current = null;
+    setPlayingResponse(false);
+    pronunciationPlayback.stopIfActive('ai-live-response');
+  };
+
+  const playBackendAudio = (dataUrl?: string | null) => {
+    if (!dataUrl?.startsWith('data:audio/wav;base64,')) return false;
+    stopAudio();
+    const audio = new Audio(dataUrl);
+    responseAudioRef.current = audio;
+    audio.onended = () => { responseAudioRef.current = null; setPlayingResponse(false); };
+    audio.onerror = () => { responseAudioRef.current = null; setPlayingResponse(false); setErrorMsg('Không thể phát âm thanh phản hồi. Bạn có thể nghe phát âm bằng trình duyệt.'); };
+    setPlayingResponse(true);
+    void audio.play().catch(() => { setPlayingResponse(false); setErrorMsg('Trình duyệt chặn phát tự động. Nhấn nút nghe để phát lại.'); });
+    return true;
+  };
 
   const speakChinese = (text: string) => {
     pronunciationPlayback.play({ key: 'ai-live-response', text });
   };
 
-  const toggleVoiceInput = () => {
-    if (isRecordingVoice && recognitionRef.current) {
-      recognitionRef.current.stop();
+  const toggleVoiceInput = async () => {
+    if (isRecordingVoice) {
+      mediaRecorderRef.current?.stop();
       setIsRecordingVoice(false);
       return;
     }
-
-    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setErrorMsg('Trình duyệt hiện tại không hỗ trợ nhận diện giọng nói. Bạn có thể nhập văn bản trực tiếp.');
+    if (!activeSession || activeSession.status !== 'ACTIVE' || submitting) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setErrorMsg('Thiết bị hoặc trình duyệt không hỗ trợ ghi âm. Bạn có thể nhập tin nhắn trực tiếp.');
       return;
     }
-
     try {
-      const recognition = new SpeechRec();
-      recognition.lang = 'zh-CN';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      recognition.onresult = (event: any) => {
-        const transcript = event?.results?.[0]?.[0]?.transcript;
-        if (transcript) {
-          setMessageInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
+      setErrorMsg(null);
+      stopAudio();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) audioChunksRef.current.push(event.data); };
+      recorder.onerror = () => { setErrorMsg('Không thể ghi âm. Hãy kiểm tra quyền microphone rồi thử lại.'); setIsRecordingVoice(false); };
+      recorder.onstop = async () => {
+        if (recordingTimeoutRef.current !== null) window.clearTimeout(recordingTimeoutRef.current);
+        recordingTimeoutRef.current = null;
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        stream.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+        mediaRecorderRef.current = null;
+        if (!blob.size) return;
+        try {
+          setSubmitting(true);
+          const updated = await speakingService.sendConversationAudioMessage(activeSession.id, blob, showVietnamese);
+          setActiveSession(updated);
+          setSessions((prev) => prev.map((session) => session.id === updated.id ? updated : session));
+          if (autoSpeak && !playBackendAudio(updated.responseAudioDataUrl)) {
+            const reply = updated.messages.at(-1);
+            if (reply?.role === 'assistant' && reply.contentZh) speakChinese(reply.contentZh);
+          }
+        } catch (err) {
+          setErrorMsg(err instanceof Error ? err.message : 'Không thể gửi bản ghi đến máy chủ AI.');
+        } finally { setSubmitting(false); }
       };
-      recognition.onerror = () => {
+      recorder.start();
+      recordingTimeoutRef.current = window.setTimeout(() => {
+        setErrorMsg('Bản ghi đã đạt giới hạn 30 giây và đang được gửi.');
+        recorder.stop();
         setIsRecordingVoice(false);
-      };
-      recognition.onend = () => {
-        setIsRecordingVoice(false);
-      };
-      recognitionRef.current = recognition;
+      }, 30_000);
       setIsRecordingVoice(true);
-      recognition.start();
     } catch {
-      setIsRecordingVoice(false);
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+      setErrorMsg('Không thể truy cập microphone. Hãy cấp quyền hoặc nhập tin nhắn trực tiếp.');
     }
   };
 
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // ignore
-        }
-      }
+      mediaRecorderRef.current?.stop();
+      responseAudioRef.current?.pause();
+      responseAudioRef.current = null;
+      if (recordingTimeoutRef.current !== null) window.clearTimeout(recordingTimeoutRef.current);
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
       pronunciationPlayback.stopIfActive('ai-live-response');
     };
   }, []);
@@ -132,6 +174,8 @@ export const AILivePage: React.FC = () => {
   }, []);
 
   const handleStartSession = async () => {
+    if (submitting) return;
+    stopAudio();
     try {
       setSubmitting(true);
       setErrorMsg(null);
@@ -151,6 +195,8 @@ export const AILivePage: React.FC = () => {
   };
 
   const handleResumeSession = async (sessionId: string) => {
+    if (submitting) return;
+    stopAudio();
     try {
       setSubmitting(true);
       setErrorMsg(null);
@@ -181,11 +227,12 @@ export const AILivePage: React.FC = () => {
   };
 
   const handleSendMessage = async (textOverride?: string) => {
-    if (!activeSession || activeSession.status !== 'ACTIVE') return;
+    if (submitting || !activeSession || activeSession.status !== 'ACTIVE') return;
     const text = (textOverride ?? messageInput).trim();
     if (!text) return;
 
     try {
+      stopAudio();
       setSubmitting(true);
       setErrorMsg(null);
       const updated = await aiLearningEngineService.sendConversationMessage(activeSession.id, {
@@ -208,8 +255,9 @@ export const AILivePage: React.FC = () => {
   };
 
   const handleEndSession = async () => {
-    if (!activeSession) return;
+    if (submitting || !activeSession) return;
     try {
+      stopAudio();
       setSubmitting(true);
       setErrorMsg(null);
       const result = await aiLearningEngineService.endConversation(activeSession.id);
@@ -240,8 +288,8 @@ export const AILivePage: React.FC = () => {
               <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: 'var(--foreground)' }}>
                 Phòng Luyện Giao Tiếp AI (HSK 1–4)
               </h1>
-              <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#047857' }}>
-                Hội thoại văn bản V1
+            <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#047857' }}>
+                Hội thoại AI
               </span>
             </div>
             <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--muted)' }}>
@@ -426,6 +474,7 @@ export const AILivePage: React.FC = () => {
                     {activeSession.speechCapabilityNote}
                   </div>
                 </div>
+                {playingResponse && <button type="button" onClick={stopAudio} aria-label="Dừng phát âm thanh">Dừng phát</button>}
                 <span style={{ fontSize: '11px', fontWeight: 700, padding: '4px 10px', borderRadius: '9999px', backgroundColor: activeSession.status === 'ACTIVE' ? 'rgba(16,185,129,0.12)' : 'rgba(100,116,139,0.12)', color: activeSession.status === 'ACTIVE' ? '#047857' : 'var(--muted)' }}>
                   {activeSession.status === 'ACTIVE' ? 'Đang hội thoại' : 'Đã kết thúc'}
                 </span>

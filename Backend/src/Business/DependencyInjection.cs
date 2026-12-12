@@ -234,7 +234,9 @@ public static class DependencyInjection
         services.AddScoped<IRecommendationEngineV2, RecommendationEngineV2>();
         services.AddScoped<IDiagnosticAssessmentService, DiagnosticAssessmentService>();
         services.AddScoped<ZhongWenHub.Business.AILearning.Services.LearningPath.ILearningPathService, ZhongWenHub.Business.AILearning.Services.LearningPath.LearningPathService>();
-        services.AddScoped<ISpeechRecognitionService, GeminiSpeechRecognitionService>();
+        services.AddScoped<SpeechProviderProfileResolver>();
+        services.AddHttpClient<ISpeechRecognitionService, GeminiSpeechRecognitionService>();
+        services.AddHttpClient<ITextToSpeechService, GeminiTextToSpeechService>();
         services.AddScoped<IAIPronunciationService, AIPronunciationService>();
         services.AddScoped<IAISpeakingService, AISpeakingService>();
 

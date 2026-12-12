@@ -43,19 +43,22 @@ public sealed class AIConversationService : IAIConversationService
     private readonly IAIUsageLogger _usageLogger;
     private readonly ISpeechRecognitionService _sttService;
     private readonly ILogger<AIConversationService> _logger;
+    private readonly ITextToSpeechService? _ttsService;
 
     public AIConversationService(
         ApplicationDbContext dbContext,
         IAIProvider aiProvider,
         IAIUsageLogger usageLogger,
         ISpeechRecognitionService sttService,
-        ILogger<AIConversationService> logger)
+        ILogger<AIConversationService> logger,
+        ITextToSpeechService? ttsService = null)
     {
         _dbContext = dbContext;
         _aiProvider = aiProvider;
         _usageLogger = usageLogger;
         _sttService = sttService;
         _logger = logger;
+        _ttsService = ttsService;
     }
 
     public IReadOnlyList<ConversationScenarioDto> GetScenarios() => Scenarios;
@@ -266,9 +269,33 @@ public sealed class AIConversationService : IAIConversationService
             throw AITutorException.BadRequest("Tệp âm thanh ghi âm trống.");
         }
 
+        if (audioStream.Length > 10 * 1024 * 1024)
+        {
+            throw AITutorException.BadRequest("Tệp âm thanh vượt quá giới hạn 10 MB.");
+        }
+
+        // Verify ownership and active state before making a paid STT provider call.
+        var session = await _dbContext.AiConversationSessions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, cancellationToken);
+        if (session is null)
+        {
+            throw new KeyNotFoundException("Không tìm thấy phiên hội thoại.");
+        }
+        if (!string.Equals(session.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            throw AITutorException.BadRequest("Phiên hội thoại đã kết thúc. Vui lòng tạo phiên mới.");
+        }
+
+        if (string.IsNullOrWhiteSpace(contentType) || !contentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase))
+        {
+            throw AITutorException.BadRequest("Định dạng tệp âm thanh không được hỗ trợ.");
+        }
+
         var sttResult = await _sttService.RecognizeSpeechAsync(audioStream, contentType, "zh-CN", cancellationToken);
         if (!sttResult.IsSuccess)
         {
+            await _usageLogger.LogAsync(userId, "AI_CONVERSATION_STT", null, false, sttResult.ErrorCode, cancellationToken);
             if (sttResult.ErrorCode == "STT_UNAVAILABLE")
             {
                 throw AITutorException.BadRequest("Dịch vụ nhận diện giọng nói (STT Provider) chưa sẵn sàng hoặc chưa được cấu hình. Bạn có thể nhập tin nhắn văn bản để tiếp tục hội thoại.");
@@ -276,11 +303,24 @@ public sealed class AIConversationService : IAIConversationService
             throw AITutorException.BadRequest(sttResult.ErrorMessage ?? "Không thể nhận diện nội dung âm thanh.");
         }
 
-        return await SendMessageAsync(userId, sessionId, new SendConversationMessageRequestDto
+        if (string.IsNullOrWhiteSpace(sttResult.RecognizedText))
+        {
+            throw AITutorException.BadRequest("Không nhận diện được lời nói trong bản ghi. Vui lòng thử lại với âm thanh rõ hơn.");
+        }
+        await _usageLogger.LogAsync(userId, "AI_CONVERSATION_STT", new AIProviderResponse { Provider = sttResult.Provider, Model = sttResult.Model ?? string.Empty, LatencyMs = 0 }, true, null, cancellationToken);
+        var result = await SendMessageAsync(userId, sessionId, new SendConversationMessageRequestDto
         {
             Message = sttResult.RecognizedText,
             RequestVietnamese = requestVietnamese
         }, cancellationToken);
+        if (_ttsService is null) return result;
+        var assistant = result.Messages.LastOrDefault(m => m.Role == "assistant");
+        if (assistant is null) return result;
+        var audio = await _ttsService.SynthesizeChineseAsync(assistant.ContentZh, cancellationToken);
+        await _usageLogger.LogAsync(userId, "AI_CONVERSATION_TTS", new AIProviderResponse { Provider = audio.Provider, Model = audio.Model }, audio.IsSuccess, audio.ErrorCode, cancellationToken);
+        return audio.IsSuccess && audio.Audio is { Length: > 44 }
+            ? result with { ResponseAudioDataUrl = $"data:audio/wav;base64,{Convert.ToBase64String(audio.Audio)}" }
+            : result;
     }
 
     public async Task<AiConversationSessionDto> UpdatePreferencesAsync(

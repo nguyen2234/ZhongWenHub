@@ -300,6 +300,28 @@ public class AIPhase5SpeakingTests
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task ConversationAudio_AttachesBackendTtsWithoutLosingPersistedMessages()
+    {
+        await using var db = CreateContext();
+        var user = await EnsureTestUserAsync(db, "phase5_convo_tts");
+        var stt = new MockSpeechRecognitionService { MockRecognizedText = "你好" };
+        var aiProvider = new MockAIProvider(
+            "{\"replyZh\":\"你好！\",\"replyPinyin\":\"Nǐ hǎo!\",\"replyVi\":\"Xin chào!\",\"hasError\":false,\"suggestedUserReplies\":[]}");
+        var tts = new MockTextToSpeechService();
+        var service = new AIConversationService(db, aiProvider, new NoOpUsageLogger(), stt, NullLogger<AIConversationService>.Instance, tts);
+        var session = await service.StartSessionAsync(user.Id, new StartConversationRequestDto { ScenarioCode = "daily-greeting", HskLevel = 1 });
+
+        using var audioStream = new MemoryStream(Encoding.UTF8.GetBytes("test audio"));
+        var result = await service.SendAudioMessageAsync(user.Id, session.Id, audioStream, "audio/webm", requestVietnamese: true);
+
+        Assert.Equal(3, result.Messages.Count);
+        Assert.Equal("你好！", result.Messages[^1].ContentZh);
+        Assert.StartsWith("data:audio/wav;base64,", result.ResponseAudioDataUrl);
+        Assert.Equal(2, await db.AiMessages.CountAsync(m => m.SessionId == session.Id && m.Role == "assistant"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task SpeakingStats_SummarizesCompletedAttemptsAccurately()
     {
         await using var db = CreateContext();
@@ -540,5 +562,11 @@ public class AIPhase5SpeakingTests
     {
         public Task LogAsync(Guid userId, string feature, AIProviderResponse? response, bool isSuccess, string? errorCode, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task EnsureWithinDailyBudgetAsync(Guid userId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class MockTextToSpeechService : ITextToSpeechService
+    {
+        public Task<SpeechSynthesisResult> SynthesizeChineseAsync(string text, CancellationToken ct = default) =>
+            Task.FromResult(new SpeechSynthesisResult(true, new byte[64], "Gemini", "gemini-test-tts"));
     }
 }
