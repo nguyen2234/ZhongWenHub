@@ -203,10 +203,35 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     expect([403, 404]).toContain(update.status());
     const schedule = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules`, { headers });
     expect([403, 404]).toContain(schedule.status());
+    const ownerReauth = await page.request.post('http://127.0.0.1:5000/api/v1/auth/login', { data: { usernameOrEmail: testCredentials.teacher.email, password: testCredentials.teacher.password() } });
+    expect(ownerReauth.ok(), await ownerReauth.text()).toBe(true);
+    const ownerAuth = await ownerReauth.json() as { accessToken?: string; AccessToken?: string };
+    const ownerHeaders = { Authorization: `Bearer ${ownerAuth.accessToken || ownerAuth.AccessToken}` };
+    const membersBefore = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/members`, { headers: ownerHeaders });
+    expect(membersBefore.ok(), await membersBefore.text()).toBe(true);
+    const schedulesBefore = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules`, { headers: ownerHeaders });
+    expect(schedulesBefore.ok(), await schedulesBefore.text()).toBe(true);
+    const attendanceBefore = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/attendance`, { headers: ownerHeaders });
+    expect(attendanceBefore.ok(), await attendanceBefore.text()).toBe(true);
     const confirm = await page.request.post(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules/confirm`, { headers });
     expect([403, 404]).toContain(confirm.status());
+    const scheduleUpdate = await page.request.put(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules`, { headers, data: [] });
+    expect([403, 404]).toContain(scheduleUpdate.status());
+    const enrollment = await page.request.post(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/members`, { headers, data: { studentIdentifier: testCredentials.studentB.email } });
+    expect([403, 404]).toContain(enrollment.status());
+    const attendance = await page.request.post(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/attendance`, { headers, data: { attendanceDate: new Date().toISOString(), records: [] } });
+    expect([403, 404]).toContain(attendance.status());
     const archive = await page.request.post(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/archive`, { headers });
     expect([403, 404]).toContain(archive.status());
+    const membersAfter = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/members`, { headers: ownerHeaders });
+    expect(membersAfter.ok(), await membersAfter.text()).toBe(true);
+    expect((await membersAfter.json()).length).toBe((await membersBefore.json()).length);
+    const schedulesAfter = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules`, { headers: ownerHeaders });
+    expect(schedulesAfter.ok(), await schedulesAfter.text()).toBe(true);
+    expect((await schedulesAfter.json()).length).toBe((await schedulesBefore.json()).length);
+    const attendanceAfter = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/attendance`, { headers: ownerHeaders });
+    expect(attendanceAfter.ok(), await attendanceAfter.text()).toBe(true);
+    expect((await attendanceAfter.json()).length).toBe((await attendanceBefore.json()).length);
   });
 
   test('P04-05 student and teacher role authorization remains enforced', async ({ page }) => {
