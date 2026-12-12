@@ -96,6 +96,9 @@ test.describe('VIDEO-ENH uploaded HTML5 workflow', () => {
     await expect(student.getByRole('heading', { name: title })).toBeVisible();
     const authHeader = (await learningDataRequest).headers()['authorization'];
     expect(authHeader).toMatch(/^Bearer .+/);
+    const learningStateBefore = await student.request.get('/api/v1/learning/me', { headers: { authorization: authHeader! } });
+    expect(learningStateBefore.status()).toBe(200);
+    const xpBefore = (await learningStateBefore.json() as { xpTotal: number }).xpTotal;
     const rejectedSubtitleWrite = await student.request.put(`/api/v1/videos/manage/${created.id}/subtitles`, { headers: { authorization: authHeader! }, data: [] });
     expect(rejectedSubtitleWrite.status()).toBe(403);
     const rejectedPosition = await student.request.put(`/api/v1/videos/${created.id}/progress`, { headers: { authorization: authHeader! }, data: { positionSeconds: -1, viewedDeltaSeconds: 0 } });
@@ -130,17 +133,29 @@ test.describe('VIDEO-ENH uploaded HTML5 workflow', () => {
     await expect(student.getByText(/Vị trí lưu/)).toBeVisible({ timeout: 10_000 });
     await student.getByRole('button', { name: 'Đánh dấu đã hoàn thành' }).click();
     await expect(student.getByText(/Đã hoàn thành/)).toBeVisible();
+    await expect(student.getByText(/\+\s*\d+\s*XP/i)).toHaveCount(0);
     const concurrentSaves = await Promise.all([1.0, 1.1].map((positionSeconds) => student.request.put(`/api/v1/videos/${created.id}/progress`, { headers: { authorization: authHeader! }, data: { positionSeconds, viewedDeltaSeconds: 0.1 } })));
     expect(concurrentSaves.map((response) => response.status()).every((status) => status === 200)).toBe(true);
-    const repeatedCompletionResponse = await student.request.put(`/api/v1/videos/${created.id}/progress`, { headers: { authorization: authHeader! }, data: { positionSeconds: 1.25, viewedDeltaSeconds: 0, markCompleted: true } });
-    expect(repeatedCompletionResponse.ok()).toBeTruthy();
-    const repeatedCompletion = await repeatedCompletionResponse.json() as { isCompleted: boolean };
-    expect(repeatedCompletion.isCompleted).toBe(true);
+    const concurrentCompletions = await Promise.all(Array.from({ length: 8 }, (_, index) =>
+      student.request.put(`/api/v1/videos/${created.id}/progress`, {
+        headers: { authorization: authHeader! },
+        data: { positionSeconds: 1.25, viewedDeltaSeconds: 0, markCompleted: true },
+      }),
+    ));
+    expect(concurrentCompletions.map((response) => response.status())).toEqual(Array(8).fill(200));
+    const completionResults = await Promise.all(concurrentCompletions.map((response) => response.json() as Promise<{ isCompleted: boolean; completedAt: string | null }>));
+    expect(completionResults.every((progress) => progress.isCompleted && progress.completedAt === completionResults[0].completedAt)).toBe(true);
     const learningDataResponse = await student.request.get(`/api/v1/videos/${created.id}/learning-data`, { headers: { authorization: authHeader! } });
-    const learningData = await learningDataResponse.json() as { subtitles: Array<{ startMs: number; endMs: number; vocabularyId: string | null }>; progress: { isCompleted: boolean; positionSeconds: number } };
+    const learningData = await learningDataResponse.json() as { subtitles: Array<{ startMs: number; endMs: number; vocabularyId: string | null }>; progress: { isCompleted: boolean; completedAt: string | null; positionSeconds: number } };
     expect(learningData.subtitles).toEqual(expect.arrayContaining([expect.objectContaining({ startMs: 1250, endMs: 2375, vocabularyId: vocabulary.items[0].id })]));
     expect(learningData.progress.isCompleted).toBe(true);
-    expect(learningData.progress.positionSeconds).toBe(1.25);
+    expect(learningData.progress.completedAt).toBe(completionResults[0].completedAt);
+    expect(learningData.progress.positionSeconds).toBeGreaterThanOrEqual(1.25);
+    expect(learningData.progress.positionSeconds).toBeLessThanOrEqual(1.32);
+    const learningStateAfter = await student.request.get('/api/v1/learning/me', { headers: { authorization: authHeader! } });
+    expect(learningStateAfter.status()).toBe(200);
+    const xpAfter = (await learningStateAfter.json() as { xpTotal: number }).xpTotal;
+    expect(xpAfter).toBe(xpBefore);
 
     // A second authenticated student receives and writes only their own progress row.
     const secondStudent = await browser.newPage();

@@ -90,8 +90,28 @@ test.describe('P06 real voice workflow', () => {
     await expect(student.getByText('Đã kết thúc')).toBeVisible();
     await student.reload();
     await expect(student.getByText(/Lịch sử phiên luyện tập \([1-9]/)).toBeVisible();
-    await expect(student.getByRole('button', { name: /HSK 1 · Đã xong/ })).toBeVisible();
+    await expect(student.getByRole('button', { name: /HSK 1 · Đã xong/ }).first()).toBeVisible();
     console.log(`[P06] Completed real voice session ${sessionId} with three Mandarin audio fixture turns.`);
     await studentContext.close();
+  });
+
+  test('microphone permission denial keeps text fallback available without uploading audio', async ({ browser }) => {
+    const context = await browser.newContext();
+    const student = await context.newPage();
+    await login(student, 'student');
+    await student.goto('/ZhongWenHub/ai-live');
+    await expect(student.getByRole('heading', { name: /Phòng Luyện Giao Tiếp AI/ })).toBeVisible();
+    await student.getByRole('button', { name: 'Bắt đầu phiên' }).click();
+    await expect(student.getByText('Đang hội thoại')).toBeVisible();
+
+    const audioUploads: string[] = [];
+    student.on('request', (request) => {
+      if (request.url().includes('/messages/audio')) audioUploads.push(request.url());
+    });
+    await student.getByRole('button', { name: 'Nói bằng micro' }).click();
+    await expect(student.getByText(/Không thể truy cập microphone/)).toBeVisible({ timeout: 10_000 });
+    await expect(student.getByPlaceholder(/Nhập câu tiếng Trung/)).toBeEnabled();
+    expect(audioUploads).toHaveLength(0);
+    await context.close();
   });
 });

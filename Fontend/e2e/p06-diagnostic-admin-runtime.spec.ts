@@ -39,12 +39,25 @@ test('P06 diagnostic submission and Admin AI Usage are backed by isolated runtim
 
   const admin = await browser.newPage();
   await login(admin, 'admin');
+  const aiStatsResponsePromise = admin.waitForResponse((response) => response.url().includes('/admin/operations/ai-stats') && response.status() === 200);
   await admin.goto('/ZhongWenHub/management/admin/ai-management');
+  const aiStats = await (await aiStatsResponsePromise).json() as {
+    totalRequests: number;
+    successRequests: number;
+    failedRequests: number;
+    averageLatencyMs: number | null;
+    totalTokens: number | null;
+  };
+  console.log(`[P06 AI Usage API] ${JSON.stringify(aiStats)}`);
   const panel = admin.getByRole('region', { name: 'Giám sát AI Usage và nhật ký lỗi' });
   await expect(panel).toBeVisible();
   await expect(panel.getByText('Tổng request')).toBeVisible();
   await expect(panel.getByText('Latency trung bình')).toBeVisible();
   await expect(panel.getByText('Tổng Token')).toBeVisible();
+  await expect(panel.getByText(String(aiStats.totalRequests), { exact: true })).toBeVisible();
+  await expect(panel.getByText(`${aiStats.successRequests} / ${aiStats.failedRequests}`, { exact: true })).toBeVisible();
+  await expect(panel.getByText(aiStats.averageLatencyMs == null ? '—' : `${aiStats.averageLatencyMs} ms`, { exact: true })).toBeVisible();
+  await expect(panel.getByText(aiStats.totalTokens == null ? '—' : aiStats.totalTokens.toLocaleString('vi-VN'), { exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Làm mới' })).toBeVisible();
   await expect(admin.getByLabel('Provider AI mặc định')).toHaveValue('Gemini');
   await admin.getByRole('button', { name: 'Làm mới' }).click();

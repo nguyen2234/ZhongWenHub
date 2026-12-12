@@ -22,7 +22,7 @@ test.describe('Student Exercise & Quiz End-to-End Acceptance (Live SQL Server & 
     await expect(page.getByText('你好').first()).toBeVisible({ timeout: 10000 });
 
     // 1.3 Verify Section 5 Practice intro card
-    const practiceCta = page.locator('.hsk-practice-cta-btn');
+    const practiceCta = page.getByRole('button', { name: /Bắt đầu luyện tập/ });
     await expect(practiceCta).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: 'e2e/screenshots/08-exercise-intro-card.png' });
 
@@ -56,13 +56,13 @@ test.describe('Student Exercise & Quiz End-to-End Acceptance (Live SQL Server & 
     await page.waitForLoadState('networkidle');
 
     // Verify Focus Mode loaded cleanly; if persisted progress resumed past Step 1, select Step 1 deterministically
-    const step1Indicator = page.locator('button[title^="1. Giới thiệu"]').first();
+    const step1Indicator = page.getByRole('button', { name: /^Giới thiệu/ }).first();
     await expect(step1Indicator).toBeVisible({ timeout: 10000 });
     if (!(await page.getByText('MỤC TIÊU BÀI HỌC HSK 1').isVisible())) {
       await step1Indicator.click();
     }
     await expect(page.getByText('MỤC TIÊU BÀI HỌC HSK 1')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('1 / 7').first()).toBeVisible({ timeout: 10000 });
+    await expect(step1Indicator).toHaveAttribute('title', /Đang học/);
     if ((page.viewportSize()?.width ?? 1440) >= 640) {
       await expect(page.getByText('Giới thiệu').first()).toBeVisible({ timeout: 10000 });
     }
@@ -74,7 +74,7 @@ test.describe('Student Exercise & Quiz End-to-End Acceptance (Live SQL Server & 
     await page.waitForTimeout(500);
 
     // 2.4 Verify Vocabulary step is active
-    await expect(page.getByText('2 / 7').first()).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole('button', { name: /^Từ vựng/ }).first()).toHaveAttribute('title', /Đang học/);
     if ((page.viewportSize()?.width ?? 1440) >= 640) {
       await expect(page.getByText('Từ vựng').first()).toBeVisible({ timeout: 8000 });
     }
