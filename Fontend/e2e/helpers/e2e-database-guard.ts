@@ -10,8 +10,10 @@ export interface DatabaseEnvironmentInfo {
 
 /**
  * Strict Fail-Closed Pre-Flight Guard for E2E Tests:
- * Verifies that the running backend is explicitly connected to 'ZhongWenHub_Test'
- * and operating under 'Testing' environment before executing any operations.
+ * Verifies that the running backend is explicitly connected to a test-only database
+ * and operating under 'Testing' before executing any operations. Write acceptance
+ * requires a unique disposable MigrationVerify database; shared ZhongWenHub_Test
+ * is deliberately rejected.
  * 
  * If the backend is running against ZhongWenHub_Dev, or if the database name cannot
  * be verified, this function throws a fatal error and halts test execution immediately.
@@ -30,14 +32,14 @@ export async function verifyTestDatabaseOrThrow(request: APIRequestContext): Pro
   const data: DatabaseEnvironmentInfo = await res.json();
 
   const normalizedDb = (data.databaseName || '').trim().toLowerCase();
-  const isAuthorizedTestDb = normalizedDb === 'zhongwenhub_test';
+  const isAuthorizedTestDb = /^zhongwenhub_migrationverify_[0-9a-f]{32}$/.test(normalizedDb);
   const isTestingEnv = (data.environment || '').trim().toLowerCase() === 'testing';
 
   if (!isAuthorizedTestDb || !isTestingEnv || !data.isTestDatabase) {
     throw new Error(
       `[FATAL E2E VIOLATION] Target backend environment validation failed! ` +
       `databaseName='${data.databaseName}', environment='${data.environment}', isTestDatabase=${data.isTestDatabase}. ` +
-      `Acceptance E2E tests must reuse 'ZhongWenHub_Test' on the 'Testing' environment. ` +
+      `Acceptance E2E tests require 'Testing' and a controlled 'ZhongWenHub_MigrationVerify_<32 hex>' database. ` +
       `Execution halted immediately.`
     );
   }
