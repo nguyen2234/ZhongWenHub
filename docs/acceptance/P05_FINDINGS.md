@@ -1,0 +1,38 @@
+# P05 Findings — Teaching, Homework, and Grading
+
+## P05 resumed runtime update (2026-12-12)
+
+- Dedicated desktop real-browser spec: **3/3 PASS** against the guarded Test database. The checks cover Test DB preflight, Teacher lesson draft creation and persistence after reload, and assignment draft creation and persistence after reload.
+- These passing cases do not yet exercise lesson-to-class/P02-content association, question/class assignment targeting or publication, Student homework submission, Teacher grading/publication, or Student result and reauthentication. No continuous P05 completion claim is made.
+- Frontend required regressions: lint completed with pre-existing warnings and no errors; production build PASS; unit tests **617/617 PASS**. Backend unit suite previously verified **547/547 PASS** on this branch.
+- Current verdict remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**. Continue the real role-separated workflow and SQL reconciliation; P04 student class navigation remains an open prerequisite/evidence gap.
+
+**Status:** APPROVED — NEXT PRIORITY / IMPLEMENTATION AND QA IN PROGRESS (2026-12-12)
+
+The owner-authorized directive resumes P04 and approves direct progression into P05 after P04 closure. This is the one REPORT FIRST inventory for P05; remediation and runtime acceptance are now authorized. All runtime writes must remain on the guarded `ZhongWenHub_Test` database.
+
+## Scope and source inventory
+
+| Workflow | Frontend | API / backend | Persistence |
+|---|---|---|---|
+| Teacher lesson plans | `Fontend/src/management/teacher/pages/TeacherLessonsPage.tsx`, `services/teacher-lesson.service.ts` | `TeacherLessonsController`, `TeacherLessonService`, lesson DTOs | `TeacherLessonPlan`, lesson snapshots, class and content relationships |
+| Teacher curricula | `services/teacher-curriculum.service.ts`, class `ClassCurriculumTab.tsx` | curriculum controller/service and DTOs | `TeacherCurriculum`, curriculum lesson relationships |
+| Assignments | `TeacherAssignmentsPage.tsx`, `components/assignment-management/*`, `services/assignment.service.ts` | `TeacherAssignmentsController`, `TeacherAssignmentService`, assignment DTOs | `TeachingAssignment`, targets, questions/snapshots |
+| Student homework | `features/homework/pages/*`, `services/student-homework.service.ts`, `student-attempt.service.ts` | `StudentHomeworkController`, `StudentHomeworkService` | `StudentAssignmentSubmission`, answer/progress records |
+| Grading/results | `TeacherGradingPage.tsx`, student result page and homework service | Teacher assignment grading/submission endpoints and Student result endpoints | submission grade/status, feedback and publication state |
+
+Existing unit coverage includes assignment lifecycle, teacher ownership, student homework, grading, and class archive/ownership rules. Existing frontend unit suites cover Teacher curriculum/assignment targeting and Student homework behavior. No dedicated P05 continuous real browser specification was present during inventory. This is a test/evidence gap, not by itself a source defect.
+
+## Findings to close
+
+1. Execute one browser-driven, role-separated workflow from Teacher lesson/curriculum through assignment draft and publication, enrolled Student submission, Teacher grading and publication, and Student result/re-authentication. Carry real IDs through the workflow and read the persisted rows from SQL.
+2. Verify published P02 content/question selection is reused, with class and Teacher ownership. Draft assignments must remain hidden from Students; outsiders must not access the assignment or another Student's attempt.
+3. Verify answer draft/submission idempotency, deadline behavior as currently implemented, score validation, unpublished grade concealment, repeated grade publication idempotency, and result/statistics persistence.
+4. Inspect and fix any integration defects found by the browser/API/database evidence; do not invent attempt, grading, or approval policy and do not make AI mandatory.
+
+## Required evidence / current disposition
+
+- Database: no migrations are presumed necessary; confirm current `ZhongWenHub_Test` schema supports the existing entities before considering any migration.
+- Browser: dedicated P05 Playwright spec required; separate Teacher A, enrolled Student, outsider Student and (if available) Teacher B contexts. No browser result is claimed yet.
+- SQL: no fixture result may substitute for browser-created assignment/submission/grade IDs. Verify relationships and publication state using read-only queries after UI completion.
+- Current verdict: **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**. P05 remains the next priority. P06 and VIDEO-ENH work remain deferred and preserved.
