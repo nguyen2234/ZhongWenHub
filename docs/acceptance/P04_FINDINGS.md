@@ -1,5 +1,11 @@
 # P04 — Classes & Attendance — Audit Findings (REPORT FIRST)
 
+## P04 resumed runtime update (2026-12-12)
+
+- Targeted desktop Playwright run: **8 passed, 1 failed** on guarded `Testing` / `ZhongWenHub_Test`. Browser UI performed Teacher class creation/edit, enrollment and duplicate check, official schedule generation, attendance creation/edit/reload, archive eligibility/persistence, and Teacher B ownership denials. Attendance SQL read-back confirmed one row (`LATE`) for the actual Student, class, and dated session after the edit.
+- Confirmed remaining UI defect/evidence gap: Student sidebar button `Lớp học của tôi` leaves the browser at `/dashboard` instead of `/classes`. The Student `my-enrolled-classes` endpoint did return the browser-created class. This needs root-cause remediation and a rerun; Student detail/schedule access and outsider UI checks are therefore not accepted.
+- The class detail tab test was corrected to open the browser-captured ClassId directly, avoiding incidental list pagination; it now passes. Full P04 remains **IMPLEMENTATION/QA IN PROGRESS — NOT FINAL PASS**. Invalid-status rejection, duplicate/concurrent attendance integrity, and archived-history SQL checks remain outstanding.
+
 ## P04-E implementation/QA progress (2026-12-12)
 
 The project owner approved the complete P04 batch. Workflow rules were clarified in `AGENTS.md` and this tracker: existing findings satisfy REPORT FIRST, and missing tests/evidence are active QA work. A dedicated real-browser spec was added at `Fontend/e2e/p04-classes-attendance-acceptance.spec.ts`.
