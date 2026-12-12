@@ -1,5 +1,13 @@
 # P05 Findings — Teaching, Homework, and Grading
 
+## Cross-scope verification update (2026-12-13)
+
+- Workspace branch: `feature/course-unification`; HEAD before this update: `7bae5d2`. PR #49 remains Draft to `integration/zhongwenhub-consolidated`.
+- Frontend required checks: `bun run lint`, `bun run build`, and `bun test src/tests` passed; 617 tests passed. Lint/build emitted existing warnings (lint warnings, large bundle/dynamic-import warnings).
+- Backend unit-safe regression: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --no-build --filter "Category!=Integration"` passed, 517/517. The normal build-and-test invocation could not copy assemblies because the existing API process (PID 16700) held `Backend/src/Api/bin/Debug/net10.0` files. It was not stopped because ownership was unknown.
+- Safety: integration-marked SQL tests in this project default to the shared `ZhongWenHub_Test`; none were run. New runtime/migration QA must first use a disposable `ZhongWenHub_MigrationVerify_<32 hex>` database. Historical P05 browser results on `ZhongWenHub_Test` remain historical only and do not satisfy the current isolated-database acceptance gate.
+- No new P05 end-to-end acceptance is claimed in this update: the continuous Teacher → Student submission → Teacher grade/publish → Student re-login/results flow and SQL reconciliation remain outstanding. Current status remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**.
+
 ## P05 resumed runtime update (2026-12-12)
 
 - Dedicated desktop real-browser spec: **3/3 PASS** against the guarded Test database. The checks cover Test DB preflight, Teacher lesson draft creation and persistence after reload, and assignment draft creation and persistence after reload.
