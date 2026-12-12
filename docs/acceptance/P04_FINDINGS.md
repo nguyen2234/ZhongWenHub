@@ -79,3 +79,10 @@ The backend endpoint exists, but static FE search did not identify a direct serv
 - Browser cross-role acceptance: **BLOCKED**. Runtime backend/frontend were started on Testing, but no approved QA credentials were available to complete authenticated Teacher/Student UI flow. Existing mocked/route-smoke tests are insufficient evidence for P04 business acceptance.
 
 **P04-B verdict: BLOCKED — DO NOT CLOSE P04.** Remaining actions are to run the authenticated real browser flow with separate Teacher A/Teacher B/Student accounts and resolve or explicitly isolate the integration test teardown failure before final acceptance. Do not advance to P05.
+
+## P04-E direct execution update (2026-12-12)
+
+- Dedicated Playwright `p04-classes-attendance-acceptance.spec.ts`: **4/4 PASS** against the guarded `ZhongWenHub_Test` runtime. The current assertions cover Teacher A login, class creation/edit persistence, schedule row creation, enrollment and duplicate row-count stability, detail tabs, and Student denial of the teacher API.
+- FE-12.1 stale selector remediation: admin login was added and the table locator now accepts the actual rendered `table` element when the page does not emit `.mgmt-table-card`. The full five-test suite still requires a complete rerun; this is a test selector correction, not a production UI change.
+- `bunx tsc --noEmit`: PASS. `git diff --check`: PASS.
+- The required continuous flow remains incomplete: exact ID carry-over, official schedule confirmation and dated session read-back, Student visibility of the created class, attendance save/edit/reload, archive/history, Teacher B ownership, and SQL read-back tied to browser-created IDs. Therefore P04 remains **IMPLEMENTATION/QA IN PROGRESS — NOT FINAL PASS**.

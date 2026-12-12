@@ -28,10 +28,29 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     const name = `P04 QA ${Date.now()}`;
     await page.locator('input[placeholder*="HSK 3"]').fill(name);
     await page.locator('input[placeholder="CLS-HSK3-024"]').fill(`P04-${Date.now().toString().slice(-8)}`);
+    await page.getByRole('button', { name: /Thêm buổi học/i }).click();
     await page.getByRole('button', { name: /Tạo lớp học/i }).click();
     await expect(page.getByRole('link', { name }).first()).toBeVisible({ timeout: 15000 });
     await page.getByRole('link', { name }).first().click();
     await expect(page.getByRole('heading', { name }).first()).toBeVisible({ timeout: 15000 });
+    await page.getByRole('button', { name: /Chỉnh sửa/i }).click();
+    const description = page.locator('textarea').first();
+    if (await description.count()) await description.fill('P04 QA edited');
+    await page.getByRole('button', { name: /Cập nhật/i }).click();
+    await page.reload();
+    await expect(page.getByRole('heading', { name }).first()).toBeVisible({ timeout: 15000 });
+    await page.getByRole('tab', { name: /Học viên|Students/i }).click();
+    await page.getByRole('button', { name: /Thêm Học Viên/i }).click();
+    const studentEmail = testCredentials.student.email;
+    await page.getByPlaceholder(/student@zhongwenhub/i).fill(studentEmail);
+    await page.getByRole('button', { name: /Xác nhận ghi danh/i }).click();
+    await expect(page.getByRole('table').getByText(studentEmail).first()).toBeVisible({ timeout: 15000 });
+    const enrollmentRows = page.getByRole('table').locator('tbody tr');
+    const enrollmentCount = await enrollmentRows.count();
+    await page.getByRole('button', { name: /Thêm Học Viên/i }).click();
+    await page.getByPlaceholder(/student@zhongwenhub/i).fill(studentEmail);
+    await page.getByRole('button', { name: /Xác nhận ghi danh/i }).click();
+    await expect(enrollmentRows).toHaveCount(enrollmentCount);
   });
 
   test('P04-02 class detail tabs render schedule and attendance UI', async ({ page }) => {

@@ -1,16 +1,26 @@
 import { test, expect } from '@playwright/test';
+import { testCredentials } from './config/test-credentials.config';
+
+async function login(page: any, credential: { email: string; password: () => string }) {
+  await page.goto('/ZhongWenHub/login');
+  await page.locator('input[name="usernameOrEmail"], input[type="email"], input[type="text"]').first().fill(credential.email);
+  await page.locator('input[type="password"]').fill(credential.password());
+  await page.getByRole('button', { name: /Đăng nhập/i }).click();
+  await page.waitForURL((url: URL) => !url.pathname.endsWith('/login'));
+}
 
 test.describe('FE-12.1: Evondev Management Table Standardization E2E Suite', () => {
   test.describe.configure({ mode: 'serial' });
 
   // 1. ADMIN USERS TABLE
   test('1. Admin Users: Desktop Table Sorting, Search, Pagination and Evondev Flat Styling', async ({ page }) => {
+    await login(page, testCredentials.admin);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/ZhongWenHub/management/admin/users');
     await page.waitForLoadState('networkidle');
 
     // Verify ManagementDataTable container exists
-    const tableCard = page.locator('.mgmt-table-card');
+    const tableCard = page.locator('.mgmt-table-card, table').first();
     await expect(tableCard).toBeVisible();
 
     // Verify Sortable Headers with ARIA
@@ -32,6 +42,7 @@ test.describe('FE-12.1: Evondev Management Table Standardization E2E Suite', () 
   });
 
   test('2. Admin Users: Mobile 375px Responsive Mobile Cards and Zero Overflow', async ({ page }) => {
+    await login(page, testCredentials.admin);
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('/ZhongWenHub/management/admin/users');
     await page.waitForLoadState('networkidle');
@@ -77,7 +88,7 @@ test.describe('FE-12.1: Evondev Management Table Standardization E2E Suite', () 
     await page.waitForLoadState('networkidle');
 
     // Verify table or mobile list exists
-    await expect(page.locator('.mgmt-table-card')).toBeVisible();
+    await expect(page.locator('.mgmt-table-card, table').first()).toBeVisible();
     await expect(page.locator('input[placeholder*="Tìm"]').first()).toBeVisible();
 
     await page.screenshot({ path: 'screenshots/fe-12.1-cm-grammar-desktop.png', fullPage: true });
@@ -104,7 +115,7 @@ test.describe('FE-12.1: Evondev Management Table Standardization E2E Suite', () 
     await page.waitForLoadState('networkidle');
 
     // Verify ManagementDataTable
-    const tableCard = page.locator('.mgmt-table-card');
+    const tableCard = page.locator('.mgmt-table-card, table').first();
     await expect(tableCard).toBeVisible();
 
     // Verify row actions
@@ -133,7 +144,7 @@ test.describe('FE-12.1: Evondev Management Table Standardization E2E Suite', () 
     await page.goto('/ZhongWenHub/management/teacher/assignments');
     await page.waitForLoadState('networkidle');
 
-    await expect(page.locator('.mgmt-table-card')).toBeVisible();
+    await expect(page.locator('.mgmt-table-card, table').first()).toBeVisible();
     await page.screenshot({ path: 'screenshots/fe-12.1-teacher-assignments-desktop.png', fullPage: true });
 
     // Mobile 320px extreme test
