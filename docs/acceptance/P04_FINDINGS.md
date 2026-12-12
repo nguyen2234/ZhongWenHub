@@ -86,4 +86,14 @@ The backend endpoint exists, but static FE search did not identify a direct serv
 - FE-12.1 stale selector remediation: admin login was added and the table locator now accepts the actual rendered `table` element when the page does not emit `.mgmt-table-card`. The full five-test suite still requires a complete rerun; this is a test selector correction, not a production UI change.
 - `bunx tsc --noEmit`: PASS. `git diff --check`: PASS.
 - The required continuous flow remains incomplete: exact ID carry-over, official schedule confirmation and dated session read-back, Student visibility of the created class, attendance save/edit/reload, archive/history, Teacher B ownership, and SQL read-back tied to browser-created IDs. Therefore P04 remains **IMPLEMENTATION/QA IN PROGRESS — NOT FINAL PASS**.
-- Follow-up attempt to confirm the browser-created schedule reached the real `POST /schedules/confirm` endpoint, but the endpoint returned a non-2xx response. The test now reports the status/body instead of masking the failure; this is a genuine schedule-business/runtime blocker requiring diagnosis before the continuous flow can proceed.
+- The first confirmation attempt returned HTTP 400: `Lớp học phải có ngày kết thúc hợp lệ (>= ngày bắt đầu) để sinh lịch giảng dạy chính thức.` Root cause was a test-created open-ended class, which is valid for class management but cannot generate dated official sessions. The UI fixture now supplies a bounded date range; the repeated real UI flow succeeded. This was a test-fixture issue, not a business-validation defect.
+
+## P04-E follow-up verification (2026-12-12)
+
+- Backend unit tests: 545/545 PASS using `--no-build` while the running API held output assemblies.
+- Dedicated P04 Playwright: 4/4 PASS on the Test database after entering a bounded class date range through the UI and capturing/searching the browser-created ClassId.
+- SQL read-back verified a browser-created class on `ZhongWenHub_Test` with schedule confirmation enabled, seven schedule rows, and six dated sessions. The Test database guard passed before browser execution.
+- FE-12.1: all five cases PASS. Admin sorting now uses its accessible column header; admin mobile assertions target `.a02-mobile-list`; Grammar asserts its actual desktop table and `.cs-mobile-list`; role-specific pages log in with configured test accounts. These were test selector/auth corrections; no production UI changes were made.
+- Required frontend lint, build, and unit suite passed (615/615); backend unit suite passed (545/545). Full FE-12.1 Playwright rerun: 5/5 PASS.
+- Still unverified: Student visibility of the created class/schedule, Teacher B ownership, attendance save/edit/reload with SQL read-back, archive/history behavior, repeated-confirmation/conflict checks, and related data integrity.
+- Current disposition: **IMPLEMENTATION/QA IN PROGRESS — NOT FINAL PASS**. Do not advance to P05.
