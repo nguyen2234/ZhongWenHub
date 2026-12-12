@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { ManagementLayout } from '../../layouts/ManagementLayout';
 import { AdminDashboardPage } from '../../management/admin/pages/AdminDashboardPage';
 import { AdminOperationsPage } from '../../management/admin/pages/AdminOperationsPage';
+import { AdminTeachingPackagesView } from '../../management/admin/pages/operations/AdminTeachingPackagesView';
 import {
   TeacherDashboardPage,
   TeacherClassesPage,
@@ -178,11 +179,7 @@ export const managementRoutes: RouteObject[] = [
           },
           {
             path: 'teaching-packages',
-            element: (
-              <ManagementRouteGuard requiredRole="ADMIN">
-                <AdminOperationsPage kind="teaching-packages" />
-              </ManagementRouteGuard>
-            ),
+            element: <Navigate to="/management/content-manager/courses" replace />,
           },
           {
             path: 'system',
@@ -381,6 +378,14 @@ export const managementRoutes: RouteObject[] = [
             element: (
               <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
                 <ContentManagerDashboardPage />
+              </ManagementRouteGuard>
+            ),
+          },
+          {
+            path: 'courses',
+            element: (
+              <ManagementRouteGuard requiredRole="CONTENT_MANAGER" strictRole>
+                <AdminTeachingPackagesView />
               </ManagementRouteGuard>
             ),
           },

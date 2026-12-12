@@ -112,13 +112,6 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
         roles: ['ADMIN'],
       },
       {
-        id: 'admin-teaching-packages',
-        label: 'Quản lý gói dạy học',
-        path: '/management/admin/teaching-packages',
-        icon: <BookOpen size={17} />,
-        roles: ['ADMIN'],
-      },
-      {
         id: 'admin-settings',
         label: 'Cấu hình hệ thống',
         path: '/management/admin/settings',
@@ -254,6 +247,11 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
 ];
 
 export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
+  {
+    id: 'cm-courses',
+    title: 'QUẢN LÝ KHÓA HỌC',
+    items: [{ id: 'cm-course-review', label: 'Duyệt khóa học', path: '/management/content-manager/courses', icon: <BookOpen size={17} />, roles: ['CONTENT_MANAGER'] }],
+  },
   {
     id: 'cm-overview',
     title: 'TỔNG QUAN',

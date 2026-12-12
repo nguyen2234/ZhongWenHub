@@ -168,7 +168,7 @@ public class VietQrPaymentService : IVietQrPaymentService
 
             var pkg = await _context.TeachingPackages
                 .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.Id == packageGuid && (p.Status == "PUBLISHED" || p.Status == "APPROVED"), cancellationToken);
+                .FirstOrDefaultAsync(p => p.Id == packageGuid && (p.Status == "OPEN" || p.Status == "PUBLISHED" || p.Status == "APPROVED"), cancellationToken);
 
             if (pkg == null || pkg.FeeVnd <= 0)
             {
@@ -182,7 +182,7 @@ public class VietQrPaymentService : IVietQrPaymentService
 
             var hasActiveEnrollment = await _context.TeachingPackageEnrollments
                 .AsNoTracking()
-                .AnyAsync(e => e.PackageId == packageGuid && e.StudentId == studentId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken);
+                .AnyAsync(e => e.PackageId == packageGuid && e.StudentId == studentId, cancellationToken);
             if (hasActiveEnrollment)
             {
                 throw new InvalidOperationException("Bạn đã có yêu cầu đăng ký đang chờ duyệt hoặc đã được duyệt cho gói giảng dạy này.");
@@ -551,8 +551,38 @@ public class VietQrPaymentService : IVietQrPaymentService
         }
         else if (order.TargetType == "TEACHING_PACKAGE" && Guid.TryParse(order.TargetId, out var packageId))
         {
+            var package = await _context.TeachingPackages
+                .FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
+            if (package == null || package.Status is not ("OPEN" or "APPROVED" or "PUBLISHED") || package.FeeVnd != order.AmountVnd ||
+                (package.StartDate.HasValue && package.StartDate.Value.Date < now.Date) ||
+                (package.EndDate.HasValue && package.EndDate.Value.Date < now.Date))
+            {
+                await MarkTeachingPackageRefundRequiredAsync(order, adminId, bankRef, adminNote,
+                    "Khóa học đã đóng hoặc số tiền thanh toán không còn khớp; cần hoàn tiền thủ công.", cancellationToken);
+                return MapToDto(order);
+            }
+
+            // Serialize paid course confirmations on the package row so two distinct
+            // transfers cannot both claim the last seat in parallel.
+            if (_context.Database.IsSqlServer())
+            {
+                await _context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT [Id] FROM [teaching_packages] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {packageId}",
+                    cancellationToken);
+            }
+
+            var activeEnrollmentCount = await _context.TeachingPackageEnrollments
+                .AsNoTracking()
+                .CountAsync(e => e.PackageId == packageId && e.Status == "APPROVED", cancellationToken);
+            if (activeEnrollmentCount >= package.Capacity)
+            {
+                await MarkTeachingPackageRefundRequiredAsync(order, adminId, bankRef, adminNote,
+                    "Khóa học đã đủ sĩ số khi xác minh thanh toán; cần hoàn tiền thủ công.", cancellationToken);
+                return MapToDto(order);
+            }
+
             var existingEnrollment = await _context.TeachingPackageEnrollments
-                .FirstOrDefaultAsync(e => e.PackageId == packageId && e.StudentId == order.UserId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken);
+                .FirstOrDefaultAsync(e => e.PackageId == packageId && e.StudentId == order.UserId, cancellationToken);
 
             var hasOtherConfirmedOrder = await _context.VietQrPaymentOrders
                 .AsNoTracking()
@@ -581,13 +611,28 @@ public class VietQrPaymentService : IVietQrPaymentService
                 return MapToDto(order);
             }
 
+            var registrar = new ZhongWenHub.Business.Teacher.Services.TeachingPackageService(_context);
             var enrollment = new TeachingPackageEnrollment
             {
                 PackageId = packageId,
                 StudentId = order.UserId,
-                Status = "PENDING",
+                TargetClassId = package.LinkedClassId,
+                Status = "APPROVED",
                 StudentNote = $"Đã thanh toán VietQR ({order.OrderCode})",
+                ReviewedAt = now,
             };
+            _context.TeachingPackageEnrollments.Add(enrollment);
+            _context.Entry(enrollment).State = EntityState.Detached;
+            try
+            {
+                await registrar.AddStudentToLinkedClassAsync(package, enrollment, cancellationToken);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _context.Entry(enrollment).State = EntityState.Detached;
+                await MarkTeachingPackageRefundRequiredAsync(order, adminId, bankRef, adminNote, ex.Message, cancellationToken);
+                return MapToDto(order);
+            }
             _context.TeachingPackageEnrollments.Add(enrollment);
             order.EnrollmentId = enrollment.Id;
         }
@@ -643,6 +688,29 @@ public class VietQrPaymentService : IVietQrPaymentService
         }
 
         return MapToDto(order);
+    }
+
+    private async Task MarkTeachingPackageRefundRequiredAsync(
+        VietQrPaymentOrder order,
+        Guid adminId,
+        string bankRef,
+        string? adminNote,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        order.Status = "REFUND_REQUIRED";
+        order.BankTransactionReference = bankRef;
+        order.ReviewedByAdminId = adminId;
+        order.ReviewedAt = DateTime.UtcNow;
+        order.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? reason : $"{adminNote.Trim()} — {reason}";
+        order.UpdatedAt = DateTime.UtcNow;
+        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        {
+            UserId = order.UserId,
+            Action = "VIETQR_PACKAGE_INELIGIBLE_TO_REFUND_REQUIRED",
+            Details = JsonSerializer.Serialize(new { ActorId = adminId, order.OrderCode, order.AmountVnd, BankTransactionReference = bankRef, order.AdminNote }),
+        });
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<VietQrOrderDto> RejectOrderAsync(

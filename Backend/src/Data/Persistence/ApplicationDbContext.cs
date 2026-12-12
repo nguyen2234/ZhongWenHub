@@ -1268,6 +1268,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(p => p.Version).HasDefaultValue(1).IsRequired();
             b.Property(p => p.FeeVnd).HasColumnType("decimal(18,2)").HasDefaultValue(0m).IsRequired();
             b.Property(p => p.TotalSessions).HasDefaultValue(12).IsRequired();
+            b.Property(p => p.Capacity).HasDefaultValue(30).IsRequired();
+            b.Property(p => p.StartDate).HasColumnType("date");
+            b.Property(p => p.EndDate).HasColumnType("date");
             b.Property(p => p.ScheduleSummary).HasMaxLength(300).HasDefaultValue("").IsRequired();
             b.Property(p => p.AssignmentTemplatesJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]").IsRequired();
             b.Property(p => p.CreatedAt).HasColumnType("datetime2").IsRequired();

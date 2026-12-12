@@ -182,19 +182,16 @@ public class LearnerWorkspaceUpgradeTests
 
         var service = new TeachingPackageService(db);
 
-        // Student 1 enrolls -> succeeds
+        // Student 1 enrolls and receives the only seat immediately.
         var enr1 = await service.EnrollAsync(pkg.Id, student1.Id, new EnrollPackageRequestDto());
-        Assert.Equal("PENDING", enr1.Status);
+        Assert.Equal("APPROVED", enr1.Status);
+        Assert.True(await db.TeachingClassMembers.AnyAsync(m => m.ClassId == cls.Id && m.StudentId == student1.Id && m.Status == "ACTIVE"));
 
         // Duplicate enroll by Student 1 -> blocked
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.EnrollAsync(pkg.Id, student1.Id, new EnrollPackageRequestDto()));
 
-        // Teacher approves Student 1 -> fills MaxStudents = 1
-        var approved = await service.ApproveEnrollmentAsync(enr1.Id, teacher.Id, new ReviewPackageEnrollmentDto());
-        Assert.Equal("APPROVED", approved.Status);
-
-        // Student 2 tries to enroll when class is full -> blocked
+        // The last seat is already reserved by the direct enrollment; another student is blocked.
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.EnrollAsync(pkg.Id, student2.Id, new EnrollPackageRequestDto()));
     }
@@ -252,11 +249,11 @@ public class LearnerWorkspaceUpgradeTests
         }));
         Assert.Equal(1, sameStudentResults.Count(x => x));
 
-        // Second student enrolls while both are PENDING
+        // A second student cannot consume the final seat after the first direct enrollment.
         await using (var dbS2 = CreateInMemoryDb(dbName))
         {
             var svc = new TeachingPackageService(dbS2);
-            await svc.EnrollAsync(pkgId, student2Id, new EnrollPackageRequestDto());
+            await Assert.ThrowsAsync<ArgumentException>(() => svc.EnrollAsync(pkgId, student2Id, new EnrollPackageRequestDto()));
         }
 
         List<Guid> enrollmentIds;
@@ -267,35 +264,14 @@ public class LearnerWorkspaceUpgradeTests
                 .Select(e => e.Id)
                 .ToListAsync();
         }
-        Assert.Equal(2, enrollmentIds.Count);
+        Assert.Single(enrollmentIds);
+        Assert.Equal(1, sameStudentResults.Count(x => x));
 
-        // Teacher fires concurrent approvals for both students when Capacity = 1 -> only 1 succeeds
-        var approveResults = await Task.WhenAll(enrollmentIds.Select(async enrId =>
-        {
-            await using var db = CreateInMemoryDb(dbName);
-            var svc = new TeachingPackageService(db);
-            try
-            {
-                await svc.ApproveEnrollmentAsync(enrId, teacherId, new ReviewPackageEnrollmentDto());
-                return true;
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
-            }
-        }));
-        Assert.Equal(1, approveResults.Count(x => x));
-
-        // TP-002: Rejecting an already APPROVED enrollment must throw and leave status APPROVED
-        var approvedEnrId = enrollmentIds.First();
+        // The first direct enrollment holds the final seat exactly once.
         await using (var rejectDb = CreateInMemoryDb(dbName))
         {
-            var svc = new TeachingPackageService(rejectDb);
-            var approvedEnr = await rejectDb.TeachingPackageEnrollments.FirstAsync(e => e.Status == "APPROVED");
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                svc.RejectEnrollmentAsync(approvedEnr.Id, teacherId, new ReviewPackageEnrollmentDto { Note = "Late reject" }));
-            var reloaded = await rejectDb.TeachingPackageEnrollments.FirstAsync(e => e.Id == approvedEnr.Id);
-            Assert.Equal("APPROVED", reloaded.Status);
+            Assert.Single(await rejectDb.TeachingClassMembers.Where(m => m.ClassId == clsId && m.Status == "ACTIVE").ToListAsync());
+            Assert.Equal("APPROVED", (await rejectDb.TeachingPackageEnrollments.SingleAsync(e => e.Id == enrollmentIds[0])).Status);
         }
     }
 
@@ -368,10 +344,9 @@ public class LearnerWorkspaceUpgradeTests
                 Description: "Valid Desc",
                 HskLevelId: new string('h', 51),
                 CourseId: null,
-                FeeVnd: 100000,
+                FeeVnd: 0,
                 TotalSessions: 5,
                 ScheduleSummary: "Mon 19:00",
-                LinkedClassId: cls.Id,
                 AssignmentTemplates: [])));
 
         var created = await service.CreatePackageAsync(teacher.Id, new CreateTeachingPackageDto(
@@ -379,10 +354,9 @@ public class LearnerWorkspaceUpgradeTests
             Description: "Checks question order",
             HskLevelId: "level-hsk-1",
             CourseId: null,
-            FeeVnd: 100000,
+            FeeVnd: 0,
             TotalSessions: 5,
             ScheduleSummary: "Mon 19:00",
-            LinkedClassId: cls.Id,
             AssignmentTemplates: [new TeachingPackageAssignmentTemplateDto("T1", "Desc", 30, 60, desiredOrder)]));
 
         // TP-002: UpdatePackageAsync HskLevelId > 50 chars must throw
@@ -392,10 +366,9 @@ public class LearnerWorkspaceUpgradeTests
                 Description: "Checks question order",
                 HskLevelId: new string('x', 51),
                 CourseId: null,
-                FeeVnd: 100000,
+                FeeVnd: 0,
                 TotalSessions: 5,
                 ScheduleSummary: "Mon 19:00",
-                LinkedClassId: cls.Id,
                 AssignmentTemplates: [new TeachingPackageAssignmentTemplateDto("T1", "Desc", 30, 60, desiredOrder)])));
 
         await service.SubmitForApprovalAsync(created.Id, teacher.Id);
@@ -415,10 +388,9 @@ public class LearnerWorkspaceUpgradeTests
             service.EnrollAsync(created.Id, student.Id, new EnrollPackageRequestDto { Note = longNote }));
 
         var enrollment = await service.EnrollAsync(created.Id, student.Id, new EnrollPackageRequestDto { Note = "Valid note" });
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            service.ApproveEnrollmentAsync(enrollment.Id, teacher.Id, new ReviewPackageEnrollmentDto { Note = longNote }));
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            service.RejectEnrollmentAsync(enrollment.Id, teacher.Id, new ReviewPackageEnrollmentDto { Note = longNote }));
+        // Student self-enrollment is immediately active; teacher review actions
+        // are no longer part of this lifecycle.
+        Assert.Equal("APPROVED", enrollment.Status);
     }
 
     [Fact]

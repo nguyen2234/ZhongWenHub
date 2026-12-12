@@ -1451,21 +1451,18 @@ public class AdminOperationsService : IAdminOperationsService
     public async Task<AdminTeachingPackageOversightDto?> UpdateAdminTeachingPackageStatusAsync(Guid packageId, string status, CancellationToken cancellationToken = default)
     {
         var normalized = (status ?? string.Empty).Trim().ToUpperInvariant();
-        if (normalized != "DRAFT" &&
-            normalized != "PENDING_APPROVAL" &&
-            normalized != "APPROVED" &&
-            normalized != "REJECTED" &&
-            normalized != "PUBLISHED" &&
-            normalized != "ARCHIVED")
+        if (normalized == "APPROVED" || normalized == "PUBLISHED") normalized = "OPEN";
+        if (normalized is not ("DRAFT" or "PENDING_APPROVAL" or "OPEN" or "REJECTED" or "IN_PROGRESS" or "COMPLETED" or "CANCELLED" or "ARCHIVED"))
         {
-            throw new ArgumentException("Trạng thái gói dạy học không hợp lệ (DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, PUBLISHED, ARCHIVED).");
+            throw new ArgumentException("Trạng thái khóa học không hợp lệ.");
         }
 
         var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
         if (pkg == null) return null;
 
+        if (normalized == "OPEN") await EnsurePackageCohortAsync(pkg, cancellationToken);
         pkg.Status = normalized;
-        if (normalized == "APPROVED" || normalized == "REJECTED")
+        if (normalized is "OPEN" or "REJECTED")
         {
             pkg.ReviewedAt = DateTime.UtcNow;
         }
@@ -1487,7 +1484,8 @@ public class AdminOperationsService : IAdminOperationsService
             throw new ArgumentException("Chỉ có thể duyệt gói giảng dạy đang ở trạng thái chờ duyệt (PENDING_APPROVAL).");
         }
 
-        pkg.Status = "APPROVED";
+        await EnsurePackageCohortAsync(pkg, cancellationToken);
+        pkg.Status = "OPEN";
         pkg.ReviewedByAdminId = adminId;
         pkg.ReviewedAt = DateTime.UtcNow;
         pkg.RejectionReason = null;
@@ -1496,6 +1494,49 @@ public class AdminOperationsService : IAdminOperationsService
 
         var all = await GetAdminTeachingPackagesAsync(cancellationToken);
         return all.FirstOrDefault(x => x.Id == packageId);
+    }
+
+    private async Task EnsurePackageCohortAsync(ZhongWenHub.Data.Entities.Teacher.TeachingPackage pkg, CancellationToken cancellationToken)
+    {
+        if (pkg.LinkedClassId.HasValue)
+        {
+            var linked = await _dbContext.TeachingClasses.FirstOrDefaultAsync(
+                c => c.Id == pkg.LinkedClassId.Value && c.TeacherId == pkg.TeacherId, cancellationToken);
+            if (linked == null)
+                throw new InvalidOperationException("Lớp học liên kết không tồn tại hoặc không thuộc giảng viên phụ trách.");
+            linked.Name = pkg.Title;
+            linked.Description = pkg.Description;
+            linked.HskLevelId = pkg.HskLevelId;
+            linked.CourseId = pkg.CourseId;
+            linked.Capacity = pkg.Capacity;
+            linked.StartDate = (pkg.StartDate ?? DateTime.UtcNow.Date).Date;
+            linked.EndDate = pkg.EndDate?.Date;
+            linked.UpdatedAt = DateTime.UtcNow;
+            return;
+        }
+
+        var start = (pkg.StartDate ?? DateTime.UtcNow.Date).Date;
+        var cohort = new ZhongWenHub.Data.Entities.Teacher.TeachingClass
+        {
+            Id = Guid.NewGuid(),
+            TeacherId = pkg.TeacherId,
+            Name = pkg.Title,
+            Code = $"PKG-{Guid.NewGuid():N}"[..20],
+            Description = pkg.Description,
+            HskLevelId = pkg.HskLevelId,
+            CourseId = pkg.CourseId,
+            Status = "UPCOMING",
+            Capacity = pkg.Capacity,
+            StartDate = start,
+            EndDate = pkg.EndDate?.Date,
+            LocationType = "ONLINE",
+            IsArchived = false,
+            IsScheduleConfirmed = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        };
+        _dbContext.TeachingClasses.Add(cohort);
+        pkg.LinkedClassId = cohort.Id;
     }
 
     public async Task<AdminTeachingPackageOversightDto?> RejectTeachingPackageAsync(Guid packageId, Guid adminId, string reason, CancellationToken cancellationToken = default)

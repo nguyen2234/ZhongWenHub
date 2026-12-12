@@ -17,13 +17,14 @@ export interface TeachingPackageDto {
   hskLevelId: string;
   courseId?: string | null;
   courseTitle?: string | null;
-  status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'PUBLISHED' | 'ARCHIVED';
+  status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'REJECTED' | 'PUBLISHED' | 'ARCHIVED';
   version: number;
   feeVnd: number;
   totalSessions: number;
   scheduleSummary: string;
-  linkedClassId?: string | null;
-  linkedClassName?: string | null;
+  capacity: number;
+  startDate?: string | null;
+  endDate?: string | null;
   assignmentTemplates: TeachingPackageAssignmentTemplate[];
   createdAt: string;
   updatedAt?: string | null;
@@ -40,16 +41,10 @@ export interface CreateTeachingPackagePayload {
   feeVnd?: number;
   totalSessions?: number;
   scheduleSummary?: string;
-  linkedClassId?: string | null;
+  capacity?: number;
+  startDate?: string | null;
+  endDate?: string | null;
   assignmentTemplates?: TeachingPackageAssignmentTemplate[];
-}
-
-export interface ApplyTeachingPackageResult {
-  packageId: string;
-  appliedVersion: number;
-  classId: string;
-  curriculumUpdated: boolean;
-  createdDraftAssignmentsCount: number;
 }
 
 export interface TeachingPackageEnrollmentDto {
@@ -86,45 +81,12 @@ export const teachingPackageService = {
     return httpClient.put<TeachingPackageDto>(`/teacher/packages/${encodeURIComponent(packageId)}`, payload);
   },
 
-  publishPackage(packageId: string): Promise<TeachingPackageDto> {
-    return httpClient.post<TeachingPackageDto>(`/teacher/packages/${encodeURIComponent(packageId)}/publish`, {});
-  },
-
   submitForApproval(packageId: string): Promise<TeachingPackageDto> {
     return httpClient.post<TeachingPackageDto>(`/teacher/packages/${encodeURIComponent(packageId)}/submit-approval`, {});
   },
 
   archivePackage(packageId: string): Promise<TeachingPackageDto> {
     return httpClient.post<TeachingPackageDto>(`/teacher/packages/${encodeURIComponent(packageId)}/archive`, {});
-  },
-
-  applyToClass(
-    packageId: string,
-    classId: string,
-    includeAssignments = false
-  ): Promise<ApplyTeachingPackageResult> {
-    return httpClient.post<ApplyTeachingPackageResult>(
-      `/teacher/packages/${encodeURIComponent(packageId)}/apply/${encodeURIComponent(classId)}`,
-      { includeAssignments }
-    );
-  },
-
-  getTeacherEnrollments(): Promise<TeachingPackageEnrollmentDto[]> {
-    return httpClient.get<TeachingPackageEnrollmentDto[]>('/teacher/packages/enrollments');
-  },
-
-  approveEnrollment(enrollmentId: string, targetClassId?: string | null, note?: string): Promise<TeachingPackageEnrollmentDto> {
-    return httpClient.post<TeachingPackageEnrollmentDto>(
-      `/teacher/packages/enrollments/${encodeURIComponent(enrollmentId)}/approve`,
-      { targetClassId: targetClassId || null, note: note || null }
-    );
-  },
-
-  rejectEnrollment(enrollmentId: string, note?: string): Promise<TeachingPackageEnrollmentDto> {
-    return httpClient.post<TeachingPackageEnrollmentDto>(
-      `/teacher/packages/enrollments/${encodeURIComponent(enrollmentId)}/reject`,
-      { note: note || null }
-    );
   },
 
   // Student endpoints

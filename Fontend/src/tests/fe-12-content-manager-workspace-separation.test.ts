@@ -48,7 +48,7 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       }
     });
 
-    it('preserves governance: users, teachers, roles, AI, vip-plans, teaching-packages, support-requests, settings', () => {
+    it('keeps course review out of Admin governance navigation', () => {
       const allPaths = ADMIN_NAV_GROUPS.flatMap((g) => g.items).map((i) => i.path);
       const requiredGovernancePaths = [
         '/management/admin/dashboard',
@@ -57,7 +57,6 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
         '/management/admin/roles',
         '/management/admin/ai-management',
         '/management/admin/vip-plans',
-        '/management/admin/teaching-packages',
         '/management/admin/support-requests',
         '/management/admin/settings',
       ];
@@ -65,6 +64,7 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       for (const p of requiredGovernancePaths) {
         expect(allPaths).toContain(p);
       }
+      expect(allPaths).not.toContain('/management/admin/teaching-packages');
     });
   });
 
@@ -144,7 +144,7 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
 
     it('ensures getNavItemsForRole("CONTENT_MANAGER") yields exactly CM items', () => {
       const cmItems = getNavItemsForRole('CONTENT_MANAGER');
-      expect(cmItems.length).toBe(10); // 1 dashboard + 9 real content modules
+      expect(cmItems.length).toBe(11); // dashboard, course review, and 9 real content modules
       expect(cmItems.every((i) => i.roles.includes('CONTENT_MANAGER'))).toBe(true);
       expect(cmItems.every((i) => i.path.startsWith('/management/content-manager/'))).toBe(true);
     });
@@ -158,6 +158,7 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
 
       const registeredPaths = cmRoute!.children!.map((r) => r.path);
       expect(registeredPaths).toContain('dashboard');
+      expect(registeredPaths).toContain('courses');
       expect(registeredPaths).toContain('hsk-repository');
       expect(registeredPaths).toContain('curriculum');
       expect(registeredPaths).toContain('curriculum/lessons/:lessonId/edit');
@@ -172,7 +173,7 @@ describe('FE-12: Complete Separation of Admin & Content Manager Workspaces', () 
       expect(registeredPaths).toContain('quality-metrics');
 
       const guardedRoutes = cmRoute!.children!.filter((route) => (route.element as any)?.type?.name === 'ManagementRouteGuard');
-      expect(guardedRoutes).toHaveLength(11);
+      expect(guardedRoutes).toHaveLength(12);
       for (const route of guardedRoutes) {
         const guard = route.element as any;
         expect(guard.props.requiredRole).toBe('CONTENT_MANAGER');

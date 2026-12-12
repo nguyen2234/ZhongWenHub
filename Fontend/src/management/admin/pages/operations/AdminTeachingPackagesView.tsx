@@ -11,8 +11,6 @@ export interface AdminTeachingPackageItem {
   teacherEmail: string;
   priceVnd: number;
   totalSessions: number;
-  targetClassId?: string | null;
-  targetClassName?: string | null;
   totalEnrollments: number;
   pendingEnrollments: number;
   approvedEnrollments: number;
@@ -21,14 +19,14 @@ export interface AdminTeachingPackageItem {
   createdAt: string;
 }
 
-const PACKAGE_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'PUBLISHED', 'ARCHIVED'] as const;
-
 const STATUS_LABELS: Record<string, string> = {
   ALL: 'Tất cả',
   PENDING_APPROVAL: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt',
+  OPEN: 'Đang mở ghi danh',
   REJECTED: 'Từ chối',
-  PUBLISHED: 'Đã xuất bản',
+  IN_PROGRESS: 'Đang học',
+  COMPLETED: 'Đã hoàn thành',
+  CANCELLED: 'Đã hủy',
   DRAFT: 'Bản nháp',
   ARCHIVED: 'Lưu trữ',
 };
@@ -47,10 +45,10 @@ export const AdminTeachingPackagesView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await httpClient.get<AdminTeachingPackageItem[]>('/admin/operations/teaching-packages');
+      const data = await httpClient.get<AdminTeachingPackageItem[]>('/content-manager/courses');
       setPackages(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      setError(err?.message || 'Không thể tải danh sách gói dạy học.');
+      setError(err?.message || 'Không thể tải danh sách khóa học.');
     } finally {
       setLoading(false);
     }
@@ -62,28 +60,10 @@ export const AdminTeachingPackagesView: React.FC = () => {
   const counts = {
     ALL: packages.length,
     PENDING_APPROVAL: packages.filter(p => p.status === 'PENDING_APPROVAL').length,
-    PUBLISHED: packages.filter(p => p.status === 'PUBLISHED').length,
-    DRAFT: packages.filter(p => p.status === 'DRAFT' || p.status === 'APPROVED').length,
+    OPEN: packages.filter(p => p.status === 'OPEN').length,
+    DRAFT: packages.filter(p => p.status === 'DRAFT').length,
   };
   const visible = filter === 'ALL' ? packages : packages.filter((p) => p.status === filter);
-
-  const handleStatusChange = async (id: string, status: string) => {
-    setUpdatingId(id);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      const updated = await httpClient.patch<AdminTeachingPackageItem>(
-        `/admin/operations/teaching-packages/${id}/status`,
-        { status }
-      );
-      setPackages((prev) => prev.map((p) => (p.id === id ? updated : p)));
-      setSuccessMsg(`Đã cập nhật trạng thái gói "${updated.title}" thành ${updated.status}.`);
-    } catch (err: any) {
-      setError(err?.message || 'Không thể cập nhật trạng thái gói dạy học.');
-    } finally {
-      setUpdatingId(null);
-    }
-  };
 
   const handleApprove = async (id: string) => {
     setUpdatingId(id);
@@ -91,13 +71,13 @@ export const AdminTeachingPackagesView: React.FC = () => {
     setSuccessMsg(null);
     try {
       const updated = await httpClient.post<AdminTeachingPackageItem>(
-        `/admin/operations/teaching-packages/${id}/approve`,
+        `/content-manager/courses/${id}/approve`,
         {}
       );
       setPackages((prev) => prev.map((p) => (p.id === id ? updated : p)));
-      setSuccessMsg(`Đã phê duyệt gói "${updated.title}".`);
+      setSuccessMsg(`Đã phê duyệt khóa học "${updated.title}".`);
     } catch (err: any) {
-      setError(err?.message || 'Không thể phê duyệt gói dạy học.');
+      setError(err?.message || 'Không thể phê duyệt khóa học.');
     } finally {
       setUpdatingId(null);
     }
@@ -106,7 +86,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
   const handleRejectSubmit = async (id: string) => {
     const trimmed = rejectReason.trim();
     if (!trimmed) {
-      setError('Vui lòng nhập lý do từ chối gói dạy học.');
+      setError('Vui lòng nhập lý do từ chối khóa học.');
       return;
     }
     setUpdatingId(id);
@@ -114,15 +94,15 @@ export const AdminTeachingPackagesView: React.FC = () => {
     setSuccessMsg(null);
     try {
       const updated = await httpClient.post<AdminTeachingPackageItem>(
-        `/admin/operations/teaching-packages/${id}/reject`,
+        `/content-manager/courses/${id}/reject`,
         { reason: trimmed }
       );
       setPackages((prev) => prev.map((p) => (p.id === id ? updated : p)));
-      setSuccessMsg(`Đã từ chối gói "${updated.title}".`);
+      setSuccessMsg(`Đã từ chối khóa học "${updated.title}".`);
       setRejectingId(null);
       setRejectReason('');
     } catch (err: any) {
-      setError(err?.message || 'Không thể từ chối gói dạy học.');
+      setError(err?.message || 'Không thể từ chối khóa học.');
     } finally {
       setUpdatingId(null);
     }
@@ -133,7 +113,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 700 }}>
           <BookOpen size={18} />
-          <span>Tổng số gói dạy học: {packages.length}</span>
+          <span>Tổng số khóa học: {packages.length}</span>
         </div>
         <button type="button" onClick={() => void loadPackages()} className="ds-btn ds-btn-secondary" style={{ gap: '6px' }}>
           <RefreshCw size={14} />
@@ -154,24 +134,23 @@ export const AdminTeachingPackagesView: React.FC = () => {
         </div>
       )}
 
-      <div className="a11-summary" aria-label="Thống kê gói dạy học">{([['ALL','Tổng số gói'],['PENDING_APPROVAL','Chờ phê duyệt'],['PUBLISHED','Đã xuất bản'],['DRAFT','Bản nháp & Đã duyệt']] as const).map(([key,label]) => <div key={key} className="a11-summary-item"><span>{label}</span><strong>{counts[key]}</strong></div>)}</div>
-      <div className="a11-toolbar">{(['ALL', ...PACKAGE_STATUSES] as const).map((s) => <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>{STATUS_LABELS[s] || s}</button>)}</div>
+      <div className="a11-summary" aria-label="Thống kê khóa học">{([['ALL','Tổng số khóa học'],['PENDING_APPROVAL','Chờ phê duyệt'],['OPEN','Đang mở ghi danh'],['DRAFT','Bản nháp']] as const).map(([key,label]) => <div key={key} className="a11-summary-item"><span>{label}</span><strong>{counts[key]}</strong></div>)}</div>
+      <div className="a11-toolbar">{(['ALL', 'DRAFT', 'PENDING_APPROVAL', 'OPEN', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED'] as const).map((s) => <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>{STATUS_LABELS[s] || s}</button>)}</div>
       {loading ? (
-        <div style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>Đang tải danh sách gói dạy học...</div>
+        <div style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>Đang tải danh sách khóa học...</div>
       ) : visible.length === 0 ? (
         <div style={{ padding: '36px', textAlign: 'center', border: '1px dashed var(--border)', borderRadius: '12px', color: 'var(--muted)' }}>
-          {filter === 'ALL' ? 'Chưa có gói dạy học nào được giáo viên tạo trên hệ thống.' : 'Không có gói dạy học ở trạng thái đã chọn.'}
+          {filter === 'ALL' ? 'Chưa có khóa học nào được giáo viên tạo trên hệ thống.' : 'Không có khóa học ở trạng thái đã chọn.'}
         </div>
       ) : (
         <div className="a11-table-wrap" style={{ overflowX: 'auto', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
-                <th style={{ padding: '10px 12px' }}>Tên gói dạy học</th>
+                <th style={{ padding: '10px 12px' }}>Tên khóa học</th>
                 <th style={{ padding: '10px 12px' }}>Giáo viên</th>
                 <th style={{ padding: '10px 12px' }}>Học phí</th>
                 <th style={{ padding: '10px 12px' }}>Số buổi</th>
-                <th style={{ padding: '10px 12px' }}>Lớp liên kết</th>
                 <th style={{ padding: '10px 12px' }}>Đăng ký</th>
                 <th style={{ padding: '10px 12px' }}>Trạng thái</th>
               </tr>
@@ -179,14 +158,13 @@ export const AdminTeachingPackagesView: React.FC = () => {
             <tbody>
               {visible.map((pkg) => (
                 <tr key={pkg.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td data-label="Tên gói" style={{ padding: '10px 12px', fontWeight: 600 }}>{pkg.title}</td>
+                  <td data-label="Tên khóa học" style={{ padding: '10px 12px', fontWeight: 600 }}>{pkg.title}</td>
                   <td data-label="Giáo viên" style={{ padding: '10px 12px' }}>
                     <div>{pkg.teacherName}</div>
                     <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>{pkg.teacherEmail}</div>
                   </td>
                   <td data-label="Học phí" style={{ padding: '10px 12px', fontWeight: 700 }}>{pkg.priceVnd.toLocaleString('vi-VN')} ₫</td>
                   <td data-label="Số buổi" style={{ padding: '10px 12px' }}>{pkg.totalSessions} buổi</td>
-                  <td data-label="Lớp liên kết" style={{ padding: '10px 12px' }}>{pkg.targetClassName || 'Chưa gắn lớp'}</td>
                   <td data-label="Đăng ký" style={{ padding: '10px 12px' }}>
                     <strong>{pkg.totalEnrollments}</strong> ({pkg.approvedEnrollments} duyệt · {pkg.pendingEnrollments} chờ)
                   </td>
@@ -247,17 +225,6 @@ export const AdminTeachingPackagesView: React.FC = () => {
                       {pkg.rejectionReason && (
                         <div style={{ fontSize: '11px', color: 'var(--danger, #b91c1c)' }}>Lý do: {pkg.rejectionReason}</div>
                       )}
-                      <select
-                        aria-label={`Trạng thái gói ${pkg.title}`}
-                        value={pkg.status}
-                        disabled={updatingId === pkg.id}
-                        onChange={(e) => void handleStatusChange(pkg.id, e.target.value)}
-                        className="ds-input"
-                      >
-                        {PACKAGE_STATUSES.map((st) => (
-                          <option key={st} value={st}>{st}</option>
-                        ))}
-                      </select>
                     </div>
                   </td>
                 </tr>

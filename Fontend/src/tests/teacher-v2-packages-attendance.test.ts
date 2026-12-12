@@ -7,7 +7,7 @@ describe('Teacher V2 package and attendance contracts', () => {
   const originalFetch = globalThis.fetch;
   afterEach(() => { globalThis.fetch = originalFetch; authTokenService.clearTokens(); });
 
-  it('submits a package to the documented Admin approval queue instead of publishing a draft', async () => {
+  it('submits a package to the Content Manager approval queue', async () => {
     let requestedUrl = '';
     let requestInit: RequestInit | undefined;
     globalThis.fetch = mock(async (url: any, init?: RequestInit) => {
@@ -21,18 +21,11 @@ describe('Teacher V2 package and attendance contracts', () => {
     expect(result.status).toBe('PENDING_APPROVAL');
   });
 
-  it('sends the selected enrollment destination class to the Backend approval endpoint', async () => {
-    let requestedUrl = '';
-    let requestInit: RequestInit | undefined;
-    globalThis.fetch = mock(async (url: any, init?: RequestInit) => {
-      requestedUrl = String(url); requestInit = init;
-      return Response.json({ id: 'enr-1', status: 'APPROVED', targetClassId: 'class-7' });
-    }) as typeof fetch;
-
-    const result = await teachingPackageService.approveEnrollment('enr-1', 'class-7', 'Lịch đã xác nhận');
-    expect(requestedUrl).toContain('/api/v1/teacher/packages/enrollments/enr-1/approve');
-    expect(JSON.parse(String(requestInit?.body))).toEqual({ targetClassId: 'class-7', note: 'Lịch đã xác nhận' });
-    expect(result.targetClassId).toBe('class-7');
+  it('does not expose legacy teacher publish, apply-to-class, or enrollment-review routes', () => {
+    expect('publishPackage' in teachingPackageService).toBe(false);
+    expect('applyToClass' in teachingPackageService).toBe(false);
+    expect('approveEnrollment' in teachingPackageService).toBe(false);
+    expect('rejectEnrollment' in teachingPackageService).toBe(false);
   });
 
   it('requests only real dated calendar sessions for the selected class and local date', async () => {
