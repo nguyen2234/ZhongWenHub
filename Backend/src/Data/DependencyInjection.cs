@@ -41,9 +41,11 @@ public static class DependencyInjection
             options.Password.RequiredUniqueChars = 1;
 
             // Lockout settings
-            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-            options.Lockout.MaxFailedAccessAttempts = 5;
-            options.Lockout.AllowedForNewUsers = true;
+            // Failed password attempts do not lock accounts. Deliberate administrative
+            // suspension remains enforced by AuthService via ApplicationUser.Status.
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.Zero;
+            options.Lockout.MaxFailedAccessAttempts = int.MaxValue;
+            options.Lockout.AllowedForNewUsers = false;
 
             // User settings
             options.User.RequireUniqueEmail = true;
