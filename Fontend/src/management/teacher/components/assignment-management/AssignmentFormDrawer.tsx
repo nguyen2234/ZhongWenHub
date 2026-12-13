@@ -161,6 +161,9 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                   promptHanzi: q.promptHanzi,
                   promptPinyin: q.promptPinyin,
                   promptVietnamese: q.promptVietnamese,
+                  options: q.options,
+                  correctAnswer: q.correctAnswer,
+                  explanation: q.explanation,
                 }))
               );
 
@@ -287,8 +290,8 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
     const newEntries: SelectedQuestionFormItem[] = [];
     pickedItems.forEach((p) => {
       if (!existingIds.has(String(p.id))) {
-        let derivedCorrectAnswer = 'A';
-        if (p.correctOptionIndex !== undefined) {
+        let derivedCorrectAnswer = p.correctAnswer || 'A';
+        if (p.type !== 'fill-blank' && p.correctOptionIndex !== undefined) {
           derivedCorrectAnswer = String.fromCharCode(65 + p.correctOptionIndex);
         } else if (p.correctSentence) {
           derivedCorrectAnswer = p.correctSentence;

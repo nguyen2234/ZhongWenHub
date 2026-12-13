@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { testCredentials } from './config/test-credentials.config';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
+import { apiBaseUrl, apiUrl } from './helpers/api-url';
 
 const BASE = '/ZhongWenHub';
 let createdClassId: string;
@@ -185,7 +186,7 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     await page.reload();
     await page.getByPlaceholder(/Tìm theo tên hoặc mã lớp/i).fill(archiveName);
     await expect(page.getByRole('link', { name: archiveName })).toHaveCount(0);
-    const archivedDetail = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${archiveId}`, { headers: { Authorization: `Bearer ${token}` } });
+    const archivedDetail = await page.request.get(`${apiBaseUrl()}/teacher/classes/${archiveId}`, { headers: { Authorization: `Bearer ${token}` } });
     expect(archivedDetail.ok(), await archivedDetail.text()).toBe(true);
     const archivedBody = await archivedDetail.json();
     expect(archivedBody.classInfo.status).toBe('ARCHIVED');
@@ -195,48 +196,48 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     expect(teacherBCredential?.email).toBeTruthy();
     const token = await login(page, { email: teacherBCredential.email, password: () => teacherBCredential.password });
     const headers = { Authorization: `Bearer ${token}` };
-    const detail = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}`, { headers });
+    const detail = await page.request.get(`${apiBaseUrl()}/teacher/classes/${createdClassId}`, { headers });
     expect([403, 404]).toContain(detail.status());
-    const update = await page.request.put(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}`, {
+    const update = await page.request.put(`${apiBaseUrl()}/teacher/classes/${createdClassId}`, {
       headers, data: { name: 'Unauthorized P04 mutation' },
     });
     expect([403, 404]).toContain(update.status());
-    const schedule = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules`, { headers });
+    const schedule = await page.request.get(`${apiBaseUrl()}/teacher/classes/${createdClassId}/schedules`, { headers });
     expect([403, 404]).toContain(schedule.status());
-    const ownerReauth = await page.request.post('http://127.0.0.1:5000/api/v1/auth/login', { data: { usernameOrEmail: testCredentials.teacher.email, password: testCredentials.teacher.password() } });
+    const ownerReauth = await page.request.post(apiUrl('/auth/login'), { data: { usernameOrEmail: testCredentials.teacher.email, password: testCredentials.teacher.password() } });
     expect(ownerReauth.ok(), await ownerReauth.text()).toBe(true);
     const ownerAuth = await ownerReauth.json() as { accessToken?: string; AccessToken?: string };
     const ownerHeaders = { Authorization: `Bearer ${ownerAuth.accessToken || ownerAuth.AccessToken}` };
-    const membersBefore = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/members`, { headers: ownerHeaders });
+    const membersBefore = await page.request.get(`${apiBaseUrl()}/teacher/classes/${createdClassId}/members`, { headers: ownerHeaders });
     expect(membersBefore.ok(), await membersBefore.text()).toBe(true);
-    const schedulesBefore = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules`, { headers: ownerHeaders });
+    const schedulesBefore = await page.request.get(`${apiBaseUrl()}/teacher/classes/${createdClassId}/schedules`, { headers: ownerHeaders });
     expect(schedulesBefore.ok(), await schedulesBefore.text()).toBe(true);
-    const attendanceBefore = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/attendance`, { headers: ownerHeaders });
+    const attendanceBefore = await page.request.get(`${apiBaseUrl()}/teacher/classes/${createdClassId}/attendance`, { headers: ownerHeaders });
     expect(attendanceBefore.ok(), await attendanceBefore.text()).toBe(true);
-    const confirm = await page.request.post(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules/confirm`, { headers });
+    const confirm = await page.request.post(`${apiBaseUrl()}/teacher/classes/${createdClassId}/schedules/confirm`, { headers });
     expect([403, 404]).toContain(confirm.status());
-    const scheduleUpdate = await page.request.put(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules`, { headers, data: [] });
+    const scheduleUpdate = await page.request.put(`${apiBaseUrl()}/teacher/classes/${createdClassId}/schedules`, { headers, data: [] });
     expect([403, 404]).toContain(scheduleUpdate.status());
-    const enrollment = await page.request.post(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/members`, { headers, data: { studentIdentifier: testCredentials.studentB.email } });
+    const enrollment = await page.request.post(`${apiBaseUrl()}/teacher/classes/${createdClassId}/members`, { headers, data: { studentIdentifier: testCredentials.studentB.email } });
     expect([403, 404]).toContain(enrollment.status());
-    const attendance = await page.request.post(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/attendance`, { headers, data: { attendanceDate: new Date().toISOString(), records: [] } });
+    const attendance = await page.request.post(`${apiBaseUrl()}/teacher/classes/${createdClassId}/attendance`, { headers, data: { attendanceDate: new Date().toISOString(), records: [] } });
     expect([403, 404]).toContain(attendance.status());
-    const archive = await page.request.post(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/archive`, { headers });
+    const archive = await page.request.post(`${apiBaseUrl()}/teacher/classes/${createdClassId}/archive`, { headers });
     expect([403, 404]).toContain(archive.status());
-    const membersAfter = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/members`, { headers: ownerHeaders });
+    const membersAfter = await page.request.get(`${apiBaseUrl()}/teacher/classes/${createdClassId}/members`, { headers: ownerHeaders });
     expect(membersAfter.ok(), await membersAfter.text()).toBe(true);
     expect((await membersAfter.json()).length).toBe((await membersBefore.json()).length);
-    const schedulesAfter = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/schedules`, { headers: ownerHeaders });
+    const schedulesAfter = await page.request.get(`${apiBaseUrl()}/teacher/classes/${createdClassId}/schedules`, { headers: ownerHeaders });
     expect(schedulesAfter.ok(), await schedulesAfter.text()).toBe(true);
     expect((await schedulesAfter.json()).length).toBe((await schedulesBefore.json()).length);
-    const attendanceAfter = await page.request.get(`http://127.0.0.1:5000/api/v1/teacher/classes/${createdClassId}/attendance`, { headers: ownerHeaders });
+    const attendanceAfter = await page.request.get(`${apiBaseUrl()}/teacher/classes/${createdClassId}/attendance`, { headers: ownerHeaders });
     expect(attendanceAfter.ok(), await attendanceAfter.text()).toBe(true);
     expect((await attendanceAfter.json()).length).toBe((await attendanceBefore.json()).length);
   });
 
   test('P04-05 student and teacher role authorization remains enforced', async ({ page }) => {
     const token = await login(page, testCredentials.student);
-    const response = await page.request.get('http://127.0.0.1:5000/api/v1/teacher/classes', { headers: { Authorization: `Bearer ${token}` } });
+    const response = await page.request.get(apiUrl('/teacher/classes'), { headers: { Authorization: `Bearer ${token}` } });
     expect([401, 403]).toContain(response.status());
   });
 
@@ -245,7 +246,7 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     const studentContext = await browser.newContext();
     const studentPage = await studentContext.newPage();
     const studentToken = await login(studentPage, testCredentials.student);
-    const initialClassesResponse = await studentPage.request.get('http://127.0.0.1:5000/api/v1/teacher/my-enrolled-classes', {
+    const initialClassesResponse = await studentPage.request.get(apiUrl('/teacher/my-enrolled-classes'), {
       headers: { Authorization: `Bearer ${studentToken}` },
     });
     const initialClassesBody = await initialClassesResponse.text();
@@ -265,7 +266,7 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     const reauthenticatedContext = await browser.newContext();
     const reauthenticatedPage = await reauthenticatedContext.newPage();
     const refreshedOwnToken = await login(reauthenticatedPage, testCredentials.student);
-    const persistedClassesResponse = await reauthenticatedPage.request.get('http://127.0.0.1:5000/api/v1/teacher/my-enrolled-classes', {
+    const persistedClassesResponse = await reauthenticatedPage.request.get(apiUrl('/teacher/my-enrolled-classes'), {
       headers: { Authorization: `Bearer ${refreshedOwnToken}` },
     });
     const persistedClassesBody = await persistedClassesResponse.text();
@@ -280,9 +281,9 @@ test.describe('P04 classes, schedule and attendance (real ZhongWenHub_Test)', ()
     const outsiderToken = await login(outsiderPage, testCredentials.studentB);
     await outsiderPage.goto(`${BASE}/classes`);
     await expect(outsiderPage.getByText(createdClassName, { exact: true })).toHaveCount(0);
-    const denied = await outsiderPage.request.get(`http://127.0.0.1:5000/api/v1/teacher/my-enrolled-classes/${createdClassId}`, { headers: { Authorization: `Bearer ${outsiderToken}` } });
+    const denied = await outsiderPage.request.get(`${apiBaseUrl()}/teacher/my-enrolled-classes/${createdClassId}`, { headers: { Authorization: `Bearer ${outsiderToken}` } });
     expect([403, 404]).toContain(denied.status());
-    const permitted = await reauthenticatedPage.request.get(`http://127.0.0.1:5000/api/v1/teacher/my-enrolled-classes/${createdClassId}`, { headers: { Authorization: `Bearer ${refreshedOwnToken}` } });
+    const permitted = await reauthenticatedPage.request.get(`${apiBaseUrl()}/teacher/my-enrolled-classes/${createdClassId}`, { headers: { Authorization: `Bearer ${refreshedOwnToken}` } });
     expect(permitted.ok(), await permitted.text()).toBe(true);
     await outsiderContext.close();
     await reauthenticatedContext.close();

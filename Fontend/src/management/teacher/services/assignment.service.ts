@@ -392,6 +392,9 @@ class AssignmentService {
           promptHanzi: q.prompt,
           promptPinyin: '',
           promptVietnamese: q.explanation,
+          options: q.options || [],
+          correctAnswer: q.correctAnswer,
+          explanation: q.explanation,
           hskLevel: undefined,
           isSnapshotted,
         }));
