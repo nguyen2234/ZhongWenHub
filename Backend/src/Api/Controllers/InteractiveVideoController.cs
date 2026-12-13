@@ -13,7 +13,7 @@ namespace ZhongWenHub.Api.Controllers;
 [Route("api/v1/videos")]
 public sealed class InteractiveVideoController(ApplicationDbContext db) : BaseApiController
 {
-    [HttpGet("{videoId:guid}/learning-data"), Authorize]
+    [HttpGet("{videoId:guid}/learning-data"), Authorize(Policy = PolicyConstants.StudentAccess)]
     public async Task<IActionResult> GetLearningData(Guid videoId, CancellationToken ct)
     {
         var video = await db.LearningVideos.AsNoTracking().FirstOrDefaultAsync(v => v.Id == videoId && v.Status == "Published", ct);
@@ -30,7 +30,7 @@ public sealed class InteractiveVideoController(ApplicationDbContext db) : BaseAp
         return Ok(new { subtitles, progress = progress is null ? null : new ProgressDto(progress.PositionSeconds, progress.ViewedSeconds, progress.IsCompleted, progress.UpdatedAt, progress.CompletedAt) });
     }
 
-    [HttpPut("{videoId:guid}/progress"), Authorize]
+    [HttpPut("{videoId:guid}/progress"), Authorize(Policy = PolicyConstants.StudentAccess)]
     public async Task<IActionResult> SaveProgress(Guid videoId, [FromBody] SaveProgressRequest request, CancellationToken ct)
     {
         var video = await db.LearningVideos.FirstOrDefaultAsync(v => v.Id == videoId && v.Status == "Published", ct);
