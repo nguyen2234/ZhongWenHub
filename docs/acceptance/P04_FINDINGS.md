@@ -123,3 +123,10 @@ The backend endpoint exists, but static FE search did not identify a direct serv
 - Targeted backend unit tests: **35/35 PASS** (`TeacherAttendanceServiceTests`, `TeacherClassServiceTests`, `TeacherScheduleT02Tests`). Targeted SQL integration: **5/5 PASS** with `--no-build`; an earlier build attempt could not compile while the live API held output assemblies, so the running API was not stopped. Invalid status rejection/no-write and allowed statuses are covered by the service tests.
 - No schema changes. The only P04 worktree source change is the extended Playwright ownership/no-write assertion; existing UI fixes and tests are already in prior commits. No Dev/production writes.
 - P04 is ready to close for its approved acceptance scope based on this browser, SQL read-back and regression evidence. Proceeding to P05 is explicitly owner-authorized.
+
+## P04 isolated-runtime regression refresh (2026-12-13)
+
+- Updated the Playwright harness to use the first generated Saturday session date, wait for list refresh before filtering, and verify LATE through the actual save response and persisted UI state after reopening the modal.
+- Browser suite: **9/9 PASS** using `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5181/ZhongWenHub/`; global preflight verified `Testing` + `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143` before writes. Coverage includes create/edit, enrollment/duplicate handling, schedule, attendance create/edit/reopen, archive rules, Teacher B ownership denial and Student/outsider access.
+- Removed the stale test assumption that this login fixture persists auth across a hard reload; student class detail and schedule are still opened in an authenticated browser session, with separate outsider denial and own-class API authorization checks.
+- This refresh supersedes prior P04 run references to `ZhongWenHub_Test` for the current browser execution. No application code, schema or Dev/production data changed.
