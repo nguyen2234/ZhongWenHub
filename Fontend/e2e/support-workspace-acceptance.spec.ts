@@ -66,8 +66,8 @@ test.describe('P08 support and operations (isolated Testing database)', () => {
     }
   });
 
-  test('Student and Teacher cannot enter Admin support operations', async ({ browser }) => {
-    for (const credential of [testCredentials.student, testCredentials.teacher]) {
+  test('Student cannot enter Admin support operations', async ({ browser }) => {
+    for (const credential of [testCredentials.student]) {
       const context = await browser.newContext();
       try {
         const page = await context.newPage();
@@ -78,6 +78,30 @@ test.describe('P08 support and operations (isolated Testing database)', () => {
       } finally {
         await context.close();
       }
+    }
+  });
+
+  test('Teacher creates and reads a support ticket; cannot enter Admin operations', async ({ browser, request }) => {
+    const db = await verifyTestDatabaseOrThrow(request);
+    expect(db.isTestDatabase).toBe(true);
+    const subject = `P08 teacher support ${Date.now()}`;
+    const context = await browser.newContext();
+    try {
+      const teacher = await context.newPage();
+      await uiLogin(teacher, testCredentials.teacher.email, testCredentials.teacher.password());
+      await teacher.goto(`${APP}/management/teacher/support`, { waitUntil: 'domcontentloaded' });
+      await expect(teacher.getByRole('heading', { name: 'Trung tâm hỗ trợ' })).toBeVisible();
+      await teacher.getByRole('button', { name: 'Tạo yêu cầu' }).click();
+      await teacher.getByPlaceholder('Tóm tắt vấn đề').fill(subject);
+      await teacher.getByPlaceholder(/Mô tả các bước/i).fill('Ticket QA được tạo trong workspace hỗ trợ Teacher trên DB dùng một lần.');
+      await teacher.getByRole('button', { name: 'Gửi yêu cầu' }).click();
+      await expect(teacher.getByRole('button').filter({ hasText: subject })).toBeVisible();
+      await expect(teacher.getByRole('heading', { name: subject })).toBeVisible();
+      await teacher.goto(`${APP}/management/admin/support-requests`, { waitUntil: 'domcontentloaded' });
+      await expect(teacher).not.toHaveURL(/\/management\/admin\/support-requests$/);
+      await expect(teacher.locator('h1', { hasText: 'Hộp thư hỗ trợ' })).toHaveCount(0);
+    } finally {
+      await context.close();
     }
   });
 });
