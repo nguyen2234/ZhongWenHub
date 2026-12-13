@@ -32,6 +32,8 @@ public class DatabaseSafetyGuardTests
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Staging;Trusted_Connection=True;TrustServerCertificate=True;", "Development")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Production")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Staging")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Production")]
+    [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcdef;Trusted_Connection=True;TrustServerCertificate=True;", "Staging")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Dev;Trusted_Connection=True;TrustServerCertificate=True;", "Prodution")]
     [InlineData("Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;", "Production")]
