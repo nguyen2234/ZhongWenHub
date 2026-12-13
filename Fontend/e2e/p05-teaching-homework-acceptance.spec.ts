@@ -262,6 +262,20 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       await page.getByRole('button', { name: /Công bố & Trả bài/i }).click();
       await page.getByRole('button', { name: 'Công bố & trả bài', exact: true }).click();
       await expect(page.getByText('Đã công bố điểm và gửi thông báo cho học sinh.', { exact: true })).toBeVisible();
+      const firstPublish = await page.request.post(apiUrl(`/teacher/submissions/${submissionId}/publish`), {
+        headers: { Authorization: `Bearer ${teacherToken}` },
+      });
+      expect(firstPublish.ok(), `repeat publish should be idempotent (${firstPublish.status()})`).toBe(true);
+      const firstPublished = await firstPublish.json() as { publishedAt?: string; PublishedAt?: string; status?: string; Status?: string };
+      const firstPublishedAt = firstPublished.publishedAt || firstPublished.PublishedAt;
+      expect(firstPublishedAt).toBeTruthy();
+      const secondPublish = await page.request.post(apiUrl(`/teacher/submissions/${submissionId}/publish`), {
+        headers: { Authorization: `Bearer ${teacherToken}` },
+      });
+      expect(secondPublish.ok(), `second publish should remain idempotent (${secondPublish.status()})`).toBe(true);
+      const secondPublished = await secondPublish.json() as { publishedAt?: string; PublishedAt?: string; status?: string; Status?: string };
+      expect(secondPublished.publishedAt || secondPublished.PublishedAt).toBe(firstPublishedAt);
+      expect(secondPublished.status || secondPublished.Status).toBe(firstPublished.status || firstPublished.Status);
       await studentPage.reload();
       if (new URL(studentPage.url()).pathname.endsWith('/login')) {
         // A full reload can cross the access-token refresh boundary. Re-authenticate
