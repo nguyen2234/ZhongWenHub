@@ -24,6 +24,13 @@
 
 ## Reproduction
 
+## Latest targeted regression (2026-12-13)
+
+- Browser: `support-workspace-acceptance.spec.ts` + `s14-student-notifications.spec.ts`, desktop-1440, **7/7 passed (44.2s)**. The run covered the isolated-DB preflight, Student report/read/close lifecycle, Student and Teacher denial from Admin support, Teacher ticket creation, and notification persistence/read/error states.
+- Backend: `SupportAndNotificationServiceTests`, `SupportWorkspaceUpgradeTests`, `AdminSupportEmailFlowTests`: **10/10 passed (3s)**. Email behavior is deterministic/mock transport; no SMTP delivery was attempted.
+- Read-only SQL on `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`: latest `support_reports` rows show the Student ticket `CLOSED` with `ClosedAt` and Teacher ticket `NEW`; matching Student notification has `IsRead=1` and `ReadAt` set.
+- Scope remains **IN PROGRESS**: Content Manager intake, attachment validation, sandbox delivery/retry evidence, notification privacy/deep links, and admin metrics/settings are still outstanding.
+
 With the API reachable only through the Vite proxy at `http://127.0.0.1:5180` and the backend reporting the isolated database above:
 
 ```powershell
