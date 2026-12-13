@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { AuthUser, LoginRequest, RegisterRequest, AuthResponse } from '../types/auth.types';
 import { authService } from '../services/authService';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
@@ -21,6 +21,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Ignore a startup refresh that finishes after an interactive login/logout.
+  const sessionChangeRef = useRef(0);
 
   const syncManagementSession = useCallback((authUser: AuthUser | null) => {
     if (!authUser) {
@@ -63,9 +65,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let mounted = true;
 
     async function initSession() {
+      const initialSessionChange = sessionChangeRef.current;
       try {
         const currentUser = await authService.getCurrentUser();
-        if (mounted) {
+        if (mounted && sessionChangeRef.current === initialSessionChange) {
           if (currentUser) {
             setUser(currentUser);
             syncManagementSession(currentUser);
@@ -75,7 +78,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       } catch {
-        if (mounted) {
+        if (mounted && sessionChangeRef.current === initialSessionChange) {
           setUser(null);
           syncManagementSession(null);
         }
@@ -104,6 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = useCallback(
     async (req: LoginRequest): Promise<AuthResponse> => {
+      sessionChangeRef.current += 1;
       const res = await authService.login(req);
       if (res.success && res.user) {
         setUser(res.user);
@@ -116,6 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = useCallback(
     async (req: RegisterRequest): Promise<AuthResponse> => {
+      sessionChangeRef.current += 1;
       const res = await authService.register(req);
       if (res.success && res.user) {
         setUser(res.user);
@@ -127,6 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const logout = useCallback(async (): Promise<void> => {
+    sessionChangeRef.current += 1;
     try {
       await authService.logout();
     } finally {
