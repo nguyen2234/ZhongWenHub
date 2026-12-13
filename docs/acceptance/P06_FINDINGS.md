@@ -83,3 +83,10 @@ Source changes are in progress in `AILivePage.tsx`, `AILearningEngineController.
 - Confirmed the running API is Testing against the unique disposable `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`; no shared or primary DB writes occurred in this test run.
 - The untracked `p06-ai-exercise-runtime.spec.ts` expects the shared DB name and invokes configured provider generation. It was not run; first defect is the incorrect DB expectation, and a runtime run also needs explicit Mock provider routing or approved non-billing provider before exercising the persisted UI workflow. No real provider request or AI-generated result is claimed.
 - P06 remains **OPEN**. AI exercise browser persistence, real-provider evidence (only if explicitly authorized), and other outstanding Issue #53 workflows remain unverified.
+
+## P06 deterministic browser exercise follow-up — 2026-12-13
+
+- The earlier note above saying the browser workflow was not run is superseded for the deterministic test-provider path only. No real Gemini/provider request was made.
+- Commit `1f1c5b7` adds `Fontend/e2e/p06-ai-exercise-runtime.spec.ts`: a separate Admin browser context routes `AI_EXERCISE_GEN` temporarily to the existing Testing-only `MockAIProvider`, restores the original provider configuration in `finally`, then a Student generates, answers, submits, refreshes and verifies persisted grading. The DB guard requires Testing and `ZhongWenHub_MigrationVerify_<32 hex>`.
+- Targeted browser command `bunx playwright test e2e/p06-ai-exercise-runtime.spec.ts --project=desktop-1440 --retries=0 --reporter=list` passed **1/1** with `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5180` and the explicitly isolated disposable DB connection. SQL read-only reconciliation confirmed exercise `bb4891f2-eca0-41ef-841d-a59e72d9841e` and attempt `7771bf6b-a728-4fae-aecc-fb63eb2639dd` share the student owner; selected/correct index 0 and persisted `IsCorrect=true`. Duplicate submit returned the same attempt ID.
+- P06 remains **OPEN**: remaining Issue #53 voice, AI chat/history, ownership, personalization, analytics and wider regression criteria are not covered by this subflow.
