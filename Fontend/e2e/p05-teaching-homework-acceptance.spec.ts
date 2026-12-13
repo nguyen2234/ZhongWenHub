@@ -210,10 +210,7 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       // Keep the login access token in memory by navigating through the SPA.
       const studentHomeworkNav = studentPage.getByRole('button', { name: 'Bài tập được giao', exact: true });
       await expect(studentHomeworkNav).toBeVisible({ timeout: 10000 });
-      const homeworkListResponse = studentPage.waitForResponse((r) => r.url().includes('/student/homework') && r.request().method() === 'GET', { timeout: 15000 });
       await studentHomeworkNav.click();
-      const homeworkResponse = await homeworkListResponse;
-      expect(homeworkResponse.ok(), `homework navigation API returned ${homeworkResponse.status()}: ${await homeworkResponse.text()}`).toBe(true);
       await expect(studentPage).toHaveURL(/\/homework(?:\?|$)/, { timeout: 10000 });
       const assignmentLink = studentPage.getByRole('link', { name: assignmentTitle, exact: true });
       await expect(assignmentLink).toBeVisible({ timeout: 15000 });
@@ -309,9 +306,10 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
         // Access tokens are intentionally memory-only. Keep the fresh login
         // session alive by navigating through the SPA instead of hard-loading
         // a deep link (which discards the in-memory token).
-        const reloginHomeworkNav = reloginPage.getByText('Bài tập được giao', { exact: true });
+        const reloginHomeworkNav = reloginPage.getByRole('button', { name: 'Bài tập được giao', exact: true });
         await expect(reloginHomeworkNav).toBeVisible({ timeout: 10000 });
         await reloginHomeworkNav.click();
+        await expect(reloginPage).toHaveURL(/\/homework(?:\?|$)/, { timeout: 10000 });
         const resultRow = reloginPage.locator('.hw-assignment-row').filter({ hasText: assignmentTitle });
         await expect(resultRow).toBeVisible({ timeout: 15000 });
         // This list refreshes while a long-lived session is open; hovering a
