@@ -1,44 +1,30 @@
-# ZhongWenHub — Acceptance Workspace Rules
+# ZhongWenHub — Codex Local Workflow
 
-## Workspace and Git
-- Work only in `D:\ZhongWenHub`; do not create worktrees or clones.
-- Use the current feature/integration branch for changes. Do not merge into `main` unless the user explicitly asks.
-- Preserve unrelated user changes. Commit and push completed acceptance regions when the region is verified.
+## Authority and workspace
+- Work in `D:\ZhongWenHub` on the active authorized feature branch. No worktrees/clones, reset/clean/stash, force-push, accidental overwrite, or PR merge.
+- The user's current task and explicit authorization control phase order and scope. Continue authorized independent work without per-step approval; pause only for a material product decision or a genuine external blocker.
+- Preserve unrelated local changes. Stage explicit files only; never commit secrets, local env files, QA artifacts, or PII.
 
-## Agent responsibilities (P04+ Codex Multi-Agent Workflow)
-- **Codex — Lead Agent**: Full authority to read and edit source code, review and create implementation plans, spawn/assign/coordinate Sub-agents, run terminal/build/test commands, start backend/frontend for testing, run Playwright browser QA and isolated SQL tests, review Sub-agent code and test results, update acceptance reports, commit and push to GitHub, and close acceptance phases when acceptance criteria are met.
-- **Sub-agent — Implementation Agent**: Allowed to audit source, edit Frontend/Backend/tests, run build/lint/tests, run browser and SQL tests, and report results to the Lead Agent. Prefer `GPT-6 Luna` when actually available in Codex. Operates strictly within the scope assigned by the Lead Agent.
-- **Antigravity**: Optional agent, no longer the sole implementation agent; handoff of implementation plans to Antigravity is not required.
-- **Workflow (from P04 onward)**:
-  1. Codex reviews and creates the implementation plan.
-  2. Sub-agent executes `REPORT FIRST` audit.
-  3. Codex approves implementation scope per project owner-approved requirements.
-  4. Sub-agent implements source changes and runs tests.
-  5. Codex performs independent review.
-  6. Sub-agent resolves blockers if any.
-  7. Codex updates acceptance reports, commits, and pushes.
-  8. Close phase acceptance when all acceptance criteria are satisfied.
-- Routine implementation actions within the approved scope do not require per-step project owner confirmation. Do not advance to the next acceptance phase without project owner permission.
+## Execution loop
+1. Read the current issue and only the relevant existing findings/checkpoint. Check branch, working tree, running services, and DB target.
+2. Make the smallest coherent batch; run the most targeted useful checks. Reuse healthy FE/BE processes and valid fixtures. Don't repeat passing tests unless a change can affect them.
+3. For behavior, security, schema, or cross-layer changes, add/run focused integration, browser, and SQL read-back checks as applicable. Browser acceptance uses real UI actions and separate role accounts; API/SQL evidence supplements UI, never fabricates tested results.
+4. Fix in-scope failures. After three reasonable attempts, record a concrete blocker and continue independent tasks. Keep failures visible; never weaken assertions to claim PASS.
+5. Update the existing checkpoint/issue with concise evidence, exact commands, outcome and commit. Commit and push verified coherent batches; keep PR unmerged and issues open until their actual criteria pass.
+6. Run broad suites once at the end of a batch/release boundary, or when impact warrants it. Distinguish implementation progress from final acceptance.
 
-## Acceptance sequence
-- REPORT FIRST, FIX AFTER APPROVAL: perform the report once per phase. An existing findings report plus owner-approved scope satisfies the report and approval gates; do not repeat the audit or request approval for each technical defect. REPORT FIRST does not prohibit creating/fixing tests, fixtures, runtime startup, or evidence collection. Approved batch scope covers in-scope technical fixes; request approval only for major business changes or scope expansion.
-- During approved QA, Codex and Sub-agents may create Playwright specs, repair stale selectors, inspect the DOM, create QA fixtures/accounts, start/restart FE/BE, execute browser CRUD, write only to verified isolated test databases, run API/SQL integration, fix discovered in-scope defects, and update findings. Missing tests, selectors, fixtures, browser flow, SQL read-back, evidence, or a fixable failing test are work in progress, not final blockers.
-- Report BLOCKED only after reasonable in-scope remediation has been attempted and a genuine obstacle remains beyond available authority/tools. Distinguish IMPLEMENTATION/QA IN PROGRESS from FINAL ACCEPTANCE; insufficient evidence prevents PASS but does not prevent continued work. Preserve DatabaseSafetyGuard, authorization, ownership, validation, and real runtime assertions.
-- Follow the current P00–P09 plan at the top of `docs/acceptance/GRADUATION_DEMO_ACCEPTANCE.md`; older QA/H01–H03 instructions in the history are reference only. Execute one assigned business phase at a time, then report evidence and wait for permission before advancing to the next phase.
-- Each phase requires real browser interactions (login, click, type, submit, confirm, refresh, logout/login using separate role accounts) with correct final URL, heading and actual results. Route rendering, direct API calls and SQL writes cannot replace the UI steps. API/SQL read-back and technical regression supplement them. Use test-only fixtures for preconditions, not pre-seeded results of the operation under test.
-- Prefer practical, minimal demo behavior suitable for a graduation project; remove obsolete blockers after verifying dependencies. Preserve necessary security, authorization, publishing, quota and financial constraints. Do not use fake success responses, mock UI/network results, fabricated academic corpus or real money in QA. Clearly label sandbox financial data and any blocked test.
-- Do not run old full integration loops on a known incomplete corpus. Keep failures visible; run full technical acceptance when an approved representative fixture is available. Demo readiness and full technical acceptance have separate verdicts. Do not bypass execution policy or run two agents editing the same files simultaneously without coordination.
+## Data and safety
+- Before any write, verify runtime environment and database identity. Use only a dedicated disposable database explicitly isolated for this run (for example `ZhongWenHub_MigrationVerify_*`); `ZhongWenHub_Dev`, production, and shared databases are read-only. Never bypass `DatabaseSafetyGuard`.
+- Migrations, seed, integration tests and E2E must target that isolated database. Keep real user data out of commits and logs.
+- No real payments, email, paid external provider calls, or credential/token output. Sandbox financial tests must use synthetic data and real application workflows.
+- Preserve authentication, RBAC, ownership, validation, transaction integrity, quotas and audit controls.
 
-## Database and security
-- `ZhongWenHub_Dev` and production databases are zero-write during testing.
-- Run migrations, seed, integration tests, and E2E only against isolated test/disposable databases such as `ZhongWenHub_Test`.
-- Preserve authentication, authorization, transaction integrity, secrets, and API keys. Never commit `.env`, credentials, or secrets.
+## Commands and quality
+- Frontend targeted: `cd Fontend; bun test src/tests/<focused-file>`; use `bun run lint`, `bun run build`, and `bun test src/tests` at appropriate batch/release boundaries.
+- Backend targeted: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --filter <focused-filter>`; run full unit/integration suites at batch/release boundaries.
+- Playwright: set `PLAYWRIGHT_BASE_URL` to the FE origin whose proxy targets the verified isolated API. Never send bearer tokens to port 5000/shared API. Keep browser and DB writes serialized when sharing fixtures.
+- Keep the brand palette burgundy `#641C2B`, dark `#48121E`, secondary `#863447`, accent `#F7EDF0`, background `#FAF9F7`, white surface and neutral text.
 
-## Required checks
-- Frontend: `cd Fontend && bun run lint && bun run build && bun test src/tests`.
-- Backend: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj`.
-- Run integration/E2E only with an explicitly isolated test database.
-
-## Brand
-- Keep ZhongWenHub Light & Friendly Burgundy identity: primary `#641C2B`, primary dark `#48121E`, secondary `#863447`, accent `#F7EDF0`, app background `#FAF9F7`, surface `#FFFFFF`, text `#292527`, muted `#777176`, border `#E8E2E4`.
-- Do not use bright red `#E60012` as a brand color or large dark blue/black backgrounds.
+## Documentation precedence
+- This file is the sole active repository workflow. Older Antigravity/Cloud/Local handoffs, multi-agent/report-first gates, phase-by-phase owner waits, and duplicate checklists are historical references only; they do not control execution. Preserve their evidence and business requirements, mark superseded workflow text, and edit existing reports instead of creating duplicates.
+- Do not re-audit a whole project when a current checkpoint answers the question. Measure elapsed time from actual command output/logs; don't present estimates as measurements.
