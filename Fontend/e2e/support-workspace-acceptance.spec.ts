@@ -36,6 +36,15 @@ test.describe('P08 support and operations (isolated Testing database)', () => {
       await expect(student.getByText(/Đã gửi yêu cầu hỗ trợ/i)).toBeVisible({ timeout: 10000 });
       await expect(student.getByText(new RegExp(subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeVisible({ timeout: 10000 });
 
+      // Verify the real server-created notification and persist its read state via the UI.
+      await student.goto(`${APP}/notifications`);
+      await expect(student.getByRole('heading', { name: 'Thông báo' })).toBeVisible();
+      const notification = student.locator('.notification-row').filter({ hasText: subject });
+      await expect(notification).toBeVisible({ timeout: 10000 });
+      await expect(notification.getByRole('heading', { name: 'Đã tiếp nhận yêu cầu hỗ trợ' })).toBeVisible();
+      await notification.getByRole('button', { name: 'Đánh dấu đã đọc: Đã tiếp nhận yêu cầu hỗ trợ' }).click();
+      await expect(notification.getByText('Chưa đọc')).toHaveCount(0);
+
       const admin = await adminContext.newPage();
       await uiLogin(admin, testCredentials.admin.email, testCredentials.admin.password());
       await admin.goto(`${APP}/management/admin/support-requests`);
@@ -49,7 +58,7 @@ test.describe('P08 support and operations (isolated Testing database)', () => {
       await admin.getByRole('button', { name: /Đóng yêu cầu/i }).click();
       await expect(admin.getByText('Yêu cầu đã được đóng.')).toBeVisible();
 
-      await student.reload();
+      await student.goto(`${APP}/support`);
       await expect(student.getByText(/CLOSED/).first()).toBeVisible({ timeout: 10000 });
       await expect(admin.getByRole('button', { name: /Gửi phản hồi/i })).toHaveCount(0);
     } finally {
