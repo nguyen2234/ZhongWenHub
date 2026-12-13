@@ -541,6 +541,28 @@ public class TeacherWorkspaceUpgradesTests
         Assert.Equal("Draft feedback", studentPubView.FeedbackNote);
         Assert.NotNull(studentPubView.ReviewQuestions);
         Assert.Equal(7.5, studentPubView.ReviewQuestions![0].PointsEarned);
+
+        var firstPublishedAt = db.StudentAssignmentSubmissions.Single(x => x.Id == sub.Id).PublishedAt;
+        var repeatedPublish = await teacherSvc.PublishSubmissionGradeAsync(sub.Id);
+        Assert.True(repeatedPublish.IsResultPublished);
+        Assert.Equal(firstPublishedAt, db.StudentAssignmentSubmissions.Single(x => x.Id == sub.Id).PublishedAt);
+
+        // Regrading hides the previously published result until the revised grade is republished.
+        await teacherSvc.GradeSubmissionAsync(sub.Id, new GradeSubmissionDto
+        {
+            CustomScore = 82,
+            FeedbackNote = "Revised feedback",
+            PublishImmediately = false
+        });
+        var withheldRevision = await studentSvc.GetHomeworkResultAsync(sub.Id);
+        Assert.Equal(0, withheldRevision.Score);
+        Assert.Null(withheldRevision.FeedbackNote);
+
+        await teacherSvc.PublishSubmissionGradeAsync(sub.Id);
+        var republishedResult = await studentSvc.GetHomeworkResultAsync(sub.Id);
+        Assert.Equal(82, republishedResult.Score);
+        Assert.Equal("Revised feedback", republishedResult.FeedbackNote);
+        Assert.True(db.StudentAssignmentSubmissions.Single(x => x.Id == sub.Id).PublishedAt > firstPublishedAt);
     }
 
     [Theory]

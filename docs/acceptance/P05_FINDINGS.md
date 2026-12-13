@@ -38,6 +38,13 @@
 - Frontend required regressions: lint completed with pre-existing warnings and no errors; production build PASS; unit tests **617/617 PASS**. Backend unit suite previously verified **547/547 PASS** on this branch.
 - Current verdict remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**. Continue the real role-separated workflow and SQL reconciliation; P04 student class navigation remains an open prerequisite/evidence gap.
 
+## Grade republication regression — 2026-12-13
+
+- Extended `Grading_ZH1_ZH3_ZH4_WithholdsDraftFromStudent_PreservesQuestionGrades_AndGuardsPublish`: republishing an already-published grade is idempotent; regrading hides the revised score/feedback from Student until republished; after republication Student sees the revised score/feedback and `PublishedAt` advances.
+- Targeted command: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-course-regression --no-restore --filter "FullyQualifiedName~Grading_ZH1_ZH3_ZH4_WithholdsDraftFromStudent_PreservesQuestionGrades_AndGuardsPublish"` — **1/1 PASS**. This is an InMemory unit test, not SQL evidence.
+- Combined P05/P04/SYS07 focused regression in the same isolated artifact tree passed **32/32**. Browser workflow remains separately evidenced at **1/1 PASS** in the isolated desktop run recorded above.
+- P05 remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED** pending remaining criteria including canonical course linkage/history and broader browser/SQL/statistics/notification reconciliation.
+
 **Status:** APPROVED — NEXT PRIORITY / IMPLEMENTATION AND QA IN PROGRESS (2026-12-12)
 
 The owner-authorized directive resumes P04 and approves direct progression into P05 after P04 closure. This is the one REPORT FIRST inventory for P05; remediation and runtime acceptance are now authorized. All runtime writes must remain on the guarded `ZhongWenHub_Test` database.
