@@ -70,6 +70,31 @@ public class DatabaseSafetyGuardTests
         }
     }
 
+    [Theory]
+    [InlineData("ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcdef_suffix")]
+    [InlineData("ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcde")]
+    [InlineData("ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcdef;Initial Catalog=ZhongWenHub_Dev")]
+    public void AssertSafeToDropTestDatabase_RejectsNamesOutsideExactInvocationPattern(string databaseName)
+    {
+        var connectionString = $"Server=.\\SQLEXPRESS;Database={databaseName};Trusted_Connection=True;TrustServerCertificate=True;";
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            DatabaseSafetyGuard.AssertSafeToDropTestDatabase(connectionString));
+
+        Assert.Contains("DB_SAFETY_VIOLATION", ex.Message);
+    }
+
+    [Fact]
+    public void IsMigrationVerificationDatabase_RequiresExactlyThirtyTwoHexCharacters()
+    {
+        Assert.True(DatabaseSafetyGuard.IsMigrationVerificationDatabase(
+            "ZhongWenHub_MigrationVerify_0123456789abcdef0123456789ABCDEF"));
+        Assert.False(DatabaseSafetyGuard.IsMigrationVerificationDatabase(
+            "ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcdeg"));
+        Assert.False(DatabaseSafetyGuard.IsMigrationVerificationDatabase(
+            "ZhongWenHub_MigrationVerify_0123456789abcdef0123456789abcdef_extra"));
+    }
+
     [Fact]
     public void DesignTimeMigrationGuard_OnlyAllowsTestWithoutExtraAuthorization()
     {
