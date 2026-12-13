@@ -37,6 +37,12 @@
 - Targeted desktop browser suite `support-workspace-acceptance.spec.ts`: **4/4 passed** against isolated Testing DB `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`. Teacher ticket creation and Student/Admin lifecycle remain verified through separate UI contexts.
 - Remaining work still prevents P08 acceptance; this change has no email or external side effect.
 
+### Teacher notification navigation and cross-account privacy (2026-12-13)
+
+- Extended the isolated browser case: Teacher A opens the created ticket notification from the header and lands on `/management/teacher/support`; separate Teacher B logs in and does not see A's ticket.
+- Targeted desktop Playwright rerun: **4/4 passed** (32.5s), with DB preflight confirming the same disposable Testing DB. Teacher A/B used distinct browser contexts.
+- Teacher ticket ownership is now covered for list visibility. Direct ticket/attachment denial and remaining P08 scope are still outstanding.
+
 With the API reachable only through the Vite proxy at `http://127.0.0.1:5180` and the backend reporting the isolated database above:
 
 ```powershell

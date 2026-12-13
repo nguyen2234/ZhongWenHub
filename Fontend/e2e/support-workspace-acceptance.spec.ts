@@ -86,6 +86,7 @@ test.describe('P08 support and operations (isolated Testing database)', () => {
     expect(db.isTestDatabase).toBe(true);
     const subject = `P08 teacher support ${Date.now()}`;
     const context = await browser.newContext();
+    const otherTeacherContext = await browser.newContext();
     try {
       const teacher = await context.newPage();
       await uiLogin(teacher, testCredentials.teacher.email, testCredentials.teacher.password());
@@ -97,11 +98,24 @@ test.describe('P08 support and operations (isolated Testing database)', () => {
       await teacher.getByRole('button', { name: 'Gửi yêu cầu' }).click();
       await expect(teacher.getByRole('button').filter({ hasText: subject })).toBeVisible();
       await expect(teacher.getByRole('heading', { name: subject })).toBeVisible();
+      await teacher.goto(`${APP}/management/teacher/dashboard`, { waitUntil: 'domcontentloaded' });
+      await teacher.getByRole('button', { name: 'Thông báo' }).click();
+      const ticketNotification = teacher.getByRole('button').filter({ hasText: subject }).first();
+      await expect(ticketNotification).toBeVisible({ timeout: 10000 });
+      await ticketNotification.click();
+      await expect(teacher).toHaveURL(/\/management\/teacher\/support$/);
+
+      const otherTeacher = await otherTeacherContext.newPage();
+      await uiLogin(otherTeacher, testCredentials.teacherB.email, testCredentials.teacherB.password());
+      await otherTeacher.goto(`${APP}/management/teacher/support`, { waitUntil: 'domcontentloaded' });
+      await expect(otherTeacher.getByRole('heading', { name: 'Trung tâm hỗ trợ' })).toBeVisible();
+      await expect(otherTeacher.getByText(subject)).toHaveCount(0);
+
       await teacher.goto(`${APP}/management/admin/support-requests`, { waitUntil: 'domcontentloaded' });
       await expect(teacher).not.toHaveURL(/\/management\/admin\/support-requests$/);
       await expect(teacher.locator('h1', { hasText: 'Hộp thư hỗ trợ' })).toHaveCount(0);
     } finally {
-      await context.close();
+      await Promise.all([context.close(), otherTeacherContext.close()]);
     }
   });
 });
