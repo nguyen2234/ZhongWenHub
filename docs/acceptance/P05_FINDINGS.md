@@ -1,7 +1,10 @@
 # P05 Findings — Teaching, Homework, and Grading
 
+> **Active checkpoint correction (2026-12-13):** The current guarded disposable database for the successful browser run is `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`. Older references below to `ZhongWenHub_Test` or other run-specific databases are historical only. Follow root `AGENTS.md`; never write to Dev, production, or shared API/database instances.
+
 ## Isolated P05 closure work (2026-12-13)
 
+- Follow-up navigation regression: the earlier failure redirected the Student page to Dashboard before the assignment row rendered. Added role/API preconditions and URL/API trace to the browser assertion. A subsequent isolated desktop run completed the continuous published-assignment → submission → grade/publication → result flow: **1/1 PASS (42.8s)**. The transient redirect did not reproduce; keep the route assertion and failure trace for future runs.
 - Corrected the browser login assertion to wait for an authenticated response and require a non-empty bearer token; the spec routes API calls through the configured isolated UI proxy and never targets shared API port 5000.
 - Added role-separated authorization checks: another Teacher cannot read/grade the submission, and an unenrolled Student cannot see the result. An authenticated duplicate submission returns the existing submission ID without creating another attempt.
 - Desktop Chromium Playwright against guarded disposable `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143` (Testing): **5/5 PASS**, including Teacher assignment publication, Student submission, Teacher draft grade then publication, and Student result visibility after reauthentication. SQL read-back confirms the UI-created assignment is PUBLISHED, exactly one associated submission is GRADED and result-published, and the submitted answer/score/feedback match the UI flow.

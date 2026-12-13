@@ -201,20 +201,38 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
     const studentPage = await studentContext.newPage();
     try {
       const studentToken = await login(studentPage, testCredentials.student);
+      const profileResponse = await studentPage.request.get(apiUrl('/auth/me'), {
+        headers: { Authorization: `Bearer ${studentToken}` },
+      });
+      expect(profileResponse.ok(), await profileResponse.text()).toBe(true);
+      const studentProfile = await profileResponse.json() as { roles?: string[] };
+      expect(studentProfile.roles?.map((role) => role.toUpperCase()).sort(), 'the primary QA account must have only the Student role so the protected homework route can render')
+        .toEqual(['STUDENT']);
       const studentAssignmentsResponse = await studentPage.request.get(apiUrl('/student/homework'), {
         headers: { Authorization: `Bearer ${studentToken}` },
       });
       expect(studentAssignmentsResponse.ok(), await studentAssignmentsResponse.text()).toBe(true);
       const studentAssignments = await studentAssignmentsResponse.json() as Array<{ id?: string; assignmentId?: string; title?: string }>;
-      console.log(`[P05 QA] Published assignment ${assignmentId}; student API includes it: ${studentAssignments.some((item) => (item.id ?? item.assignmentId) === assignmentId)}`);
+      expect(studentAssignments.some((item) => (item.id ?? item.assignmentId) === assignmentId),
+        `published assignment ${assignmentId} must be returned to the enrolled Student; API titles: ${studentAssignments.map((item) => item.title).join(' | ')}`)
+        .toBe(true);
       // Keep the login access token in memory by navigating through the SPA.
       const studentHomeworkNav = studentPage.getByRole('button', { name: 'Bài tập được giao', exact: true });
       await expect(studentHomeworkNav).toBeVisible({ timeout: 10000 });
+      const studentNavigationTrace: string[] = [];
+      studentPage.on('framenavigated', (frame) => {
+        if (frame === studentPage.mainFrame()) studentNavigationTrace.push(frame.url());
+      });
+      studentPage.on('response', (response) => {
+        if (response.url().includes('/student/homework')) studentNavigationTrace.push(`API ${response.status()} ${response.url()}`);
+      });
       await studentHomeworkNav.click();
-      await expect(studentPage).toHaveURL(/\/homework(?:\?|$)/, { timeout: 10000 });
-      await expect(studentPage.getByRole('heading', { name: 'Bài tập', exact: true })).toBeVisible({ timeout: 15000 });
-      const assignmentLink = studentPage.getByRole('link', { name: assignmentTitle, exact: true });
-      await expect(assignmentLink).toBeVisible({ timeout: 15000 });
+      await expect.poll(() => new URL(studentPage.url()).pathname, { timeout: 10000 }).toBe('/ZhongWenHub/homework');
+      await expect(studentPage.locator('.hw-page-heading h1')).toHaveText('Bài tập', { timeout: 15000 });
+      const assignmentRow = studentPage.locator('.hw-assignment-row').filter({ hasText: assignmentTitle });
+      await expect(assignmentRow, `Student homework page must render the published assignment ${assignmentTitle}; url=${studentPage.url()}; state=${await studentPage.locator('.hw-state').allInnerTexts().then((items) => items.join(' | '))}; headings=${await studentPage.locator('main h1').allInnerTexts().then((items) => items.join(' | '))}; trace=${studentNavigationTrace.join(' -> ')}`)
+        .toBeVisible({ timeout: 15000 });
+      const assignmentLink = assignmentRow.getByRole('link', { name: assignmentTitle, exact: true });
       // The student dashboard refreshes its assignment cards while the SPA
       // route changes. Keep the real anchor click but avoid waiting for the
       // transient card animation to report stability.
@@ -315,14 +333,23 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       const reloginContext = await browser.newContext();
       try {
         const reloginPage = await reloginContext.newPage();
-        await login(reloginPage, testCredentials.student);
+        const reloginToken = await login(reloginPage, testCredentials.student);
         // Access tokens are intentionally memory-only. Keep the fresh login
         // session alive by navigating through the SPA instead of hard-loading
         // a deep link (which discards the in-memory token).
         const reloginHomeworkNav = reloginPage.getByRole('button', { name: 'Bài tập được giao', exact: true });
         await expect(reloginHomeworkNav).toBeVisible({ timeout: 10000 });
+        const reloginAssignments = await reloginPage.request.get(apiUrl('/student/homework'), {
+          headers: { Authorization: `Bearer ${reloginToken}` },
+        });
+        expect(reloginAssignments.ok(), await reloginAssignments.text()).toBe(true);
+        const reloginAssignmentItems = await reloginAssignments.json() as Array<{ title?: string }>;
+        expect(reloginAssignmentItems.some((item) => item.title === assignmentTitle),
+          `fresh student session must receive published assignment: ${assignmentTitle}`).toBe(true);
         await reloginHomeworkNav.click();
-        await expect(reloginPage).toHaveURL(/\/homework(?:\?|$)/, { timeout: 10000 });
+        await expect.poll(() => new URL(reloginPage.url()).pathname, { timeout: 10000 })
+          .toBe('/ZhongWenHub/homework');
+        await expect(reloginPage.getByRole('heading', { name: 'Bài tập', exact: true })).toBeVisible();
         const resultRow = reloginPage.locator('.hw-assignment-row').filter({ hasText: assignmentTitle });
         await expect(resultRow).toBeVisible({ timeout: 15000 });
         // This list refreshes while a long-lived session is open; hovering a
