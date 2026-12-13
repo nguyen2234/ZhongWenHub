@@ -41,6 +41,7 @@
 
 - Extended the isolated browser case: Teacher A opens the created ticket notification from the header and lands on `/management/teacher/support`; separate Teacher B logs in and does not see A's ticket.
 - Targeted desktop Playwright rerun: **4/4 passed** (32.5s), with DB preflight confirming the same disposable Testing DB. Teacher A/B used distinct browser contexts.
+- Targeted mobile-390 rerun: **4/4 passed** (30.9s) with the same DB guard; Student/Admin flow, Teacher notification route and Teacher A/B list privacy also passed at the narrow viewport.
 - Teacher ticket ownership is now covered for list visibility. Direct ticket/attachment denial and remaining P08 scope are still outstanding.
 
 With the API reachable only through the Vite proxy at `http://127.0.0.1:5180` and the backend reporting the isolated database above:
