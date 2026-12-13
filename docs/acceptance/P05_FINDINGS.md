@@ -79,3 +79,9 @@ Existing unit coverage includes assignment lifecycle, teacher ownership, student
 - Repeated full desktop Chromium P05 suite after the change: **5/5 PASS (55.3s)** against the verified disposable Testing DB; a focused continuous-workflow run also passed (36.8s).
 - SQL read-only reconciliation of the latest browser-generated assignment `420788b7-77df-4b98-97b8-c36deea4480b`: PUBLISHED, exactly one submission `e8801478-629f-4e1c-a13a-80871e95f8a4`, GRADED attempt 1, score 100, feedback present, result published. No submission or grade was pre-seeded.
 - P05 remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED** until remaining Issue #52 acceptance items (including broader regression/evidence reconciliation) are closed.
+
+## P05 backend regression follow-up — 2026-12-13
+
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-assignment --no-restore --filter FullyQualifiedName~StudentHomeworkServiceTests --verbosity quiet` passed **5/5**. Coverage includes deadline rejection without answer persistence, owner/status validation, draft autosave ownership and stale sequence handling, and unpublished result protection.
+- The default output path was initially blocked by the running API holding its DLLs; using the existing isolated artifacts output passed without restarting the API. No source changes were needed.
+- P05 browser 5/5 + SQL reconciliation and this targeted backend 5/5 satisfy the P05 technical workflows exercised. Remaining Issue #52 criteria are not represented as verified here; issue remains open pending full criterion reconciliation.
