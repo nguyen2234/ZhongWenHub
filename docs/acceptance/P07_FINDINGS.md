@@ -18,3 +18,12 @@ Issue #54 requires more than reconciliation. Wallet top-up ledger/balance, inval
 ## Regression correction
 
 `teacher-v2-packages-attendance.test.ts` explicitly asserts no legacy teacher publish/apply-to-class/enrollment-review frontend routes. The temporary enrollment-review UI/API exposure violated that contract, so it was removed; paid enrollment remains on the existing canonical payment flow.
+
+## Isolated VietQR end-to-end rerun
+
+- Added an in-spec database preflight so the write-enabled payment suite fails before fixture writes unless the runtime reports the unique isolated `MigrationVerify` database.
+- Repaired the package checkout browser step to follow the actual UI: open **Xem chương trình**, then select **Thanh toán VietQR** in the package details dialog. The former selector targeted a CTA absent from the rendered card and timed out.
+- Seeded dedicated role accounts and reconciliation-only orders through the guarded integration fixture; used a fresh student to avoid inherited enrollment state. No pre-seeded payment result or bank settlement was used.
+- Playwright `vietqr-payment-e2e.spec.ts`, desktop 1440: **6/6 PASS** (database guard, Admin config, Student VIP/package order and self-confirm denial, Admin confirm/duplicate-reference rejection, Teacher revenue/Student enrollment, duplicate reconciliation). Total 46.3s.
+- Backend `WalletAndCompanionTests` + `VietQrPaymentServiceTests`: **16/16 PASS**. SQL read-back for run `FASTQA20261213A` confirmed the expected `CONFIRMED`, `CANCELLED`, and `REFUNDED` order states and the `APPROVED` enrollment; database queried was the isolated MigrationVerify database above.
+- Financial behavior is sandbox-only: no actual bank transfer or settlement occurred. Remaining Issue #54 scope listed above is still open, so P07 is not accepted.

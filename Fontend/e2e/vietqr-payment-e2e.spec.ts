@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import * as path from 'path';
 import * as fs from 'fs';
 import { testCredentials } from './config/test-credentials.config';
+import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
 
 const EVIDENCE_DIR = path.resolve(process.cwd(), '../qa/evidence/vietqr');
 const reconciliationRunId = process.env.VIETQR_E2E_RUN_ID || '';
@@ -21,6 +22,12 @@ async function assertResponsive(page: Page, widths: number[] = [1440, 768, 390])
 
 test.describe('Simple VietQR Final E2E Acceptance (isolated MigrationVerify)', () => {
   test.describe.configure({ mode: 'serial' });
+
+  test('0. refuses shared or primary database before any payment fixture writes', async ({ request }) => {
+    const environment = await verifyTestDatabaseOrThrow(request);
+    expect(environment.isTestDatabase).toBe(true);
+    expect(environment.databaseName).toMatch(/^ZhongWenHub_MigrationVerify_[0-9a-f]{32}$/i);
+  });
 
   const ts = Date.now();
   const vipBankRef = `FT-VIP-${ts}`;
@@ -132,10 +139,10 @@ test.describe('Simple VietQR Final E2E Acceptance (isolated MigrationVerify)', (
     await expect(pkgCard).toBeVisible({ timeout: 10000 });
     await assertResponsive(page, [1440, 768, 390]);
 
-    await pkgCard.getByRole('button', { name: /tìm hiểu & đăng ký/i }).click();
-    const pkgFormSubmit = page.getByRole('dialog').getByRole('button', { name: /thanh toán|tạo lệnh|đăng ký|xác nhận/i }).last();
-    await expect(pkgFormSubmit).toBeVisible({ timeout: 10000 });
-    await pkgFormSubmit.click();
+    await pkgCard.getByRole('button', { name: 'Xem chương trình' }).click();
+    const packageDetails = page.getByRole('dialog').filter({ hasText: 'KH39 E2E Paid Sandbox' }).first();
+    await expect(packageDetails.getByRole('button', { name: /thanh toán vietqr/i })).toBeVisible({ timeout: 10000 });
+    await packageDetails.getByRole('button', { name: /thanh toán vietqr/i }).click();
 
     const pkgDialog = page.getByRole('dialog').filter({ hasText: /ZWHQR/i }).first();
     await expect(pkgDialog).toBeVisible({ timeout: 10000 });
