@@ -94,6 +94,44 @@ public class StudentHomeworkServiceTests
     }
 
     [Fact]
+    public async Task SubmitHomeworkAsync_RejectsSubmissionAfterDeadlineWithoutPersistingAnswers()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var studentId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var classId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var submissionId = Guid.NewGuid();
+        dbContext.TeachingClasses.Add(new TeachingClass { Id = classId, Name = "Lớp hạn nộp", Code = "DUE", TeacherId = teacherId });
+        dbContext.TeachingClassMembers.Add(new TeachingClassMember { Id = Guid.NewGuid(), ClassId = classId, StudentId = studentId, Status = "ACTIVE" });
+        dbContext.TeachingAssignments.Add(new TeachingAssignment
+        {
+            Id = assignmentId, TeacherId = teacherId, Title = "Bài tập quá hạn", HskLevelId = "level-hsk-1", Status = "PUBLISHED",
+            Questions = new List<AssignmentQuestion> { new() { Id = questionId, Prompt = "Q", QuestionType = "SHORT_ANSWER", CorrectAnswer = "A", Points = 1 } },
+            Targets = new List<AssignmentTarget> { new() { Id = Guid.NewGuid(), ClassId = classId, DueDate = DateTime.UtcNow.AddMinutes(-1) } }
+        });
+        var submission = new StudentAssignmentSubmission
+        {
+            Id = submissionId, AssignmentId = assignmentId, StudentId = studentId, ClassId = classId,
+            Status = "IN_PROGRESS", StartedAt = DateTime.UtcNow.AddMinutes(-5), StudentAnswersJson = "[]"
+        };
+        dbContext.StudentAssignmentSubmissions.Add(submission);
+        await dbContext.SaveChangesAsync();
+
+        var service = new StudentHomeworkService(dbContext, new FakeCurrentUserService { UserId = studentId }, NullLogger<StudentHomeworkService>.Instance);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SubmitHomeworkAsync(submissionId, new SubmitHomeworkDto
+        {
+            Answers = new List<StudentAnswerItemDto> { new() { QuestionId = questionId, TextAnswer = "A" } }
+        }));
+
+        var unchanged = await dbContext.StudentAssignmentSubmissions.SingleAsync(s => s.Id == submissionId);
+        Assert.Equal("IN_PROGRESS", unchanged.Status);
+        Assert.Null(unchanged.SubmittedAt);
+        Assert.Equal("[]", unchanged.StudentAnswersJson);
+    }
+
+    [Fact]
     public async Task SubmitHomeworkAsync_ObjectiveQuestions_AutoGradesAndCalculatesScore()
     {
         using var dbContext = CreateInMemoryDbContext();

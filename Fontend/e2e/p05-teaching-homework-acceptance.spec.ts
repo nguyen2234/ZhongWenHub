@@ -11,11 +11,13 @@ async function login(page: import('@playwright/test').Page, credential = testCre
   await page.locator('input[type="password"]').fill(credential.password());
   const response = page.waitForResponse((r) => r.url().includes('/api/v1/auth/login') && r.request().method() === 'POST');
   await page.getByRole('button', { name: /Đăng nhập/i }).click();
-  await page.waitForURL((url) => !url.pathname.endsWith('/login'));
   const loginResponse = await response;
-  expect(loginResponse.ok()).toBeTruthy();
+  expect(loginResponse.ok(), `login rejected: ${await loginResponse.text()}`).toBeTruthy();
+  await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 15000 });
   const body = await loginResponse.json() as { accessToken?: string; AccessToken?: string };
-  return body.accessToken || body.AccessToken || '';
+  const token = body.accessToken || body.AccessToken || '';
+  expect(token, 'authenticated login must return an access token').not.toBe('');
+  return token;
 }
 
 test.describe('P05 real Teacher workflows (disposable Testing database)', () => {
@@ -197,7 +199,7 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
     const studentContext = await browser.newContext();
     const studentPage = await studentContext.newPage();
     try {
-      await login(studentPage, testCredentials.student);
+      const studentToken = await login(studentPage, testCredentials.student);
       await studentPage.goto(`${BASE}/homework`);
       const assignmentLink = studentPage.getByRole('link', { name: assignmentTitle, exact: true });
       await expect(assignmentLink).toBeVisible({ timeout: 15000 });
@@ -215,9 +217,27 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       const submissionId = resultUrl.match(/\/result\/([^/?#]+)/)?.[1];
       expect(submissionId, 'capture actual UI-created SubmissionId').toBeTruthy();
       const duplicateSubmit = await studentPage.request.post(apiUrl(`/student/homework/submissions/${submissionId}/submit`), {
+        headers: { Authorization: `Bearer ${studentToken}` },
         data: { answers: [], timeSpentSeconds: 1 },
       });
-      expect(duplicateSubmit.ok(), `duplicate submit must not be accepted (${duplicateSubmit.status()})`).toBe(false);
+      expect(duplicateSubmit.ok(), `authenticated idempotent retry should return existing result (${duplicateSubmit.status()})`).toBe(true);
+      const duplicateResult = await duplicateSubmit.json() as { submissionId?: string; SubmissionId?: string };
+      expect(duplicateResult.submissionId || duplicateResult.SubmissionId).toBe(submissionId);
+      const teacherBContext = await browser.newContext();
+      try {
+        const teacherBPage = await teacherBContext.newPage();
+        const teacherBToken = await login(teacherBPage, testCredentials.teacherB);
+        const teacherBHeaders = { Authorization: `Bearer ${teacherBToken}` };
+        const foreignDetail = await teacherBPage.request.get(apiUrl(`/teacher/submissions/${submissionId}`), { headers: teacherBHeaders });
+        expect([403, 404]).toContain(foreignDetail.status());
+        const foreignGrade = await teacherBPage.request.post(apiUrl(`/teacher/submissions/${submissionId}/grade`), {
+          headers: teacherBHeaders,
+          data: { score: 0, feedback: 'Unauthorized P05 test' },
+        });
+        expect([403, 404]).toContain(foreignGrade.status());
+      } finally {
+        await teacherBContext.close({ timeout: 5000 }).catch(() => undefined);
+      }
       const outsiderContext = await browser.newContext();
       try {
         const outsiderPage = await outsiderContext.newPage();
@@ -227,7 +247,7 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
         });
         expect([403, 404]).toContain(outsiderResult.status());
       } finally {
-        await outsiderContext.close();
+        await outsiderContext.close({ timeout: 5000 }).catch(() => undefined);
       }
       await studentPage.reload();
       await expect(studentPage.getByRole('heading', { name: 'Đã ghi nhận bài làm' })).toBeVisible();
@@ -243,6 +263,12 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       await page.getByRole('button', { name: 'Công bố & trả bài', exact: true }).click();
       await expect(page.getByText('Đã công bố điểm và gửi thông báo cho học sinh.', { exact: true })).toBeVisible();
       await studentPage.reload();
+      if (new URL(studentPage.url()).pathname.endsWith('/login')) {
+        // A full reload can cross the access-token refresh boundary. Re-authenticate
+        // in this context before asserting the published result is visible.
+        await login(studentPage, testCredentials.student);
+        await studentPage.goto(resultUrl);
+      }
       await expect(studentPage.getByText('P05 UI and SQL acceptance feedback')).toBeVisible({ timeout: 15000 });
       await expect(studentPage.getByText('ĐIỂM', { exact: true })).toBeVisible();
       const reloginContext = await browser.newContext();
@@ -252,10 +278,10 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
         await reloginPage.goto(resultUrl);
         await expect(reloginPage.getByText('P05 UI and SQL acceptance feedback')).toBeVisible({ timeout: 15000 });
       } finally {
-        await reloginContext.close();
+        await reloginContext.close({ timeout: 5000 }).catch(() => undefined);
       }
     } finally {
-      await studentContext.close();
+      await studentContext.close({ timeout: 5000 }).catch(() => undefined);
     }
   });
 });

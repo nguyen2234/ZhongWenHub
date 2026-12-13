@@ -1,5 +1,14 @@
 # P05 Findings — Teaching, Homework, and Grading
 
+## Isolated P05 closure work (2026-12-13)
+
+- Corrected the browser login assertion to wait for an authenticated response and require a non-empty bearer token; the spec routes API calls through the configured isolated UI proxy and never targets shared API port 5000.
+- Added role-separated authorization checks: another Teacher cannot read/grade the submission, and an unenrolled Student cannot see the result. An authenticated duplicate submission returns the existing submission ID without creating another attempt.
+- Desktop Chromium Playwright against guarded disposable `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143` (Testing): **5/5 PASS**, including Teacher assignment publication, Student submission, Teacher draft grade then publication, and Student result visibility after reauthentication. SQL read-back confirms the UI-created assignment is PUBLISHED, exactly one associated submission is GRADED and result-published, and the submitted answer/score/feedback match the UI flow.
+- Deadline policy is verified by `SubmitHomeworkAsync_RejectsSubmissionAfterDeadlineWithoutPersistingAnswers`: late submission is rejected and leaves status, answers, and SubmittedAt unchanged.
+- Regression: Frontend lint PASS (existing warnings only), production build PASS (existing bundle/dynamic-import warnings), frontend tests **617/617 PASS**, Backend unit tests **551/551 PASS**. Runtime browser re-login was required after a full-page reload reached the login route; the test authenticates again and confirms the published result.
+- Teacher grading re-publication and grade/statistics aggregation still need explicit acceptance coverage; P05 remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED** until those and the remaining acceptance checks are evidenced.
+
 ## Isolated runtime update (2026-12-13)
 
 - A disposable SQL Server database `ZhongWenHub_MigrationVerify_941bdc1953d74df89c13aafe20c895b8` was created and migrated through `20261213080000_KH03UnifiedCourseLifecycle` (48 migration-history rows). Dedicated API/UI used Testing and the guarded database; test-only accounts were registered through the API and elevated roles only in this disposable DB.

@@ -121,6 +121,9 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
+    // Prevent edits before the async class list has initialized create defaults;
+    // otherwise a slow response can clear a title the teacher already entered.
+    setLoading(true);
     setErrorMsg(null);
     setValidationErrors({});
     setActiveSection('BASIC');
@@ -239,10 +242,12 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
           setLatePenaltyPercent(10);
           setShuffleQuestions(false);
           setShowCorrectAnswers(true);
+          setLoading(false);
         }
       })
       .catch(() => {
         setTargetClasses([]);
+        setLoading(false);
       });
   }, [isOpen, assignmentId, initialTargetClassId]);
 
