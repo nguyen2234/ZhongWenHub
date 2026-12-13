@@ -85,3 +85,9 @@ Existing unit coverage includes assignment lifecycle, teacher ownership, student
 - `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-assignment --no-restore --filter FullyQualifiedName~StudentHomeworkServiceTests --verbosity quiet` passed **5/5**. Coverage includes deadline rejection without answer persistence, owner/status validation, draft autosave ownership and stale sequence handling, and unpublished result protection.
 - The default output path was initially blocked by the running API holding its DLLs; using the existing isolated artifacts output passed without restarting the API. No source changes were needed.
 - P05 browser 5/5 + SQL reconciliation and this targeted backend 5/5 satisfy the P05 technical workflows exercised. Remaining Issue #52 criteria are not represented as verified here; issue remains open pending full criterion reconciliation.
+
+## P05 score-bound regression follow-up — 2026-12-13
+
+- Added a focused grade-service theory for custom scores below zero and above `MaxScore`. Both values are clamped to the valid range, update pass/fail from the normalized score, and remain an unpublished `GRADING` draft when `PublishImmediately=false`.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-assignment --no-restore --filter FullyQualifiedName~TeacherWorkspaceUpgradesTests --verbosity quiet` passed **9/9**. The initial assertion exposed the DTO's default `PublishImmediately=true`; the fixture now explicitly requests draft grading and preserves the intended publication assertion.
+- This adds score-bound evidence only. P05/Issue #52 remains open for criterion reconciliation and outstanding class-history/notification/cancel/modify cases.

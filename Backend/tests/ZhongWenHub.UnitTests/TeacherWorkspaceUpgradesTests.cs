@@ -542,4 +542,51 @@ public class TeacherWorkspaceUpgradesTests
         Assert.NotNull(studentPubView.ReviewQuestions);
         Assert.Equal(7.5, studentPubView.ReviewQuestions![0].PointsEarned);
     }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(125, 100)]
+    public async Task GradeSubmission_CustomScoreIsClampedToSubmissionBounds(double requestedScore, double expectedScore)
+    {
+        using var db = CreateDbContext();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var classId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var submissionId = Guid.NewGuid();
+        var cls = new TeachingClass { Id = classId, TeacherId = teacherId, Name = "Score bounds", Code = "SCORE" };
+        var assignment = new TeachingAssignment
+        {
+            Id = assignmentId, TeacherId = teacherId, Title = "Score bounds", HskLevelId = "level-hsk-1",
+            Status = "PUBLISHED", PassingPoints = 60
+        };
+        var submission = new StudentAssignmentSubmission
+        {
+            Id = submissionId, AssignmentId = assignmentId, Assignment = assignment,
+            StudentId = studentId, ClassId = classId, TeachingClass = cls,
+            Status = "SUBMITTED", MaxScore = 100, StudentAnswersJson = "[]"
+        };
+        db.Users.AddRange(
+            new ApplicationUser { Id = teacherId, UserName = "score-teacher", DisplayName = "Teacher" },
+            new ApplicationUser { Id = studentId, UserName = "score-student", DisplayName = "Student" });
+        db.TeachingClasses.Add(cls);
+        db.TeachingAssignments.Add(assignment);
+        db.StudentAssignmentSubmissions.Add(submission);
+        await db.SaveChangesAsync();
+
+        var service = new TeacherAssignmentService(
+            db, new StubCurrentUserService { UserId = teacherId },
+            NullLogger<TeacherAssignmentService>.Instance, new StubNotificationService());
+        await service.GradeSubmissionAsync(submissionId, new GradeSubmissionDto
+        {
+            CustomScore = requestedScore,
+            PublishImmediately = false
+        });
+
+        var saved = await db.StudentAssignmentSubmissions.SingleAsync(s => s.Id == submissionId);
+        Assert.Equal(expectedScore, saved.Score);
+        Assert.Equal(expectedScore >= assignment.PassingPoints, saved.IsPassed);
+        Assert.False(saved.IsResultPublished);
+        Assert.Equal("GRADING", saved.Status);
+    }
 }
