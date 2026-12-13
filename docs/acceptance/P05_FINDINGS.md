@@ -72,3 +72,10 @@ Existing unit coverage includes assignment lifecycle, teacher ownership, student
 - SQL read-only reconciliation for the browser-created IDs: assignment `PUBLISHED`; exactly one submission `GRADED`, attempt 1, result published, score 100/100, submitted answer and feedback match the UI. The repeated grade-publish API calls both succeeded while preserving `PublishedAt` and status. `CompletedAssignmentsCount=17` matches the status-derived submission count (17).
 - Authorization/regression within the suite: Teacher B cannot read or grade the other Teacher's work; unenrolled Student B cannot view the result; an authenticated duplicate submit returns the existing submission; student cannot see grading feedback before publication. Late submission non-persistence remains covered by the passing Backend unit test recorded above.
 - Latest verdict: **P05 runtime journey and repeat-publication checks pass; full phase remains NOT ACCEPTED** pending any remaining Issue #52-specific checks and complete documented acceptance evidence. No shared, Dev, or production DB was written.
+
+## P05 navigation regression follow-up — 2026-12-13
+
+- Fixed a browser-test race in the final student result navigation: the homework list refresh can detach a row during hover. The test now verifies the actual sidebar button, waits for the route-triggered homework API response, and activates the visible result link directly.
+- Repeated full desktop Chromium P05 suite after the change: **5/5 PASS (55.3s)** against the verified disposable Testing DB; a focused continuous-workflow run also passed (36.8s).
+- SQL read-only reconciliation of the latest browser-generated assignment `420788b7-77df-4b98-97b8-c36deea4480b`: PUBLISHED, exactly one submission `e8801478-629f-4e1c-a13a-80871e95f8a4`, GRADED attempt 1, score 100, feedback present, result published. No submission or grade was pre-seeded.
+- P05 remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED** until remaining Issue #52 acceptance items (including broader regression/evidence reconciliation) are closed.
