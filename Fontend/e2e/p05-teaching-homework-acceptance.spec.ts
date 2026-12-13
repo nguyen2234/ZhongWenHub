@@ -212,6 +212,7 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       await expect(studentHomeworkNav).toBeVisible({ timeout: 10000 });
       await studentHomeworkNav.click();
       await expect(studentPage).toHaveURL(/\/homework(?:\?|$)/, { timeout: 10000 });
+      await expect(studentPage.getByRole('heading', { name: 'Bài tập', exact: true })).toBeVisible({ timeout: 15000 });
       const assignmentLink = studentPage.getByRole('link', { name: assignmentTitle, exact: true });
       await expect(assignmentLink).toBeVisible({ timeout: 15000 });
       // The student dashboard refreshes its assignment cards while the SPA
@@ -273,6 +274,18 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       await page.locator('textarea').last().fill('P05 UI and SQL acceptance feedback');
       await page.getByRole('button', { name: /Lưu nháp/i }).click();
       await expect(page.getByText('Đã lưu kết quả chấm nháp.', { exact: true })).toBeVisible();
+      const unpublishedResultResponse = await studentPage.request.get(
+        apiUrl(`/student/homework/submissions/${submissionId}/result`),
+        { headers: { Authorization: `Bearer ${studentToken}` } },
+      );
+      expect(unpublishedResultResponse.ok(), await unpublishedResultResponse.text()).toBe(true);
+      const unpublishedResult = await unpublishedResultResponse.json() as {
+        score?: number; Score?: number; feedbackNote?: string | null; FeedbackNote?: string | null;
+        isPassed?: boolean; IsPassed?: boolean;
+      };
+      expect(unpublishedResult.score ?? unpublishedResult.Score).toBe(0);
+      expect(unpublishedResult.feedbackNote ?? unpublishedResult.FeedbackNote ?? null).toBeNull();
+      expect(unpublishedResult.isPassed ?? unpublishedResult.IsPassed).toBe(false);
       await page.getByRole('button', { name: /Công bố & Trả bài/i }).click();
       await page.getByRole('button', { name: 'Công bố & trả bài', exact: true }).click();
       await expect(page.getByText('Đã công bố điểm và gửi thông báo cho học sinh.', { exact: true })).toBeVisible();
