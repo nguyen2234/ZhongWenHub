@@ -125,6 +125,30 @@ test('P06 AI exercise generation, grading persistence and duplicate submission a
       correctIndex: 0,
       correctAnswer: generated[0].options[0],
     })]));
+
+    // A different authenticated student must neither discover nor submit this
+    // student's generated exercise. This exercises the ownership filter through
+    // the real API using a separate browser authentication context.
+    const otherStudentContext = await page.context().browser()!.newContext({
+      baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:5173',
+    });
+    try {
+      const otherStudentPage = await otherStudentContext.newPage();
+      const otherStudentToken = await login(otherStudentPage, testCredentials.studentB);
+      const otherStudentExercises = await otherStudentPage.request.get('/api/v1/ai/exercises?hskLevel=1', {
+        headers: { Authorization: `Bearer ${otherStudentToken}` },
+      });
+      expect(otherStudentExercises.status()).toBe(200);
+      const otherStudentItems = await otherStudentExercises.json() as Array<{ id: string }>;
+      expect(otherStudentItems.some((item) => item.id === generated[0].id)).toBe(false);
+      const crossUserAttempt = await otherStudentPage.request.post(`/api/v1/ai/exercises/${generated[0].id}/attempts`, {
+        headers: { Authorization: `Bearer ${otherStudentToken}` },
+        data: { selectedIndex: 0 },
+      });
+      expect(crossUserAttempt.status()).toBe(404);
+    } finally {
+      await otherStudentContext.close();
+    }
     console.log(`[P06 exercise] exercise=${generated[0].id} attempt=${result.attemptId} correct=${result.isCorrect} repeatedAttemptId=${repeatedResult.attemptId}`);
   } finally {
     if (mockRouteInstalled) {
