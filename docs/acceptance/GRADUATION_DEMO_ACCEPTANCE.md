@@ -2,7 +2,7 @@
 
 > **Workflow superseded (2026-12-13):** This document remains the historical source of acceptance scope, business criteria, and recorded evidence. Its agent assignment, report-first/approval gates, phase waits, and execution sequence are archived and must not constrain Codex Local. Follow the concise active workflow in the repository-root `AGENTS.md`; retain and update relevant acceptance evidence here without duplicating reports.
 
-**Quy trình nghiệm thu hiện hành** thay thế thứ tự QA/H01–H03 ở phần lịch sử phía dưới. Theo owner directive ngày 2026-12-12, P04 được RESUMED; sau P04 tiếp tục trực tiếp P05; P06 và VIDEO-ENH được DEFERRED — PARTIALLY VERIFIED. Codex trực tiếp triển khai, không dùng sub-agent hay Antigravity, không tạo nhánh/worktree. Findings hiện có thỏa REPORT FIRST; tiếp tục runtime QA và các sửa lỗi kỹ thuật trong phạm vi đã duyệt. Thiếu spec, fixture hoặc evidence là IMPLEMENTATION/QA IN PROGRESS, không phải blocker cuối cùng. Giữ nguyên DB isolation (`ZhongWenHub_Dev` zero-write), các chức năng P06/video đã có, và không đánh dấu P06/VIDEO-ENH FINAL PASS.
+**Lịch sử trạng thái tại 2026-12-12 — SUPERSEDED:** P04/P05/P06 và VIDEO-ENH status dưới đây phản ánh checkpoint cũ, không phải tiến độ hiện tại. Các yêu cầu nghiệp vụ, acceptance criteria và bằng chứng trong tài liệu vẫn có giá trị; chỉ cơ chế REPORT FIRST, phân công Antigravity/sub-agent, owner wait giữa phase và status tạm thời không còn là workflow điều khiển. Thực thi theo root `AGENTS.md`; cập nhật bằng chứng vào checkpoint hiện hữu.
 
 ## Phân công agent và bàn giao từng phase (từ P04 trở đi)
 

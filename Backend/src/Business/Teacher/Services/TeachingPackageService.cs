@@ -632,6 +632,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
         if (!classId.HasValue) return;
 
         var cls = await _dbContext.TeachingClasses
+            .Include(c => c.Schedules)
             .FirstOrDefaultAsync(c => c.Id == classId.Value && c.TeacherId == package.TeacherId, cancellationToken)
             ?? throw new InvalidOperationException("Lớp học liên kết không tồn tại hoặc không thuộc giảng viên phụ trách.");
         if (cls.IsArchived || cls.Status is "ARCHIVED" or "CANCELLED" or "COMPLETED" ||
@@ -651,6 +652,8 @@ public sealed class TeachingPackageService : ITeachingPackageService
                 throw new InvalidOperationException("Lớp học đã đủ sĩ số tối đa.");
             }
         }
+
+        EnsureOfficialScheduleGenerated(cls);
 
         if (member == null)
         {
@@ -820,49 +823,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
             }
         }
 
-        // Ensure official schedule is generated and locked when the first student joins
-        if (!cls.IsScheduleConfirmed)
-        {
-            var templates = cls.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
-            if (templates.Count > 0 && cls.EndDate.HasValue && cls.EndDate.Value.Date >= cls.StartDate.Date)
-            {
-                var existingKeys = new HashSet<string>(
-                    cls.Schedules
-                        .Where(s => s.SessionDate.HasValue)
-                        .Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
-
-                for (var date = cls.StartDate.Date; date <= cls.EndDate.Value.Date; date = date.AddDays(1))
-                {
-                    var dayKey = date.DayOfWeek.ToString().ToUpperInvariant();
-                    foreach (var tpl in templates.Where(t => t.DayOfWeek == dayKey))
-                    {
-                        var key = $"{date:yyyy-MM-dd}:{tpl.StartTime}";
-                        if (existingKeys.Contains(key)) continue;
-
-                        _dbContext.TeachingClassSchedules.Add(new TeachingClassSchedule
-                        {
-                            Id = Guid.NewGuid(),
-                            ClassId = cls.Id,
-                            SessionDate = date,
-                            DayOfWeek = tpl.DayOfWeek,
-                            StartTime = tpl.StartTime,
-                            EndTime = tpl.EndTime,
-                            Timezone = tpl.Timezone,
-                            LocationType = tpl.LocationType,
-                            MeetingUrl = tpl.MeetingUrl,
-                            RoomLocation = tpl.RoomLocation,
-                            Status = "SCHEDULED",
-                            CreatedAt = DateTime.UtcNow
-                        });
-                        existingKeys.Add(key);
-                    }
-                }
-            }
-
-            cls.IsScheduleConfirmed = true;
-            cls.ScheduleConfirmedAt ??= DateTime.UtcNow;
-            cls.UpdatedAt = DateTime.UtcNow;
-        }
+        EnsureOfficialScheduleGenerated(cls);
 
         if (member == null)
         {
@@ -906,6 +867,49 @@ public sealed class TeachingPackageService : ITeachingPackageService
         }
 
         return await GetEnrollmentDtoAsync(enrollment.Id, cancellationToken);
+    }
+
+    private void EnsureOfficialScheduleGenerated(TeachingClass cls)
+    {
+        if (cls.IsScheduleConfirmed) return;
+
+        var templates = cls.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
+        if (templates.Count > 0 && cls.EndDate.HasValue && cls.EndDate.Value.Date >= cls.StartDate.Date)
+        {
+            var existingKeys = new HashSet<string>(
+                cls.Schedules.Where(s => s.SessionDate.HasValue)
+                    .Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
+
+            for (var date = cls.StartDate.Date; date <= cls.EndDate.Value.Date; date = date.AddDays(1))
+            {
+                var dayKey = date.DayOfWeek.ToString().ToUpperInvariant();
+                foreach (var tpl in templates.Where(t => t.DayOfWeek == dayKey))
+                {
+                    var key = $"{date:yyyy-MM-dd}:{tpl.StartTime}";
+                    if (!existingKeys.Add(key)) continue;
+
+                    _dbContext.TeachingClassSchedules.Add(new TeachingClassSchedule
+                    {
+                        Id = Guid.NewGuid(),
+                        ClassId = cls.Id,
+                        SessionDate = date,
+                        DayOfWeek = tpl.DayOfWeek,
+                        StartTime = tpl.StartTime,
+                        EndTime = tpl.EndTime,
+                        Timezone = tpl.Timezone,
+                        LocationType = tpl.LocationType,
+                        MeetingUrl = tpl.MeetingUrl,
+                        RoomLocation = tpl.RoomLocation,
+                        Status = "SCHEDULED",
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+            }
+        }
+
+        cls.IsScheduleConfirmed = true;
+        cls.ScheduleConfirmedAt ??= DateTime.UtcNow;
+        cls.UpdatedAt = DateTime.UtcNow;
     }
 
     public async Task<TeachingPackageEnrollmentDto> RejectEnrollmentAsync(

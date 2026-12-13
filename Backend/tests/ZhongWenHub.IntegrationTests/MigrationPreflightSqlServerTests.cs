@@ -23,10 +23,10 @@ public class MigrationPreflightSqlServerTests
                      ?? throw new InvalidOperationException("ZHONGWENHUB_TEST_SQLSERVER_CS is not configured.");
 
         var baseBuilder = new SqlConnectionStringBuilder(baseCs);
-        if (!string.Equals(baseBuilder.InitialCatalog, "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase))
+        if (!DatabaseSafetyGuard.IsAuthorizedTestDatabase(baseBuilder.InitialCatalog))
         {
             throw new InvalidOperationException(
-                $"Refusing to run SQL Server preflight tests against '{baseBuilder.InitialCatalog}'. Only 'ZhongWenHub_Test' server is permitted.");
+                $"Refusing to run SQL Server preflight tests against '{baseBuilder.InitialCatalog}'. Use ZhongWenHub_Test or an authorized isolated MigrationVerify database.");
         }
 
         var dbName = $"ZhongWenHub_MigrationVerify_{Guid.NewGuid():N}";
@@ -246,8 +246,7 @@ public class MigrationPreflightSqlServerTests
                 // Re-running MigrateAsync on an already-migrated DB is a safe no-op
                 await db2.Database.MigrateAsync();
 
-                var scriptPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(
-                    AppContext.BaseDirectory, "..", "..", "..", "..", "..", "scripts", "preflight-rf02-duplicates.sql"));
+                var scriptPath = FindRepositoryScript("preflight-rf02-duplicates.sql");
                 Assert.True(System.IO.File.Exists(scriptPath), $"Preflight script not found at {scriptPath}");
                 var sql = await System.IO.File.ReadAllTextAsync(scriptPath);
 
@@ -266,5 +265,19 @@ public class MigrationPreflightSqlServerTests
         {
             await DropDatabaseIfExistsAsync(masterCs, dbName);
         }
+    }
+
+    private static string FindRepositoryScript(string fileName)
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        {
+            var candidate = Path.Combine(directory.FullName, "Backend", "scripts", fileName);
+            if (File.Exists(candidate)) return candidate;
+
+            candidate = Path.Combine(directory.FullName, "scripts", fileName);
+            if (File.Exists(candidate)) return candidate;
+        }
+
+        throw new FileNotFoundException($"Could not locate Backend/scripts/{fileName} from {AppContext.BaseDirectory}.");
     }
 }

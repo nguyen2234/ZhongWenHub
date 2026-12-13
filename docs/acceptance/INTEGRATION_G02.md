@@ -1,5 +1,13 @@
 # Integration acceptance — G02
 
+## Codex Local checkpoint (2026-12-13)
+
+- Fresh disposable `ZhongWenHub_MigrationVerify_*` Debug run, ordinary suite filter (`Category!=VietQrE2ESeed`): **140 passed, 16 failed, 0 skipped / 156**, elapsed **1:43**. This is implementation/QA progress, not acceptance. Failures still include missing HSK corpus/approval fixtures (e.g. hanzi 0/1,940; vocab 151/<300; curriculum 2/<35; grammar 2/<461), question-bank assertions requiring richer representative content, and environment-specific tests. No test assertion or content approval was weakened to obtain a pass.
+- Harness defects fixed in this batch: isolated `MigrationVerify_*` names are now recognized through `DatabaseSafetyGuard` in the environment endpoint and three SQL test guards; the VietQR migration test accepts an authorized isolated anchor; RF07 locates its read-only preflight SQL by walking repository ancestors (works with `--artifacts-path`); T03 reflects the actual free-enrollment contract and checks duplicate prevention plus atomic class membership instead of expecting a manual approval on an auto-approved enrollment.
+- Targeted RF07 and VietQR migration checks passed in the three-test filter. T03 first exposed that free enrollment failed to generate/lock the linked class schedule; the shared schedule-generation logic now runs for both free enrollment and manual approval. Re-run on the provisioned isolated suite DB passed **1/1** in 5 seconds, including duplicate enrollment rejection, active membership, and confirmed schedule.
+- Remaining current failures include legacy curriculum publish-state expectations, missing representative vocabulary/question data, and VietQR verification requiring a known anchor where applicable. Full list is in the test output from the run; no clean-suite verdict is claimed. Release configuration was not used because the installed ImageSharp package requires a license; Debug was used without bypassing that requirement.
+- Earlier baseline/current runs below are preserved as historical evidence; the checkpoint above is the newest run.
+
 Baseline: 23 failures from local failures.txt. Current run: 118 passed, 5 failed, 0 skipped, 123 total on a disposable SQL Server database restored from the isolated demo database. The datasets differ; a current PASS does not prove the earlier empty-database fixture is fully representative.
 
 | Baseline test | Current outcome |
