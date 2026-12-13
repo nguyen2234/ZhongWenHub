@@ -16,8 +16,7 @@
 ## Remaining acceptance work
 
 - Content Manager content-issue intake/triage, attachments, and email delivery behavior in a sandbox.
-- Role-appropriate notifications for Teacher-created tickets.
-- Teacher-to-Teacher ticket privacy/ownership, and notification behavior for Teacher-created tickets.
+- Teacher-to-Teacher ticket privacy/ownership, and browser navigation via Teacher notifications.
 - Notification deep-link correctness, privacy across accounts, and assignment/grading/class notification coverage where supported.
 - Admin metrics, filters/search/pagination, and reversible safe settings operations.
 - Technical regression and evidence for the remaining P08 routes/actions.
@@ -30,6 +29,13 @@
 - Backend: `SupportAndNotificationServiceTests`, `SupportWorkspaceUpgradeTests`, `AdminSupportEmailFlowTests`: **10/10 passed (3s)**. Email behavior is deterministic/mock transport; no SMTP delivery was attempted.
 - Read-only SQL on `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`: latest `support_reports` rows show the Student ticket `CLOSED` with `ClosedAt` and Teacher ticket `NEW`; matching Student notification has `IsRead=1` and `ReadAt` set.
 - Scope remains **IN PROGRESS**: Content Manager intake, attachment validation, sandbox delivery/retry evidence, notification privacy/deep links, and admin metrics/settings are still outstanding.
+
+### Teacher requester notification route fix (2026-12-13)
+
+- `CreateTicketAsync` now routes requester notifications to the workspace matching the requester role (Teacher, Admin, or Student); added a three-role regression theory.
+- Backend `SupportWorkspaceUpgradeTests`: **9/9 passed**.
+- Targeted desktop browser suite `support-workspace-acceptance.spec.ts`: **4/4 passed** against isolated Testing DB `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`. Teacher ticket creation and Student/Admin lifecycle remain verified through separate UI contexts.
+- Remaining work still prevents P08 acceptance; this change has no email or external side effect.
 
 With the API reachable only through the Vite proxy at `http://127.0.0.1:5180` and the backend reporting the isolated database above:
 

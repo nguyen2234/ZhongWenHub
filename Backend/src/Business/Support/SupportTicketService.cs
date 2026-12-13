@@ -180,7 +180,12 @@ public sealed class SupportTicketService : ISupportTicketService
             "Đã tiếp nhận yêu cầu hỗ trợ",
             $"Yêu cầu [{ticket.TicketCode}] \"{ticket.Subject}\" đã được ghi nhận.",
             "INFO",
-            "/support",
+            requesterRole switch
+            {
+                RoleConstants.Teacher => "/management/teacher/support",
+                RoleConstants.Admin => "/management/admin/support-requests",
+                _ => "/support"
+            },
             cancellationToken);
 
         await _notificationService.CreateNotificationsForRoleAsync(
