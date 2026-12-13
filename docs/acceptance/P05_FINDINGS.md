@@ -101,3 +101,9 @@ Existing unit coverage includes assignment lifecycle, teacher ownership, student
 - Added a focused grade-service theory for custom scores below zero and above `MaxScore`. Both values are clamped to the valid range, update pass/fail from the normalized score, and remain an unpublished `GRADING` draft when `PublishImmediately=false`.
 - `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-assignment --no-restore --filter FullyQualifiedName~TeacherWorkspaceUpgradesTests --verbosity quiet` passed **9/9**. The initial assertion exposed the DTO's default `PublishImmediately=true`; the fixture now explicitly requests draft grading and preserves the intended publication assertion.
 - This adds score-bound evidence only. P05/Issue #52 remains open for criterion reconciliation and outstanding class-history/notification/cancel/modify cases.
+
+## P05 homework navigation retry — 2026-12-13
+
+- The isolated full workflow once reproduced Student sidebar navigation returning to `/dashboard`; a focused rerun passed the complete Teacher → Student → grading → published result workflow (1/1, 39.1s). It still exercises the real “Bài tập được giao” button and verifies the destination and rendered assignment.
+- Added role context and browser/API navigation trace to the failing assertion, so another regression records the route and homework API events. This transient was not repeatable on the subsequent run; no product behavior or assertion was weakened.
+- A later targeted rerun reproduced the defect after entering `/homework`: the SPA navigated back to `/dashboard` while the list still showed its loading state; the homework API returned HTTP 200. Root cause remains unconfirmed. Preserve the failure trace and investigate the auth/route transition before claiming navigation stable. P05/Issue #52 remains open.

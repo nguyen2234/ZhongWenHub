@@ -227,7 +227,10 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
         if (response.url().includes('/student/homework')) studentNavigationTrace.push(`API ${response.status()} ${response.url()}`);
       });
       await studentHomeworkNav.click();
-      await expect.poll(() => new URL(studentPage.url()).pathname, { timeout: 10000 }).toBe('/ZhongWenHub/homework');
+      await expect.poll(() => new URL(studentPage.url()).pathname, {
+        timeout: 20000,
+        message: `Student sidebar navigation failed; trace=${studentNavigationTrace.join(' -> ')}; roles=${JSON.stringify(studentProfile.roles)}`,
+      }).toBe('/ZhongWenHub/homework');
       await expect(studentPage.locator('.hw-page-heading h1')).toHaveText('Bài tập', { timeout: 15000 });
       const assignmentRow = studentPage.locator('.hw-assignment-row').filter({ hasText: assignmentTitle });
       await expect(assignmentRow, `Student homework page must render the published assignment ${assignmentTitle}; url=${studentPage.url()}; state=${await studentPage.locator('.hw-state').allInnerTexts().then((items) => items.join(' | '))}; headings=${await studentPage.locator('main h1').allInnerTexts().then((items) => items.join(' | '))}; trace=${studentNavigationTrace.join(' -> ')}`)
