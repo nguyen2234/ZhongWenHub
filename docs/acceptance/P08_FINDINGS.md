@@ -51,3 +51,10 @@ bunx playwright test e2e/support-workspace-acceptance.spec.ts --reporter=list
 ```
 
 Run from `Fontend` with the isolated QA role credentials supplied via the local test environment. The suite checks database isolation before it writes.
+
+### Isolated support lifecycle integration regression (2026-12-13)
+
+- `SupportLifecycle_Concurrency_Privacy_Attachments_KbTemplates_AndAi_WorkEndToEnd`: **1/1 passed** against `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`.
+- Real API assertions verified Student B cannot read Student A's ticket or download its attachment, while the owner can download it. Duplicate public `ClientMessageId` replies are idempotent; concurrent claims yield one success and one conflict; absent live AI configuration maps to `LIVE_AI_VERIFICATION_PENDING`.
+- The test host used `MissingConfigurationAIProvider`; no external AI request, email, or financial action occurred.
+- P08 remains **IN PROGRESS** for Content Manager intake/attachments, sandbox email retry evidence, broader notification privacy/deep links, and Admin metrics/settings.
