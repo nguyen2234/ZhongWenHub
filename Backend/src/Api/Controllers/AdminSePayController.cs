@@ -1,0 +1,27 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using ZhongWenHub.Business.Authorization;
+using ZhongWenHub.Business.Wallet.SePay;
+
+namespace ZhongWenHub.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/admin/payments/sepay")]
+[Authorize(Policy = PolicyConstants.AdminAccess)]
+public sealed class AdminSePayController(ISePayPollingService sePay) : BaseApiController
+{
+    [HttpGet("transactions")]
+    public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<SePayTransactionAdminDto>> Transactions([FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? matchStatus = null, CancellationToken cancellationToken = default) => sePay.GetAdminTransactionsAsync(page, pageSize, matchStatus, cancellationToken);
+
+    [HttpGet("config")]
+    public Task<SePayAdminConfigDto> Get(CancellationToken cancellationToken) => sePay.GetAdminConfigAsync(cancellationToken);
+
+    [HttpPut("config")]
+    public async Task<IActionResult> Update([FromBody] UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken)
+    {
+        var rawId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+        if (!Guid.TryParse(rawId, out var adminId)) return Unauthorized();
+        try { return Ok(await sePay.UpdateAdminConfigAsync(adminId, dto, cancellationToken)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+}

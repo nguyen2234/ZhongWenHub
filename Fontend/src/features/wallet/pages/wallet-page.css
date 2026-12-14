@@ -103,3 +103,15 @@
 @media (max-width: 620px) { .wallet-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .wallet-page { width: min(100% - 30px, 1120px); padding: 24px 0 90px; } .wallet-heading { align-items: flex-start; flex-direction: column; gap: 13px; margin-bottom: 18px; } .wallet-heading h1 { font-size: 29px; } .wallet-summary-row { padding: 14px; } .wallet-panel { padding: 16px; } .wallet-balance-panel { padding: 20px; } }
 @media (prefers-reduced-motion: reduce) { .wallet-page *, .wallet-page *::before, .wallet-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+.wallet-topup-panel > label { display:grid; gap:6px; margin:14px 0; color:var(--text-muted); font-size:13px; }
+.wallet-topup-panel > label input { width:100%; min-height:42px; padding:9px 11px; border:1px solid var(--border); border-radius:9px; color:var(--text); background:var(--surface); }
+.wallet-topup-order { display:grid; gap:8px; margin-top:16px; padding:14px; border:1px solid var(--border); border-radius:12px; overflow-wrap:anywhere; }
+.wallet-topup-order img { width:min(100%,260px); margin:8px auto; border-radius:8px; }
+.wallet-topup-order p { margin:0; }
+.wallet-topup-order button { justify-self:start; }
+.vpa-config { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:12px; margin:16px 0; padding:18px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.vpa-config h2,.vpa-config p { grid-column:1/-1; margin:0; }
+.vpa-config label { display:grid; gap:5px; }
+.vpa-config input:not([type=checkbox]) { width:100%; min-height:38px; padding:8px; border:1px solid var(--border); border-radius:8px; }
+.vpa-config button { justify-self:start; }
+@media(max-width:600px) { .vpa-config { grid-template-columns:1fr; } }

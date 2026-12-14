@@ -56,6 +56,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<UserWallet> UserWallets => Set<UserWallet>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<VietQrPaymentOrder> VietQrPaymentOrders => Set<VietQrPaymentOrder>();
+    public DbSet<SePayTransaction> SePayTransactions => Set<SePayTransaction>();
     public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
 
     // AI Learning Engine DbSets
@@ -95,6 +96,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<SePayTransaction>(entity =>
+        {
+            entity.HasIndex(e => e.ProviderTransactionId).IsUnique();
+            entity.HasIndex(e => e.VietQrPaymentOrderId);
+            entity.HasIndex(e => new { e.MatchStatus, e.TransactionAt });
+            entity.HasOne<VietQrPaymentOrder>().WithMany().HasForeignKey(e => e.VietQrPaymentOrderId).OnDelete(DeleteBehavior.SetNull);
+        });
 
         builder.Entity<VietQrPaymentOrder>(entity =>
         {

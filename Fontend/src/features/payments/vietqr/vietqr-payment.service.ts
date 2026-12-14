@@ -31,6 +31,7 @@ export const vietQrPaymentService = {
   createOrder: (payload: CreateVietQrOrder) => httpClient.post<VietQrOrder>('/payments/vietqr/orders', payload),
   markTransferred: (id: string, studentNote?: string) => httpClient.post<VietQrOrder>(`/payments/vietqr/orders/${encodeURIComponent(id)}/mark-transferred`, { studentNote: studentNote || null }),
   cancelOrder: (id: string) => httpClient.post<VietQrOrder>(`/payments/vietqr/orders/${encodeURIComponent(id)}/cancel`, {}),
+  getMyOrder: (id: string) => httpClient.get<VietQrOrder>(`/payments/vietqr/orders/me/${encodeURIComponent(id)}`),
   getMyOrders: (page = 1, pageSize = 20, status?: string) => httpClient.get<PagedResponse<VietQrOrder>>(`/payments/vietqr/orders/me?page=${page}&pageSize=${pageSize}${status ? `&status=${encodeURIComponent(status)}` : ''}`),
   getAdminBankConfig: () => httpClient.get<VietQrBankConfig>('/admin/payments/vietqr/bank-config'),
   updateAdminBankConfig: (payload: Omit<VietQrBankConfig, 'isConfigured'>) => httpClient.put<VietQrBankConfig>('/admin/payments/vietqr/bank-config', payload),

@@ -3,3 +3,6 @@
 .vpa-page{width:100%;max-width:100%;min-width:0;box-sizing:border-box}.vpa-page>*{min-width:0;max-width:100%;box-sizing:border-box}.vpa-orders{width:100%;min-width:0;max-width:100%}.vpa-table-wrap{width:100%;min-width:0;max-width:100%}
 
 .vpa-reconcile_duplicate{background:#f7edf0;color:#641c2b;border:1px solid #e8e2e4}
+.vpa-sepay-rows { display:grid; grid-column:1/-1; gap:8px; max-height:360px; overflow:auto; }
+.vpa-sepay-rows article { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; overflow-wrap:anywhere; }
+.vpa-sepay-rows span { color:var(--text-muted); font-size:12px; }

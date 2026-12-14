@@ -1,0 +1,187 @@
+using System.Data;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.DataProtection;
+using ZhongWenHub.Data.Entities;
+using ZhongWenHub.Data.Persistence;
+
+namespace ZhongWenHub.Business.Wallet.SePay;
+
+public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransactionClient client, IOptionsMonitor<SePayOptions> options, IDataProtectionProvider protectionProvider) : ISePayPollingService
+{
+    private const string CursorKey = "sepay_poll_cursor";
+    private const string StatusKey = "sepay_poll_status";
+    private static readonly SemaphoreSlim PollLock = new(1, 1);
+    private readonly IDataProtector secretProtector = protectionProvider.CreateProtector("ZhongWenHub.SePay.ApiToken.v1");
+
+    public async Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = db.SePayTransactions.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(matchStatus)) query = query.Where(x => x.MatchStatus == matchStatus.Trim().ToUpperInvariant());
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query.OrderByDescending(x => x.TransactionAt).ThenByDescending(x => x.ImportedAt).Skip((page - 1) * pageSize).Take(pageSize).Select(x => new SePayTransactionAdminDto { ProviderTransactionId = x.ProviderTransactionId, ReferenceCode = x.ReferenceCode, BankAccountNumber = x.BankAccountNumber, Content = x.Content, TransferType = x.TransferType, AmountVnd = x.AmountVnd, TransactionAt = x.TransactionAt, MatchStatus = x.MatchStatus, VietQrPaymentOrderId = x.VietQrPaymentOrderId, ImportedAt = x.ImportedAt }).ToListAsync(cancellationToken);
+        return new ZhongWenHub.Business.Common.DTOs.PagedResponse<SePayTransactionAdminDto> { Items = rows, TotalItems = total, PageNumber = page, PageSize = pageSize };
+    }
+
+    public async Task<SePayAdminConfigDto> GetAdminConfigAsync(CancellationToken cancellationToken = default)
+    {
+        var setting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
+        var config = setting is null ? options.CurrentValue : JsonSerializer.Deserialize<SePayOptions>(setting.Value) ?? new SePayOptions();
+        return await MapConfigAsync(Unprotect(config), cancellationToken);
+    }
+
+    public async Task<SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(dto.BaseUrl, UriKind.Absolute, out var baseUri) || baseUri.Scheme != Uri.UriSchemeHttps)
+            throw new ArgumentException("SePay API Base URL bắt buộc dùng HTTPS.");
+        if (dto.PollIntervalSeconds is < 30 or > 3600) throw new ArgumentException("Chu kỳ polling phải từ 30 đến 3600 giây.");
+        if (dto.PageSize is < 1 or > 500) throw new ArgumentException("Page size phải từ 1 đến 500.");
+        var prior = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
+        var config = prior is null ? new SePayOptions() : Unprotect(JsonSerializer.Deserialize<SePayOptions>(prior.Value) ?? new SePayOptions());
+        config.BaseUrl = baseUri.ToString().TrimEnd('/');
+        config.BankCode = Clean(dto.BankCode); config.BankName = Clean(dto.BankName);
+        config.AccountNumber = Clean(dto.AccountNumber); config.AccountHolder = Clean(dto.AccountHolder);
+        config.QrTemplate = string.IsNullOrWhiteSpace(dto.QrTemplate) ? "compact2" : dto.QrTemplate.Trim();
+        config.PollingEnabled = dto.PollingEnabled; config.PollIntervalSeconds = dto.PollIntervalSeconds; config.PageSize = dto.PageSize;
+        if (!string.IsNullOrWhiteSpace(dto.ApiToken)) config.ApiToken = dto.ApiToken.Trim();
+        config.ApiTokenProtected = string.IsNullOrWhiteSpace(config.ApiToken) ? config.ApiTokenProtected : secretProtector.Protect(config.ApiToken);
+        if (!string.IsNullOrWhiteSpace(config.ApiTokenProtected)) config.ApiToken = null;
+        config.ApiToken = null;
+        var json = JsonSerializer.Serialize(config);
+        if (prior is null) db.SystemSettings.Add(new SystemSetting { Key = "sepay_config", Value = json, Description = "SePay API credentials and receiving account (secret encrypted at rest by deployment policy)." });
+        else { prior.Value = json; prior.UpdatedAt = DateTime.UtcNow; }
+        db.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "SEPAY_CONFIG_UPDATED", Details = JsonSerializer.Serialize(new { adminId, config.BaseUrl, config.BankCode, config.AccountNumber, config.PollingEnabled }) });
+        await db.SaveChangesAsync(cancellationToken);
+        return await MapConfigAsync(Unprotect(config), cancellationToken);
+    }
+
+    public async Task PollOnceAsync(CancellationToken cancellationToken = default)
+    {
+        if (!await PollLock.WaitAsync(0, cancellationToken)) return;
+        try
+        {
+            var configRow = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
+            var config = configRow is null ? options.CurrentValue : Unprotect(JsonSerializer.Deserialize<SePayOptions>(configRow.Value) ?? new SePayOptions());
+            if (!config.IsReady) return;
+            var cursorSetting = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
+            var page = await client.GetTransactionsAsync(cursorSetting?.Value, cancellationToken);
+            foreach (var bankTx in page.Transactions.OrderBy(x => x.Id)) await ImportTransactionAsync(bankTx, config, cancellationToken);
+            var nextCursor = page.Transactions.Count > 0 ? page.Transactions.Max(x => x.Id).ToString(System.Globalization.CultureInfo.InvariantCulture) : page.NextCursor;
+            if (!string.IsNullOrWhiteSpace(nextCursor)) await SetSettingAsync(CursorKey, nextCursor, cancellationToken);
+            await SetSettingAsync(StatusKey, JsonSerializer.Serialize(new { at = DateTimeOffset.UtcNow, status = "OK", count = page.Transactions.Count }), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await SetSettingAsync(StatusKey, JsonSerializer.Serialize(new { at = DateTimeOffset.UtcNow, status = "ERROR", message = ex.GetType().Name }), cancellationToken);
+            throw;
+        }
+        finally { PollLock.Release(); }
+    }
+
+    private async Task ImportTransactionAsync(SePayBankTransaction source, SePayOptions config, CancellationToken cancellationToken)
+    {
+        var id = source.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (await db.SePayTransactions.AnyAsync(x => x.ProviderTransactionId == id, cancellationToken)) return;
+        var row = new SePayTransaction { ProviderTransactionId = id, ReferenceCode = Clean(source.ReferenceCode), BankAccountNumber = Clean(source.AccountNumber), Content = Clean(source.Content), TransferType = (source.TransferType ?? string.Empty).ToUpperInvariant(), AmountVnd = source.TransferAmount ?? 0m, TransactionAt = DateTimeOffset.TryParse(source.TransactionDate, out var dt) ? dt : null };
+        db.SePayTransactions.Add(row);
+        var content = (source.Content ?? source.Code ?? string.Empty).ToUpperInvariant();
+        var order = await db.VietQrPaymentOrders.FirstOrDefaultAsync(o => o.Status == "PENDING" && o.TransferContent != string.Empty && content.Contains(o.TransferContent), cancellationToken);
+        if (order is null)
+        {
+            var deposit = await db.WalletTransactions.FirstOrDefaultAsync(t => t.Status == "PENDING" && t.TransactionType == "DEPOSIT" && t.ReferenceCode != null && content.Contains(t.ReferenceCode), cancellationToken);
+            if (deposit is not null && row.TransferType == "IN" && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
+            {
+                if (row.AmountVnd != deposit.Amount) row.MatchStatus = "AMOUNT_MISMATCH";
+                else if (row.TransactionAt.HasValue && deposit.ExpiresAt.HasValue && row.TransactionAt.Value.UtcDateTime > deposit.ExpiresAt.Value) row.MatchStatus = "LATE_PAYMENT_REVIEW";
+                else
+                {
+                    await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
+                    deposit = await db.WalletTransactions.FirstAsync(t => t.Id == deposit.Id, cancellationToken);
+                    if (deposit.Status == "PENDING")
+                    {
+                        var wallet = await db.UserWallets.FirstOrDefaultAsync(w => w.Id == deposit.WalletId, cancellationToken);
+                        if (wallet is not null)
+                        {
+                            var before = wallet.Balance; wallet.Balance += deposit.Amount; wallet.UpdatedAt = DateTime.UtcNow;
+                            deposit.Status = "COMPLETED"; deposit.PaymentProvider = "SePay"; deposit.ProviderTransactionId = id; deposit.BalanceBefore = before; deposit.BalanceAfter = wallet.Balance; deposit.CompletedAt = DateTime.UtcNow; deposit.Reason = $"SePay deposit confirmed ({id})"; row.MatchStatus = "MATCHED";
+                        }
+                    }
+                    else row.MatchStatus = "DUPLICATE";
+                    await db.SaveChangesAsync(cancellationToken); if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+                }
+            }
+        }
+        if (order is not null && row.TransferType == "IN" && row.AmountVnd > 0 && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
+        {
+            if (order.ExpiresAt is { } expires && row.TransactionAt.HasValue && row.TransactionAt.Value.UtcDateTime > expires)
+            {
+                row.MatchStatus = "LATE_PAYMENT_REVIEW";
+            }
+            else if (row.AmountVnd != order.AmountVnd)
+            {
+                row.MatchStatus = "AMOUNT_MISMATCH";
+                order.Status = "REFUND_REQUIRED"; order.AdminNote = "SePay phát hiện giao dịch có số tiền không khớp; cần đối soát thủ công.";
+                order.BankTransactionReference = id; order.UpdatedAt = DateTime.UtcNow; row.VietQrPaymentOrderId = order.Id;
+            }
+            else
+            {
+                row.MatchStatus = "MATCHED"; row.VietQrPaymentOrderId = order.Id;
+                order.BankTransactionReference = id;
+                if (order.TargetType == "WALLET_TOPUP")
+                {
+                    order.Status = "CONFIRMED"; order.ReviewedAt = DateTime.UtcNow;
+                    await FulfillWalletTopupAsync(order, id, cancellationToken);
+                }
+                else
+                {
+                    order.Status = "AWAITING_VERIFICATION";
+                    order.StudentTransferredAt = row.TransactionAt?.UtcDateTime ?? DateTime.UtcNow;
+                    order.StudentNote = "SePay đã đối chiếu tự động; yêu cầu xác nhận xử lý VIP/ghi danh theo contract hiện tại.";
+                }
+                order.UpdatedAt = DateTime.UtcNow;
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+
+    private async Task FulfillWalletTopupAsync(VietQrPaymentOrder order, string providerTransactionId, CancellationToken cancellationToken)
+    {
+        if (order.WalletTransactionId.HasValue) return;
+        var wallet = await db.UserWallets.FirstOrDefaultAsync(x => x.UserId == order.UserId, cancellationToken);
+        if (wallet is null) { wallet = new UserWallet { UserId = order.UserId, Balance = 0m, Currency = "VND" }; db.UserWallets.Add(wallet); await db.SaveChangesAsync(cancellationToken); }
+        var before = wallet.Balance; wallet.Balance += order.AmountVnd; wallet.UpdatedAt = DateTime.UtcNow;
+        var ledger = new WalletTransaction { WalletId = wallet.Id, UserId = order.UserId, Amount = order.AmountVnd, BalanceBefore = before, BalanceAfter = wallet.Balance, TransactionType = "VIETQR_TOPUP", Status = "COMPLETED", PaymentProvider = "SePay", ProviderTransactionId = providerTransactionId, ReferenceCode = order.OrderCode, CompletedAt = DateTime.UtcNow, Reason = $"SePay confirmed {order.OrderCode}" };
+        db.WalletTransactions.Add(ledger); order.WalletTransactionId = ledger.Id;
+    }
+
+    private SePayOptions Unprotect(SePayOptions config)
+    {
+        if (!string.IsNullOrWhiteSpace(config.ApiTokenProtected))
+        {
+            try { config.ApiToken = secretProtector.Unprotect(config.ApiTokenProtected); }
+            catch (System.Security.Cryptography.CryptographicException) { config.ApiToken = null; config.PollingEnabled = false; }
+        }
+        return config;
+    }
+
+    private async Task<SePayAdminConfigDto> MapConfigAsync(SePayOptions c, CancellationToken token)
+    {
+        var status = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == StatusKey, token);
+        DateTimeOffset? last = null; string? state = null; string? message = null;
+        if (status is not null) try { using var doc = JsonDocument.Parse(status.Value); var root = doc.RootElement; last = root.GetProperty("at").GetDateTimeOffset(); state = root.GetProperty("status").GetString(); message = root.TryGetProperty("message", out var m) ? m.GetString() : null; } catch { }
+        return new SePayAdminConfigDto { BaseUrl = c.BaseUrl, BankCode = c.BankCode, BankName = c.BankName, AccountNumber = c.AccountNumber, AccountHolder = c.AccountHolder, QrTemplate = c.QrTemplate, PollingEnabled = c.PollingEnabled, PollIntervalSeconds = c.PollIntervalSeconds, PageSize = c.PageSize, HasApiToken = !string.IsNullOrEmpty(c.ApiToken), MaskedApiToken = Mask(c.ApiToken), IsReady = c.IsReady, LastSyncAt = last, LastSyncStatus = state, LastSyncMessage = message };
+    }
+
+    private async Task SetSettingAsync(string key, string value, CancellationToken token)
+    {
+        var row = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == key, token);
+        if (row is null) db.SystemSettings.Add(new SystemSetting { Key = key, Value = value, Description = "SePay polling state" });
+        else { row.Value = value; row.UpdatedAt = DateTime.UtcNow; }
+        await db.SaveChangesAsync(token);
+    }
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? Mask(string? value) => string.IsNullOrEmpty(value) ? null : value.Length <= 8 ? new string('*', value.Length) : value[..4] + new string('*', value.Length - 8) + value[^4..];
+}

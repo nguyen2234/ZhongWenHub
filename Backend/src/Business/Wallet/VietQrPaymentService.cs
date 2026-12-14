@@ -6,6 +6,7 @@ using ZhongWenHub.Business.Subscriptions;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Entities.Teacher;
 using ZhongWenHub.Data.Persistence;
+using ZhongWenHub.Business.Wallet.SePay;
 
 namespace ZhongWenHub.Business.Wallet;
 
@@ -14,37 +15,30 @@ public class VietQrPaymentService : IVietQrPaymentService
     private const string BankConfigSettingKey = "vietqr_bank_config";
     private readonly ApplicationDbContext _context;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly ISePayPollingService _sePay;
 
-    public VietQrPaymentService(ApplicationDbContext context, ISubscriptionService subscriptionService)
+    public VietQrPaymentService(ApplicationDbContext context, ISubscriptionService subscriptionService, ISePayPollingService sePay)
     {
         _context = context;
         _subscriptionService = subscriptionService;
+        _sePay = sePay;
     }
 
     public async Task<VietQrBankConfigDto> GetBankConfigAsync(CancellationToken cancellationToken = default)
     {
-        var setting = await _context.SystemSettings
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Key == BankConfigSettingKey, cancellationToken);
-
-        if (setting == null || string.IsNullOrWhiteSpace(setting.Value))
-        {
-            return new VietQrBankConfigDto { IsConfigured = false };
-        }
-
+        var sepay = await _sePay.GetAdminConfigAsync(cancellationToken);
+        if (sepay.IsReady)
+            return new VietQrBankConfigDto { BankCode = sepay.BankCode ?? string.Empty, BankName = sepay.BankName ?? string.Empty, AccountNumber = sepay.AccountNumber ?? string.Empty, AccountHolder = sepay.AccountHolder ?? string.Empty, QrTemplate = sepay.QrTemplate, IsConfigured = true };
+        var setting = await _context.SystemSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == BankConfigSettingKey, cancellationToken);
+        if (setting == null || string.IsNullOrWhiteSpace(setting.Value)) return new VietQrBankConfigDto { IsConfigured = false };
         try
         {
             var cfg = JsonSerializer.Deserialize<VietQrBankConfigDto>(setting.Value) ?? new VietQrBankConfigDto();
-            cfg.IsConfigured = !string.IsNullOrWhiteSpace(cfg.BankCode)
-                && !string.IsNullOrWhiteSpace(cfg.AccountNumber)
-                && !string.IsNullOrWhiteSpace(cfg.AccountHolder);
+            cfg.IsConfigured = !string.IsNullOrWhiteSpace(cfg.BankCode) && !string.IsNullOrWhiteSpace(cfg.AccountNumber) && !string.IsNullOrWhiteSpace(cfg.AccountHolder);
             if (string.IsNullOrWhiteSpace(cfg.QrTemplate)) cfg.QrTemplate = "compact2";
             return cfg;
         }
-        catch
-        {
-            return new VietQrBankConfigDto { IsConfigured = false };
-        }
+        catch { return new VietQrBankConfigDto { IsConfigured = false }; }
     }
 
     public async Task<VietQrBankConfigDto> UpdateBankConfigAsync(
@@ -52,42 +46,12 @@ public class VietQrPaymentService : IVietQrPaymentService
         UpdateVietQrBankConfigDto dto,
         CancellationToken cancellationToken = default)
     {
-        var config = new VietQrBankConfigDto
-        {
-            BankCode = dto.BankCode.Trim().ToUpperInvariant(),
-            BankName = dto.BankName.Trim(),
-            AccountNumber = dto.AccountNumber.Trim(),
-            AccountHolder = dto.AccountHolder.Trim(),
-            QrTemplate = string.IsNullOrWhiteSpace(dto.QrTemplate) ? "compact2" : dto.QrTemplate.Trim(),
-            IsConfigured = true,
-        };
-
+        var config = new VietQrBankConfigDto { BankCode = dto.BankCode.Trim().ToUpperInvariant(), BankName = dto.BankName.Trim(), AccountNumber = dto.AccountNumber.Trim(), AccountHolder = dto.AccountHolder.Trim(), QrTemplate = string.IsNullOrWhiteSpace(dto.QrTemplate) ? "compact2" : dto.QrTemplate.Trim(), IsConfigured = true };
         var json = JsonSerializer.Serialize(config);
-        var setting = await _context.SystemSettings
-            .FirstOrDefaultAsync(s => s.Key == BankConfigSettingKey, cancellationToken);
-
-        if (setting == null)
-        {
-            _context.SystemSettings.Add(new SystemSetting
-            {
-                Key = BankConfigSettingKey,
-                Value = json,
-                Description = "Cấu hình tài khoản ngân hàng nhận thanh toán VietQR",
-            });
-        }
-        else
-        {
-            setting.Value = json;
-            setting.UpdatedAt = DateTime.UtcNow;
-        }
-
-        _context.AuthAuditRecords.Add(new AuthAuditRecord
-        {
-            UserId = adminId,
-            Action = "VIETQR_BANK_CONFIG_UPDATED",
-            Details = JsonSerializer.Serialize(new { ActorId = adminId, config.BankCode, config.AccountNumber, config.AccountHolder }),
-        });
-
+        var setting = await _context.SystemSettings.FirstOrDefaultAsync(s => s.Key == BankConfigSettingKey, cancellationToken);
+        if (setting is null) _context.SystemSettings.Add(new SystemSetting { Key = BankConfigSettingKey, Value = json, Description = "Legacy VietQR bank config; SePay admin config takes precedence." });
+        else { setting.Value = json; setting.UpdatedAt = DateTime.UtcNow; }
+        _context.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "VIETQR_BANK_CONFIG_UPDATED", Details = JsonSerializer.Serialize(new { ActorId = adminId, config.BankCode, config.AccountNumber, config.AccountHolder }) });
         await _context.SaveChangesAsync(cancellationToken);
         return config;
     }
@@ -118,9 +82,12 @@ public class VietQrPaymentService : IVietQrPaymentService
         CancellationToken cancellationToken)
     {
         var bank = await GetBankConfigAsync(cancellationToken);
+        var sepayState = await _sePay.GetAdminConfigAsync(cancellationToken);
+        if (!sepayState.IsReady && sepayState.HasApiToken)
+            throw new InvalidOperationException("SePay chưa sẵn sàng. Bật polling và hoàn thiện tài khoản nhận trước khi tạo đơn.");
         if (!bank.IsConfigured)
         {
-            throw new InvalidOperationException("Hệ thống chưa cấu hình tài khoản ngân hàng VietQR.");
+            throw new InvalidOperationException("SePay chưa được cấu hình đầy đủ hoặc polling đang tắt.");
         }
 
         var targetType = dto.TargetType.Trim().ToUpperInvariant();

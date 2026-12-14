@@ -1,29 +1,35 @@
 # P07 Findings — Wallet and Payments
 
-Date: 2026-12-13. Status: **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**.
+Date: 2026-12-14. Status: **IMPLEMENTATION IN PROGRESS — NOT ACCEPTED**.
 
-## Verified in isolated runtime
+## Existing verified baseline
 
-- Environment: `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`, guarded Testing API on port 5019 via FE port 5180. No writes to Dev/production; no transfer or settlement occurred.
-- Dedicated Playwright reconciliation spec: desktop 1440 **5/5 PASS** (`P07BATCH20261213`) and mobile 390 **5/5 PASS** (`P07MOBILE20261213`). Real student and admin login/UI interactions exercised create/open/report/reconcile flows.
-- Read-only SQL confirmed for each run: cancellation -> `CANCELLED`; confirmed -> `CONFIRMED` with bank reference; duplicate reference/refund paths -> `REFUNDED` with the expected bank and refund references. Each run-scoped paid package enrollment was `APPROVED` exactly once.
-- FE lint and production build passed (existing warnings remain). First FE unit run detected the intentional contract that teacher enrollment-review routes must remain absent. Removed the conflicting route/UI addition and reran the suite: **617/617 passed**.
-- Backend UnitTests: **551/551 passed**.
-- Evidence screenshots: `qa/evidence/vietqr/` (bank config, confirmed detail, reconciliation detail, QR dialog, teacher revenue).
+Historical isolated-runtime evidence remains as recorded below and in the linked Issue #54 comments: VietQR reconciliation desktop/mobile and targeted backend flows previously passed on a guarded MigrationVerify database. These results predate the SePay implementation and do not verify it. No real settlement was attempted.
 
-## Scope still open
+## SePay Local API Polling source implementation
 
-Issue #54 requires more than reconciliation. Wallet top-up ledger/balance, invalid amount, expiration, wrong amount, concurrent/double confirmation, VIP purchase/entitlement/renewal/cancel/expiry, paid course checkout capacity/refund, and Teacher/Admin revenue reporting still need the full browser/API/SQL evidence. Real bank settlement remains NOT RUN. Keep Issue #54 and P07 open until these criteria pass.
+- Reuses `VietQrPaymentOrder`, `WalletTransaction`, existing VIP/payment fulfillment and canonical paid teaching-package enrollment paths; no parallel order/ledger system was introduced.
+- Added typed `ISePayTransactionClient`/`SePayTransactionClient`, configuration DTOs/API at `GET/PUT /api/v1/admin/payments/sepay/config`, a hosted local polling worker, durable cursor/status in existing `system_settings`, and additive `sepay_transactions` inbox schema/migration.
+- Poll period defaults to 30 seconds (admin-configurable 30–3600), page size is configurable (1–500), timeout is bounded, worker does not overlap per process and retries with capped delay. Provider transaction IDs are unique in SQL.
+- Order QR uses the configured receiving account and existing unique order code. Wallet top-up creates the existing canonical VietQR order; matched exact wallet deposits settle once into wallet ledger/balance. VIP/course transfer matches enter the existing Admin verification/fulfillment path; no learner self-confirm or synthetic proof is accepted. Wrong amount/late transfer is retained for reconciliation.
+- Admin config response masks the API token. The API token is protected with ASP.NET Core Data Protection before persistence in `system_settings`; production replicas must share a durable Data Protection key ring. Logs omit token and response body.
+- The SePay transaction response contract in source expects `transactions[]` and `last_id`, with fields `id`, `transactionDate`, `accountNumber`, `content`, `transferType`, `transferAmount`, and `referenceCode`. Official SePay docs and the AITutor reference repository could not be accessed from this Cloud environment; no live request was made. Codex Local must confirm endpoint/auth/pagination and JSON fields against current SePay docs before enabling polling.
 
-## Regression correction
+## Migration and local configuration
 
-`teacher-v2-packages-attendance.test.ts` explicitly asserts no legacy teacher publish/apply-to-class/enrollment-review frontend routes. The temporary enrollment-review UI/API exposure violated that contract, so it was removed; paid enrollment remains on the existing canonical payment flow.
+- Additive migration: `20261214090000_AddSePayPollingInbox`; not applied.
+- No database was written and no migration was executed.
+- Configure via Admin > VietQR/SePay: HTTPS base URL, API token, bank code/name, recipient account/name, QR template, interval/page size, polling toggle. Prefer injecting token through a protected deployment secret mechanism; do not commit it. Token replacement is optional on updates and blank input preserves current value.
+- Local service can poll outbound HTTPS without webhook, public domain, tunnel or hosting. Keep polling disabled until local code review verifies provider contract and secret-at-rest policy.
 
-## Isolated VietQR end-to-end rerun
+## Files/API and remaining limitations
 
-- Added an in-spec database preflight so the write-enabled payment suite fails before fixture writes unless the runtime reports the unique isolated `MigrationVerify` database.
-- Repaired the package checkout browser step to follow the actual UI: open **Xem chương trình**, then select **Thanh toán VietQR** in the package details dialog. The former selector targeted a CTA absent from the rendered card and timed out.
-- Seeded dedicated role accounts and reconciliation-only orders through the guarded integration fixture; used a fresh student to avoid inherited enrollment state. No pre-seeded payment result or bank settlement was used.
-- Playwright `vietqr-payment-e2e.spec.ts`, desktop 1440: **6/6 PASS** (database guard, Admin config, Student VIP/package order and self-confirm denial, Admin confirm/duplicate-reference rejection, Teacher revenue/Student enrollment, duplicate reconciliation). Total 46.3s.
-- Backend `WalletAndCompanionTests` + `VietQrPaymentServiceTests`: **16/16 PASS**. SQL read-back for run `FASTQA20261213A` confirmed the expected `CONFIRMED`, `CANCELLED`, and `REFUNDED` order states and the `APPROVED` enrollment; database queried was the isolated MigrationVerify database above.
-- Financial behavior is sandbox-only: no actual bank transfer or settlement occurred. Remaining Issue #54 scope listed above is still open, so P07 is not accepted.
+- Backend adds `Business/Wallet/SePay/*`, `AdminSePayController`, `SePayTransaction` and migration; updates `VietQrPaymentService` to use SePay as the single receiving-account config and `ApplicationDbContext`/DI.
+- Frontend adds SePay Admin config service/section and enables student wallet top-up QR/order status refresh through the canonical VietQR API.
+- Existing admin confirm path still fulfills VIP and teaching-package orders (including seat/duplicate/refund-required policy); auto-detection does not bypass those business guards. Full SePay reconciliation inbox UI for unmatched/late/mismatch rows is not yet implemented. Provider payout/refund API is not implemented; refunds remain manually reconciled as existing contract expects.
+- Official provider contract, shared Data Protection key-ring configuration, concurrency across multiple app processes, polling pagination/catch-up semantics, SePay inbox browse/reconcile UI, and transactional wallet/ledger fulfillment need Local review and follow-up implementation as indicated.
+
+## Verification status for this Cloud handoff
+
+- Tests, lint, typecheck, build, browser QA, SQL integration, migration, and SePay live calls: **NOT RUN by instruction**.
+- No issue is accepted/closed; P07 remains open. No readiness/pass claim is made.

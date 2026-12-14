@@ -1,4 +1,5 @@
 using ZhongWenHub.Business.Content.Services.Storage;
+using ZhongWenHub.Business.Wallet.SePay;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -241,6 +242,14 @@ public static class DependencyInjection
         services.AddScoped<IAISpeakingService, AISpeakingService>();
 
         services.AddScoped<ZhongWenHub.Business.Wallet.IVietQrPaymentService, ZhongWenHub.Business.Wallet.VietQrPaymentService>();
+        services.Configure<SePayOptions>(configuration.GetSection(SePayOptions.SectionName));
+        services.AddHttpClient<ISePayTransactionClient, SePayTransactionClient>((provider, client) =>
+        {
+            var cfg = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<SePayOptions>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(cfg.RequestTimeoutSeconds, 5, 60));
+        });
+        services.AddScoped<ISePayPollingService, SePayPollingService>();
+        services.AddHostedService<SePayPollingWorker>();
 
         return services;
     }
