@@ -37,8 +37,10 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
 
     public async Task<SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default)
     {
-        if (!Uri.TryCreate(dto.BaseUrl, UriKind.Absolute, out var baseUri) || baseUri.Scheme != Uri.UriSchemeHttps)
-            throw new ArgumentException("SePay API Base URL bắt buộc dùng HTTPS.");
+        if (!Uri.TryCreate(dto.BaseUrl, UriKind.Absolute, out var baseUri) || baseUri.Scheme != Uri.UriSchemeHttps
+            || !string.Equals(baseUri.Host, "my.sepay.vn", StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrEmpty(baseUri.UserInfo) || baseUri.Port != 443 || baseUri.AbsolutePath != "/")
+            throw new ArgumentException("SePay API Base URL phải là https://my.sepay.vn.");
         if (dto.PollIntervalSeconds is < 30 or > 3600) throw new ArgumentException("Chu kỳ polling phải từ 30 đến 3600 giây.");
         if (dto.PageSize is < 1 or > 500) throw new ArgumentException("Page size phải từ 1 đến 500.");
         var prior = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
@@ -103,17 +105,26 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         var id = source.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
         if (await db.SePayTransactions.AnyAsync(x => x.ProviderTransactionId == id, cancellationToken)) { if (transaction is not null) await transaction.RollbackAsync(cancellationToken); return; }
-        var row = new SePayTransaction { ProviderTransactionId = id, ReferenceCode = Clean(source.ReferenceCode), BankAccountNumber = Clean(source.AccountNumber), Content = Clean(source.Content), TransferType = (source.TransferType ?? string.Empty).ToUpperInvariant(), AmountVnd = source.TransferAmount ?? 0m, TransactionAt = DateTimeOffset.TryParse(source.TransactionDate, out var dt) ? dt : null };
+        var row = new SePayTransaction { ProviderTransactionId = id, ReferenceCode = Clean(source.ReferenceNumber), BankAccountNumber = Clean(source.AccountNumber), Content = Clean(source.Content), TransferType = source.TransferType, AmountVnd = source.TransferAmount, TransactionAt = DateTimeOffset.TryParse(source.TransactionDate, out var dt) ? dt : null };
         db.SePayTransactions.Add(row);
-        var content = (source.Content ?? source.Code ?? string.Empty).ToUpperInvariant();
-        var order = await db.VietQrPaymentOrders.FirstOrDefaultAsync(o => (o.Status == "PENDING" || o.Status == "CANCELLED" || o.Status == "EXPIRED") && o.TransferContent != string.Empty && content.Contains(o.TransferContent), cancellationToken);
+        var content = $"{source.Content ?? string.Empty} {source.Code ?? string.Empty}".ToUpperInvariant();
+        // Order codes are generated as isolated alphanumeric tokens. Requiring token
+        // boundaries avoids matching an old/short code inside a different code.
+        var candidates = await db.VietQrPaymentOrders.Where(o => o.TransferContent != string.Empty).ToListAsync(cancellationToken);
+        // Providers often repeat the transfer memo in both `code` and
+        // `transaction_content`; count matching orders, not repeated occurrences.
+        var matches = candidates.Where(o => ContainsOrderToken(content, o.TransferContent)).Take(2).ToArray();
+        var order = matches.Length == 1 ? matches[0] : null;
         if (order is null)
         {
-            var deposit = await db.WalletTransactions.FirstOrDefaultAsync(t => t.Status == "PENDING" && t.TransactionType == "DEPOSIT" && t.ReferenceCode != null && content.Contains(t.ReferenceCode), cancellationToken);
+            var depositCandidates = await db.WalletTransactions.Where(t => t.Status == "PENDING" && t.TransactionType == "DEPOSIT" && t.ReferenceCode != null).ToListAsync(cancellationToken);
+            var depositMatches = depositCandidates.Where(t => ContainsOrderToken(content, t.ReferenceCode!)).Take(2).ToArray();
+            var deposit = depositMatches.Length == 1 ? depositMatches[0] : null;
+            if (depositMatches.Length > 1) row.MatchStatus = "AMBIGUOUS_REFERENCE";
             if (deposit is not null && row.TransferType == "IN" && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
             {
                 if (row.AmountVnd != deposit.Amount) row.MatchStatus = "AMOUNT_MISMATCH";
-                else if (row.TransactionAt.HasValue && deposit.ExpiresAt.HasValue && row.TransactionAt.Value.UtcDateTime > deposit.ExpiresAt.Value) row.MatchStatus = "LATE_PAYMENT_REVIEW";
+                else if (!row.TransactionAt.HasValue || deposit.ExpiresAt.HasValue && row.TransactionAt.Value.UtcDateTime > deposit.ExpiresAt.Value) row.MatchStatus = "LATE_PAYMENT_REVIEW";
                 else
                 {
                     deposit = await db.WalletTransactions.FirstAsync(t => t.Id == deposit.Id, cancellationToken);
@@ -131,21 +142,44 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
                 }
             }
         }
-        if (order is not null && row.TransferType == "IN" && row.AmountVnd > 0 && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
+        if (matches.Length > 1 && row.TransferType == "IN" && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
         {
-            if (order.Status == "CANCELLED" || (order.ExpiresAt is { } expires && (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime > expires)))
+            row.MatchStatus = "AMBIGUOUS_REFERENCE";
+        }
+        else if (order is not null && row.TransferType == "IN" && row.AmountVnd > 0 && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
+        {
+            row.VietQrPaymentOrderId = order.Id;
+            if (order.Status == "CONFIRMED" || order.Status == "REFUNDED" || order.Status == "RECONCILE_DUPLICATE" || order.Status == "REFUND_REQUIRED")
             {
-                row.MatchStatus = "LATE_PAYMENT_REVIEW"; row.VietQrPaymentOrderId = order.Id;
+                row.MatchStatus = "DUPLICATE";
+                // Keep the original order's confirmed state: its paid revenue and
+                // fulfillment remain valid. The additional bank transfer is an
+                // abnormal inbox item for manual review, never a second fulfillment.
+                if (order.Status == "CONFIRMED")
+                    order.AdminNote = $"A second SePay transaction ({id}) matched this already fulfilled order; review the duplicate transfer.";
+                order.UpdatedAt = DateTime.UtcNow;
+            }
+            else if (order.TargetType == "WALLET_TOPUP" && order.Status == "EXPIRED")
+            {
+                // Wallet topups are terminal after expiry: never credit them
+                // automatically once the 30-minute order window has elapsed.
+                row.MatchStatus = "LATE_PAYMENT_REVIEW";
+                order.Status = "REFUND_REQUIRED"; order.BankTransactionReference = id; order.AdminNote = "SePay found payment for an expired wallet topup; manual refund/reconciliation required."; order.UpdatedAt = DateTime.UtcNow;
+            }
+            else if (order.Status is not ("PENDING" or "EXPIRED")
+                || order.ExpiresAt is { } expires && (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime > expires))
+            {
+                row.MatchStatus = "LATE_PAYMENT_REVIEW";
                 order.Status = "REFUND_REQUIRED"; order.BankTransactionReference = id; order.AdminNote = "SePay found payment for a cancelled or expired order; manual refund/reconciliation required."; order.UpdatedAt = DateTime.UtcNow;
             }
             else if (row.AmountVnd != order.AmountVnd)
             {
-                row.MatchStatus = "AMOUNT_MISMATCH"; row.VietQrPaymentOrderId = order.Id;
+                row.MatchStatus = "AMOUNT_MISMATCH";
                 order.Status = "REFUND_REQUIRED"; order.BankTransactionReference = id; order.AdminNote = $"SePay amount mismatch: received {row.AmountVnd:N0} VND; expected {order.AmountVnd:N0} VND. Manual reconciliation required."; order.UpdatedAt = DateTime.UtcNow;
             }
             else
             {
-                row.MatchStatus = "MATCHED"; row.VietQrPaymentOrderId = order.Id;
+                row.MatchStatus = "MATCHED";
                 if (order.TargetType == "WALLET_TOPUP")
                 {
                     order.BankTransactionReference = id;
@@ -248,5 +282,19 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         await db.SaveChangesAsync(token);
     }
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static bool ContainsOrderToken(string content, string transferContent)
+    {
+        var code = transferContent.Trim().ToUpperInvariant();
+        var offset = 0;
+        while ((offset = content.IndexOf(code, offset, StringComparison.Ordinal)) >= 0)
+        {
+            var beforeIsBoundary = offset == 0 || !char.IsLetterOrDigit(content[offset - 1]);
+            var end = offset + code.Length;
+            var afterIsBoundary = end == content.Length || !char.IsLetterOrDigit(content[end]);
+            if (beforeIsBoundary && afterIsBoundary) return true;
+            offset = end;
+        }
+        return false;
+    }
     private static string? Mask(string? value) => string.IsNullOrEmpty(value) ? null : value.Length <= 8 ? new string('*', value.Length) : value[..4] + new string('*', value.Length - 8) + value[^4..];
 }

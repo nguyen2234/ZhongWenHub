@@ -3,7 +3,6 @@ import '../../student-account.css';
 import { Crown, Check, Wallet, AlertCircle, Loader2, Sparkles, RefreshCw, XCircle } from 'lucide-react';
 import {
   subscriptionService,
-  createSubscriptionIdempotencyKey,
   type SubscriptionPlanDto,
   type UserSubscriptionSummaryDto,
 } from '../services/subscription.service';

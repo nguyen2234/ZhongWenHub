@@ -1,3 +1,7 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
 namespace ZhongWenHub.Business.Wallet.SePay;
 
 public sealed class SePayPollingWorker(IServiceScopeFactory scopes, ILogger<SePayPollingWorker> logger) : BackgroundService

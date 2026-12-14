@@ -14,8 +14,8 @@ internal sealed class DisabledSePayPollingService : ISePayPollingService
 {
     public Task PollOnceAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>());
-    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> GetAdminConfigAsync(CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto());
-    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, ZhongWenHub.Business.Wallet.SePay.UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> GetAdminConfigAsync(CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto { BaseUrl = "https://my.sepay.vn", PollIntervalSeconds = 30, PageSize = 100, IsReady = true });
+    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, ZhongWenHub.Business.Wallet.SePay.UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto { BaseUrl = dto.BaseUrl, BankCode = dto.BankCode, BankName = dto.BankName, AccountNumber = dto.AccountNumber, AccountHolder = dto.AccountHolder, QrTemplate = dto.QrTemplate, PollingEnabled = dto.PollingEnabled, PollIntervalSeconds = dto.PollIntervalSeconds, PageSize = dto.PageSize, IsReady = !string.IsNullOrWhiteSpace(dto.BankCode) && !string.IsNullOrWhiteSpace(dto.AccountNumber) && !string.IsNullOrWhiteSpace(dto.AccountHolder) });
 }
 
 public class VietQrPaymentService : IVietQrPaymentService

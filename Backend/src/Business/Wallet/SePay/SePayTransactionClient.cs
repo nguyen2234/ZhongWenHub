@@ -20,7 +20,7 @@ public sealed class SePayTransactionClient(HttpClient httpClient, IOptionsMonito
         if (!config.IsReady) throw new InvalidOperationException("SePay polling chưa được cấu hình đầy đủ.");
         var baseUri = new Uri(config.BaseUrl.TrimEnd('/') + "/", UriKind.Absolute);
         var uri = new Uri(baseUri, $"userapi/transactions/list?limit={Math.Clamp(config.PageSize, 1, 500)}" +
-            (string.IsNullOrWhiteSpace(cursor) ? string.Empty : $"&since_id={Uri.EscapeDataString(cursor)}"));
+            (long.TryParse(cursor, out var cursorId) && cursorId < long.MaxValue ? $"&since_id={cursorId + 1}" : string.Empty));
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.ApiToken);
         using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -31,7 +31,7 @@ public sealed class SePayTransactionClient(HttpClient httpClient, IOptionsMonito
         if (!root.TryGetProperty("transactions", out var rows) || rows.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("SePay response không có mảng transactions theo contract mong đợi.");
         var transactions = rows.Deserialize<List<SePayBankTransaction>>(JsonOptions) ?? [];
-        var nextCursor = root.TryGetProperty("last_id", out var lastId) ? lastId.ToString() : transactions.Count > 0 ? transactions.Max(x => x.Id).ToString(System.Globalization.CultureInfo.InvariantCulture) : cursor;
+        var nextCursor = transactions.Count > 0 ? transactions.Max(x => x.Id).ToString(System.Globalization.CultureInfo.InvariantCulture) : cursor;
         return new SePayTransactionPage(transactions, nextCursor);
     }
 }

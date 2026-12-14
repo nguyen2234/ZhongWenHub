@@ -17,7 +17,9 @@ public sealed class SePayOptions
     public int RequestTimeoutSeconds { get; set; } = 15;
 
     public bool IsReady => PollingEnabled && Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps && !string.IsNullOrWhiteSpace(ApiToken)
+        && uri.Scheme == Uri.UriSchemeHttps && string.Equals(uri.Host, "my.sepay.vn", StringComparison.OrdinalIgnoreCase)
+        && uri.Port == 443 && string.IsNullOrEmpty(uri.UserInfo) && uri.AbsolutePath == "/"
+        && !string.IsNullOrWhiteSpace(ApiToken)
         && !string.IsNullOrWhiteSpace(BankCode) && !string.IsNullOrWhiteSpace(AccountNumber)
         && !string.IsNullOrWhiteSpace(AccountHolder);
 }

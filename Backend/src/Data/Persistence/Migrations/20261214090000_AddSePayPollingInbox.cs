@@ -6,9 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace ZhongWenHub.Data.Persistence.Migrations;
 
-[DbContext(typeof(ApplicationDbContext))]
-[Migration("20261214090000_AddSePayPollingInbox")]
-public sealed class AddSePayPollingInbox : Migration
+public sealed partial class AddSePayPollingInbox : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -50,7 +48,6 @@ public sealed class AddSePayPollingInbox : Migration
             Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false), UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false), WalletId = table.Column<Guid>(type: "uniqueidentifier", nullable: false), IdempotencyKey = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true), AmountVnd = table.Column<decimal>(type: "decimal(18,2)", nullable: false), Status = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false), BankCode = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false), BankName = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: false), AccountNumber = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false), AccountHolder = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false), AdminNote = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true), ReviewedByAdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: true), ReviewedAt = table.Column<DateTime>(type: "datetime2", nullable: true), PayoutTransactionReference = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true), PaidAt = table.Column<DateTime>(type: "datetime2", nullable: true), CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false), UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
         }, constraints: table => { table.PrimaryKey("PK_wallet_withdrawal_requests", x => x.Id); table.ForeignKey("FK_wallet_withdrawal_requests_users_UserId", x => x.UserId, "users", "Id", onDelete: ReferentialAction.NoAction); table.ForeignKey("FK_wallet_withdrawal_requests_user_wallets_WalletId", x => x.WalletId, "user_wallets", "Id", onDelete: ReferentialAction.NoAction); });
         migrationBuilder.CreateIndex(name: "IX_wallet_withdrawal_requests_UserId", table: "wallet_withdrawal_requests", column: "UserId");
-        migrationBuilder.CreateIndex(name: "IX_wallet_withdrawal_requests_WalletId", table: "wallet_withdrawal_requests", column: "WalletId");
         migrationBuilder.CreateIndex(name: "IX_wallet_withdrawal_requests_UserId_IdempotencyKey", table: "wallet_withdrawal_requests", columns: new[] { "UserId", "IdempotencyKey" }, unique: true, filter: "[IdempotencyKey] IS NOT NULL");
         migrationBuilder.CreateIndex(name: "IX_wallet_withdrawal_requests_Status", table: "wallet_withdrawal_requests", column: "Status");
         migrationBuilder.CreateIndex(name: "IX_wallet_withdrawal_requests_PayoutTransactionReference", table: "wallet_withdrawal_requests", column: "PayoutTransactionReference", unique: true, filter: "[PayoutTransactionReference] IS NOT NULL");
