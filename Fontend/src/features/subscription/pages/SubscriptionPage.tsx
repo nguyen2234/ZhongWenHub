@@ -24,6 +24,7 @@ export const SubscriptionPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [confirmPlan, setConfirmPlan] = useState<SubscriptionPlanDto | null>(null);
   const [purchaseMethod,setPurchaseMethod]=useState<'WALLET'|'QR'>('QR');
   const [paymentIdempotencyKey,setPaymentIdempotencyKey]=useState(()=>crypto.randomUUID());
@@ -131,7 +132,8 @@ export const SubscriptionPage: React.FC = () => {
     try {
       const updated = await subscriptionService.cancel();
       setSummary(updated);
-      setSuccessMsg('Đã tắt tự động gia hạn. Quyền lợi VIP vẫn được giữ đến hết chu kỳ hiện tại.');
+      setSuccessMsg(`Đã hủy đăng ký gói. Bạn vẫn sử dụng quyền lợi VIP đến hết ${updated.endDate ? new Date(updated.endDate).toLocaleDateString('vi-VN') : 'chu kỳ hiện tại'}.`);
+      setCancelDialogOpen(false);
     } catch (err: any) {
       setError(err?.message || 'Không thể hủy gói VIP.');
     } finally {
@@ -203,7 +205,7 @@ export const SubscriptionPage: React.FC = () => {
               {summary?.endDate && summary.effectivePlan !== 'Free'
                 ? ` · Hết hạn ${new Date(summary.endDate).toLocaleDateString('vi-VN')}`
                 : ''}
-              {summary?.cancelAtPeriodEnd ? ' (Đã hủy gia hạn, giữ quyền lợi đến cuối kỳ)' : ''}
+              {summary?.cancelAtPeriodEnd ? ' (Đã hủy đăng ký, giữ quyền lợi đến cuối kỳ)' : ''}
             </p>
           </div>
         </div>
@@ -234,8 +236,8 @@ export const SubscriptionPage: React.FC = () => {
                 Gia hạn
               </Button>
               {!summary.cancelAtPeriodEnd && (
-                <Button variant="ghost" icon={<XCircle size={15} />} onClick={handleCancel} disabled={submitting}>
-                  Hủy gia hạn
+              <Button variant="ghost" icon={<XCircle size={15} />} onClick={() => { setError(null); setCancelDialogOpen(true); }} disabled={submitting}>
+                  Hủy đăng ký gói
                 </Button>
               )}
             </>
@@ -245,7 +247,7 @@ export const SubscriptionPage: React.FC = () => {
 
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Button variant="secondary" onClick={() => void openPaymentHistory()}>Lịch sử thanh toán</Button></div>
 
-      {error && (
+      {error && !cancelDialogOpen && (
         <div
           style={{
             padding: '12px 16px',
@@ -416,6 +418,17 @@ export const SubscriptionPage: React.FC = () => {
               </Button>
             </div>
           </div>
+        </div>
+      )}
+      {cancelDialogOpen && summary && (
+        <div className="subscription-cancel-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !submitting) setCancelDialogOpen(false); }}>
+          <section className="subscription-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="subscription-cancel-title">
+            <span className="subscription-cancel-icon"><XCircle size={22}/></span>
+            <h2 id="subscription-cancel-title">Hủy đăng ký gói {summary.effectivePlan}?</h2>
+            <p>Gói sẽ không tự gia hạn kỳ tiếp theo. Bạn vẫn dùng đầy đủ quyền lợi đến hết ngày <strong>{summary.endDate ? new Date(summary.endDate).toLocaleDateString('vi-VN') : 'kỳ hiện tại'}</strong>.</p>
+            {error && <p className="subscription-cancel-error" role="alert">{error}</p>}
+            <footer><Button variant="ghost" onClick={() => setCancelDialogOpen(false)} disabled={submitting}>Tiếp tục sử dụng</Button><Button variant="primary" onClick={handleCancel} disabled={submitting}>{submitting ? 'Đang hủy…' : 'Xác nhận hủy đăng ký'}</Button></footer>
+          </section>
         </div>
       )}
       <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { setPaymentOrder(null); setPaymentHistoryOpen(false); }} onRefreshOrder={refreshPaymentOrder} onCancelOrder={handleCancelOrder} onSelectOrder={(order) => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
