@@ -34,10 +34,14 @@
 .subscription-plan-card ul { display:grid; gap:11px; margin:0 0 20px; padding:0; list-style:none; }
 .subscription-plan-card li { display:flex; align-items:flex-start; gap:8px; color:#504a4e; font-size:11px; line-height:1.45; }
 .subscription-plan-card li svg { flex:0 0 auto; margin-top:1px; color:#079455; }
-.subscription-plan-cta { width:100%; min-height:38px; margin-top:auto; border-color:transparent !important; color:#332e31 !important; background:#faf9fa !important; font-size:12px !important; font-weight:700 !important; }
+.subscription-plan-actions { display:flex; gap:8px; margin-top:auto; }
+.subscription-plan-cta { width:100%; min-width:0; min-height:38px; flex:1 1 0; border-color:transparent !important; color:#332e31 !important; background:#faf9fa !important; font-size:12px !important; font-weight:700 !important; }
 .subscription-plan-cta:hover:not(:disabled) { border-color:#eadce1 !important; background:#f8f0f3 !important; }
 .subscription-plan-cta.is-primary { color:#fff !important; background:#681c35 !important; }
 .subscription-plan-cta.is-primary:hover:not(:disabled) { background:#51142a !important; }
+.subscription-plan-cancel { flex:0 0 auto; min-height:38px; border:1px solid #eadde2; border-radius:9px; padding:0 12px; color:#681c35; background:#fff; font:inherit; font-size:11px; font-weight:700; cursor:pointer; transition:background .16s,border-color .16s; }
+.subscription-plan-cancel:hover:not(:disabled) { border-color:#d9b8c4; background:#fbf5f7; }
+.subscription-plan-cancel:disabled { opacity:.55; cursor:not-allowed; }
 .subscription-message { display:flex; align-items:center; gap:8px; margin:0 0 14px; padding:11px 13px; border-radius:10px; font-size:12px; line-height:1.5; }
 .subscription-message--error { border:1px solid #f0d1d5; color:#99263d; background:#fff5f5; }
 .subscription-message--success { border:1px solid #cce9da; color:#146c43; background:#f1fbf5; }
@@ -64,8 +68,6 @@
 .subscription-cancel-dialog > p strong { color:#292428; }
 .subscription-cancel-dialog footer { display:flex; gap:9px; margin-top:6px; }
 .subscription-cancel-dialog footer > * { flex:1; }
-.subscription-cancel-link { align-self:center; border:0; padding:7px 12px; color:#777177; background:transparent; font:inherit; font-size:11px; cursor:pointer; }
-.subscription-cancel-link:hover { color:#681c35; text-decoration:underline; }
 @keyframes subscription-fade-in { from { opacity:0; } to { opacity:1; } }
 @keyframes subscription-modal-in { from { opacity:0; transform:translateY(8px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
 @media(min-width:1100px) { .subscription-hero { grid-template-columns:1fr minmax(390px,.82fr); align-items:center; } }

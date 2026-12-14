@@ -206,7 +206,10 @@ export const SubscriptionPage: React.FC = () => {
             <div className="subscription-plan-price">{isFree ? 'Miễn phí' : formatVnd(amount)}</div><p className="subscription-plan-period">{isFree ? 'Cơ bản' : `${durationMonths} tháng`}</p>
             <div className="subscription-plan-divider" />
             <ul>{plan.features.map((feature, index) => <li key={`${plan.code}-${index}`}><Check size={15} />{feature}</li>)}</ul>
-            <Button variant={isCurrent && !isFree ? 'primary' : 'secondary'} className={`subscription-plan-cta${isCurrent && !isFree ? ' is-primary' : ''}`} disabled={submitting || (isFree && isCurrent)} onClick={() => { if (!isFree) void openCheckout(plan); }}>{cta}</Button>
+            <div className="subscription-plan-actions">
+              <Button variant={isCurrent && !isFree ? 'primary' : 'secondary'} className={`subscription-plan-cta${isCurrent && !isFree ? ' is-primary' : ''}`} disabled={submitting || (isFree && isCurrent)} onClick={() => { if (!isFree) void openCheckout(plan); }}>{cta}</Button>
+              {isCurrent && !isFree && !summary?.cancelAtPeriodEnd && <button className="subscription-plan-cancel" type="button" disabled={submitting} onClick={() => { setError(null); setCancelDialogOpen(true); }}>Hủy đăng ký</button>}
+            </div>
           </article>;
         })}</div>
       </section>
@@ -230,7 +233,6 @@ export const SubscriptionPage: React.FC = () => {
     </section></div>}
 
     {cancelDialogOpen && summary && <div className="subscription-modal-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !submitting) setCancelDialogOpen(false); }}><section ref={modalRef} className="subscription-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="subscription-cancel-title"><button className="subscription-modal-close" type="button" aria-label="Đóng popup" onClick={() => setCancelDialogOpen(false)} disabled={submitting}><X size={20}/></button><span className="subscription-modal-icon"><Clock3 size={24}/></span><h2 id="subscription-cancel-title">Hủy đăng ký gói {summary.effectivePlan}?</h2><p>Bạn vẫn sử dụng đầy đủ quyền lợi VIP đến hết ngày <strong>{summary.endDate ? new Date(summary.endDate).toLocaleDateString('vi-VN') : 'chu kỳ hiện tại'}</strong>.</p>{error && <p className="subscription-message subscription-message--error" role="alert">{error}</p>}<footer><Button variant="secondary" onClick={() => setCancelDialogOpen(false)} disabled={submitting}>Tiếp tục sử dụng</Button><Button variant="primary" onClick={() => void handleCancel()} disabled={submitting}>{submitting ? 'Đang hủy…' : 'Hủy đăng ký'}</Button></footer></section></div>}
-    {summary && summary.effectivePlan !== 'Free' && !summary.cancelAtPeriodEnd && <button className="subscription-cancel-link" type="button" onClick={() => { setError(null); setCancelDialogOpen(true); }}>Hủy đăng ký gói</button>}
     <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { setPaymentOrder(null); setPaymentHistoryOpen(false); }} onRefreshOrder={refreshPaymentOrder} onCancelOrder={handleCancelOrder} onSelectOrder={order => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
   </main>;
 };
