@@ -27,7 +27,10 @@ const isAuthMockTestRuntime = resolveAuthMockEnabled(
 );
 
 function resolvePrimaryRole(roles?: string[]): UserRole {
-  const normalized = (roles ?? []).map((role) => role.trim().toUpperCase());
+  // JWT handlers may emit the same role under both the short and URI claim
+  // names. Treat repeated copies as one role while still rejecting genuinely
+  // multi-role accounts.
+  const normalized = [...new Set((roles ?? []).map((role) => role.trim().toUpperCase()))];
   const supportedRoles = new Set<UserRole>(['ADMIN', 'CONTENT_MANAGER', 'TEACHER', 'STUDENT']);
   if (normalized.length !== 1 || !supportedRoles.has(normalized[0] as UserRole)) {
     throw new Error('Vai trò tài khoản không hợp lệ. Vui lòng liên hệ quản trị viên.');
@@ -52,7 +55,7 @@ function mapBackendUserToAuthUser(user: BackendUserPayload): AuthUser {
   if (!user?.id || !user.email) {
     throw new Error('Máy chủ trả về thông tin tài khoản không hợp lệ.');
   }
-  const roles: string[] = user.roles ?? [];
+  const roles = [...new Set((user.roles ?? []).map((role) => role.trim().toUpperCase()))];
   const primaryRole = resolvePrimaryRole(roles);
 
   let hskLevel = 1;
