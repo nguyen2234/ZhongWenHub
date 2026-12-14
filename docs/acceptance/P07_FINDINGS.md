@@ -13,6 +13,7 @@ Historical isolated-runtime evidence remains as recorded below and in the linked
 - Poll period defaults to 30 seconds (admin-configurable 30–3600), page size is configurable (1–500), timeout is bounded, worker does not overlap per process and retries with capped delay. Provider transaction IDs are unique in SQL.
 - Order QR uses the configured receiving account and existing unique order code. Wallet top-up creates the existing canonical VietQR order; matched exact wallet deposits settle once into wallet ledger/balance. VIP/course transfer matches enter the existing Admin verification/fulfillment path; no learner self-confirm or synthetic proof is accepted. Wrong amount/late transfer is retained for reconciliation.
 - Admin config response masks the API token. The API token is protected with ASP.NET Core Data Protection before persistence in `system_settings`; production replicas must share a durable Data Protection key ring. Logs omit token and response body.
+- Admin can inspect imported provider transactions and sync status; exact matched VIP/course transfers can be confirmed via existing admin order review flow with the SePay transaction ID. Late/cancelled, wrong amount, and unmatched transactions remain visible as reconciliation cases.
 - The SePay transaction response contract in source expects `transactions[]` and `last_id`, with fields `id`, `transactionDate`, `accountNumber`, `content`, `transferType`, `transferAmount`, and `referenceCode`. Official SePay docs and the AITutor reference repository could not be accessed from this Cloud environment; no live request was made. Codex Local must confirm endpoint/auth/pagination and JSON fields against current SePay docs before enabling polling.
 
 ## Migration and local configuration
@@ -26,8 +27,8 @@ Historical isolated-runtime evidence remains as recorded below and in the linked
 
 - Backend adds `Business/Wallet/SePay/*`, `AdminSePayController`, `SePayTransaction` and migration; updates `VietQrPaymentService` to use SePay as the single receiving-account config and `ApplicationDbContext`/DI.
 - Frontend adds SePay Admin config service/section and enables student wallet top-up QR/order status refresh through the canonical VietQR API.
-- Existing admin confirm path still fulfills VIP and teaching-package orders (including seat/duplicate/refund-required policy); auto-detection does not bypass those business guards. Full SePay reconciliation inbox UI for unmatched/late/mismatch rows is not yet implemented. Provider payout/refund API is not implemented; refunds remain manually reconciled as existing contract expects.
-- Official provider contract, shared Data Protection key-ring configuration, concurrency across multiple app processes, polling pagination/catch-up semantics, SePay inbox browse/reconcile UI, and transactional wallet/ledger fulfillment need Local review and follow-up implementation as indicated.
+- Existing admin confirm path still fulfills VIP and teaching-package orders (including seat/duplicate/refund-required policy); auto-detection does not bypass those business guards. Provider payout/refund API is not implemented; refunds remain manually reconciled as existing contract expects.
+- Official provider contract, shared Data Protection key-ring configuration, concurrency across multiple app processes, polling pagination/catch-up semantics and transactional wallet/ledger fulfillment need Local review.
 
 ## Verification status for this Cloud handoff
 

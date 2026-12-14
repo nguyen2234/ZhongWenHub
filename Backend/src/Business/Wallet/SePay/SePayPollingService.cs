@@ -65,12 +65,26 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             var configRow = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
             var config = configRow is null ? options.CurrentValue : Unprotect(JsonSerializer.Deserialize<SePayOptions>(configRow.Value) ?? new SePayOptions());
             if (!config.IsReady) return;
-            var cursorSetting = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
-            var page = await client.GetTransactionsAsync(cursorSetting?.Value, cancellationToken);
-            foreach (var bankTx in page.Transactions.OrderBy(x => x.Id)) await ImportTransactionAsync(bankTx, config, cancellationToken);
-            var nextCursor = page.Transactions.Count > 0 ? page.Transactions.Max(x => x.Id).ToString(System.Globalization.CultureInfo.InvariantCulture) : page.NextCursor;
-            if (!string.IsNullOrWhiteSpace(nextCursor)) await SetSettingAsync(CursorKey, nextCursor, cancellationToken);
-            await SetSettingAsync(StatusKey, JsonSerializer.Serialize(new { at = DateTimeOffset.UtcNow, status = "OK", count = page.Transactions.Count }), cancellationToken);
+            var cursorSetting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
+            var cursor = cursorSetting?.Value;
+            var imported = 0;
+            var hasMore = true;
+            while (hasMore)
+            {
+                var page = await client.GetTransactionsAsync(cursor, cancellationToken);
+                var ordered = page.Transactions.OrderBy(x => x.Id).ToList();
+                foreach (var bankTx in ordered) await ImportTransactionAsync(bankTx, config, cancellationToken);
+                imported += ordered.Count;
+                var nextCursor = ordered.Count > 0 ? ordered.Max(x => x.Id).ToString(System.Globalization.CultureInfo.InvariantCulture) : page.NextCursor;
+                hasMore = ordered.Count >= config.PageSize && !string.IsNullOrWhiteSpace(nextCursor) && nextCursor != cursor;
+                if (!string.IsNullOrWhiteSpace(nextCursor) && nextCursor != cursor)
+                {
+                    await SetSettingAsync(CursorKey, nextCursor, cancellationToken);
+                    cursor = nextCursor;
+                }
+                else hasMore = false;
+            }
+            await SetSettingAsync(StatusKey, JsonSerializer.Serialize(new { at = DateTimeOffset.UtcNow, status = "OK", count = imported }), cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -83,11 +97,12 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
     private async Task ImportTransactionAsync(SePayBankTransaction source, SePayOptions config, CancellationToken cancellationToken)
     {
         var id = source.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        if (await db.SePayTransactions.AnyAsync(x => x.ProviderTransactionId == id, cancellationToken)) return;
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
+        if (await db.SePayTransactions.AnyAsync(x => x.ProviderTransactionId == id, cancellationToken)) { if (transaction is not null) await transaction.RollbackAsync(cancellationToken); return; }
         var row = new SePayTransaction { ProviderTransactionId = id, ReferenceCode = Clean(source.ReferenceCode), BankAccountNumber = Clean(source.AccountNumber), Content = Clean(source.Content), TransferType = (source.TransferType ?? string.Empty).ToUpperInvariant(), AmountVnd = source.TransferAmount ?? 0m, TransactionAt = DateTimeOffset.TryParse(source.TransactionDate, out var dt) ? dt : null };
         db.SePayTransactions.Add(row);
         var content = (source.Content ?? source.Code ?? string.Empty).ToUpperInvariant();
-        var order = await db.VietQrPaymentOrders.FirstOrDefaultAsync(o => o.Status == "PENDING" && o.TransferContent != string.Empty && content.Contains(o.TransferContent), cancellationToken);
+        var order = await db.VietQrPaymentOrders.FirstOrDefaultAsync(o => (o.Status == "PENDING" || o.Status == "CANCELLED") && o.TransferContent != string.Empty && content.Contains(o.TransferContent), cancellationToken);
         if (order is null)
         {
             var deposit = await db.WalletTransactions.FirstOrDefaultAsync(t => t.Status == "PENDING" && t.TransactionType == "DEPOSIT" && t.ReferenceCode != null && content.Contains(t.ReferenceCode), cancellationToken);
@@ -97,7 +112,6 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
                 else if (row.TransactionAt.HasValue && deposit.ExpiresAt.HasValue && row.TransactionAt.Value.UtcDateTime > deposit.ExpiresAt.Value) row.MatchStatus = "LATE_PAYMENT_REVIEW";
                 else
                 {
-                    await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
                     deposit = await db.WalletTransactions.FirstAsync(t => t.Id == deposit.Id, cancellationToken);
                     if (deposit.Status == "PENDING")
                     {
@@ -109,28 +123,28 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
                         }
                     }
                     else row.MatchStatus = "DUPLICATE";
-                    await db.SaveChangesAsync(cancellationToken); if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+                    await db.SaveChangesAsync(cancellationToken);
                 }
             }
         }
         if (order is not null && row.TransferType == "IN" && row.AmountVnd > 0 && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
         {
-            if (order.ExpiresAt is { } expires && row.TransactionAt.HasValue && row.TransactionAt.Value.UtcDateTime > expires)
+            if (order.Status == "CANCELLED" || (order.ExpiresAt is { } expires && row.TransactionAt.HasValue && row.TransactionAt.Value.UtcDateTime > expires))
             {
-                row.MatchStatus = "LATE_PAYMENT_REVIEW";
+                row.MatchStatus = "LATE_PAYMENT_REVIEW"; row.VietQrPaymentOrderId = order.Id;
             }
             else if (row.AmountVnd != order.AmountVnd)
             {
                 row.MatchStatus = "AMOUNT_MISMATCH";
                 order.Status = "REFUND_REQUIRED"; order.AdminNote = "SePay phát hiện giao dịch có số tiền không khớp; cần đối soát thủ công.";
-                order.BankTransactionReference = id; order.UpdatedAt = DateTime.UtcNow; row.VietQrPaymentOrderId = order.Id;
+                order.BankTransactionReference = null; order.UpdatedAt = DateTime.UtcNow; row.VietQrPaymentOrderId = order.Id;
             }
             else
             {
                 row.MatchStatus = "MATCHED"; row.VietQrPaymentOrderId = order.Id;
-                order.BankTransactionReference = id;
                 if (order.TargetType == "WALLET_TOPUP")
                 {
+                    order.BankTransactionReference = id;
                     order.Status = "CONFIRMED"; order.ReviewedAt = DateTime.UtcNow;
                     await FulfillWalletTopupAsync(order, id, cancellationToken);
                 }
@@ -138,12 +152,13 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
                 {
                     order.Status = "AWAITING_VERIFICATION";
                     order.StudentTransferredAt = row.TransactionAt?.UtcDateTime ?? DateTime.UtcNow;
-                    order.StudentNote = "SePay đã đối chiếu tự động; yêu cầu xác nhận xử lý VIP/ghi danh theo contract hiện tại.";
+                    order.StudentNote = "SePay đã đối chiếu tự động; giao dịch đang chờ Admin xác nhận.";
                 }
                 order.UpdatedAt = DateTime.UtcNow;
             }
         }
         await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
     }
 
 

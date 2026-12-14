@@ -10,6 +10,14 @@ using ZhongWenHub.Business.Wallet.SePay;
 
 namespace ZhongWenHub.Business.Wallet;
 
+internal sealed class DisabledSePayPollingService : ISePayPollingService
+{
+    public Task PollOnceAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>());
+    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> GetAdminConfigAsync(CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto());
+    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, ZhongWenHub.Business.Wallet.SePay.UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+}
+
 public class VietQrPaymentService : IVietQrPaymentService
 {
     private const string BankConfigSettingKey = "vietqr_bank_config";
@@ -17,11 +25,11 @@ public class VietQrPaymentService : IVietQrPaymentService
     private readonly ISubscriptionService _subscriptionService;
     private readonly ISePayPollingService _sePay;
 
-    public VietQrPaymentService(ApplicationDbContext context, ISubscriptionService subscriptionService, ISePayPollingService sePay)
+    public VietQrPaymentService(ApplicationDbContext context, ISubscriptionService subscriptionService, ISePayPollingService? sePay = null)
     {
         _context = context;
         _subscriptionService = subscriptionService;
-        _sePay = sePay;
+        _sePay = sePay ?? new DisabledSePayPollingService();
     }
 
     public async Task<VietQrBankConfigDto> GetBankConfigAsync(CancellationToken cancellationToken = default)
