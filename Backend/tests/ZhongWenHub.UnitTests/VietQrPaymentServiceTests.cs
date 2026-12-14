@@ -239,7 +239,7 @@ public class VietQrPaymentServiceTests
         expiredOrder.ExpiresAt = DateTime.UtcNow.AddMinutes(-10);
         expiredOrder.Status = "EXPIRED";
         await db.SaveChangesAsync();
-        var date = DateTime.UtcNow.AddMinutes(-5).ToString("yyyy-MM-dd HH:mm:ss");
+        var date = DateTimeOffset.UtcNow.AddMinutes(-5).ToString("O");
         var polling = CreateSePayPollingService(db, new SePayBankTransaction(1201, "MB", date, "0123456789", null, order.TransferContent, 100000m, 0m, "FT-LATE-TOPUP", "MB"));
 
         await polling.PollOnceAsync();
@@ -248,6 +248,34 @@ public class VietQrPaymentServiceTests
         Assert.Equal("LATE_PAYMENT_REVIEW", (await db.SePayTransactions.SingleAsync()).MatchStatus);
         Assert.Equal(70000m, (await db.UserWallets.SingleAsync(x => x.UserId == studentId)).Balance);
         Assert.Empty(await db.WalletTransactions.Where(x => x.UserId == studentId && x.TransactionType == "VIETQR_TOPUP").ToListAsync());
+    }
+
+    [Fact]
+    public async Task ExpiredTopup_PaidBeforeExpiry_IsAutomaticallyCreditedOnceWhenImportedLate()
+    {
+        using var db = CreateDb();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "delayed-topup@test.local", UserName = "delayed-topup@test.local", DisplayName = "Student" });
+        db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 70000m, Currency = "VND" });
+        await db.SaveChangesAsync();
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(Guid.NewGuid(), new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB Bank", AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB" });
+        var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 100000m });
+        var expiredOrder = await db.VietQrPaymentOrders.SingleAsync(x => x.Id == order.Id);
+        expiredOrder.ExpiresAt = DateTime.UtcNow.AddMinutes(-10);
+        expiredOrder.Status = "EXPIRED";
+        await db.SaveChangesAsync();
+        var paidBeforeExpiry = new DateTimeOffset(expiredOrder.ExpiresAt!.Value, TimeSpan.Zero).AddMinutes(-1).ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd HH:mm:ss");
+        var bankTransaction = new SePayBankTransaction(1202, "MB", paidBeforeExpiry, "0123456789", null, order.TransferContent, 100000m, 0m, "FT-ON-TIME-DELAYED-TOPUP", "MB");
+        var polling = CreateSePayPollingService(db, bankTransaction);
+
+        await polling.PollOnceAsync();
+        await polling.PollOnceAsync();
+
+        Assert.Equal("CONFIRMED", (await db.VietQrPaymentOrders.SingleAsync(x => x.Id == order.Id)).Status);
+        Assert.Equal("MATCHED", (await db.SePayTransactions.SingleAsync()).MatchStatus);
+        Assert.Equal(170000m, (await db.UserWallets.SingleAsync(x => x.UserId == studentId)).Balance);
+        Assert.Single(await db.WalletTransactions.Where(x => x.UserId == studentId && x.TransactionType == "VIETQR_TOPUP").ToListAsync());
     }
 
     [Fact]

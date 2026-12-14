@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -105,7 +106,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         var id = source.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
         if (await db.SePayTransactions.AnyAsync(x => x.ProviderTransactionId == id, cancellationToken)) { if (transaction is not null) await transaction.RollbackAsync(cancellationToken); return; }
-        var row = new SePayTransaction { ProviderTransactionId = id, ReferenceCode = Clean(source.ReferenceNumber), BankAccountNumber = Clean(source.AccountNumber), Content = Clean(source.Content), TransferType = source.TransferType, AmountVnd = source.TransferAmount, TransactionAt = DateTimeOffset.TryParse(source.TransactionDate, out var dt) ? dt : null };
+        var row = new SePayTransaction { ProviderTransactionId = id, ReferenceCode = Clean(source.ReferenceNumber), BankAccountNumber = Clean(source.AccountNumber), Content = Clean(source.Content), TransferType = source.TransferType, AmountVnd = source.TransferAmount, TransactionAt = ParseTransactionAt(source.TransactionDate) };
         db.SePayTransactions.Add(row);
         var content = $"{source.Content ?? string.Empty} {source.Code ?? string.Empty}".ToUpperInvariant();
         // Order codes are generated as isolated alphanumeric tokens. Requiring token
@@ -159,13 +160,6 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
                     order.AdminNote = $"A second SePay transaction ({id}) matched this already fulfilled order; review the duplicate transfer.";
                 order.UpdatedAt = DateTime.UtcNow;
             }
-            else if (order.TargetType == "WALLET_TOPUP" && order.Status == "EXPIRED")
-            {
-                // Wallet topups are terminal after expiry: never credit them
-                // automatically once the 30-minute order window has elapsed.
-                row.MatchStatus = "LATE_PAYMENT_REVIEW";
-                order.Status = "REFUND_REQUIRED"; order.BankTransactionReference = id; order.AdminNote = "SePay found payment for an expired wallet topup; manual refund/reconciliation required."; order.UpdatedAt = DateTime.UtcNow;
-            }
             else if (order.Status is not ("PENDING" or "EXPIRED")
                 || order.ExpiresAt is { } expires && (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime > expires))
             {
@@ -204,6 +198,22 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         var expired = await db.VietQrPaymentOrders.Where(x => x.Status == "PENDING" && x.ExpiresAt.HasValue && x.ExpiresAt <= now).ToListAsync(token);
         foreach (var order in expired) { order.Status = "EXPIRED"; order.AdminNote = "Order expired after 30 minutes without a matched payment."; order.UpdatedAt = now; }
         if (expired.Count > 0) await db.SaveChangesAsync(token);
+    }
+
+    private static DateTimeOffset? ParseTransactionAt(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var text = value.Trim();
+        var hasExplicitOffset = text.EndsWith('Z') || text.EndsWith('z')
+            || text.Length >= 6 && (text[^6] == '+' || text[^6] == '-') && text[^3] == ':';
+        if (hasExplicitOffset)
+            return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var offsetDate) ? offsetDate : null;
+
+        // SePay's documented v1 API returns "yyyy-MM-dd HH:mm:ss" in Vietnam
+        // time without an offset. Never let the host machine's local timezone
+        // reinterpret this financial timestamp.
+        if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var localDate)) return null;
+        return new DateTimeOffset(DateTime.SpecifyKind(localDate, DateTimeKind.Unspecified), TimeSpan.FromHours(7));
     }
 
     private async Task FulfillOrderAsync(VietQrPaymentOrder order, string transactionId, DateTimeOffset? bankTransactionAt, CancellationToken token)
