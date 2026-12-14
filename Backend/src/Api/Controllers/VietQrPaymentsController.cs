@@ -180,35 +180,7 @@ public class VietQrPaymentsController : BaseApiController
 
     [HttpPost("api/v1/admin/payments/vietqr/orders/{orderId:guid}/confirm")]
     [Authorize(Policy = PolicyConstants.AdminAccess)]
-    [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ConfirmOrder(
-        Guid orderId,
-        [FromBody] ReviewVietQrOrderDto? dto,
-        CancellationToken cancellationToken)
-    {
-        var adminId = GetCurrentUserId();
-        if (adminId == null) return Unauthorized();
-
-        try
-        {
-            return Ok(await _vietQrService.ConfirmOrderAsync(adminId.Value, orderId, dto ?? new ReviewVietQrOrderDto(), cancellationToken));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-    }
+    public IActionResult ConfirmOrder(Guid orderId) => Conflict(new { message = "Đơn SePay hợp lệ được tự động hoàn tất. Admin chỉ xử lý giao dịch bất thường." });
 
     [HttpPost("api/v1/admin/payments/vietqr/orders/{orderId:guid}/reject")]
     [Authorize(Policy = PolicyConstants.AdminAccess)]

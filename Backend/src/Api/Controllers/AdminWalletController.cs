@@ -19,6 +19,40 @@ public class AdminWalletController : BaseApiController
         _walletService = walletService;
     }
 
+    [HttpGet("withdrawals")]
+    public async Task<IActionResult> GetWithdrawals([FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? status = null, CancellationToken cancellationToken = default) => Ok(await _walletService.GetAdminWithdrawalsAsync(page, pageSize, status, cancellationToken));
+
+    [HttpPost("withdrawals/{withdrawalId:guid}/approve")]
+    public async Task<IActionResult> ApproveWithdrawal(Guid withdrawalId, [FromBody] ReviewWithdrawalRequestDto dto, CancellationToken cancellationToken)
+    {
+        if (!TryGetAdminId(out var adminId)) return Unauthorized();
+        try { return Ok(await _walletService.ReviewWithdrawalAsync(adminId, withdrawalId, true, dto, cancellationToken)); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
+    [HttpPost("withdrawals/{withdrawalId:guid}/reject")]
+    public async Task<IActionResult> RejectWithdrawal(Guid withdrawalId, [FromBody] ReviewWithdrawalRequestDto dto, CancellationToken cancellationToken)
+    {
+        if (!TryGetAdminId(out var adminId)) return Unauthorized();
+        try { return Ok(await _walletService.ReviewWithdrawalAsync(adminId, withdrawalId, false, dto, cancellationToken)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
+    [HttpPost("withdrawals/{withdrawalId:guid}/complete")]
+    public async Task<IActionResult> CompleteWithdrawal(Guid withdrawalId, [FromBody] ReviewWithdrawalRequestDto dto, CancellationToken cancellationToken)
+    {
+        if (!TryGetAdminId(out var adminId)) return Unauthorized();
+        try { return Ok(await _walletService.CompleteWithdrawalAsync(adminId, withdrawalId, dto.PayoutTransactionReference ?? string.Empty, cancellationToken)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
+    private bool TryGetAdminId(out Guid adminId) => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"), out adminId);
+
     [HttpGet("transactions")]
     [ProducesResponseType(typeof(PagedResponse<AdminWalletTransactionListItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTransactions(

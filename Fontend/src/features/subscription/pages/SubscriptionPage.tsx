@@ -26,6 +26,8 @@ export const SubscriptionPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [confirmPlan, setConfirmPlan] = useState<SubscriptionPlanDto | null>(null);
+  const [purchaseMethod,setPurchaseMethod]=useState<'WALLET'|'QR'>('QR');
+  const [paymentIdempotencyKey,setPaymentIdempotencyKey]=useState(()=>crypto.randomUUID());
   const [paymentOrder, setPaymentOrder] = useState<VietQrOrder | null>(null);
   const [paymentOrders, setPaymentOrders] = useState<VietQrOrder[]>([]);
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false);
@@ -89,10 +91,10 @@ export const SubscriptionPage: React.FC = () => {
     setError(null);
     setSuccessMsg(null);
     try {
-      const order = await vietQrPaymentService.createOrder({ targetType: 'VIP_PLAN', targetId: confirmPlan.code });
+      const order = await vietQrPaymentService.createOrder({ targetType: 'VIP_PLAN', targetId: confirmPlan.code, paymentMethod: purchaseMethod, idempotencyKey:paymentIdempotencyKey, durationMonths });
       setPaymentOrder(order);
       setPaymentOrders((previous) => [order, ...previous.filter((item) => item.id !== order.id)]);
-      setConfirmPlan(null);
+      setConfirmPlan(null); setPaymentIdempotencyKey(crypto.randomUUID()); if(order.status==='CONFIRMED'){const fresh=await subscriptionService.getMySubscription();setSummary(fresh);setSuccessMsg('Thanh toán thành công; quyền lợi VIP đã được kích hoạt.');}
     } catch (err: any) {
       setError(err?.message || 'Không thể tạo lệnh thanh toán VietQR.');
     } finally {
@@ -102,17 +104,21 @@ export const SubscriptionPage: React.FC = () => {
   };
 
   const handleRenew = async () => {
-    if (submitting) return;
+    if (submitting || !summary || !paymentOrdersReady) return;
     setSubmitting(true);
     setError(null);
     setSuccessMsg(null);
     try {
-      const idemKey = createSubscriptionIdempotencyKey('renew');
-      const updated = await subscriptionService.renew(durationMonths, idemKey);
-      setSummary(updated);
-      setSuccessMsg(`Đã gia hạn gói ${updated.effectivePlan} thêm ${durationMonths} tháng thành công.`);
+      const order = await vietQrPaymentService.createOrder({ targetType: 'VIP_PLAN', targetId: summary.effectivePlan, paymentMethod: purchaseMethod, idempotencyKey: paymentIdempotencyKey, durationMonths });
+      setPaymentOrder(order);
+      setPaymentOrders((previous) => [order, ...previous.filter((item) => item.id !== order.id)]);
+      setPaymentIdempotencyKey(crypto.randomUUID());
+      if (order.status === 'CONFIRMED') {
+        setSummary(await subscriptionService.getMySubscription());
+        setSuccessMsg(`Đã gia hạn gói ${summary.effectivePlan} thêm ${durationMonths} tháng.`);
+      }
     } catch (err: any) {
-      setError(err?.message || 'Gia hạn gói thất bại.');
+      setError(err?.message || 'Không thể tạo yêu cầu gia hạn.');
     } finally {
       setSubmitting(false);
     }
@@ -134,11 +140,8 @@ export const SubscriptionPage: React.FC = () => {
     }
   };
 
-  const handleMarkTransferred = async (id: string) => {
-    const updated = await vietQrPaymentService.markTransferred(id);
-    setPaymentOrder(updated);
-    setPaymentOrders((previous) => previous.map((item) => item.id === updated.id ? updated : item));
-  };
+
+  const refreshPaymentOrder = useCallback(async(id:string)=>{try{const updated=await vietQrPaymentService.getMyOrder(id);setPaymentOrder(updated);setPaymentOrders(previous=>previous.map(item=>item.id===id?updated:item));if(updated.status==='CONFIRMED'){const current=await subscriptionService.getMySubscription();setSummary(current);}}catch{}},[]);
 
   const handleCancelOrder = async (id: string) => {
     const updated = await vietQrPaymentService.cancelOrder(id);
@@ -283,7 +286,7 @@ export const SubscriptionPage: React.FC = () => {
 
       {/* Duration selector */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)' }}>Thời hạn gia hạn bằng số dư ví:</span>
+        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)' }}>Thời hạn mua hoặc gia hạn:</span>
         {[1, 3, 6, 12].map((m) => (
           <button
             key={m}
@@ -304,6 +307,7 @@ export const SubscriptionPage: React.FC = () => {
           </button>
         ))}
       </div>
+      <label>Thanh toán khi mua hoặc gia hạn<select value={purchaseMethod} onChange={event => setPurchaseMethod(event.target.value as 'WALLET' | 'QR')}><option value="WALLET">Ví ZhongWenHub</option><option value="QR">QR chuyển khoản SePay</option></select></label>
 
       {/* Plan Comparison Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '18px' }}>
@@ -397,26 +401,25 @@ export const SubscriptionPage: React.FC = () => {
               gap: '14px',
             }}
           >
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>Tạo lệnh thanh toán VietQR</h3>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>Thanh toán gói VIP</h3>
             <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)' }}>
-              Tạo lệnh cho gói <strong>{confirmPlan.name}</strong>. Gói chỉ được kích hoạt sau khi Admin đối chiếu giao dịch.
+              Chọn ví hoặc QR SePay cho gói <strong>{confirmPlan.name}</strong>. Quyền lợi được kích hoạt sau khi thanh toán thành công.
             </p>
             <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--background)', fontSize: '13px' }}>
-              <div>Số tiền theo giá gói hiện tại: <strong>{formatVnd(confirmPlan.monthlyPriceVnd)}</strong></div>
-              <div>Thanh toán một kỳ theo giá do máy chủ xác định.</div>
+              <div>Số tiền: <strong>{formatVnd(confirmPlan.monthlyPriceVnd * durationMonths)}</strong></div><div>Thời hạn: {durationMonths} tháng</div><label>Hình thức thanh toán<select value={purchaseMethod} onChange={e=>setPurchaseMethod(e.target.value as 'WALLET'|'QR')}><option value="WALLET">Ví ZhongWenHub</option><option value="QR">QR chuyển khoản SePay</option></select></label>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <Button variant="ghost" onClick={() => setConfirmPlan(null)} disabled={submitting}>
                 Hủy
               </Button>
               <Button variant="primary" onClick={handleConfirmUpgrade} disabled={submitting}>
-                {submitting ? 'Đang tạo lệnh…' : 'Tạo lệnh & xem mã QR'}
+                {submitting ? 'Đang xử lý…' : purchaseMethod==='WALLET' ? 'Thanh toán bằng ví' : 'Tạo QR thanh toán'}
               </Button>
             </div>
           </div>
         </div>
       )}
-      <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { setPaymentOrder(null); setPaymentHistoryOpen(false); }} onMarkTransferred={handleMarkTransferred} onCancelOrder={handleCancelOrder} onSelectOrder={(order) => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
+      <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { setPaymentOrder(null); setPaymentHistoryOpen(false); }} onRefreshOrder={refreshPaymentOrder} onCancelOrder={handleCancelOrder} onSelectOrder={(order) => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
     </div>
   );
 };

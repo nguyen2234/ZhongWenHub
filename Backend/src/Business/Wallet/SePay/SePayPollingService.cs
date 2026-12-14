@@ -5,10 +5,13 @@ using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.DataProtection;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Persistence;
+using ZhongWenHub.Business.Subscriptions;
+using ZhongWenHub.Business.Teacher.Services;
+using ZhongWenHub.Data.Entities.Teacher;
 
 namespace ZhongWenHub.Business.Wallet.SePay;
 
-public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransactionClient client, IOptionsMonitor<SePayOptions> options, IDataProtectionProvider protectionProvider) : ISePayPollingService
+public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransactionClient client, IOptionsMonitor<SePayOptions> options, IDataProtectionProvider protectionProvider, ISubscriptionService subscriptions) : ISePayPollingService
 {
     private const string CursorKey = "sepay_poll_cursor";
     private const string StatusKey = "sepay_poll_status";
@@ -62,6 +65,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         if (!await PollLock.WaitAsync(0, cancellationToken)) return;
         try
         {
+            await ExpirePendingOrdersAsync(cancellationToken);
             var configRow = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
             var config = configRow is null ? options.CurrentValue : Unprotect(JsonSerializer.Deserialize<SePayOptions>(configRow.Value) ?? new SePayOptions());
             if (!config.IsReady) return;
@@ -102,7 +106,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         var row = new SePayTransaction { ProviderTransactionId = id, ReferenceCode = Clean(source.ReferenceCode), BankAccountNumber = Clean(source.AccountNumber), Content = Clean(source.Content), TransferType = (source.TransferType ?? string.Empty).ToUpperInvariant(), AmountVnd = source.TransferAmount ?? 0m, TransactionAt = DateTimeOffset.TryParse(source.TransactionDate, out var dt) ? dt : null };
         db.SePayTransactions.Add(row);
         var content = (source.Content ?? source.Code ?? string.Empty).ToUpperInvariant();
-        var order = await db.VietQrPaymentOrders.FirstOrDefaultAsync(o => (o.Status == "PENDING" || o.Status == "CANCELLED") && o.TransferContent != string.Empty && content.Contains(o.TransferContent), cancellationToken);
+        var order = await db.VietQrPaymentOrders.FirstOrDefaultAsync(o => (o.Status == "PENDING" || o.Status == "CANCELLED" || o.Status == "EXPIRED") && o.TransferContent != string.Empty && content.Contains(o.TransferContent), cancellationToken);
         if (order is null)
         {
             var deposit = await db.WalletTransactions.FirstOrDefaultAsync(t => t.Status == "PENDING" && t.TransactionType == "DEPOSIT" && t.ReferenceCode != null && content.Contains(t.ReferenceCode), cancellationToken);
@@ -129,15 +133,15 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         }
         if (order is not null && row.TransferType == "IN" && row.AmountVnd > 0 && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
         {
-            if (order.Status == "CANCELLED" || (order.ExpiresAt is { } expires && row.TransactionAt.HasValue && row.TransactionAt.Value.UtcDateTime > expires))
+            if (order.Status == "CANCELLED" || (order.ExpiresAt is { } expires && (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime > expires)))
             {
                 row.MatchStatus = "LATE_PAYMENT_REVIEW"; row.VietQrPaymentOrderId = order.Id;
+                order.Status = "REFUND_REQUIRED"; order.BankTransactionReference = id; order.AdminNote = "SePay found payment for a cancelled or expired order; manual refund/reconciliation required."; order.UpdatedAt = DateTime.UtcNow;
             }
             else if (row.AmountVnd != order.AmountVnd)
             {
-                row.MatchStatus = "AMOUNT_MISMATCH";
-                order.Status = "REFUND_REQUIRED"; order.AdminNote = "SePay phát hiện giao dịch có số tiền không khớp; cần đối soát thủ công.";
-                order.BankTransactionReference = null; order.UpdatedAt = DateTime.UtcNow; row.VietQrPaymentOrderId = order.Id;
+                row.MatchStatus = "AMOUNT_MISMATCH"; row.VietQrPaymentOrderId = order.Id;
+                order.Status = "REFUND_REQUIRED"; order.BankTransactionReference = id; order.AdminNote = $"SePay amount mismatch: received {row.AmountVnd:N0} VND; expected {order.AmountVnd:N0} VND. Manual reconciliation required."; order.UpdatedAt = DateTime.UtcNow;
             }
             else
             {
@@ -150,15 +154,61 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
                 }
                 else
                 {
-                    order.Status = "AWAITING_VERIFICATION";
-                    order.StudentTransferredAt = row.TransactionAt?.UtcDateTime ?? DateTime.UtcNow;
-                    order.StudentNote = "SePay đã đối chiếu tự động; giao dịch đang chờ Admin xác nhận.";
+                    await FulfillOrderAsync(order, id, row.TransactionAt, cancellationToken);
                 }
+                if (order.Status == "REFUND_REQUIRED") row.MatchStatus = order.AdminNote?.Contains("amount mismatch", StringComparison.OrdinalIgnoreCase) == true ? "AMOUNT_MISMATCH" : "RECONCILIATION_REQUIRED";
                 order.UpdatedAt = DateTime.UtcNow;
             }
         }
         await db.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task ExpirePendingOrdersAsync(CancellationToken token)
+    {
+        var now = DateTime.UtcNow;
+        var expired = await db.VietQrPaymentOrders.Where(x => x.Status == "PENDING" && x.ExpiresAt.HasValue && x.ExpiresAt <= now).ToListAsync(token);
+        foreach (var order in expired) { order.Status = "EXPIRED"; order.AdminNote = "Order expired after 30 minutes without a matched payment."; order.UpdatedAt = now; }
+        if (expired.Count > 0) await db.SaveChangesAsync(token);
+    }
+
+    private async Task FulfillOrderAsync(VietQrPaymentOrder order, string transactionId, DateTimeOffset? bankTransactionAt, CancellationToken token)
+    {
+        var now = DateTime.UtcNow;
+        var paidBeforeExpiry = order.ExpiresAt.HasValue && bankTransactionAt.HasValue && bankTransactionAt.Value.UtcDateTime <= order.ExpiresAt.Value;
+        if (order.Status == "CANCELLED" || order.Status is not ("PENDING" or "EXPIRED") || order.ExpiresAt is { } expiry && expiry <= now && !paidBeforeExpiry)
+        {
+            order.Status = "REFUND_REQUIRED"; order.AdminNote = "Matched transfer arrived after order expiry/cancellation; manual reconciliation required."; return;
+        }
+        if (order.TargetType == "VIP_PLAN")
+        {
+            var plans = await subscriptions.GetPlansAsync(includeInactive: true, token);
+            var plan = plans.FirstOrDefault(x => string.Equals(x.Code, order.TargetId, StringComparison.OrdinalIgnoreCase));
+            if (plan is null || plan.MonthlyPriceVnd * order.DurationMonths != order.AmountVnd) { order.Status = "REFUND_REQUIRED"; order.AdminNote = "Plan/amount changed after order creation; manual refund review required."; return; }
+            var active = await db.UserSubscriptions.Where(x => x.UserId == order.UserId && x.Status == "Active").OrderByDescending(x => x.EndDate).FirstOrDefaultAsync(token);
+            if (active is not null && active.Plan.Equals(order.TargetId, StringComparison.OrdinalIgnoreCase) && active.EndDate > now) active.EndDate = active.EndDate.Value.AddMonths(order.DurationMonths);
+            else { if (active is not null) active.Status = "Replaced"; db.UserSubscriptions.Add(new UserSubscription { UserId = order.UserId, Plan = order.TargetId, Status = "Active", StartDate = now, EndDate = now.AddMonths(order.DurationMonths) }); }
+        }
+        else if (order.TargetType == "TEACHING_PACKAGE" && Guid.TryParse(order.TargetId, out var packageId))
+        {
+            var package = await db.TeachingPackages.FirstOrDefaultAsync(x => x.Id == packageId, token);
+            if (package is null || package.Status is not ("OPEN" or "PUBLISHED" or "APPROVED") || package.FeeVnd != order.AmountVnd || package.StartDate.HasValue && package.StartDate.Value.Date < now.Date || package.EndDate.HasValue && package.EndDate.Value.Date < now.Date)
+            { order.Status = "REFUND_REQUIRED"; order.AdminNote = "Package closed or changed before payment was confirmed; manual refund review required."; return; }
+            if (db.Database.IsSqlServer()) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [teaching_packages] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {packageId}", token);
+            var enrolled = await db.TeachingPackageEnrollments.CountAsync(x => x.PackageId == packageId && x.Status == "APPROVED", token);
+            if (enrolled >= package.Capacity || await db.TeachingPackageEnrollments.AnyAsync(x => x.PackageId == packageId && x.StudentId == order.UserId && (x.Status == "PENDING" || x.Status == "APPROVED"), token))
+            { order.Status = "REFUND_REQUIRED"; order.AdminNote = "Package full or enrollment already exists; manual refund review required."; return; }
+            var enrollment = new TeachingPackageEnrollment { PackageId = packageId, StudentId = order.UserId, TargetClassId = package.LinkedClassId, Status = "APPROVED", StudentNote = $"Paid SePay order {order.OrderCode}", ReviewedAt = now };
+            try { await new TeachingPackageService(db).AddStudentToLinkedClassAsync(package, enrollment, token); }
+            catch (InvalidOperationException ex) { order.Status = "REFUND_REQUIRED"; order.AdminNote = ex.Message; return; }
+            db.TeachingPackageEnrollments.Add(enrollment); order.EnrollmentId = enrollment.Id;
+        }
+        else { order.Status = "REFUND_REQUIRED"; order.AdminNote = "Unsupported payment order target; manual reconciliation required."; return; }
+
+        var wallet = await db.UserWallets.FirstOrDefaultAsync(x => x.UserId == order.UserId, token);
+        if (wallet is null) { wallet = new UserWallet { UserId = order.UserId, Currency = "VND" }; db.UserWallets.Add(wallet); await db.SaveChangesAsync(token); }
+        var ledger = new WalletTransaction { WalletId = wallet.Id, UserId = order.UserId, Amount = 0m, BalanceBefore = wallet.Balance, BalanceAfter = wallet.Balance, TransactionType = order.TargetType == "VIP_PLAN" ? "VIETQR_VIP_PAYMENT" : "VIETQR_PACKAGE_PAYMENT", Status = "COMPLETED", PaymentProvider = "SePay", ProviderTransactionId = transactionId, ReferenceCode = order.OrderCode, CompletedAt = now, Reason = $"SePay payment confirmed for {order.TargetTitle}" };
+        db.WalletTransactions.Add(ledger); order.WalletTransactionId = ledger.Id; order.BankTransactionReference = transactionId; order.Status = "CONFIRMED"; order.ReviewedAt = now; order.UpdatedAt = now;
     }
 
 

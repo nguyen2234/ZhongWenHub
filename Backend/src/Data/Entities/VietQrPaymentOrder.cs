@@ -10,6 +10,8 @@ public class VietQrPaymentOrder : BaseEntity
     [MaxLength(64)]
     public string OrderCode { get; set; } = string.Empty;
 
+    [MaxLength(128)] public string? IdempotencyKey { get; set; }
+
     [Required]
     public Guid UserId { get; set; }
 
@@ -31,6 +33,9 @@ public class VietQrPaymentOrder : BaseEntity
 
     [Column(TypeName = "decimal(18,2)")]
     public decimal AmountVnd { get; set; }
+
+    [MaxLength(20)] public string PaymentMethod { get; set; } = "QR";
+    public int DurationMonths { get; set; } = 1;
 
     [Required]
     [MaxLength(30)]

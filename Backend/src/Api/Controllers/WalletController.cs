@@ -108,6 +108,21 @@ public class WalletController : BaseApiController
         }
     }
 
+    [HttpGet("me/withdrawals")]
+    public async Task<IActionResult> GetMyWithdrawals(CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId(); return userId is null ? Unauthorized() : Ok(await _walletService.GetMyWithdrawalsAsync(userId.Value, cancellationToken));
+    }
+
+    [HttpPost("me/withdrawals")]
+    public async Task<IActionResult> CreateWithdrawal([FromBody] CreateWithdrawalRequestDto dto, CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId(); if (userId is null) return Unauthorized();
+        try { return StatusCode(StatusCodes.Status201Created, await _walletService.CreateWithdrawalAsync(userId.Value, dto, cancellationToken)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
     [HttpPost("payments/webhook")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(WalletTransactionDetailDto), StatusCodes.Status200OK)]

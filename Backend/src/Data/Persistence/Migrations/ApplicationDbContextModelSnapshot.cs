@@ -4509,6 +4509,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal>("ReservedBalance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -4542,6 +4547,10 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<string>("AccountHolder")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -4558,6 +4567,18 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<decimal>("AmountVnd")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("DurationMonths")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("QR");
 
                     b.Property<string>("BankCode")
                         .IsRequired()
@@ -4674,11 +4695,64 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[RefundReference] IS NOT NULL");
 
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
                     b.HasIndex("UserId", "TargetType", "TargetId")
                         .IsUnique()
                         .HasFilter("[Status] IN ('PENDING', 'AWAITING_VERIFICATION')");
 
                     b.ToTable("vietqr_payment_orders");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.SePayTransaction", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<string>("BankAccountNumber").HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<string>("Content").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("datetime2");
+                    b.Property<DateTimeOffset>("ImportedAt").HasColumnType("datetimeoffset");
+                    b.Property<string>("MatchStatus").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                    b.Property<string>("ProviderTransactionId").IsRequired().HasMaxLength(128).HasColumnType("nvarchar(128)");
+                    b.Property<string>("ReferenceCode").HasMaxLength(128).HasColumnType("nvarchar(128)");
+                    b.Property<DateTimeOffset?>("TransactionAt").HasColumnType("datetimeoffset");
+                    b.Property<string>("TransferType").IsRequired().HasMaxLength(20).HasColumnType("nvarchar(20)");
+                    b.Property<decimal>("AmountVnd").HasColumnType("decimal(18,2)");
+                    b.Property<DateTime?>("UpdatedAt").HasColumnType("datetime2");
+                    b.Property<Guid?>("VietQrPaymentOrderId").HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
+                    b.HasIndex("ProviderTransactionId").IsUnique();
+                    b.HasIndex("VietQrPaymentOrderId");
+                    b.HasIndex("MatchStatus", "TransactionAt");
+                    b.ToTable("sepay_transactions", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.WalletWithdrawalRequest", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<decimal>("AmountVnd").HasColumnType("decimal(18,2)");
+                    b.Property<string>("AccountHolder").IsRequired().HasMaxLength(150).HasColumnType("nvarchar(150)");
+                    b.Property<string>("AccountNumber").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<string>("AdminNote").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.Property<string>("BankCode").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                    b.Property<string>("BankName").IsRequired().HasMaxLength(120).HasColumnType("nvarchar(120)");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("datetime2");
+                    b.Property<string>("IdempotencyKey").HasMaxLength(128).HasColumnType("nvarchar(128)");
+                    b.Property<DateTime?>("PaidAt").HasColumnType("datetime2");
+                    b.Property<string>("PayoutTransactionReference").HasMaxLength(128).HasColumnType("nvarchar(128)");
+                    b.Property<Guid?>("ReviewedByAdminId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTime?>("ReviewedAt").HasColumnType("datetime2");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)");
+                    b.Property<DateTime?>("UpdatedAt").HasColumnType("datetime2");
+                    b.Property<Guid>("UserId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("WalletId").HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
+                    b.HasIndex("PayoutTransactionReference").IsUnique().HasFilter("[PayoutTransactionReference] IS NOT NULL");
+                    b.HasIndex("Status");
+                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "IdempotencyKey").IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
+                    b.ToTable("wallet_withdrawal_requests", (string)null);
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.WalletTransaction", b =>
@@ -4695,6 +4769,16 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<decimal>("BalanceBefore")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ReservedBalanceAfter")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("ReservedBalanceBefore")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
@@ -5576,6 +5660,17 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.SePayTransaction", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.VietQrPaymentOrder", null).WithMany().HasForeignKey("VietQrPaymentOrderId").OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.WalletWithdrawalRequest", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", null).WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                    b.HasOne("ZhongWenHub.Data.Entities.UserWallet", null).WithMany().HasForeignKey("WalletId").OnDelete(DeleteBehavior.NoAction).IsRequired();
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.WalletTransaction", b =>

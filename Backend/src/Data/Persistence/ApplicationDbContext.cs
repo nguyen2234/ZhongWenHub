@@ -57,6 +57,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<VietQrPaymentOrder> VietQrPaymentOrders => Set<VietQrPaymentOrder>();
     public DbSet<SePayTransaction> SePayTransactions => Set<SePayTransaction>();
+    public DbSet<WalletWithdrawalRequest> WalletWithdrawalRequests => Set<WalletWithdrawalRequest>();
     public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
 
     // AI Learning Engine DbSets
@@ -105,9 +106,20 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             entity.HasOne<VietQrPaymentOrder>().WithMany().HasForeignKey(e => e.VietQrPaymentOrderId).OnDelete(DeleteBehavior.SetNull);
         });
 
+        builder.Entity<WalletWithdrawalRequest>(entity =>
+        {
+            entity.HasIndex(x => x.UserId);
+            entity.HasIndex(x => x.Status);
+            entity.HasIndex(x => new { x.UserId, x.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
+            entity.HasIndex(x => x.PayoutTransactionReference).IsUnique().HasFilter("[PayoutTransactionReference] IS NOT NULL");
+            entity.HasOne<UserWallet>().WithMany().HasForeignKey(x => x.WalletId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
         builder.Entity<VietQrPaymentOrder>(entity =>
         {
             entity.HasIndex(e => e.OrderCode).IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
             entity.HasIndex(e => e.BankTransactionReference)
                 .IsUnique()
                 .HasFilter("[BankTransactionReference] IS NOT NULL");
@@ -750,6 +762,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.ToTable("user_wallets");
             b.HasKey(w => w.Id);
             b.Property(w => w.Balance).HasColumnType("decimal(18,2)").HasDefaultValue(0m).IsRequired();
+            b.Property(w => w.ReservedBalance).HasColumnType("decimal(18,2)").HasDefaultValue(0m).IsRequired();
             b.Property(w => w.Currency).HasMaxLength(10).HasDefaultValue("VND").IsRequired();
             b.Property(w => w.RowVersion).IsRowVersion();
             b.Property(w => w.CreatedAt).HasColumnType("datetime2").IsRequired();
@@ -771,6 +784,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(t => t.Amount).HasColumnType("decimal(18,2)").IsRequired();
             b.Property(t => t.BalanceBefore).HasColumnType("decimal(18,2)").IsRequired();
             b.Property(t => t.BalanceAfter).HasColumnType("decimal(18,2)").IsRequired();
+            b.Property(t => t.ReservedBalanceBefore).HasColumnType("decimal(18,2)").HasDefaultValue(0m).IsRequired();
+            b.Property(t => t.ReservedBalanceAfter).HasColumnType("decimal(18,2)").HasDefaultValue(0m).IsRequired();
             b.Property(t => t.TransactionType).HasMaxLength(50).IsRequired();
             b.Property(t => t.Status).HasMaxLength(30).HasDefaultValue("COMPLETED").IsRequired();
             b.Property(t => t.ReferenceCode).HasMaxLength(64);

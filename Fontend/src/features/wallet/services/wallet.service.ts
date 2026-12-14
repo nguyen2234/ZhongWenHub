@@ -3,6 +3,7 @@ import { httpClient } from '../../../core/api/client/http-client';
 export interface WalletSummary {
   walletId: string;
   balanceVnd: number;
+  reservedBalanceVnd: number;
   currency: string;
   totalDepositedVnd: number;
   totalSpentVnd: number;
@@ -86,6 +87,8 @@ export interface WalletTransactionFilters {
   to?: string;
 }
 
+export interface WalletWithdrawal { id:string; amountVnd:number; status:string; bankCode:string; bankName:string; accountNumber:string; accountHolder:string; adminNote:string|null; reviewedAt:string|null; payoutTransactionReference:string|null; paidAt:string|null; createdAt:string }
+
 export const walletService = {
   getMyWallet(signal?: AbortSignal): Promise<WalletSummary> {
     return httpClient.get<WalletSummary>('/wallet/me', { signal });
@@ -102,4 +105,6 @@ export const walletService = {
   createDeposit(request: DepositRequest): Promise<DepositRequestResult> {
     return httpClient.post<DepositRequestResult>('/wallet/me/deposits', request);
   },
+  getMyWithdrawals(): Promise<WalletWithdrawal[]> { return httpClient.get<WalletWithdrawal[]>('/wallet/me/withdrawals'); },
+  createWithdrawal(request: {amountVnd:number;bankCode:string;bankName:string;accountNumber:string;accountHolder:string;isOwnAccount:boolean;idempotencyKey:string}): Promise<WalletWithdrawal> { return httpClient.post<WalletWithdrawal>('/wallet/me/withdrawals', request); },
 };

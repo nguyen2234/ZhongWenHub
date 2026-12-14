@@ -7,6 +7,8 @@ public class WalletTransaction : BaseEntity
     public decimal Amount { get; set; }
     public decimal BalanceBefore { get; set; }
     public decimal BalanceAfter { get; set; }
+    public decimal ReservedBalanceBefore { get; set; }
+    public decimal ReservedBalanceAfter { get; set; }
     public string TransactionType { get; set; } = "ADMIN_ADJUST";
     public string Status { get; set; } = "COMPLETED";
     public string? ReferenceCode { get; set; }

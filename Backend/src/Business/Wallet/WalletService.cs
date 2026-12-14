@@ -89,6 +89,7 @@ public sealed class WalletService : IWalletService
         return new StudentWalletSummaryDto(
             wallet.Id,
             wallet.Balance,
+            wallet.ReservedBalance,
             wallet.Currency,
             totalDeposited,
             totalSpent,
@@ -186,6 +187,95 @@ public sealed class WalletService : IWalletService
 
         return tx == null ? null : MapDetail(tx);
     }
+
+    public async Task<IReadOnlyList<WithdrawalRequestDto>> GetMyWithdrawalsAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await _dbContext.WalletWithdrawalRequests.AsNoTracking().Where(x => x.UserId == userId).OrderByDescending(x => x.CreatedAt).Take(100).Select(x => MapWithdrawal(x)).ToListAsync(cancellationToken);
+
+    public async Task<WithdrawalRequestDto> CreateWithdrawalAsync(Guid userId, CreateWithdrawalRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        if (dto.AmountVnd < 50000m || dto.AmountVnd > 50000000m || decimal.Truncate(dto.AmountVnd) != dto.AmountVnd) throw new ArgumentException("Số tiền rút phải là số nguyên từ 50.000 đến 50.000.000 VND.");
+        if (!dto.IsOwnAccount) throw new ArgumentException("Bạn phải xác nhận tài khoản nhận tiền thuộc chính chủ.");
+        var bankCode = dto.BankCode?.Trim().ToUpperInvariant() ?? string.Empty; var bankName = dto.BankName?.Trim() ?? string.Empty;
+        var account = dto.AccountNumber?.Trim() ?? string.Empty; var holder = dto.AccountHolder?.Trim() ?? string.Empty;
+        if (bankCode.Length is < 2 or > 30 || bankName.Length is < 2 or > 120 || account.Length is < 5 or > 64 || holder.Length is < 2 or > 150) throw new ArgumentException("Thông tin tài khoản ngân hàng không hợp lệ.");
+        async Task<WithdrawalRequestDto> Core()
+        {
+            var idem = string.IsNullOrWhiteSpace(dto.IdempotencyKey) ? null : dto.IdempotencyKey.Trim();
+            if (idem is { Length: > 128 }) throw new ArgumentException("Mã idempotency không hợp lệ.");
+            if (idem is not null)
+            {
+                var prior = await _dbContext.WalletWithdrawalRequests.FirstOrDefaultAsync(x => x.UserId == userId && x.IdempotencyKey == idem, cancellationToken);
+                if (prior is not null)
+                {
+                    if (prior.AmountVnd != dto.AmountVnd || prior.AccountNumber != account || prior.BankCode != bankCode || prior.BankName != bankName || prior.AccountHolder != holder) throw new IdempotencyConflictException("Idempotency key đã dùng cho yêu cầu rút khác.");
+                    return MapWithdrawal(prior);
+                }
+            }
+            var wallet = await GetOrCreateWalletAsync(userId, cancellationToken);
+            if (wallet.Balance < dto.AmountVnd) throw new InvalidOperationException("Số dư khả dụng không đủ để tạo yêu cầu rút.");
+            var before = wallet.Balance; var reservedBefore = wallet.ReservedBalance; var now = DateTime.UtcNow;
+            wallet.Balance -= dto.AmountVnd; wallet.ReservedBalance += dto.AmountVnd; wallet.UpdatedAt = now;
+            var request = new WalletWithdrawalRequest { UserId = userId, WalletId = wallet.Id, IdempotencyKey = idem, AmountVnd = dto.AmountVnd, Status = "PENDING", BankCode = bankCode, BankName = bankName, AccountNumber = account, AccountHolder = holder, CreatedAt = now };
+            _dbContext.WalletWithdrawalRequests.Add(request);
+            _dbContext.WalletTransactions.Add(new WalletTransaction { WalletId = wallet.Id, UserId = userId, Amount = -dto.AmountVnd, BalanceBefore = before, BalanceAfter = wallet.Balance, ReservedBalanceBefore = reservedBefore, ReservedBalanceAfter = wallet.ReservedBalance, TransactionType = "WITHDRAWAL_HOLD", Status = "COMPLETED", ReferenceCode = $"ZWH-WD-{request.Id:N}"[..32], Reason = "Withdrawal amount reserved pending admin review", CreatedAt = now, CompletedAt = now });
+            _dbContext.AuthAuditRecords.Add(new AuthAuditRecord { UserId = userId, Action = "WALLET_WITHDRAWAL_CREATED", Details = JsonSerializer.Serialize(new { withdrawalId = request.Id, request.AmountVnd, request.BankCode, accountLastFour = account.Length > 4 ? account[^4..] : account }) });
+            await _dbContext.SaveChangesAsync(cancellationToken); return MapWithdrawal(request);
+        }
+        if (!_dbContext.Database.IsRelational()) return await Core();
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () => { await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken); var result = await Core(); await tx.CommitAsync(cancellationToken); return result; });
+    }
+
+    public async Task<PagedResponse<WithdrawalRequestDto>> GetAdminWithdrawalsAsync(int page = 1, int pageSize = 50, string? status = null, CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100); var query = _dbContext.WalletWithdrawalRequests.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status.Trim().ToUpperInvariant());
+        var count = await query.CountAsync(cancellationToken); var items = await query.OrderByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).Select(x => MapWithdrawal(x)).ToListAsync(cancellationToken);
+        return new PagedResponse<WithdrawalRequestDto>(items, count, page, pageSize);
+    }
+
+    public async Task<WithdrawalRequestDto> ReviewWithdrawalAsync(Guid adminId, Guid withdrawalId, bool approve, ReviewWithdrawalRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        async Task<WithdrawalRequestDto> Core()
+        {
+            var request = await _dbContext.WalletWithdrawalRequests.FirstOrDefaultAsync(x => x.Id == withdrawalId, cancellationToken) ?? throw new KeyNotFoundException("Không tìm thấy yêu cầu rút tiền.");
+            if (request.Status != "PENDING") throw new InvalidOperationException("Yêu cầu rút tiền đã được xử lý.");
+            var wallet = await _dbContext.UserWallets.FirstAsync(x => x.Id == request.WalletId, cancellationToken); var now = DateTime.UtcNow;
+            request.ReviewedByAdminId = adminId; request.ReviewedAt = now;
+            if (approve) { request.Status = "APPROVED"; request.AdminNote = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim(); }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(dto.Reason)) throw new ArgumentException("Cần nêu lý do từ chối.");
+                var before = wallet.Balance; var reservedBefore = wallet.ReservedBalance; wallet.Balance += request.AmountVnd; wallet.ReservedBalance -= request.AmountVnd; wallet.UpdatedAt = now;
+                request.Status = "REJECTED"; request.AdminNote = dto.Reason.Trim();
+                _dbContext.WalletTransactions.Add(new WalletTransaction { WalletId = wallet.Id, UserId = request.UserId, Amount = request.AmountVnd, BalanceBefore = before, BalanceAfter = wallet.Balance, ReservedBalanceBefore = reservedBefore, ReservedBalanceAfter = wallet.ReservedBalance, TransactionType = "WITHDRAWAL_RELEASE", Status = "COMPLETED", ReferenceCode = $"ZWH-WDR-{request.Id:N}"[..32], PerformedByAdminId = adminId, Reason = $"Withdrawal rejected: {request.AdminNote}", CompletedAt = now });
+            }
+            _dbContext.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = approve ? "WALLET_WITHDRAWAL_APPROVED" : "WALLET_WITHDRAWAL_REJECTED", Details = JsonSerializer.Serialize(new { withdrawalId, request.UserId, request.AmountVnd, request.AdminNote }) });
+            await _dbContext.SaveChangesAsync(cancellationToken); return MapWithdrawal(request);
+        }
+        if (!_dbContext.Database.IsRelational()) return await Core();
+        var strategy = _dbContext.Database.CreateExecutionStrategy(); return await strategy.ExecuteAsync(async () => { await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken); var result = await Core(); await tx.CommitAsync(cancellationToken); return result; });
+    }
+
+    public async Task<WithdrawalRequestDto> CompleteWithdrawalAsync(Guid adminId, Guid withdrawalId, string payoutReference, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(payoutReference) || payoutReference.Trim().Length > 128) throw new ArgumentException("Mã giao dịch chuyển khoản thực tế là bắt buộc.");
+        async Task<WithdrawalRequestDto> Core()
+        {
+            var request = await _dbContext.WalletWithdrawalRequests.FirstOrDefaultAsync(x => x.Id == withdrawalId, cancellationToken) ?? throw new KeyNotFoundException("Không tìm thấy yêu cầu rút tiền.");
+            if (request.Status != "APPROVED") throw new InvalidOperationException("Chỉ có thể hoàn tất yêu cầu đã duyệt.");
+            var wallet = await _dbContext.UserWallets.FirstAsync(x => x.Id == request.WalletId, cancellationToken); if (wallet.ReservedBalance < request.AmountVnd) throw new InvalidOperationException("Số dư giữ chỗ không nhất quán.");
+            var now = DateTime.UtcNow; var reservedBefore = wallet.ReservedBalance; wallet.ReservedBalance -= request.AmountVnd; wallet.UpdatedAt = now;
+            request.Status = "COMPLETED"; request.PayoutTransactionReference = payoutReference.Trim(); request.PaidAt = now;
+            _dbContext.WalletTransactions.Add(new WalletTransaction { WalletId = wallet.Id, UserId = request.UserId, Amount = 0m, BalanceBefore = wallet.Balance, BalanceAfter = wallet.Balance, ReservedBalanceBefore = reservedBefore, ReservedBalanceAfter = wallet.ReservedBalance, TransactionType = "WITHDRAWAL_PAID", Status = "COMPLETED", PaymentProvider = "MANUAL_BANK_TRANSFER", ProviderTransactionId = payoutReference.Trim(), ReferenceCode = $"ZWH-WDP-{request.Id:N}"[..32], PerformedByAdminId = adminId, Reason = $"Manual bank payout completed: {payoutReference.Trim()}", CompletedAt = now });
+            _dbContext.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "WALLET_WITHDRAWAL_COMPLETED", Details = JsonSerializer.Serialize(new { withdrawalId, request.UserId, request.AmountVnd, PayoutReference = payoutReference.Trim() }) });
+            await _dbContext.SaveChangesAsync(cancellationToken); return MapWithdrawal(request);
+        }
+        if (!_dbContext.Database.IsRelational()) return await Core();
+        var strategy = _dbContext.Database.CreateExecutionStrategy(); return await strategy.ExecuteAsync(async () => { await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken); var result = await Core(); await tx.CommitAsync(cancellationToken); return result; });
+    }
+
+    private static WithdrawalRequestDto MapWithdrawal(WalletWithdrawalRequest x) => new(x.Id, x.AmountVnd, x.Status, x.BankCode, x.BankName, x.AccountNumber, x.AccountHolder, x.AdminNote, x.ReviewedByAdminId, x.ReviewedAt, x.PayoutTransactionReference, x.PaidAt, x.CreatedAt);
 
     public async Task<StudentVipHistoryDto> GetMyVipHistoryAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -763,7 +853,7 @@ public sealed class WalletService : IWalletService
     {
         var walletsQ = from w in _dbContext.UserWallets.AsNoTracking()
                        join u in _dbContext.Users.AsNoTracking() on w.UserId equals u.Id
-                       select new { w.Id, w.UserId, Email = u.Email ?? string.Empty, w.Balance };
+                       select new { w.Id, w.UserId, Email = u.Email ?? string.Empty, w.Balance, w.ReservedBalance };
 
         if (userId.HasValue)
         {
@@ -779,12 +869,20 @@ public sealed class WalletService : IWalletService
             .GroupBy(t => t.WalletId)
             .Select(g => new { WalletId = g.Key, Sum = g.Sum(t => t.Amount) })
             .ToDictionaryAsync(x => x.WalletId, x => x.Sum, cancellationToken);
+        var reservedSums = await _dbContext.WalletTransactions
+            .AsNoTracking()
+            .Where(t => walletIds.Contains(t.WalletId) && t.Status == "COMPLETED")
+            .GroupBy(t => t.WalletId)
+            .Select(g => new { WalletId = g.Key, Sum = g.Sum(t => t.ReservedBalanceAfter - t.ReservedBalanceBefore) })
+            .ToDictionaryAsync(x => x.WalletId, x => x.Sum, cancellationToken);
 
         var items = wallets.Select(w =>
         {
             var sum = ledgerSums.GetValueOrDefault(w.Id, 0m);
             var diff = w.Balance - sum;
-            return new WalletReconciliationItemDto(w.Id, w.UserId, w.Email, w.Balance, sum, diff, diff == 0m);
+            var reservedSum = reservedSums.GetValueOrDefault(w.Id, 0m);
+            var reservedDiff = w.ReservedBalance - reservedSum;
+            return new WalletReconciliationItemDto(w.Id, w.UserId, w.Email, w.Balance, sum, diff, w.ReservedBalance, reservedSum, reservedDiff, diff == 0m && reservedDiff == 0m);
         }).ToList();
 
         return new WalletReconciliationReportDto(
@@ -875,6 +973,8 @@ public sealed class WalletService : IWalletService
             tx.Amount,
             tx.BalanceBefore,
             tx.BalanceAfter,
+            tx.ReservedBalanceBefore,
+            tx.ReservedBalanceAfter,
             tx.ReferenceCode,
             tx.IdempotencyKey,
             tx.PaymentProvider,
