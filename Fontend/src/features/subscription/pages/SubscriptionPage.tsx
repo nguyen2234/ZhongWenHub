@@ -1,439 +1,238 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import '../../student-account.css';
-import { Crown, Check, Wallet, AlertCircle, Loader2, Sparkles, RefreshCw, XCircle } from 'lucide-react';
-import {
-  subscriptionService,
-  type SubscriptionPlanDto,
-  type UserSubscriptionSummaryDto,
-} from '../services/subscription.service';
-import { Button } from '../../../design-system';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BookOpen, Check, Clock3, Crown, History, Loader2, Sparkles, Wallet, X, Zap } from 'lucide-react';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { PaymentOrderDialog } from '../../payments/vietqr/PaymentOrderDialog';
 import { vietQrPaymentService, type VietQrOrder } from '../../payments/vietqr/vietqr-payment.service';
+import { Button } from '../../../design-system';
+import { subscriptionService, type SubscriptionPlanDto, type UserSubscriptionSummaryDto } from '../services/subscription.service';
+import '../../student-account.css';
+import './subscription-page.css';
 
-function formatVnd(amount: number): string {
-  return `${new Intl.NumberFormat('vi-VN').format(amount)} đ`;
-}
+const periods = [1, 3, 6, 12];
+const minimumTopup = 10000;
+const formatVnd = (amount: number) => `${new Intl.NumberFormat('vi-VN').format(amount)} đ`;
+const planIcon = (code: string) => code.toLowerCase() === 'free' ? <BookOpen size={20} /> : code.toLowerCase().includes('premium') ? <Crown size={20} /> : <Zap size={20} />;
+
+type CheckoutModal =
+  | { kind: 'shortfall'; plan: SubscriptionPlanDto; amount: number; balance: number; shortfall: number; months: number }
+  | { kind: 'confirm'; plan: SubscriptionPlanDto; amount: number; balance: number; months: number }
+  | { kind: 'success'; plan: SubscriptionPlanDto; amount: number; months: number }
+  | null;
 
 export const SubscriptionPage: React.FC = () => {
+  const navigate = useNavigate();
   const { isLoading: authLoading } = useAuthContext();
   const [plans, setPlans] = useState<SubscriptionPlanDto[]>([]);
   const [summary, setSummary] = useState<UserSubscriptionSummaryDto | null>(null);
-  const [durationMonths, setDurationMonths] = useState<number>(1);
+  const [durationMonths, setDurationMonths] = useState(1);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const [confirmPlan, setConfirmPlan] = useState<SubscriptionPlanDto | null>(null);
-  const [purchaseMethod,setPurchaseMethod]=useState<'WALLET'|'QR'>('QR');
-  const [paymentIdempotencyKey,setPaymentIdempotencyKey]=useState(()=>crypto.randomUUID());
+  const [checkout, setCheckout] = useState<CheckoutModal>(null);
+  const [paymentIdempotencyKey, setPaymentIdempotencyKey] = useState(() => crypto.randomUUID());
   const [paymentOrder, setPaymentOrder] = useState<VietQrOrder | null>(null);
   const [paymentOrders, setPaymentOrders] = useState<VietQrOrder[]>([]);
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false);
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
   const [paymentOrdersReady, setPaymentOrdersReady] = useState(false);
-  const [topupAmount, setTopupAmount] = useState('100000');
-  const [topupRequestId, setTopupRequestId] = useState(() => crypto.randomUUID());
-  const submittingRef = React.useRef(false);
-
-  const createTopupOrder = async () => {
-    const amount = Number(topupAmount);
-    if (!Number.isInteger(amount) || amount < 10000 || amount > 100000000) {
-      setError('Số tiền nạp phải từ 10.000 đến 100.000.000 đồng.');
-      return;
-    }
-    setSubmitting(true);
-    setError(null);
-    try {
-      const order = await vietQrPaymentService.createOrder({ targetType: 'WALLET_TOPUP', targetId: topupRequestId, amountVnd: amount });
-      setPaymentOrder(order);
-      setPaymentOrders((previous) => [order, ...previous.filter((item) => item.id !== order.id)]);
-      setTopupRequestId(crypto.randomUUID());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tạo được lệnh nạp ví.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const submittingRef = useRef(false);
+  const modalRef = useRef<HTMLElement | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [plansData, mySub] = await Promise.all([
-        subscriptionService.getPlans(),
-        subscriptionService.getMySubscription(),
-      ]);
+      const [plansData, mySub] = await Promise.all([subscriptionService.getPlans(), subscriptionService.getMySubscription()]);
       setPlans(plansData);
       setSummary(mySub);
-      try { setPaymentOrders((await vietQrPaymentService.getMyOrders()).items); setPaymentOrdersReady(true); } catch { setPaymentOrders([]); setPaymentOrdersReady(false); }
-    } catch (err: any) {
-      setError(err?.message || 'Không thể tải thông tin gói VIP. Vui lòng thử lại.');
-    } finally {
-      setLoading(false);
-    }
+      try { setPaymentOrders((await vietQrPaymentService.getMyOrders()).items); setPaymentOrdersReady(true); }
+      catch { setPaymentOrders([]); setPaymentOrdersReady(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể tải thông tin gói VIP. Vui lòng thử lại.');
+    } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => {
-    if (authLoading) return;
-    void loadData();
-  }, [authLoading, loadData]);
+  useEffect(() => { if (!authLoading) void loadData(); }, [authLoading, loadData]);
 
-  const handleConfirmUpgrade = async () => {
-    if (!confirmPlan || submitting || submittingRef.current) return;
-    if (!paymentOrdersReady) { setError('Chưa kiểm tra được các lệnh thanh toán hiện có. Tải lại trang trước khi tạo đơn mới.'); return; }
-    const openOrder = paymentOrders.find((item) => item.targetType === 'VIP_PLAN' && item.targetId.toLowerCase() === confirmPlan.code.toLowerCase() && ['PENDING', 'AWAITING_VERIFICATION'].includes(item.status));
-    if (openOrder) { setPaymentOrder(openOrder); setConfirmPlan(null); return; }
+  const closeCheckout = () => setCheckout(null);
+  useEffect(() => {
+    if (!checkout && !cancelDialogOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = modalRef.current;
+    const focusable = () => dialog?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]') ?? [];
+    window.setTimeout(() => focusable()[0]?.focus(), 0);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !submittingRef.current) { setCheckout(null); setCancelDialogOpen(false); }
+      if (event.key === 'Tab' && dialog) {
+        const items = Array.from(focusable());
+        if (!items.length) return;
+        if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items[items.length - 1].focus(); }
+        else if (!event.shiftKey && document.activeElement === items[items.length - 1]) { event.preventDefault(); items[0].focus(); }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => { window.removeEventListener('keydown', onKeyDown); previous?.focus(); };
+  }, [checkout, cancelDialogOpen]);
+
+  const openCheckout = async (plan: SubscriptionPlanDto) => {
+    if (plan.monthlyPriceVnd <= 0 || submittingRef.current) return;
+    setError(null);
+    const amount = plan.monthlyPriceVnd * durationMonths;
+    try {
+      const fresh = await subscriptionService.getMySubscription();
+      setSummary(fresh);
+      if (fresh.walletBalanceVnd < amount) setCheckout({ kind: 'shortfall', plan, amount, balance: fresh.walletBalanceVnd, shortfall: amount - fresh.walletBalanceVnd, months: durationMonths });
+      else setCheckout({ kind: 'confirm', plan, amount, balance: fresh.walletBalanceVnd, months: durationMonths });
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể kiểm tra số dư ví. Vui lòng thử lại.'); }
+  };
+
+  const confirmPurchase = async () => {
+    if (checkout?.kind !== 'confirm' || submittingRef.current) return;
+    const { plan, months } = checkout;
     submittingRef.current = true;
     setSubmitting(true);
     setError(null);
-    setSuccessMsg(null);
     try {
-      const order = await vietQrPaymentService.createOrder({ targetType: 'VIP_PLAN', targetId: confirmPlan.code, paymentMethod: purchaseMethod, idempotencyKey:paymentIdempotencyKey, durationMonths });
-      setPaymentOrder(order);
-      setPaymentOrders((previous) => [order, ...previous.filter((item) => item.id !== order.id)]);
-      setConfirmPlan(null); setPaymentIdempotencyKey(crypto.randomUUID()); if(order.status==='CONFIRMED'){const fresh=await subscriptionService.getMySubscription();setSummary(fresh);setSuccessMsg('Thanh toán thành công; quyền lợi VIP đã được kích hoạt.');}
-    } catch (err: any) {
-      setError(err?.message || 'Không thể tạo lệnh thanh toán VietQR.');
-    } finally {
-      submittingRef.current = false;
-      setSubmitting(false);
-    }
-  };
-
-  const handleRenew = async () => {
-    if (submitting || !summary || !paymentOrdersReady) return;
-    setSubmitting(true);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      const order = await vietQrPaymentService.createOrder({ targetType: 'VIP_PLAN', targetId: summary.effectivePlan, paymentMethod: purchaseMethod, idempotencyKey: paymentIdempotencyKey, durationMonths });
-      setPaymentOrder(order);
-      setPaymentOrders((previous) => [order, ...previous.filter((item) => item.id !== order.id)]);
+      const fresh = await subscriptionService.getMySubscription();
+      setSummary(fresh);
+      const amount = checkout.amount;
+      if (fresh.walletBalanceVnd < amount) {
+        setCheckout({ kind: 'shortfall', plan, amount, balance: fresh.walletBalanceVnd, shortfall: amount - fresh.walletBalanceVnd, months });
+        return;
+      }
+      if (!paymentOrdersReady) throw new Error('Chưa kiểm tra được lịch sử thanh toán. Tải lại trang trước khi thanh toán.');
+      const openOrder = paymentOrders.find(item => item.targetType === 'VIP_PLAN' && item.targetId.toLowerCase() === plan.code.toLowerCase() && ['PENDING', 'AWAITING_VERIFICATION'].includes(item.status));
+      if (openOrder) throw new Error('Đã có yêu cầu thanh toán đang xử lý cho gói này. Hãy kiểm tra lịch sử thanh toán.');
+      const order = await vietQrPaymentService.createOrder({ targetType: 'VIP_PLAN', targetId: plan.code, paymentMethod: 'WALLET', idempotencyKey: paymentIdempotencyKey, durationMonths: months });
+      setPaymentOrders(previous => [order, ...previous.filter(item => item.id !== order.id)]);
       setPaymentIdempotencyKey(crypto.randomUUID());
       if (order.status === 'CONFIRMED') {
         setSummary(await subscriptionService.getMySubscription());
-        setSuccessMsg(`Đã gia hạn gói ${summary.effectivePlan} thêm ${durationMonths} tháng.`);
+        setCheckout({ kind: 'success', plan, amount, months });
+      } else {
+        setCheckout(null);
+        setPaymentOrder(order);
       }
-    } catch (err: any) {
-      setError(err?.message || 'Không thể tạo yêu cầu gia hạn.');
-    } finally {
-      setSubmitting(false);
-    }
+    } catch (cause) {
+      try {
+        const fresh = await subscriptionService.getMySubscription();
+        setSummary(fresh);
+        const amount = checkout.amount;
+        if (fresh.walletBalanceVnd < amount) {
+          setCheckout({ kind: 'shortfall', plan, amount, balance: fresh.walletBalanceVnd, shortfall: amount - fresh.walletBalanceVnd, months });
+          return;
+        }
+      } catch { /* Preserve the original checkout error when balance refresh is unavailable. */ }
+      setCheckout(null);
+      setError(cause instanceof Error ? cause.message : 'Không thể thanh toán gói VIP bằng ví.');
+    } finally { submittingRef.current = false; setSubmitting(false); }
+  };
+
+  const goToTopup = () => {
+    if (checkout?.kind !== 'shortfall') return;
+    const shortfall = checkout.shortfall;
+    const amount = Math.max(shortfall, minimumTopup);
+    closeCheckout();
+    navigate('/wallet', { state: { walletAction: 'deposit', topupAmount: String(amount), requestedShortfall: shortfall, vipPlanName: checkout.plan.name, minimumTopup } });
   };
 
   const handleCancel = async () => {
-    if (submitting) return;
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
-    setSuccessMsg(null);
     try {
       const updated = await subscriptionService.cancel();
       setSummary(updated);
       setSuccessMsg(`Đã hủy đăng ký gói. Bạn vẫn sử dụng quyền lợi VIP đến hết ${updated.endDate ? new Date(updated.endDate).toLocaleDateString('vi-VN') : 'chu kỳ hiện tại'}.`);
       setCancelDialogOpen(false);
-    } catch (err: any) {
-      setError(err?.message || 'Không thể hủy gói VIP.');
-    } finally {
-      setSubmitting(false);
-    }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể hủy gói VIP.'); }
+    finally { submittingRef.current = false; setSubmitting(false); }
   };
 
-
-  const refreshPaymentOrder = useCallback(async(id:string)=>{try{const updated=await vietQrPaymentService.getMyOrder(id);setPaymentOrder(updated);setPaymentOrders(previous=>previous.map(item=>item.id===id?updated:item));if(updated.status==='CONFIRMED'){const current=await subscriptionService.getMySubscription();setSummary(current);}}catch{}},[]);
-
+  const refreshPaymentOrder = useCallback(async (id: string) => {
+    try {
+      const updated = await vietQrPaymentService.getMyOrder(id);
+      setPaymentOrder(updated);
+      setPaymentOrders(previous => previous.map(item => item.id === id ? updated : item));
+      if (updated.status === 'CONFIRMED') setSummary(await subscriptionService.getMySubscription());
+    } catch { /* The order dialog keeps its current state and can be refreshed again. */ }
+  }, []);
   const handleCancelOrder = async (id: string) => {
     const updated = await vietQrPaymentService.cancelOrder(id);
     setPaymentOrder(updated);
-    setPaymentOrders((previous) => previous.map((item) => item.id === updated.id ? updated : item));
+    setPaymentOrders(previous => previous.map(item => item.id === updated.id ? updated : item));
   };
-
   const openPaymentHistory = async () => {
     setPaymentHistoryOpen(true);
-    setPaymentHistoryLoading(true); setPaymentHistoryError(null);
-    try { setPaymentOrders((await vietQrPaymentService.getMyOrders()).items); setPaymentOrdersReady(true); } catch (err) { setPaymentHistoryError(err instanceof Error ? err.message : 'Không thể tải lịch sử thanh toán.'); }
+    setPaymentHistoryLoading(true);
+    setPaymentHistoryError(null);
+    try { setPaymentOrders((await vietQrPaymentService.getMyOrders()).items); setPaymentOrdersReady(true); }
+    catch (cause) { setPaymentHistoryError(cause instanceof Error ? cause.message : 'Không thể tải lịch sử thanh toán.'); }
     finally { setPaymentHistoryLoading(false); }
   };
 
-  if (loading) {
-    return (
-      <div className="student-content-container" style={{ display: 'flex', justifyContent: 'center', padding: '64px 0' }}>
-        <Loader2 size={28} className="animate-spin" style={{ color: 'var(--primary)' }} />
-      </div>
-    );
-  }
+  if (loading) return <div className="student-content-container subscription-loading"><Loader2 size={28} className="animate-spin" /></div>;
 
-  return (
-    <div className="student-content-container" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Header Banner */}
-      <section
-        style={{
-          padding: '24px',
-          borderRadius: '16px',
-          backgroundColor: 'var(--surface)',
-          border: '1.5px solid var(--border)',
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '16px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div
-            style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '14px',
-              backgroundColor: 'var(--primary-light)',
-              color: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Crown size={24} />
-          </div>
-          <div>
-            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: 'var(--foreground)' }}>
-              Gói học VIP &amp; Quyền lợi
-            </h1>
-            <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--muted)' }}>
-              Gói hiện tại: <strong>{summary?.effectivePlan || 'Free'}</strong>
-              {summary?.endDate && summary.effectivePlan !== 'Free'
-                ? ` · Hết hạn ${new Date(summary.endDate).toLocaleDateString('vi-VN')}`
-                : ''}
-              {summary?.cancelAtPeriodEnd ? ' (Đã hủy đăng ký, giữ quyền lợi đến cuối kỳ)' : ''}
-            </p>
-          </div>
+  return <main className="student-content-container subscription-page">
+    <section className="subscription-shell">
+      <header className="subscription-hero">
+        <div className="subscription-hero-title"><span className="subscription-hero-crown"><Crown size={25} /></span><div><h1>Gói học VIP &amp; Quyền lợi</h1><p>Nâng tầm trải nghiệm học tiếng Trung</p></div></div>
+        <div className="subscription-hero-stats">
+          <div><span>Gói hiện tại</span><strong>{summary?.effectivePlan || 'Free'}</strong>{summary?.endDate && summary.effectivePlan !== 'Free' && <small>{summary.cancelAtPeriodEnd ? 'Dừng gia hạn · ' : 'Hết hạn · '}{new Date(summary.endDate).toLocaleDateString('vi-VN')}</small>}</div>
+          <div><span>Số dư ví khả dụng</span><strong>{formatVnd(summary?.walletBalanceVnd ?? 0)}</strong></div>
         </div>
+      </header>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '8px 14px',
-              borderRadius: '10px',
-              backgroundColor: 'var(--background)',
-              border: '1px solid var(--border)',
-              fontSize: '13px',
-              fontWeight: 600,
-            }}
-          >
-            <Wallet size={16} style={{ color: 'var(--primary)' }} />
-            <span>Số dư ví: {formatVnd(summary?.walletBalanceVnd ?? 0)}</span>
-          </div>
-          <label>Số tiền nạp (đ) <input type="number" min="10000" max="100000000" step="1000" value={topupAmount} onChange={event => setTopupAmount(event.target.value)} /></label>
-          <Button variant="secondary" disabled={submitting} onClick={() => void createTopupOrder()}>Nạp ví VietQR</Button>
-
-          {summary && summary.effectivePlan !== 'Free' && (
-            <>
-              <Button variant="secondary" icon={<RefreshCw size={15} />} onClick={handleRenew} disabled={submitting}>
-                Gia hạn
-              </Button>
-              {!summary.cancelAtPeriodEnd && (
-              <Button variant="ghost" icon={<XCircle size={15} />} onClick={() => { setError(null); setCancelDialogOpen(true); }} disabled={submitting}>
-                  Hủy đăng ký gói
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+      <section className="subscription-plans-section" aria-labelledby="subscription-plans-title">
+        <div className="subscription-section-heading"><div><h2 id="subscription-plans-title">Lựa chọn gói học</h2><p>Chọn thời hạn phù hợp với lộ trình của bạn.</p></div><button className="subscription-history-link" type="button" onClick={() => void openPaymentHistory()}><History size={16} />Lịch sử thanh toán</button></div>
+        <div className="subscription-periods" role="group" aria-label="Thời hạn gói học">{periods.map(month => <button key={month} type="button" aria-pressed={durationMonths === month} className={durationMonths === month ? 'is-selected' : ''} onClick={() => setDurationMonths(month)}>{month} tháng</button>)}</div>
+        {error && <div className="subscription-message subscription-message--error" role="alert">{error}</div>}
+        {successMsg && <div className="subscription-message subscription-message--success" role="status"><Sparkles size={17} />{successMsg}</div>}
+        <div className="subscription-plan-grid">{plans.map(plan => {
+          const code = plan.code.toLowerCase();
+          const isCurrent = summary?.effectivePlan.toLowerCase() === code;
+          const isFree = plan.monthlyPriceVnd === 0;
+          const amount = plan.monthlyPriceVnd * durationMonths;
+          const isPremium = code.includes('premium');
+          const cta = isFree ? 'Gói cơ bản' : isCurrent ? (summary?.cancelAtPeriodEnd ? 'Đăng ký lại' : 'Gia hạn') : 'Thanh toán';
+          return <article key={plan.code} className={`subscription-plan-card${isCurrent ? ' is-current' : ''}${isPremium ? ' is-premium' : ''}`}>
+            <div className="subscription-plan-top"><span className="subscription-plan-icon">{planIcon(plan.code)}</span>{isCurrent && <span className="subscription-current-badge">Đang sử dụng</span>}</div>
+            <h3>{plan.name}</h3><p className="subscription-plan-description">{plan.description}</p>
+            <div className="subscription-plan-price">{isFree ? 'Miễn phí' : formatVnd(amount)}</div><p className="subscription-plan-period">{isFree ? 'Cơ bản' : `${durationMonths} tháng`}</p>
+            <div className="subscription-plan-divider" />
+            <ul>{plan.features.map((feature, index) => <li key={`${plan.code}-${index}`}><Check size={15} />{feature}</li>)}</ul>
+            <Button variant={isCurrent && !isFree ? 'primary' : 'secondary'} className={`subscription-plan-cta${isCurrent && !isFree ? ' is-primary' : ''}`} disabled={submitting || (isFree && isCurrent)} onClick={() => { if (!isFree) void openCheckout(plan); }}>{cta}</Button>
+          </article>;
+        })}</div>
       </section>
+    </section>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Button variant="secondary" onClick={() => void openPaymentHistory()}>Lịch sử thanh toán</Button></div>
+    {checkout && <div className="subscription-modal-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && checkout.kind !== 'shortfall' && !submitting) closeCheckout(); }}><section ref={modalRef} className={`subscription-modal subscription-modal--${checkout.kind}`} role="dialog" aria-modal="true" aria-labelledby="subscription-modal-title">
+      <button className="subscription-modal-close" type="button" aria-label="Đóng popup" onClick={closeCheckout} disabled={submitting}><X size={20} /></button>
+      {checkout.kind === 'shortfall' ? <>
+        <span className="subscription-modal-icon"><Wallet size={27} /></span><h2 id="subscription-modal-title">Số dư ví không đủ</h2><p className="subscription-modal-subtitle">Nạp thêm tiền để tiếp tục {summary?.effectivePlan === checkout.plan.code ? 'gia hạn' : 'đăng ký'} {checkout.plan.name}.</p>
+        <dl className="subscription-checkout-breakdown"><div><dt>Tổng thanh toán · {checkout.months} tháng</dt><dd>{formatVnd(checkout.amount)}</dd></div><div><dt>Số dư hiện tại</dt><dd>{formatVnd(checkout.balance)}</dd></div><div className="subscription-checkout-shortfall"><dt>Cần nạp thêm</dt><dd>{formatVnd(checkout.shortfall)}</dd></div></dl>
+        <Button variant="primary" className="subscription-modal-primary" onClick={goToTopup}><Wallet size={17} />Nạp tiền ngay <span aria-hidden="true">→</span></Button>
+      </> : checkout.kind === 'confirm' ? <>
+        <span className="subscription-modal-icon"><Wallet size={27} /></span><h2 id="subscription-modal-title">Xác nhận thanh toán</h2><p className="subscription-modal-subtitle">Thanh toán bằng số dư ví ZhongWenHub.</p>
+        <dl className="subscription-checkout-breakdown"><div><dt>Gói học</dt><dd>{checkout.plan.name}</dd></div><div><dt>Thời hạn</dt><dd>{checkout.months} tháng</dd></div><div><dt>Số dư ví</dt><dd>{formatVnd(checkout.balance)}</dd></div><div className="subscription-checkout-shortfall"><dt>Tổng thanh toán</dt><dd>{formatVnd(checkout.amount)}</dd></div></dl>
+        <Button variant="primary" className="subscription-modal-primary" onClick={() => void confirmPurchase()} disabled={submitting}>{submitting ? <><Loader2 size={17} className="animate-spin" />Đang thanh toán…</> : 'Xác nhận thanh toán'}</Button>
+      </> : <>
+        <span className="subscription-modal-icon subscription-modal-icon--success"><Check size={27} /></span><h2 id="subscription-modal-title">Thanh toán thành công</h2><p className="subscription-modal-subtitle">{checkout.plan.name} đã được kích hoạt thêm {checkout.months} tháng.</p>
+        <div className="subscription-success-amount"><span>Đã thanh toán</span><strong>{formatVnd(checkout.amount)}</strong></div>
+        <Button variant="primary" className="subscription-modal-primary" onClick={() => { closeCheckout(); setSuccessMsg(`Đã kích hoạt ${checkout.plan.name} thành công.`); }}>Tiếp tục</Button>
+      </>}
+    </section></div>}
 
-      {error && !cancelDialogOpen && (
-        <div
-          style={{
-            padding: '12px 16px',
-            borderRadius: '10px',
-            backgroundColor: 'var(--primary-light)',
-            border: '1px solid var(--danger-border)',
-            color: 'var(--danger)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '14px',
-          }}
-        >
-          <AlertCircle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {successMsg && (
-        <div
-          style={{
-            padding: '12px 16px',
-            borderRadius: '10px',
-            backgroundColor: '#ecfdf5',
-            border: '1px solid #a7f3d0',
-            color: '#065f46',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '14px',
-          }}
-        >
-          <Sparkles size={18} />
-          <span>{successMsg}</span>
-        </div>
-      )}
-
-      {/* Duration selector */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)' }}>Thời hạn mua hoặc gia hạn:</span>
-        {[1, 3, 6, 12].map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setDurationMonths(m)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '8px',
-              border: durationMonths === m ? '1.5px solid var(--primary)' : '1px solid var(--border)',
-              backgroundColor: durationMonths === m ? 'var(--primary-light)' : 'var(--surface)',
-              color: durationMonths === m ? 'var(--primary)' : 'var(--foreground)',
-              fontWeight: 600,
-              fontSize: '13px',
-              cursor: 'pointer',
-            }}
-          >
-            {m} tháng
-          </button>
-        ))}
-      </div>
-      <label>Thanh toán khi mua hoặc gia hạn<select value={purchaseMethod} onChange={event => setPurchaseMethod(event.target.value as 'WALLET' | 'QR')}><option value="WALLET">Ví ZhongWenHub</option><option value="QR">QR chuyển khoản SePay</option></select></label>
-
-      {/* Plan Comparison Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '18px' }}>
-        {plans.map((plan) => {
-          const isCurrent = summary?.effectivePlan === plan.code;
-          return (
-            <div
-              key={plan.code}
-              style={{
-                padding: '22px',
-                borderRadius: '16px',
-                backgroundColor: 'var(--surface)',
-                border: isCurrent ? '2px solid var(--primary)' : '1.5px solid var(--border)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '16px',
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>{plan.name}</h3>
-                  {isCurrent && (
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        padding: '3px 8px',
-                        borderRadius: '999px',
-                        backgroundColor: 'var(--primary-light)',
-                        color: 'var(--primary)',
-                      }}
-                    >
-                      Đang sử dụng
-                    </span>
-                  )}
-                </div>
-                <p style={{ margin: '8px 0 14px 0', fontSize: '13px', color: 'var(--muted)' }}>{plan.description}</p>
-                <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--foreground)' }}>
-                  {plan.monthlyPriceVnd === 0 ? 'Miễn phí' : `${formatVnd(plan.monthlyPriceVnd)}/tháng`}
-                </div>
-
-                <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0 0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {plan.features.map((feat, idx) => (
-                    <li key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '13px' }}>
-                      <Check size={16} style={{ color: '#10b981', flexShrink: 0, marginTop: '2px' }} />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {plan.code !== 'Free' && (
-                <Button
-                  variant={isCurrent ? 'secondary' : 'primary'}
-                  disabled={submitting}
-                  onClick={() => setConfirmPlan(plan)}
-                >
-                  Thanh toán VietQR ({formatVnd(plan.monthlyPriceVnd)})
-                </Button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Confirmation Modal */}
-      {confirmPlan && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1200,
-            padding: '16px',
-          }}
-        >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '440px',
-              backgroundColor: 'var(--surface)',
-              borderRadius: '16px',
-              padding: '24px',
-              border: '1px solid var(--border)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-            }}
-          >
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>Thanh toán gói VIP</h3>
-            <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)' }}>
-              Chọn ví hoặc QR SePay cho gói <strong>{confirmPlan.name}</strong>. Quyền lợi được kích hoạt sau khi thanh toán thành công.
-            </p>
-            <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--background)', fontSize: '13px' }}>
-              <div>Số tiền: <strong>{formatVnd(confirmPlan.monthlyPriceVnd * durationMonths)}</strong></div><div>Thời hạn: {durationMonths} tháng</div><label>Hình thức thanh toán<select value={purchaseMethod} onChange={e=>setPurchaseMethod(e.target.value as 'WALLET'|'QR')}><option value="WALLET">Ví ZhongWenHub</option><option value="QR">QR chuyển khoản SePay</option></select></label>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <Button variant="ghost" onClick={() => setConfirmPlan(null)} disabled={submitting}>
-                Hủy
-              </Button>
-              <Button variant="primary" onClick={handleConfirmUpgrade} disabled={submitting}>
-                {submitting ? 'Đang xử lý…' : purchaseMethod==='WALLET' ? 'Thanh toán bằng ví' : 'Tạo QR thanh toán'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-      {cancelDialogOpen && summary && (
-        <div className="subscription-cancel-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !submitting) setCancelDialogOpen(false); }}>
-          <section className="subscription-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="subscription-cancel-title">
-            <span className="subscription-cancel-icon"><XCircle size={22}/></span>
-            <h2 id="subscription-cancel-title">Hủy đăng ký gói {summary.effectivePlan}?</h2>
-            <p>Gói sẽ không tự gia hạn kỳ tiếp theo. Bạn vẫn dùng đầy đủ quyền lợi đến hết ngày <strong>{summary.endDate ? new Date(summary.endDate).toLocaleDateString('vi-VN') : 'kỳ hiện tại'}</strong>.</p>
-            {error && <p className="subscription-cancel-error" role="alert">{error}</p>}
-            <footer><Button variant="ghost" onClick={() => setCancelDialogOpen(false)} disabled={submitting}>Tiếp tục sử dụng</Button><Button variant="primary" onClick={handleCancel} disabled={submitting}>{submitting ? 'Đang hủy…' : 'Xác nhận hủy đăng ký'}</Button></footer>
-          </section>
-        </div>
-      )}
-      <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { setPaymentOrder(null); setPaymentHistoryOpen(false); }} onRefreshOrder={refreshPaymentOrder} onCancelOrder={handleCancelOrder} onSelectOrder={(order) => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
-    </div>
-  );
+    {cancelDialogOpen && summary && <div className="subscription-modal-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !submitting) setCancelDialogOpen(false); }}><section ref={modalRef} className="subscription-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="subscription-cancel-title"><button className="subscription-modal-close" type="button" aria-label="Đóng popup" onClick={() => setCancelDialogOpen(false)} disabled={submitting}><X size={20}/></button><span className="subscription-modal-icon"><Clock3 size={24}/></span><h2 id="subscription-cancel-title">Hủy đăng ký gói {summary.effectivePlan}?</h2><p>Bạn vẫn sử dụng đầy đủ quyền lợi VIP đến hết ngày <strong>{summary.endDate ? new Date(summary.endDate).toLocaleDateString('vi-VN') : 'chu kỳ hiện tại'}</strong>.</p>{error && <p className="subscription-message subscription-message--error" role="alert">{error}</p>}<footer><Button variant="secondary" onClick={() => setCancelDialogOpen(false)} disabled={submitting}>Tiếp tục sử dụng</Button><Button variant="primary" onClick={() => void handleCancel()} disabled={submitting}>{submitting ? 'Đang hủy…' : 'Hủy đăng ký'}</Button></footer></section></div>}
+    {summary && summary.effectivePlan !== 'Free' && !summary.cancelAtPeriodEnd && <button className="subscription-cancel-link" type="button" onClick={() => { setError(null); setCancelDialogOpen(true); }}>Hủy đăng ký gói</button>}
+    <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { setPaymentOrder(null); setPaymentHistoryOpen(false); }} onRefreshOrder={refreshPaymentOrder} onCancelOrder={handleCancelOrder} onSelectOrder={order => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
+  </main>;
 };
 
 export default SubscriptionPage;

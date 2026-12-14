@@ -143,6 +143,9 @@
 .wallet-action-balance strong { color:var(--primary); font-size:19px; font-variant-numeric:tabular-nums; }
 .wallet-action-alert { display:grid; gap:4px; margin-bottom:16px; padding:12px 14px; border:1px solid #ead8bd; border-radius:11px; background:#fff9ee; color:#785b2b; font-size:12px; line-height:1.5; }
 .wallet-action-alert strong { font-size:13px; }
+.wallet-action-vip-shortfall { display:grid; gap:4px; margin:-5px 0 15px; padding:12px 14px; border:1px solid #ead8de; border-radius:11px; color:#51454a; background:#fbf5f7; font-size:12px; line-height:1.5; }
+.wallet-action-vip-shortfall strong { color:#681c35; font-size:13px; }
+.wallet-action-vip-shortfall span { color:#786c71; }
 .wallet-form-field { display:grid; min-width:0; gap:7px; color:var(--foreground); font-size:12px; font-weight:650; }
 .wallet-form-field input { width:100%; min-height:44px; padding:0 12px; border:1px solid var(--border); border-radius:10px; outline:none; background:var(--surface); color:var(--foreground); font:inherit; font-size:14px; transition:border-color .15s ease, box-shadow .15s ease; }
 .wallet-form-field input:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgb(103 28 46 / 11%); }
