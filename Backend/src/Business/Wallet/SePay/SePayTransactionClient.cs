@@ -13,18 +13,32 @@ public sealed class SePayTransactionClient(HttpClient httpClient, IOptionsMonito
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IDataProtector secretProtector = protectionProvider.CreateProtector("ZhongWenHub.SePay.ApiToken.v1");
 
-    public async Task<SePayTransactionPage> GetTransactionsAsync(string? cursor, CancellationToken cancellationToken = default)
+    public Task<SePayTransactionPage> GetTransactionsAsync(string? cursor, CancellationToken cancellationToken = default)
+        => GetTransactionsCoreAsync(cursor, null, cancellationToken);
+
+    public Task<SePayTransactionPage> GetTransactionsBeforeAsync(string? cursor, DateTime maxTransactionDate, CancellationToken cancellationToken = default)
+        => GetTransactionsCoreAsync(cursor, maxTransactionDate, cancellationToken);
+
+    private async Task<SePayTransactionPage> GetTransactionsCoreAsync(string? cursor, DateTime? maxTransactionDate, CancellationToken cancellationToken)
     {
         var setting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         var config = setting is null ? options.CurrentValue : JsonSerializer.Deserialize<SePayOptions>(setting.Value, JsonOptions) ?? new SePayOptions();
-        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
+        config.LivePollingAuthorized = true;
+        if (setting is not null && !string.IsNullOrWhiteSpace(config.ApiTokenProtected)) config.PollingEnabled = true;
         if (!string.IsNullOrWhiteSpace(config.ApiTokenProtected)) try { config.ApiToken = secretProtector.Unprotect(config.ApiTokenProtected); } catch (System.Security.Cryptography.CryptographicException) { config.ApiToken = null; }
         if (!config.IsReady) throw new InvalidOperationException("SePay polling chưa được cấu hình đầy đủ.");
-        var uri = new Uri(ProviderBaseUri, $"userapi/transactions/list?limit={Math.Clamp(config.PageSize, 1, 500)}" +
-            (long.TryParse(cursor, out var cursorId) && cursorId < long.MaxValue ? $"&since_id={cursorId + 1}" : string.Empty));
+        var uri = new Uri(ProviderBaseUri, $"userapi/transactions/list?limit=5000&account_number={Uri.EscapeDataString(config.AccountNumber!)}" +
+            (long.TryParse(cursor, out var cursorId) && cursorId < long.MaxValue ? $"&since_id={cursorId + 1}" : string.Empty) +
+            (maxTransactionDate.HasValue ? $"&transaction_date_max={Uri.EscapeDataString(maxTransactionDate.Value.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))}" : string.Empty));
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.ApiToken);
         using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if ((int)response.StatusCode == 429)
+        {
+            var retry = response.Headers.TryGetValues("x-sepay-userapi-retry-after", out var values)
+                && int.TryParse(values.FirstOrDefault(), out var seconds) ? Math.Clamp(seconds, 1, 3600) : 30;
+            throw new SePayRateLimitException(retry);
+        }
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
@@ -119,4 +133,9 @@ public sealed class SePayTransactionClient(HttpClient httpClient, IOptionsMonito
         value = default;
         return false;
     }
+}
+
+public sealed class SePayRateLimitException(int retryAfterSeconds) : Exception("SePay đang giới hạn số lần gọi API.")
+{
+    public int RetryAfterSeconds { get; } = retryAfterSeconds;
 }

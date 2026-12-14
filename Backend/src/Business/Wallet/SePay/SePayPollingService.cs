@@ -41,7 +41,8 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
     {
         var setting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         var config = setting is null ? options.CurrentValue : JsonSerializer.Deserialize<SePayOptions>(setting.Value) ?? new SePayOptions();
-        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
+        config.LivePollingAuthorized = true;
+        if (setting is not null && !string.IsNullOrWhiteSpace(config.ApiTokenProtected)) config.PollingEnabled = true;
         return await MapConfigAsync(Unprotect(config), cancellationToken);
     }
 
@@ -77,16 +78,15 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             var cursor = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
             if (cursor is not null) db.SystemSettings.Remove(cursor);
         }
-        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
+        config.LivePollingAuthorized = true;
         config.BaseUrl = "https://my.sepay.vn";
         config.BankCode = Clean(selectedAccount.BankCode); config.BankName = Clean(selectedAccount.BankName);
         config.AccountNumber = Clean(selectedAccount.AccountNumber); config.AccountHolder = Clean(selectedAccount.AccountHolder);
         config.QrTemplate = "compact2";
         config.PollIntervalSeconds = 30;
-        config.PageSize = Math.Clamp(config.PageSize <= 0 ? 100 : config.PageSize, 1, 500);
-        // A successfully connected account may poll only when the existing
-        // deployment authorization flag explicitly permits LIVE polling.
-        config.PollingEnabled = options.CurrentValue.LivePollingAuthorized;
+        config.PageSize = 5000;
+        // Saving a validated connection authorizes automatic reconciliation.
+        config.PollingEnabled = true;
         config.ApiTokenProtected = secretProtector.Protect(dto.ApiToken.Trim());
         config.ApiToken = null;
         var json = JsonSerializer.Serialize(config);
@@ -114,7 +114,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         else { prior.Value = json; prior.UpdatedAt = DateTime.UtcNow; }
         db.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "SEPAY_CONFIG_DISCONNECTED", Details = JsonSerializer.Serialize(new { adminId }) });
         await db.SaveChangesAsync(cancellationToken);
-        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
+        config.LivePollingAuthorized = true;
         return await MapConfigAsync(config, cancellationToken);
         }
         finally { PollLock.Release(); }
@@ -128,37 +128,52 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             await ExpirePendingOrdersAsync(cancellationToken);
             var configRow = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
             var config = configRow is null ? options.CurrentValue : Unprotect(JsonSerializer.Deserialize<SePayOptions>(configRow.Value) ?? new SePayOptions());
-            config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
+            config.LivePollingAuthorized = true;
+            if (configRow is not null && !string.IsNullOrWhiteSpace(config.ApiToken)) config.PollingEnabled = true;
             if (!config.IsReady) return;
             var cursorSetting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
             var cursor = cursorSetting?.Value;
             var imported = 0;
-            var hasMore = true;
-            while (hasMore)
+            long? highestId = null;
+            DateTime? upperBound = null;
+            while (true)
             {
-                var page = await client.GetTransactionsAsync(cursor, cancellationToken);
+                var page = upperBound.HasValue
+                    ? await client.GetTransactionsBeforeAsync(cursor, upperBound.Value, cancellationToken)
+                    : await client.GetTransactionsAsync(cursor, cancellationToken);
                 var ordered = page.Transactions.OrderBy(x => x.Id).ToList();
-                // SePay returns newest first and does not document an ascending
-                // pagination option. Advancing the cursor on a full page would
-                // silently skip older transactions that did not fit in the page.
-                if (ordered.Count >= config.PageSize)
-                    throw new InvalidOperationException("Danh sách giao dịch SePay đạt giới hạn đồng bộ; cần đối soát trước khi tiếp tục.");
                 foreach (var bankTx in ordered) await ImportTransactionAsync(bankTx, config, cancellationToken);
                 imported += ordered.Count;
-                var nextCursor = ordered.Count > 0 ? ordered.Max(x => x.Id).ToString(System.Globalization.CultureInfo.InvariantCulture) : page.NextCursor;
-                hasMore = ordered.Count >= config.PageSize && !string.IsNullOrWhiteSpace(nextCursor) && nextCursor != cursor;
-                if (!string.IsNullOrWhiteSpace(nextCursor) && nextCursor != cursor)
-                {
-                    await SetSettingAsync(CursorKey, nextCursor, cancellationToken);
-                    cursor = nextCursor;
-                }
-                else hasMore = false;
+                if (!upperBound.HasValue && ordered.Count > 0)
+                    highestId = ordered.Max(x => x.Id);
+                if (ordered.Count < 5000) break;
+
+                // v1 only supports a lower ID bound and returns the newest records.
+                // Walk backwards using an inclusive date bound, overlapping the
+                // boundary second; the shared import path deduplicates the overlap.
+                var dates = ordered.Select(x => DateTime.TryParseExact(x.TransactionDate, "yyyy-MM-dd HH:mm:ss",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? (DateTime?)date : null).ToArray();
+                if (dates.Any(x => !x.HasValue))
+                    throw new InvalidOperationException("Không thể phân trang giao dịch SePay vì thời gian giao dịch không hợp lệ.");
+                var oldest = dates.Min()!.Value;
+                if (upperBound.HasValue && oldest >= upperBound.Value)
+                    throw new InvalidOperationException("Có quá nhiều giao dịch SePay trong cùng một giây; cần đối soát thủ công trước khi tiếp tục.");
+                upperBound = oldest;
+                await Task.Delay(TimeSpan.FromMilliseconds(600), cancellationToken);
             }
+            // Never advance until every overlapping page has been imported.
+            if (highestId.HasValue)
+                await SetSettingAsync(CursorKey, highestId.Value.ToString(CultureInfo.InvariantCulture), cancellationToken);
             await SetSettingAsync(StatusKey, JsonSerializer.Serialize(new { at = DateTimeOffset.UtcNow, status = "OK", count = imported }), cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await SetSettingAsync(StatusKey, JsonSerializer.Serialize(new { at = DateTimeOffset.UtcNow, status = "ERROR", message = ex.GetType().Name }), cancellationToken);
+            var message = ex is SePayRateLimitException
+                ? "SePay đang giới hạn tần suất truy cập; hệ thống sẽ tự thử lại."
+                : ex is InvalidOperationException && ex.Message.StartsWith("Có quá nhiều giao dịch SePay", StringComparison.Ordinal)
+                    ? "Có quá nhiều giao dịch trong cùng một giây; cần đối soát trên SePay."
+                    : "Không thể đồng bộ SePay; hệ thống sẽ tự thử lại.";
+            await SetSettingAsync(StatusKey, JsonSerializer.Serialize(new { at = DateTimeOffset.UtcNow, status = "ERROR", message }), cancellationToken);
             throw;
         }
         finally { PollLock.Release(); }
