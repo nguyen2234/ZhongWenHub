@@ -14,4 +14,5 @@ export const sePayAdminService = {
   validateToken: (apiToken:string) => httpClient.post<SePayBankAccountOption[]>('/admin/payments/sepay/config/validate-token',{apiToken}),
   getTransactions: (page=1,pageSize=20,matchStatus?:string,search?:string) => httpClient.get<{items:SePayTransaction[];totalItems:number;pageNumber:number;pageSize:number}>('/admin/payments/sepay/transactions',{params:{page,pageSize,matchStatus,search}}),
   update: (value: UpdateSePayAdminConfig) => httpClient.put<SePayAdminConfig>('/admin/payments/sepay/config', value),
+  disconnect: () => httpClient.delete<SePayAdminConfig>('/admin/payments/sepay/config'),
 };

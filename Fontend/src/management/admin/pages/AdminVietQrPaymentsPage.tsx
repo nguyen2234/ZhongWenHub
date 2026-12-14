@@ -20,12 +20,16 @@ const dateTime = (value?: string | null) => {
 };
 const withdrawalStatus = (status: string) => ({ PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt · chờ chuyển', REJECTED: 'Từ chối', COMPLETED: 'Hoàn tất' }[status.toUpperCase()] || status);
 const withdrawalStatusClass = (status: string) => `vpa-status vpa-status--${status.toLowerCase()}`;
-const requestError = (route: string, error: unknown) => {
-  const message = error instanceof Error ? error.message : 'Lỗi không xác định.';
-  const status = error instanceof ApiClientError ? error.status : null;
-  return status === 404
-    ? `${route} trả về 404: ${message} Kiểm tra API base URL, route và phiên bản backend đang chạy.`
-    : `${route}: ${message}`;
+const requestError = (_route: string, error: unknown) => {
+  if (error instanceof ApiClientError) {
+    if (error.isNetworkError) return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra đường truyền mạng.';
+    if (error.status === 401) return 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.';
+    if (error.status === 403) return 'Bạn không có quyền thực hiện thao tác này.';
+    if (error.status >= 500 && error.status !== 502) return 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.';
+  }
+  const message = error instanceof Error ? error.message : '';
+  return message && !/https?:\/\/|\/api\/|\bat\s+\S+\s*\(/i.test(message)
+    ? message : 'Không thể xử lý yêu cầu. Vui lòng thử lại sau.';
 };
 
 export function AdminVietQrPaymentsPage() {
@@ -151,6 +155,16 @@ export function AdminVietQrPaymentsPage() {
     setConfigOpen(true);
   };
   const closeConfig = () => { if (configBusy) return; setConfigOpen(false); setApiToken(''); setAccountOptions([]); setConfigError(''); };
+
+  const disconnect = async () => {
+    setConfigBusy(true); setConfigError('');
+    try {
+      setSepay(await sePayAdminService.disconnect());
+      setConfigOpen(false);
+      setNotice('Đã ngắt kết nối SePay.');
+    } catch (error) { setConfigError(requestError('', error)); }
+    finally { setConfigBusy(false); }
+  };
 
   const connectAccount = async (account: SePayBankAccountOption) => {
     setConfigBusy(true); setConfigError('');
@@ -280,6 +294,8 @@ export function AdminVietQrPaymentsPage() {
       {connectionIsPresent && configMode === 'view' ? <>
         <div className="vpa-connected-card"><div className="vpa-connected-top"><h3>Kết nối SePay</h3><span className="vpa-connected-badge"><i />Đã kết nối</span></div><div className="vpa-bank-account"><span className="vpa-bank-icon"><Landmark size={18} /></span><div><strong>{sepay?.bankName}</strong><span>{sepay?.accountHolder || 'Chủ tài khoản chưa được SePay cung cấp'}</span><span>•••• •••• {sepay?.accountNumber?.slice(-4)}</span></div><BadgeCheck size={18} /></div><div className="vpa-config-meta"><div><span>API Token</span><strong>{sepay?.maskedApiToken || '••••••••••••'}</strong></div><div><span>Chu kỳ đồng bộ</span><strong>30 giây</strong></div><div><span>Trạng thái đồng bộ</span><strong className={sepay?.isReady ? 'is-ready' : 'is-locked'}>{sepay?.isReady ? 'Hoạt động' : sepay?.livePollingAuthorized ? 'Chưa bật đồng bộ' : 'Đang khóa theo quyền triển khai'}</strong></div><div>{sepay?.lastSyncAt && <><span>Lần gần nhất</span><strong>{dateTime(sepay.lastSyncAt)}</strong></>}</div></div></div>
         <button className="vpa-change-token" type="button" onClick={() => { setApiToken(''); setConfigMode('token'); setConfigError(''); }}>Thay đổi API Token</button>
+        <button className="vpa-change-token" type="button" disabled={configBusy} onClick={() => void disconnect()}>Ngắt kết nối</button>
+        {configError && <div className="vpa-inline-error" role="alert"><AlertCircle size={16} />{configError}</div>}
       </> : <>
         {configMode === 'account' ? <>
           <p className="vpa-modal-copy">Token có {accountOptions.length} tài khoản đang hoạt động. Chọn tài khoản nhận thanh toán.</p>

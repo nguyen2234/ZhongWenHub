@@ -148,7 +148,7 @@ public class VietQrPaymentsController : BaseApiController
         [FromBody] UpdateVietQrBankConfigDto dto,
         CancellationToken cancellationToken)
     {
-        return Conflict(new { message = "Thông tin tài khoản nhận được lấy tự động từ SePay. Hãy kết nối hoặc đổi API Token tại /api/v1/admin/payments/sepay/config." });
+        return Conflict(new { message = "Thông tin tài khoản nhận được lấy tự động từ SePay. Hãy kết nối hoặc đổi API Token trong phần cấu hình SePay." });
     }
 
     [HttpGet("api/v1/admin/payments/vietqr/orders")]

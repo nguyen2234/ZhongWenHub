@@ -25,6 +25,9 @@ public sealed class AdminSePayController(ISePayPollingService sePay) : BaseApiCo
         try { return Ok(await sePay.ValidateApiTokenAsync(dto.ApiToken, cancellationToken)); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
         catch (InvalidOperationException ex) { return StatusCode(StatusCodes.Status502BadGateway, new { message = ex.Message }); }
+        catch (HttpRequestException) { return StatusCode(StatusCodes.Status502BadGateway, new { message = "Không thể kết nối SePay. Vui lòng thử lại sau." }); }
+        catch (System.Text.Json.JsonException) { return StatusCode(StatusCodes.Status502BadGateway, new { message = "SePay trả dữ liệu không hợp lệ. Vui lòng thử lại sau." }); }
+        catch (FormatException) { return BadRequest(new { message = "Định dạng API Token SePay không hợp lệ." }); }
     }
 
     [HttpPut("config")]
@@ -34,5 +37,17 @@ public sealed class AdminSePayController(ISePayPollingService sePay) : BaseApiCo
         if (!Guid.TryParse(rawId, out var adminId)) return Unauthorized();
         try { return Ok(await sePay.UpdateAdminConfigAsync(adminId, dto, cancellationToken)); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return StatusCode(StatusCodes.Status502BadGateway, new { message = ex.Message }); }
+        catch (HttpRequestException) { return StatusCode(StatusCodes.Status502BadGateway, new { message = "Không thể kết nối SePay. Vui lòng thử lại sau." }); }
+        catch (System.Text.Json.JsonException) { return StatusCode(StatusCodes.Status502BadGateway, new { message = "SePay trả dữ liệu không hợp lệ. Vui lòng thử lại sau." }); }
+        catch (FormatException) { return BadRequest(new { message = "Định dạng API Token SePay không hợp lệ." }); }
+    }
+
+    [HttpDelete("config")]
+    public async Task<IActionResult> Disconnect(CancellationToken cancellationToken)
+    {
+        var rawId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+        if (!Guid.TryParse(rawId, out var adminId)) return Unauthorized();
+        return Ok(await sePay.DisconnectAsync(adminId, cancellationToken));
     }
 }

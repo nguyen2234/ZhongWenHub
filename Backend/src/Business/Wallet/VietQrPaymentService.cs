@@ -13,6 +13,7 @@ namespace ZhongWenHub.Business.Wallet;
 internal sealed class DisabledSePayPollingService : ISePayPollingService
 {
     public Task PollOnceAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task ImportWebhookAsync(SePayBankTransaction transaction, CancellationToken cancellationToken = default) => Task.FromException(new InvalidOperationException("SePay connector is unavailable."));
     public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, string? search = null, CancellationToken cancellationToken = default) => Task.FromException<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>>(new InvalidOperationException("SePay connector is unavailable."));
     public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> GetAdminConfigAsync(CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto { BaseUrl = "https://my.sepay.vn", PollIntervalSeconds = 30, PageSize = 100, IsReady = true });
     public Task<IReadOnlyList<SePayBankAccountOptionDto>> ValidateApiTokenAsync(string apiToken, CancellationToken cancellationToken = default) => Task.FromException<IReadOnlyList<SePayBankAccountOptionDto>>(new InvalidOperationException("SePay connector is unavailable."));
@@ -207,7 +208,12 @@ public class VietQrPaymentService : IVietQrPaymentService
         }
 
         var orderCode = $"ZWHQR{DateTime.UtcNow:yyyyMMdd}{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
-        var transferContent = orderCode;
+        // SePay requires this prefix to receive VietinBank personal account
+        // balance notifications. Keep the order code separate for matching.
+        var isVietinBank = bank.BankCode.Equals("ICB", StringComparison.OrdinalIgnoreCase)
+            || bank.BankCode.Equals("VietinBank", StringComparison.OrdinalIgnoreCase)
+            || bank.BankCode == "970415";
+        var transferContent = isVietinBank ? $"SEVQR {orderCode}" : orderCode;
         var qrImageUrl =
             $"https://img.vietqr.io/image/{Uri.EscapeDataString(bank.BankCode)}-{Uri.EscapeDataString(bank.AccountNumber)}-{Uri.EscapeDataString(bank.QrTemplate)}.png" +
             $"?amount={(long)Math.Round(amountVnd, MidpointRounding.AwayFromZero)}&addInfo={Uri.EscapeDataString(transferContent)}&accountName={Uri.EscapeDataString(bank.AccountHolder)}";

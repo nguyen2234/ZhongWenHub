@@ -64,8 +64,19 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             : accounts.FirstOrDefault(x => string.Equals(x.AccountNumber, dto.BankAccountNumber?.Trim(), StringComparison.OrdinalIgnoreCase)
                 && string.Equals(x.BankCode, dto.BankCode?.Trim(), StringComparison.OrdinalIgnoreCase));
         if (selectedAccount is null) throw new ArgumentException("Hãy chọn một trong các tài khoản ngân hàng đang hoạt động được liên kết với Token.");
+        await PollLock.WaitAsync(cancellationToken);
+        try
+        {
         var prior = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         var config = prior is null ? new SePayOptions() : Unprotect(JsonSerializer.Deserialize<SePayOptions>(prior.Value) ?? new SePayOptions());
+        var connectionChanged = !string.Equals(config.ApiToken, dto.ApiToken.Trim(), StringComparison.Ordinal)
+            || !string.Equals(config.AccountNumber, selectedAccount.AccountNumber, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(config.BankCode, selectedAccount.BankCode, StringComparison.OrdinalIgnoreCase);
+        if (connectionChanged)
+        {
+            var cursor = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
+            if (cursor is not null) db.SystemSettings.Remove(cursor);
+        }
         config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
         config.BaseUrl = "https://my.sepay.vn";
         config.BankCode = Clean(selectedAccount.BankCode); config.BankName = Clean(selectedAccount.BankName);
@@ -85,6 +96,28 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         db.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "SEPAY_CONFIG_UPDATED", Details = JsonSerializer.Serialize(new { adminId, config.BankCode, accountLastFour = accountNumber.Length > 4 ? accountNumber[^4..] : accountNumber, config.PollingEnabled }) });
         await db.SaveChangesAsync(cancellationToken);
         return await MapConfigAsync(Unprotect(config), cancellationToken);
+        }
+        finally { PollLock.Release(); }
+    }
+
+    public async Task<SePayAdminConfigDto> DisconnectAsync(Guid adminId, CancellationToken cancellationToken = default)
+    {
+        await PollLock.WaitAsync(cancellationToken);
+        try
+        {
+        var prior = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
+        var cursor = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
+        if (cursor is not null) db.SystemSettings.Remove(cursor);
+        var config = new SePayOptions();
+        var json = JsonSerializer.Serialize(config);
+        if (prior is null) db.SystemSettings.Add(new SystemSetting { Key = "sepay_config", Value = json, Description = "SePay connection settings." });
+        else { prior.Value = json; prior.UpdatedAt = DateTime.UtcNow; }
+        db.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "SEPAY_CONFIG_DISCONNECTED", Details = JsonSerializer.Serialize(new { adminId }) });
+        await db.SaveChangesAsync(cancellationToken);
+        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
+        return await MapConfigAsync(config, cancellationToken);
+        }
+        finally { PollLock.Release(); }
     }
 
     public async Task PollOnceAsync(CancellationToken cancellationToken = default)
@@ -105,6 +138,11 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             {
                 var page = await client.GetTransactionsAsync(cursor, cancellationToken);
                 var ordered = page.Transactions.OrderBy(x => x.Id).ToList();
+                // SePay returns newest first and does not document an ascending
+                // pagination option. Advancing the cursor on a full page would
+                // silently skip older transactions that did not fit in the page.
+                if (ordered.Count >= config.PageSize)
+                    throw new InvalidOperationException("Danh sách giao dịch SePay đạt giới hạn đồng bộ; cần đối soát trước khi tiếp tục.");
                 foreach (var bankTx in ordered) await ImportTransactionAsync(bankTx, config, cancellationToken);
                 imported += ordered.Count;
                 var nextCursor = ordered.Count > 0 ? ordered.Max(x => x.Id).ToString(System.Globalization.CultureInfo.InvariantCulture) : page.NextCursor;
@@ -126,7 +164,24 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         finally { PollLock.Release(); }
     }
 
+    public async Task ImportWebhookAsync(SePayBankTransaction source, CancellationToken cancellationToken = default)
+    {
+        var setting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
+        if (setting is null) throw new InvalidOperationException("SePay chưa được kết nối.");
+        var config = Unprotect(JsonSerializer.Deserialize<SePayOptions>(setting.Value) ?? new SePayOptions());
+        if (string.IsNullOrWhiteSpace(config.ApiToken) || string.IsNullOrWhiteSpace(config.AccountNumber))
+            throw new InvalidOperationException("SePay chưa được kết nối.");
+        await ImportTransactionAsync(source, config, cancellationToken);
+    }
+
     private async Task ImportTransactionAsync(SePayBankTransaction source, SePayOptions config, CancellationToken cancellationToken)
+    {
+        if (!db.Database.IsRelational()) { await ImportTransactionCoreAsync(source, config, cancellationToken); return; }
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(() => ImportTransactionCoreAsync(source, config, cancellationToken));
+    }
+
+    private async Task ImportTransactionCoreAsync(SePayBankTransaction source, SePayOptions config, CancellationToken cancellationToken)
     {
         var id = source.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
@@ -139,7 +194,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         var candidates = await db.VietQrPaymentOrders.Where(o => o.TransferContent != string.Empty).ToListAsync(cancellationToken);
         // Providers often repeat the transfer memo in both `code` and
         // `transaction_content`; count matching orders, not repeated occurrences.
-        var matches = candidates.Where(o => ContainsOrderToken(content, o.TransferContent)).Take(2).ToArray();
+        var matches = candidates.Where(o => ContainsOrderToken(content, o.OrderCode)).Take(2).ToArray();
         var order = matches.Length == 1 ? matches[0] : null;
         if (order is null)
         {
@@ -150,7 +205,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             if (deposit is not null && row.TransferType == "IN" && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
             {
                 if (row.AmountVnd != deposit.Amount) row.MatchStatus = "AMOUNT_MISMATCH";
-                else if (!row.TransactionAt.HasValue || deposit.ExpiresAt.HasValue && row.TransactionAt.Value.UtcDateTime > deposit.ExpiresAt.Value) row.MatchStatus = "LATE_PAYMENT_REVIEW";
+                else if (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime < deposit.CreatedAt || !deposit.ExpiresAt.HasValue || row.TransactionAt.Value.UtcDateTime > deposit.ExpiresAt.Value) row.MatchStatus = "LATE_PAYMENT_REVIEW";
                 else
                 {
                     deposit = await db.WalletTransactions.FirstAsync(t => t.Id == deposit.Id, cancellationToken);
@@ -185,7 +240,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
                     order.AdminNote = $"A second SePay transaction ({id}) matched this already fulfilled order; review the duplicate transfer.";
                 order.UpdatedAt = DateTime.UtcNow;
             }
-            else if (order.Status is not ("PENDING" or "EXPIRED")
+            else if (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime < order.CreatedAt || order.Status is not ("PENDING" or "EXPIRED")
                 || order.ExpiresAt is { } expires && (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime > expires))
             {
                 row.MatchStatus = "LATE_PAYMENT_REVIEW";
