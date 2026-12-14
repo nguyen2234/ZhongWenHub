@@ -13,9 +13,10 @@ namespace ZhongWenHub.Business.Wallet;
 internal sealed class DisabledSePayPollingService : ISePayPollingService
 {
     public Task PollOnceAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-    public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>());
+    public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, string? search = null, CancellationToken cancellationToken = default) => Task.FromException<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>>(new InvalidOperationException("SePay connector is unavailable."));
     public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> GetAdminConfigAsync(CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto { BaseUrl = "https://my.sepay.vn", PollIntervalSeconds = 30, PageSize = 100, IsReady = true });
-    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, ZhongWenHub.Business.Wallet.SePay.UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto { BaseUrl = dto.BaseUrl, BankCode = dto.BankCode, BankName = dto.BankName, AccountNumber = dto.AccountNumber, AccountHolder = dto.AccountHolder, QrTemplate = dto.QrTemplate, PollingEnabled = dto.PollingEnabled, PollIntervalSeconds = dto.PollIntervalSeconds, PageSize = dto.PageSize, IsReady = !string.IsNullOrWhiteSpace(dto.BankCode) && !string.IsNullOrWhiteSpace(dto.AccountNumber) && !string.IsNullOrWhiteSpace(dto.AccountHolder) });
+    public Task<IReadOnlyList<SePayBankAccountOptionDto>> ValidateApiTokenAsync(string apiToken, CancellationToken cancellationToken = default) => Task.FromException<IReadOnlyList<SePayBankAccountOptionDto>>(new InvalidOperationException("SePay connector is unavailable."));
+    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, ZhongWenHub.Business.Wallet.SePay.UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default) => Task.FromException<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto>(new InvalidOperationException("SePay connector is unavailable."));
 }
 
 public class VietQrPaymentService : IVietQrPaymentService
@@ -44,9 +45,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         UpdateVietQrBankConfigDto dto,
         CancellationToken cancellationToken = default)
     {
-        var current = await _sePay.GetAdminConfigAsync(cancellationToken);
-        var updated = await _sePay.UpdateAdminConfigAsync(adminId, new UpdateSePayAdminConfigDto { BaseUrl = current.BaseUrl, BankCode = dto.BankCode, BankName = dto.BankName, AccountNumber = dto.AccountNumber, AccountHolder = dto.AccountHolder, QrTemplate = dto.QrTemplate, PollingEnabled = current.PollingEnabled, PollIntervalSeconds = Math.Max(30, current.PollIntervalSeconds), PageSize = Math.Clamp(current.PageSize, 1, 500) }, cancellationToken);
-        return new VietQrBankConfigDto { BankCode = updated.BankCode ?? string.Empty, BankName = updated.BankName ?? string.Empty, AccountNumber = updated.AccountNumber ?? string.Empty, AccountHolder = updated.AccountHolder ?? string.Empty, QrTemplate = updated.QrTemplate, IsConfigured = updated.IsReady };
+        throw new InvalidOperationException("Thông tin tài khoản nhận được lấy tự động từ SePay. Hãy cấu hình bằng API Token SePay.");
     }
 
     public async Task<VietQrOrderDto> CreateOrderAsync(

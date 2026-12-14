@@ -22,19 +22,30 @@ public sealed class SePayAdminConfigDto
 
 public sealed class UpdateSePayAdminConfigDto
 {
-    public string BaseUrl { get; set; } = "https://my.sepay.vn";
-    public string? ApiToken { get; set; }
-    public string? BankCode { get; set; }
-    public string? BankName { get; set; }
-    public string? AccountNumber { get; set; }
-    public string? AccountHolder { get; set; }
-    public string QrTemplate { get; set; } = "compact2";
-    public bool PollingEnabled { get; set; }
-    public int PollIntervalSeconds { get; set; } = 30;
-    public int PageSize { get; set; } = 100;
+    public string ApiToken { get; set; } = string.Empty;
+    public string BankCode { get; set; } = string.Empty;
+    public string BankAccountNumber { get; set; } = string.Empty;
+
+    // Kept only for source compatibility with legacy internal callers. These
+    // values are never bound from HTTP JSON and are ignored by token setup.
+    [System.Text.Json.Serialization.JsonIgnore] public string? BaseUrl { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? BankName { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? AccountNumber { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? AccountHolder { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? QrTemplate { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool PollingEnabled { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public int PollIntervalSeconds { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public int PageSize { get; set; }
+}
+
+public sealed class ValidateSePayTokenRequestDto
+{
+    public string ApiToken { get; set; } = string.Empty;
 }
 
 public sealed record SePayTransactionPage(IReadOnlyList<SePayBankTransaction> Transactions, string? NextCursor);
+public sealed record SePayBankAccount(string Id, string BankCode, string BankName, string AccountNumber, string AccountHolder, bool IsActive);
+public sealed record SePayBankAccountOptionDto(string Id, string BankCode, string BankName, string AccountNumber, string AccountHolder, bool IsActive);
 public sealed record SePayBankTransaction(
     [property: System.Text.Json.Serialization.JsonNumberHandling(System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString)] long Id,
     string? Gateway,

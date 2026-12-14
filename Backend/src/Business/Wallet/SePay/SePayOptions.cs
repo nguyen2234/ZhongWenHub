@@ -23,6 +23,5 @@ public sealed class SePayOptions
         && uri.Scheme == Uri.UriSchemeHttps && string.Equals(uri.Host, "my.sepay.vn", StringComparison.OrdinalIgnoreCase)
         && uri.Port == 443 && string.IsNullOrEmpty(uri.UserInfo) && uri.AbsolutePath == "/"
         && !string.IsNullOrWhiteSpace(ApiToken)
-        && !string.IsNullOrWhiteSpace(BankCode) && !string.IsNullOrWhiteSpace(AccountNumber)
-        && !string.IsNullOrWhiteSpace(AccountHolder);
+        && !string.IsNullOrWhiteSpace(BankCode) && !string.IsNullOrWhiteSpace(AccountNumber);
 }

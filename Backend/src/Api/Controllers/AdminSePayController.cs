@@ -11,13 +11,21 @@ namespace ZhongWenHub.Api.Controllers;
 public sealed class AdminSePayController(ISePayPollingService sePay) : BaseApiController
 {
     [HttpGet("transactions")]
-    public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<SePayTransactionAdminDto>> Transactions([FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? matchStatus = null, CancellationToken cancellationToken = default) => sePay.GetAdminTransactionsAsync(page, pageSize, matchStatus, cancellationToken);
+    public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<SePayTransactionAdminDto>> Transactions([FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? matchStatus = null, [FromQuery] string? search = null, CancellationToken cancellationToken = default) => sePay.GetAdminTransactionsAsync(page, pageSize, matchStatus, search, cancellationToken);
 
     [HttpPost("transactions/{providerTransactionId}/confirm-order/{orderId:guid}")]
     public IActionResult ConfirmOrder(string providerTransactionId, Guid orderId) => Conflict(new { message = "SePay matched payments are automatically fulfilled. Admin approval is reserved for withdrawal requests; use the anomaly reconciliation queue for exceptions." });
 
     [HttpGet("config")]
     public Task<SePayAdminConfigDto> Get(CancellationToken cancellationToken) => sePay.GetAdminConfigAsync(cancellationToken);
+
+    [HttpPost("config/validate-token")]
+    public async Task<IActionResult> ValidateToken([FromBody] ValidateSePayTokenRequestDto dto, CancellationToken cancellationToken)
+    {
+        try { return Ok(await sePay.ValidateApiTokenAsync(dto.ApiToken, cancellationToken)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return BadGateway(new { message = ex.Message }); }
+    }
 
     [HttpPut("config")]
     public async Task<IActionResult> Update([FromBody] UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken)

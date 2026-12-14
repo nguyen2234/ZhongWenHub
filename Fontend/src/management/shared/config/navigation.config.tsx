@@ -56,13 +56,6 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
         roles: ['ADMIN'],
       },
       {
-        id: 'admin-vietqr-payments',
-        label: 'Quản lý thanh toán',
-        path: '/management/admin/payments',
-        icon: <Banknote size={17} />,
-        roles: ['ADMIN'],
-      },
-      {
         id: 'admin-teachers',
         label: 'Đội ngũ Giáo viên',
         path: '/management/admin/teachers',
@@ -96,7 +89,7 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
     id: 'admin-system',
     title: 'VẬN HÀNH & HỆ THỐNG',
     items: [
-      { id: 'admin-payments', label: 'Thanh toán VietQR', path: '/management/admin/payments', icon: <Banknote size={17} />, roles: ['ADMIN'] },
+      { id: 'admin-vietqr-payments', label: 'Quản lý thanh toán', path: '/management/admin/payments', icon: <Banknote size={17} />, roles: ['ADMIN'] },
       {
         id: 'admin-support-requests',
         label: 'Hỗ trợ vận hành',

@@ -19,11 +19,19 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
     private static readonly SemaphoreSlim PollLock = new(1, 1);
     private readonly IDataProtector secretProtector = protectionProvider.CreateProtector("ZhongWenHub.SePay.ApiToken.v1");
 
-    public async Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, CancellationToken cancellationToken = default)
+    public async Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, string? search = null, CancellationToken cancellationToken = default)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
         var query = db.SePayTransactions.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(matchStatus)) query = query.Where(x => x.MatchStatus == matchStatus.Trim().ToUpperInvariant());
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(x => x.ProviderTransactionId.Contains(term)
+                || x.ReferenceCode != null && x.ReferenceCode.Contains(term)
+                || x.Content != null && x.Content.Contains(term)
+                || x.BankAccountNumber != null && x.BankAccountNumber.Contains(term));
+        }
         var total = await query.CountAsync(cancellationToken);
         var rows = await query.OrderByDescending(x => x.TransactionAt).ThenByDescending(x => x.ImportedAt).Skip((page - 1) * pageSize).Take(pageSize).Select(x => new SePayTransactionAdminDto { ProviderTransactionId = x.ProviderTransactionId, ReferenceCode = x.ReferenceCode, BankAccountNumber = x.BankAccountNumber, Content = x.Content, TransferType = x.TransferType, AmountVnd = x.AmountVnd, TransactionAt = x.TransactionAt, MatchStatus = x.MatchStatus, VietQrPaymentOrderId = x.VietQrPaymentOrderId, ImportedAt = x.ImportedAt }).ToListAsync(cancellationToken);
         return new ZhongWenHub.Business.Common.DTOs.PagedResponse<SePayTransactionAdminDto> { Items = rows, TotalItems = total, PageNumber = page, PageSize = pageSize };
@@ -37,32 +45,44 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         return await MapConfigAsync(Unprotect(config), cancellationToken);
     }
 
+    public async Task<IReadOnlyList<SePayBankAccountOptionDto>> ValidateApiTokenAsync(string apiToken, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiToken)) throw new ArgumentException("Vui lòng nhập API Token SePay.");
+        var accounts = await client.GetBankAccountsAsync(apiToken.Trim(), cancellationToken);
+        var activeAccounts = accounts.Where(x => x.IsActive).ToList();
+        if (activeAccounts.Count == 0) throw new ArgumentException("Token hợp lệ nhưng không tìm thấy tài khoản ngân hàng SePay đang hoạt động.");
+        return activeAccounts.Select(x => new SePayBankAccountOptionDto(x.Id, x.BankCode, x.BankName, x.AccountNumber, x.AccountHolder, x.IsActive)).ToList();
+    }
+
     public async Task<SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default)
     {
-        if (!Uri.TryCreate(dto.BaseUrl, UriKind.Absolute, out var baseUri) || baseUri.Scheme != Uri.UriSchemeHttps
-            || !string.Equals(baseUri.Host, "my.sepay.vn", StringComparison.OrdinalIgnoreCase)
-            || !string.IsNullOrEmpty(baseUri.UserInfo) || baseUri.Port != 443 || baseUri.AbsolutePath != "/")
-            throw new ArgumentException("SePay API Base URL phải là https://my.sepay.vn.");
-        if (dto.PollIntervalSeconds is < 30 or > 3600) throw new ArgumentException("Chu kỳ polling phải từ 30 đến 3600 giây.");
-        if (dto.PageSize is < 1 or > 500) throw new ArgumentException("Page size phải từ 1 đến 500.");
-        if (dto.PollingEnabled && !options.CurrentValue.LivePollingAuthorized)
-            throw new ArgumentException("Polling SePay đang khóa. Chỉ deployment được chủ dự án ủy quyền mới có thể bật SePay:LivePollingAuthorized.");
+        if (string.IsNullOrWhiteSpace(dto.ApiToken)) throw new ArgumentException("Vui lòng nhập API Token SePay để kết nối hoặc thay đổi Token.");
+        var accounts = (await client.GetBankAccountsAsync(dto.ApiToken.Trim(), cancellationToken)).Where(x => x.IsActive).ToList();
+        if (accounts.Count == 0) throw new ArgumentException("Token hợp lệ nhưng không tìm thấy tài khoản ngân hàng SePay đang hoạt động.");
+        var selectedAccount = accounts.Count == 1
+            ? accounts[0]
+            : accounts.FirstOrDefault(x => string.Equals(x.AccountNumber, dto.BankAccountNumber?.Trim(), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(x.BankCode, dto.BankCode?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (selectedAccount is null) throw new ArgumentException("Hãy chọn một trong các tài khoản ngân hàng đang hoạt động được liên kết với Token.");
         var prior = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         var config = prior is null ? new SePayOptions() : Unprotect(JsonSerializer.Deserialize<SePayOptions>(prior.Value) ?? new SePayOptions());
         config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
-        config.BaseUrl = baseUri.ToString().TrimEnd('/');
-        config.BankCode = Clean(dto.BankCode); config.BankName = Clean(dto.BankName);
-        config.AccountNumber = Clean(dto.AccountNumber); config.AccountHolder = Clean(dto.AccountHolder);
-        config.QrTemplate = string.IsNullOrWhiteSpace(dto.QrTemplate) ? "compact2" : dto.QrTemplate.Trim();
-        config.PollingEnabled = dto.PollingEnabled; config.PollIntervalSeconds = dto.PollIntervalSeconds; config.PageSize = dto.PageSize;
-        if (!string.IsNullOrWhiteSpace(dto.ApiToken)) config.ApiToken = dto.ApiToken.Trim();
-        config.ApiTokenProtected = string.IsNullOrWhiteSpace(config.ApiToken) ? config.ApiTokenProtected : secretProtector.Protect(config.ApiToken);
-        if (!string.IsNullOrWhiteSpace(config.ApiTokenProtected)) config.ApiToken = null;
+        config.BaseUrl = "https://my.sepay.vn";
+        config.BankCode = Clean(selectedAccount.BankCode); config.BankName = Clean(selectedAccount.BankName);
+        config.AccountNumber = Clean(selectedAccount.AccountNumber); config.AccountHolder = Clean(selectedAccount.AccountHolder);
+        config.QrTemplate = "compact2";
+        config.PollIntervalSeconds = 30;
+        config.PageSize = Math.Clamp(config.PageSize <= 0 ? 100 : config.PageSize, 1, 500);
+        // A successfully connected account may poll only when the existing
+        // deployment authorization flag explicitly permits LIVE polling.
+        config.PollingEnabled = options.CurrentValue.LivePollingAuthorized;
+        config.ApiTokenProtected = secretProtector.Protect(dto.ApiToken.Trim());
         config.ApiToken = null;
         var json = JsonSerializer.Serialize(config);
-        if (prior is null) db.SystemSettings.Add(new SystemSetting { Key = "sepay_config", Value = json, Description = "SePay API credentials and receiving account (secret encrypted at rest by deployment policy)." });
+        if (prior is null) db.SystemSettings.Add(new SystemSetting { Key = "sepay_config", Value = json, Description = "SePay API token encrypted at rest and selected receiving account." });
         else { prior.Value = json; prior.UpdatedAt = DateTime.UtcNow; }
-        db.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "SEPAY_CONFIG_UPDATED", Details = JsonSerializer.Serialize(new { adminId, config.BaseUrl, config.BankCode, config.AccountNumber, config.PollingEnabled }) });
+        var accountNumber = config.AccountNumber ?? string.Empty;
+        db.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "SEPAY_CONFIG_UPDATED", Details = JsonSerializer.Serialize(new { adminId, config.BankCode, accountLastFour = accountNumber.Length > 4 ? accountNumber[^4..] : accountNumber, config.PollingEnabled }) });
         await db.SaveChangesAsync(cancellationToken);
         return await MapConfigAsync(Unprotect(config), cancellationToken);
     }
@@ -286,7 +306,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         var status = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == StatusKey, token);
         DateTimeOffset? last = null; string? state = null; string? message = null;
         if (status is not null) try { using var doc = JsonDocument.Parse(status.Value); var root = doc.RootElement; last = root.GetProperty("at").GetDateTimeOffset(); state = root.GetProperty("status").GetString(); message = root.TryGetProperty("message", out var m) ? m.GetString() : null; } catch { }
-        return new SePayAdminConfigDto { BaseUrl = c.BaseUrl, BankCode = c.BankCode, BankName = c.BankName, AccountNumber = c.AccountNumber, AccountHolder = c.AccountHolder, QrTemplate = c.QrTemplate, PollingEnabled = c.PollingEnabled, LivePollingAuthorized = c.LivePollingAuthorized, PollIntervalSeconds = c.PollIntervalSeconds, PageSize = c.PageSize, HasApiToken = !string.IsNullOrEmpty(c.ApiToken), MaskedApiToken = Mask(c.ApiToken), IsReady = c.IsReady, LastSyncAt = last, LastSyncStatus = state, LastSyncMessage = message };
+        return new SePayAdminConfigDto { BaseUrl = "https://my.sepay.vn", BankCode = c.BankCode, BankName = c.BankName, AccountNumber = c.AccountNumber, AccountHolder = c.AccountHolder, QrTemplate = "compact2", PollingEnabled = c.PollingEnabled, LivePollingAuthorized = c.LivePollingAuthorized, PollIntervalSeconds = 30, PageSize = c.PageSize, HasApiToken = !string.IsNullOrEmpty(c.ApiToken), MaskedApiToken = Mask(c.ApiToken), IsReady = c.IsReady, LastSyncAt = last, LastSyncStatus = state, LastSyncMessage = message };
     }
 
     private async Task SetSettingAsync(string key, string value, CancellationToken token)

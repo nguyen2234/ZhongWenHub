@@ -16,7 +16,7 @@ public sealed class SePayPollingWorker(IServiceScopeFactory scopes, ILogger<SePa
                 using var scope = scopes.CreateScope();
                 var service = scope.ServiceProvider.GetRequiredService<ISePayPollingService>();
                 var config = await service.GetAdminConfigAsync(stoppingToken);
-                delaySeconds = Math.Clamp(config.PollIntervalSeconds, 30, 3600);
+                delaySeconds = 30;
                 await service.PollOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

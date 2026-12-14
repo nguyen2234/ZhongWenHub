@@ -144,14 +144,11 @@ public class VietQrPaymentsController : BaseApiController
     [HttpPut("api/v1/admin/payments/vietqr/bank-config")]
     [Authorize(Policy = PolicyConstants.AdminAccess)]
     [ProducesResponseType(typeof(VietQrBankConfigDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateAdminBankConfig(
+    public IActionResult UpdateAdminBankConfig(
         [FromBody] UpdateVietQrBankConfigDto dto,
         CancellationToken cancellationToken)
     {
-        var adminId = GetCurrentUserId();
-        if (adminId == null) return Unauthorized();
-
-        return Ok(await _vietQrService.UpdateBankConfigAsync(adminId.Value, dto, cancellationToken));
+        return Conflict(new { message = "Thông tin tài khoản nhận được lấy tự động từ SePay. Hãy kết nối hoặc đổi API Token tại /api/v1/admin/payments/sepay/config." });
     }
 
     [HttpGet("api/v1/admin/payments/vietqr/orders")]
@@ -184,30 +181,8 @@ public class VietQrPaymentsController : BaseApiController
 
     [HttpPost("api/v1/admin/payments/vietqr/orders/{orderId:guid}/reject")]
     [Authorize(Policy = PolicyConstants.AdminAccess)]
-    [ProducesResponseType(typeof(VietQrOrderDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RejectOrder(
-        Guid orderId,
-        [FromBody] ReviewVietQrOrderDto? dto,
-        CancellationToken cancellationToken)
-    {
-        var adminId = GetCurrentUserId();
-        if (adminId == null) return Unauthorized();
-
-        try
-        {
-            return Ok(await _vietQrService.RejectOrderAsync(adminId.Value, orderId, dto ?? new ReviewVietQrOrderDto(), cancellationToken));
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-    }
+    public IActionResult RejectOrder(Guid orderId) => Conflict(new { message = "Thanh toán hợp lệ được xử lý tự động. Admin chỉ xử lý giao dịch bất thường trong mục đối soát." });
 
     [HttpPost("api/v1/admin/payments/vietqr/orders/{orderId:guid}/refund")]
     [Authorize(Policy = PolicyConstants.AdminAccess)]
