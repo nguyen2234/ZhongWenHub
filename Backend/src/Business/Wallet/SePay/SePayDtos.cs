@@ -9,6 +9,7 @@ public sealed class SePayAdminConfigDto
     public string? AccountHolder { get; set; }
     public string QrTemplate { get; set; } = "compact2";
     public bool PollingEnabled { get; set; }
+    public bool LivePollingAuthorized { get; set; }
     public int PollIntervalSeconds { get; set; }
     public int PageSize { get; set; }
     public bool HasApiToken { get; set; }

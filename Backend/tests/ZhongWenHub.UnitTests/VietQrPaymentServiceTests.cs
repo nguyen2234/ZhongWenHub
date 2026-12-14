@@ -78,11 +78,28 @@ public class VietQrPaymentServiceTests
     {
         var options = new TestOptionsMonitor<SePayOptions>(new SePayOptions
         {
-            PollingEnabled = true, ApiToken = "synthetic-test-token", BankCode = "MB", BankName = "MB Bank",
+            PollingEnabled = true, LivePollingAuthorized = true, ApiToken = "synthetic-test-token", BankCode = "MB", BankName = "MB Bank",
             AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB",
         });
         return new SePayPollingService(db, new FakeSePayTransactionClient(transactions), options,
             DataProtectionProvider.Create("ZhongWenHub.SePay.Tests"), new FakeSubscriptionService());
+    }
+
+    [Fact]
+    public async Task SePayConfig_CannotEnablePollingWithoutDeploymentAuthorization()
+    {
+        using var db = CreateDb();
+        var options = new TestOptionsMonitor<SePayOptions>(new SePayOptions());
+        var service = new SePayPollingService(db, new FakeSePayTransactionClient([]), options,
+            DataProtectionProvider.Create("ZhongWenHub.SePay.Authorization.Tests"), new FakeSubscriptionService());
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateAdminConfigAsync(Guid.NewGuid(), new UpdateSePayAdminConfigDto
+        {
+            BaseUrl = "https://my.sepay.vn", PollingEnabled = true,
+        }));
+
+        Assert.Contains("LivePollingAuthorized", exception.Message);
+        Assert.Empty(await db.SystemSettings.ToListAsync());
     }
 
     private sealed class TestOptionsMonitor<T>(T value) : Microsoft.Extensions.Options.IOptionsMonitor<T>

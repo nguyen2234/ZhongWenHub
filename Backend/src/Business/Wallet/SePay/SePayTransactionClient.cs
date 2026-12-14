@@ -16,6 +16,7 @@ public sealed class SePayTransactionClient(HttpClient httpClient, IOptionsMonito
     {
         var setting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         var config = setting is null ? options.CurrentValue : JsonSerializer.Deserialize<SePayOptions>(setting.Value, JsonOptions) ?? new SePayOptions();
+        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
         if (!string.IsNullOrWhiteSpace(config.ApiTokenProtected)) try { config.ApiToken = secretProtector.Unprotect(config.ApiTokenProtected); } catch (System.Security.Cryptography.CryptographicException) { config.ApiToken = null; }
         if (!config.IsReady) throw new InvalidOperationException("SePay polling chưa được cấu hình đầy đủ.");
         var baseUri = new Uri(config.BaseUrl.TrimEnd('/') + "/", UriKind.Absolute);

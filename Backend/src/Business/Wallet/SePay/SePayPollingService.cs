@@ -33,6 +33,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
     {
         var setting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         var config = setting is null ? options.CurrentValue : JsonSerializer.Deserialize<SePayOptions>(setting.Value) ?? new SePayOptions();
+        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
         return await MapConfigAsync(Unprotect(config), cancellationToken);
     }
 
@@ -44,8 +45,11 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             throw new ArgumentException("SePay API Base URL phải là https://my.sepay.vn.");
         if (dto.PollIntervalSeconds is < 30 or > 3600) throw new ArgumentException("Chu kỳ polling phải từ 30 đến 3600 giây.");
         if (dto.PageSize is < 1 or > 500) throw new ArgumentException("Page size phải từ 1 đến 500.");
+        if (dto.PollingEnabled && !options.CurrentValue.LivePollingAuthorized)
+            throw new ArgumentException("Polling SePay đang khóa. Chỉ deployment được chủ dự án ủy quyền mới có thể bật SePay:LivePollingAuthorized.");
         var prior = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         var config = prior is null ? new SePayOptions() : Unprotect(JsonSerializer.Deserialize<SePayOptions>(prior.Value) ?? new SePayOptions());
+        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
         config.BaseUrl = baseUri.ToString().TrimEnd('/');
         config.BankCode = Clean(dto.BankCode); config.BankName = Clean(dto.BankName);
         config.AccountNumber = Clean(dto.AccountNumber); config.AccountHolder = Clean(dto.AccountHolder);
@@ -71,6 +75,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             await ExpirePendingOrdersAsync(cancellationToken);
             var configRow = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
             var config = configRow is null ? options.CurrentValue : Unprotect(JsonSerializer.Deserialize<SePayOptions>(configRow.Value) ?? new SePayOptions());
+            config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
             if (!config.IsReady) return;
             var cursorSetting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
             var cursor = cursorSetting?.Value;
@@ -281,7 +286,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         var status = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == StatusKey, token);
         DateTimeOffset? last = null; string? state = null; string? message = null;
         if (status is not null) try { using var doc = JsonDocument.Parse(status.Value); var root = doc.RootElement; last = root.GetProperty("at").GetDateTimeOffset(); state = root.GetProperty("status").GetString(); message = root.TryGetProperty("message", out var m) ? m.GetString() : null; } catch { }
-        return new SePayAdminConfigDto { BaseUrl = c.BaseUrl, BankCode = c.BankCode, BankName = c.BankName, AccountNumber = c.AccountNumber, AccountHolder = c.AccountHolder, QrTemplate = c.QrTemplate, PollingEnabled = c.PollingEnabled, PollIntervalSeconds = c.PollIntervalSeconds, PageSize = c.PageSize, HasApiToken = !string.IsNullOrEmpty(c.ApiToken), MaskedApiToken = Mask(c.ApiToken), IsReady = c.IsReady, LastSyncAt = last, LastSyncStatus = state, LastSyncMessage = message };
+        return new SePayAdminConfigDto { BaseUrl = c.BaseUrl, BankCode = c.BankCode, BankName = c.BankName, AccountNumber = c.AccountNumber, AccountHolder = c.AccountHolder, QrTemplate = c.QrTemplate, PollingEnabled = c.PollingEnabled, LivePollingAuthorized = c.LivePollingAuthorized, PollIntervalSeconds = c.PollIntervalSeconds, PageSize = c.PageSize, HasApiToken = !string.IsNullOrEmpty(c.ApiToken), MaskedApiToken = Mask(c.ApiToken), IsReady = c.IsReady, LastSyncAt = last, LastSyncStatus = state, LastSyncMessage = message };
     }
 
     private async Task SetSettingAsync(string key, string value, CancellationToken token)
