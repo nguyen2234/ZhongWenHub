@@ -70,3 +70,29 @@ Source changes are in progress in `AILivePage.tsx`, `AILearningEngineController.
 - Updated the diagnostic/Admin Usage UI regression to capture the displayed aggregate and compare it to the backing non-mock `AiUsageLogs` rows in the same isolated Test database snapshot. The runtime UI and SQL values agreed: 29 total requests, 25 successful, 4 failed, average latency 1592 ms, and 14869 tokens. This closes aggregate reconciliation for that snapshot; quota/fail-safe persistence and concurrency remain unverified.
 - Updated the Student exercise acceptance selectors to the current UI and verified the exercise launch/modal flow and Focus Mode Runner step interaction in the browser. These are UI workflow checks only; AI exercise generation/grading and resulting persisted score remain open. Personalized path, competency/radar, teacher own-class analytics, physical microphone and remaining voice negative cases also remain open.
 - `student-exercise-acceptance.spec.ts` preserves the global XP completion assertion for regular exercises; only video completion has no XP reward scope. P06 remains OPEN pending the listed workflows and checks.
+
+## P06 path and competency browser follow-up — 2026-12-13
+
+- Corrected the local browser spec database preflight to require the runtime's `Testing` environment, `isTestDatabase=true`, and the isolated `ZhongWenHub_MigrationVerify_<32 hex>` database name. This prevents it from accepting the shared `ZhongWenHub_Test` target.
+- `bunx playwright test e2e/p06-path-competency-runtime.spec.ts --project=desktop-1440 --workers=1 --reporter=list` passed 1/1. A Student logged in through the UI, opened the personalized learning path and competency results, and both headings/regions rendered; observed recommendations and competency API calls returned 2xx/3xx.
+- AI exercise generation was inspected and intentionally not invoked: `GenerateExercisesAsync` calls the configured `IAIProvider` and logs provider usage before persisting generated exercises, so a runtime run could incur a real provider charge. Existing deterministic provider tests and a no-cost test seam are needed for the remaining exercise workflow. P06 remains OPEN.
+
+## P06 deterministic regression follow-up — 2026-12-13
+
+- Targeted backend provider/security regressions: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-assignment --no-restore --filter "FullyQualifiedName~AdminAiProviderV2Tests|FullyQualifiedName~AIPhase3PersonalizationUnitTests" --verbosity quiet` passed **16/16**. This verifies configured routing, encrypted/masked keys, preservation on failed verification, daily limit enforcement, zero answer leakage, and deterministic exercise/answer logic using test providers.
+- Confirmed the running API is Testing against the unique disposable `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`; no shared or primary DB writes occurred in this test run.
+- The untracked `p06-ai-exercise-runtime.spec.ts` expects the shared DB name and invokes configured provider generation. It was not run; first defect is the incorrect DB expectation, and a runtime run also needs explicit Mock provider routing or approved non-billing provider before exercising the persisted UI workflow. No real provider request or AI-generated result is claimed.
+- P06 remains **OPEN**. AI exercise browser persistence, real-provider evidence (only if explicitly authorized), and other outstanding Issue #53 workflows remain unverified.
+
+## P06 deterministic browser exercise follow-up — 2026-12-13
+
+- The earlier note above saying the browser workflow was not run is superseded for the deterministic test-provider path only. No real Gemini/provider request was made.
+- Commit `1f1c5b7` adds `Fontend/e2e/p06-ai-exercise-runtime.spec.ts`: a separate Admin browser context routes `AI_EXERCISE_GEN` temporarily to the existing Testing-only `MockAIProvider`, restores the original provider configuration in `finally`, then a Student generates, answers, submits, refreshes and verifies persisted grading. The DB guard requires Testing and `ZhongWenHub_MigrationVerify_<32 hex>`.
+- Targeted browser command `bunx playwright test e2e/p06-ai-exercise-runtime.spec.ts --project=desktop-1440 --retries=0 --reporter=list` passed **1/1** with `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5180` and the explicitly isolated disposable DB connection. SQL read-only reconciliation confirmed exercise `bb4891f2-eca0-41ef-841d-a59e72d9841e` and attempt `7771bf6b-a728-4fae-aecc-fb63eb2639dd` share the student owner; selected/correct index 0 and persisted `IsCorrect=true`. Duplicate submit returned the same attempt ID.
+- P06 remains **OPEN**: remaining Issue #53 voice, AI chat/history, ownership, personalization, analytics and wider regression criteria are not covered by this subflow.
+
+## P06 cross-student AI exercise ownership follow-up — 2026-12-13
+
+- Extended Fontend/e2e/p06-ai-exercise-runtime.spec.ts with a second Student browser session. The second student could not discover the first student's generated exercise and received HTTP 404 when attempting submission. The original student's UI generation, grading, refresh persistence and duplicate-submit idempotency remain asserted.
+- Targeted run with PLAYWRIGHT_BASE_URL=http://127.0.0.1:5180 bunx playwright test e2e/p06-ai-exercise-runtime.spec.ts --project=desktop-1440 --retries=0 --reporter=list passed 1/1 on isolated Testing database ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143; provider routing used Mock and was restored in inally. No real provider call was made.
+- This closes cross-student ownership coverage for generated AI exercises only. P06 remains OPEN for conversation ownership/history, voice failure/cleanup, personalization/analytics and remaining Issue #53 criteria.

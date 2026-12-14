@@ -164,7 +164,7 @@ public class TeacherBackendV2SqlServerQaTests
     }
 
     [SqlServerFact]
-    public async Task T03_PackageApproval_EnrollmentUniqueIndex_And_AtomicApproval_OnSqlServer()
+    public async Task T03_FreePackageEnrollment_UniqueIndex_And_AtomicClassMembership_OnSqlServer()
     {
         await using var db = CreateSqlServerContext();
         var teacher = await SeedUserAsync(db, "t03_teacher");
@@ -199,7 +199,9 @@ public class TeacherBackendV2SqlServerQaTests
             Title = "HSK 1 SQL QA Package",
             Description = "Test",
             HskLevelId = "level-hsk-1",
-            FeeVnd = 100000m,
+            // This integration case exercises free enrollment uniqueness and class membership;
+            // keep it free so it respects the paid-enrollment verification gate.
+            FeeVnd = 0m,
             TotalSessions = 4,
             ScheduleSummary = "MONDAY 18:00-19:30",
             LinkedClassId = cls.Id,
@@ -215,7 +217,7 @@ public class TeacherBackendV2SqlServerQaTests
         {
             Note = "QA enrollment"
         });
-        Assert.Equal("PENDING", enrollment.Status);
+        Assert.Equal("APPROVED", enrollment.Status);
 
         // Filtered unique index rejects second active (PENDING/APPROVED) enrollment for same student & package
         db.TeachingPackageEnrollments.Add(new TeachingPackageEnrollment
@@ -228,9 +230,7 @@ public class TeacherBackendV2SqlServerQaTests
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         db.ChangeTracker.Clear();
 
-        // Approve enrollment atomically creates membership and locks class schedule
-        var approved = await pkgSvc.ApproveEnrollmentAsync(enrollment.Id, teacher.Id, new ReviewPackageEnrollmentDto());
-        Assert.Equal("APPROVED", approved.Status);
+        // Free enrollment atomically creates membership and locks class schedule.
         Assert.True(await db.TeachingClassMembers.AnyAsync(m => m.ClassId == cls.Id && m.StudentId == student.Id && m.Status == "ACTIVE"));
         var updatedClass = await db.TeachingClasses.SingleAsync(c => c.Id == cls.Id);
         Assert.True(updatedClass.IsScheduleConfirmed);

@@ -46,6 +46,12 @@ public class TeachingPackage : BaseEntity
 
     public int TotalSessions { get; set; } = 12;
 
+    public int Capacity { get; set; } = 30;
+
+    public DateTime? StartDate { get; set; }
+
+    public DateTime? EndDate { get; set; }
+
     [MaxLength(300)]
     public string ScheduleSummary { get; set; } = string.Empty;
 

@@ -201,12 +201,16 @@ public class VietQrPaymentServiceTests
         var studentId = Guid.NewGuid();
 
         db.Users.Add(new ApplicationUser { Id = studentId, Email = "stu2@test.local", UserName = "stu2@test.local", DisplayName = "Student 2" });
+        var cohort = new TeachingClass { Id = Guid.NewGuid(), TeacherId = teacherId, Name = "Lớp HSK 1 Cấp tốc", Code = "PKGTEST01", Capacity = 30, StartDate = DateTime.UtcNow.Date };
+        db.TeachingClasses.Add(cohort);
         var pkg = new TeachingPackage
         {
             TeacherId = teacherId,
             Title = "Lớp HSK 1 Cấp tốc",
             FeeVnd = 1200000m,
-            Status = "PUBLISHED",
+            Status = "OPEN",
+            LinkedClassId = cohort.Id,
+            Capacity = 30,
         };
         db.TeachingPackages.Add(pkg);
         await db.SaveChangesAsync();
@@ -231,7 +235,8 @@ public class VietQrPaymentServiceTests
         Assert.NotNull(confirmed.EnrollmentId);
 
         var enrollment = await db.TeachingPackageEnrollments.FirstAsync(e => e.Id == confirmed.EnrollmentId);
-        Assert.Equal("PENDING", enrollment.Status);
+        Assert.Equal("APPROVED", enrollment.Status);
+        Assert.True(await db.TeachingClassMembers.AnyAsync(m => m.ClassId == cohort.Id && m.StudentId == studentId && m.Status == "ACTIVE"));
 
         var teacherRev = await service.GetTeacherRevenueSummaryAsync(teacherId);
         Assert.Equal(1200000m, teacherRev.TotalConfirmedRevenueVnd);
@@ -272,6 +277,36 @@ public class VietQrPaymentServiceTests
         var dupConfirmed = await service.ConfirmOrderAsync(adminId, dupOrder.Id, new ReviewVietQrOrderDto { BankTransactionReference = "FT-UNIT-DUP-REF" });
         Assert.Equal("REFUND_REQUIRED", dupConfirmed.Status);
         Assert.Null(dupConfirmed.EnrollmentId);
+    }
+
+    [Fact]
+    public async Task TeachingPackageOrder_ConfirmationAtCapacityRequiresRefund_WithoutEnrollment()
+    {
+        using var db = CreateDb();
+        var adminId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var enrolledStudentId = Guid.NewGuid();
+        db.Users.AddRange(
+            new ApplicationUser { Id = studentId, Email = "payer@test.local", UserName = "payer@test.local", DisplayName = "Payer" },
+            new ApplicationUser { Id = enrolledStudentId, Email = "active@test.local", UserName = "active@test.local", DisplayName = "Active" });
+        var cohort = new TeachingClass { Id = Guid.NewGuid(), TeacherId = teacherId, Name = "Small course", Code = "PKGFULL01", Capacity = 1, StartDate = DateTime.UtcNow.Date };
+        var package = new TeachingPackage { TeacherId = teacherId, Title = "Small course", FeeVnd = 120000m, Status = "OPEN", LinkedClassId = cohort.Id, Capacity = 1 };
+        db.TeachingClasses.Add(cohort);
+        db.TeachingPackages.Add(package);
+        db.TeachingPackageEnrollments.Add(new TeachingPackageEnrollment { PackageId = package.Id, StudentId = enrolledStudentId, Status = "APPROVED" });
+        await db.SaveChangesAsync();
+
+        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
+        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "VCB", BankName = "Vietcombank", AccountNumber = "999888777", AccountHolder = "ZHONGWENHUB" });
+        var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "TEACHING_PACKAGE", TargetId = package.Id.ToString() });
+
+        var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { BankTransactionReference = "FT-UNIT-PKG-FULL" });
+
+        Assert.Equal("REFUND_REQUIRED", confirmed.Status);
+        Assert.Null(confirmed.EnrollmentId);
+        Assert.Single(await db.TeachingPackageEnrollments.Where(e => e.PackageId == package.Id).ToListAsync());
+        Assert.Empty(await db.WalletTransactions.Where(t => t.ReferenceCode == order.OrderCode).ToListAsync());
     }
 
     [Fact]

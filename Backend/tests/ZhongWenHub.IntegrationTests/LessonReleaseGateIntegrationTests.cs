@@ -450,7 +450,7 @@ public class LessonReleaseGateIntegrationTests : IClassFixture<CustomWebApplicat
         var isTest = json.GetProperty("isTestDatabase").GetBoolean();
 
         Assert.NotNull(dbName);
-        Assert.Equal("ZhongWenHub_Test", dbName);
+        Assert.True(DatabaseSafetyGuard.IsAuthorizedTestDatabase(dbName));
         Assert.True(isTest);
     }
 

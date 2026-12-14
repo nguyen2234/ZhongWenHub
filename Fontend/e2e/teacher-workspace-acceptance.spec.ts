@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
 import { testCredentials } from './config/test-credentials.config';
+import { apiUrl } from './helpers/api-url';
 
 const BASE_PATH = '/ZhongWenHub';
 
@@ -81,7 +82,7 @@ test.describe('TEACHER-13 Full-Stack Live Browser Acceptance (ZhongWenHub_Test)'
     await uiLogin(page, testCredentials.student.email, testCredentials.student.password());
     const studentToken = await page.evaluate(() => localStorage.getItem('zhongwenhub_access_token') || sessionStorage.getItem('zhongwenhub_access_token') || '');
     if (studentToken) {
-      const res = await page.request.get('http://localhost:5000/api/v1/teacher/lessons', {
+      const res = await page.request.get(apiUrl('/teacher/lessons'), {
         headers: { Authorization: `Bearer ${studentToken}` },
       });
       expect([401, 403]).toContain(res.status());
@@ -90,7 +91,7 @@ test.describe('TEACHER-13 Full-Stack Live Browser Acceptance (ZhongWenHub_Test)'
     await uiLogin(page, testCredentials.teacher.email, testCredentials.teacher.password());
     const teacherToken = await page.evaluate(() => localStorage.getItem('zhongwenhub_access_token') || sessionStorage.getItem('zhongwenhub_access_token') || '');
     if (teacherToken) {
-      const res = await page.request.get('http://localhost:5000/api/v1/admin/dashboard/stats', {
+      const res = await page.request.get(apiUrl('/admin/dashboard/stats'), {
         headers: { Authorization: `Bearer ${teacherToken}` },
       });
       expect([401, 403]).toContain(res.status());

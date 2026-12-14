@@ -46,6 +46,27 @@ public class SupportWorkspaceUpgradeTests
         }
     }
 
+    [Theory]
+    [InlineData(RoleConstants.Teacher, "/management/teacher/support")]
+    [InlineData(RoleConstants.Student, "/support")]
+    [InlineData(RoleConstants.Admin, "/management/admin/support-requests")]
+    public async Task CreateTicketAsync_NotificationLinksToRequestersWorkspace(string role, string expectedLink)
+    {
+        await using var db = CreateInMemoryDb();
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = userId, UserName = "requester", Email = "requester@test.local" });
+        db.Roles.Add(new ApplicationRole { Id = roleId, Name = role, NormalizedName = role });
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+        await db.SaveChangesAsync();
+
+        var service = new SupportTicketService(db, new NotificationService(db));
+        await service.CreateTicketAsync(userId, new CreateSupportTicketDto("Support", "Details", "OTHER", "NORMAL"));
+
+        var notification = await db.UserNotifications.SingleAsync(n => n.UserId == userId && n.Title == "Đã tiếp nhận yêu cầu hỗ trợ");
+        Assert.Equal(expectedLink, notification.LinkUrl);
+    }
+
     [Fact]
     public async Task ClaimTicketAsync_PreventsConcurrentOverwrite()
     {

@@ -121,6 +121,9 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
+    // Prevent edits before the async class list has initialized create defaults;
+    // otherwise a slow response can clear a title the teacher already entered.
+    setLoading(true);
     setErrorMsg(null);
     setValidationErrors({});
     setActiveSection('BASIC');
@@ -161,6 +164,9 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
                   promptHanzi: q.promptHanzi,
                   promptPinyin: q.promptPinyin,
                   promptVietnamese: q.promptVietnamese,
+                  options: q.options,
+                  correctAnswer: q.correctAnswer,
+                  explanation: q.explanation,
                 }))
               );
 
@@ -236,10 +242,12 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
           setLatePenaltyPercent(10);
           setShuffleQuestions(false);
           setShowCorrectAnswers(true);
+          setLoading(false);
         }
       })
       .catch(() => {
         setTargetClasses([]);
+        setLoading(false);
       });
   }, [isOpen, assignmentId, initialTargetClassId]);
 
@@ -287,8 +295,8 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
     const newEntries: SelectedQuestionFormItem[] = [];
     pickedItems.forEach((p) => {
       if (!existingIds.has(String(p.id))) {
-        let derivedCorrectAnswer = 'A';
-        if (p.correctOptionIndex !== undefined) {
+        let derivedCorrectAnswer = p.correctAnswer || 'A';
+        if (p.type !== 'fill-blank' && p.correctOptionIndex !== undefined) {
           derivedCorrectAnswer = String.fromCharCode(65 + p.correctOptionIndex);
         } else if (p.correctSentence) {
           derivedCorrectAnswer = p.correctSentence;

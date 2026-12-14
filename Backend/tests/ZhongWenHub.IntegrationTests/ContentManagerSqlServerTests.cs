@@ -24,10 +24,10 @@ public class ContentManagerSqlServerTests
                  ?? throw new InvalidOperationException("ZHONGWENHUB_TEST_SQLSERVER_CS is not configured.");
 
         var builder = new SqlConnectionStringBuilder(cs);
-        if (!string.Equals(builder.InitialCatalog, "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase))
+        if (!DatabaseSafetyGuard.IsAuthorizedTestDatabase(builder.InitialCatalog))
         {
             throw new InvalidOperationException(
-                $"Refusing to run SQL Server integration tests against '{builder.InitialCatalog}'. Only 'ZhongWenHub_Test' is permitted.");
+                $"Refusing to run SQL Server integration tests against '{builder.InitialCatalog}'. Use ZhongWenHub_Test or an authorized isolated MigrationVerify database.");
         }
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()

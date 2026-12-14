@@ -64,7 +64,10 @@ public sealed class TeachingPackageService : ITeachingPackageService
         string? description,
         decimal feeVnd,
         int totalSessions,
-        string? scheduleSummary)
+        string? scheduleSummary,
+        int capacity = 30,
+        DateTime? startDate = null,
+        DateTime? endDate = null)
     {
         var trimmedTitle = title?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmedTitle) || trimmedTitle.Length > 200)
@@ -86,6 +89,15 @@ public sealed class TeachingPackageService : ITeachingPackageService
         if (totalSessions is < 1 or > 500)
         {
             throw new ArgumentException("Số buổi học phải từ 1 đến 500.", nameof(totalSessions));
+        }
+
+        if (capacity is < 1 or > 10000)
+        {
+            throw new ArgumentException("Sức chứa phải từ 1 đến 10.000 học viên.", nameof(capacity));
+        }
+        if (startDate.HasValue && endDate.HasValue && endDate.Value.Date < startDate.Value.Date)
+        {
+            throw new ArgumentException("Ngày kết thúc không thể trước ngày bắt đầu.", nameof(endDate));
         }
 
         var trimmedSchedule = scheduleSummary?.Trim() ?? string.Empty;
@@ -132,7 +144,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
     public async Task<TeachingPackageDto> CreatePackageAsync(Guid teacherId, CreateTeachingPackageDto dto, CancellationToken cancellationToken = default)
     {
         var (title, description, feeVnd, totalSessions, scheduleSummary) =
-            ValidatePackageInput(dto.Title, dto.Description, dto.FeeVnd, dto.TotalSessions, dto.ScheduleSummary);
+            ValidatePackageInput(dto.Title, dto.Description, dto.FeeVnd, dto.TotalSessions, dto.ScheduleSummary, dto.Capacity, dto.StartDate, dto.EndDate);
         var hskLevelId = ValidateHskLevelId(dto.HskLevelId, "level-hsk-1");
 
         if (dto.CourseId.HasValue)
@@ -141,16 +153,6 @@ public sealed class TeachingPackageService : ITeachingPackageService
             if (!courseExists)
             {
                 throw new KeyNotFoundException($"Không tìm thấy khóa học '{dto.CourseId.Value}'.");
-            }
-        }
-
-        if (dto.LinkedClassId.HasValue)
-        {
-            var ownsClass = await _dbContext.TeachingClasses.AsNoTracking()
-                .AnyAsync(c => c.Id == dto.LinkedClassId.Value && c.TeacherId == teacherId, cancellationToken);
-            if (!ownsClass)
-            {
-                throw new UnauthorizedAccessException("Lớp học liên kết không tồn tại hoặc không thuộc quyền quản lý của bạn.");
             }
         }
 
@@ -168,7 +170,9 @@ public sealed class TeachingPackageService : ITeachingPackageService
             FeeVnd = feeVnd,
             TotalSessions = totalSessions,
             ScheduleSummary = scheduleSummary,
-            LinkedClassId = dto.LinkedClassId,
+            Capacity = dto.Capacity,
+            StartDate = dto.StartDate?.Date,
+            EndDate = dto.EndDate?.Date,
             AssignmentTemplatesJson = JsonSerializer.Serialize(templates, JsonOptions),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
@@ -192,7 +196,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
         }
 
         var (title, description, feeVnd, totalSessions, scheduleSummary) =
-            ValidatePackageInput(dto.Title, dto.Description, dto.FeeVnd, dto.TotalSessions, dto.ScheduleSummary);
+            ValidatePackageInput(dto.Title, dto.Description, dto.FeeVnd, dto.TotalSessions, dto.ScheduleSummary, dto.Capacity, dto.StartDate, dto.EndDate);
         var hskLevelId = ValidateHskLevelId(dto.HskLevelId, pkg.HskLevelId);
         var newTemplatesJson = JsonSerializer.Serialize(dto.AssignmentTemplates ?? [], JsonOptions);
 
@@ -203,8 +207,8 @@ public sealed class TeachingPackageService : ITeachingPackageService
         if (hasApprovedEnrollments &&
             (pkg.FeeVnd != feeVnd ||
              pkg.TotalSessions != totalSessions ||
+             pkg.Capacity != dto.Capacity || pkg.StartDate != dto.StartDate?.Date || pkg.EndDate != dto.EndDate?.Date ||
              !string.Equals(pkg.ScheduleSummary, scheduleSummary, StringComparison.Ordinal) ||
-             pkg.LinkedClassId != dto.LinkedClassId ||
              pkg.CourseId != dto.CourseId))
         {
             throw new InvalidOperationException("Không thể thay đổi học phí, số buổi, lịch học, giáo trình hoặc lớp liên kết của gói đã có học viên tham gia.");
@@ -219,16 +223,6 @@ public sealed class TeachingPackageService : ITeachingPackageService
             }
         }
 
-        if (dto.LinkedClassId.HasValue)
-        {
-            var ownsClass = await _dbContext.TeachingClasses.AsNoTracking()
-                .AnyAsync(c => c.Id == dto.LinkedClassId.Value && c.TeacherId == teacherId, cancellationToken);
-            if (!ownsClass)
-            {
-                throw new UnauthorizedAccessException("Lớp học liên kết không tồn tại hoặc không thuộc quyền quản lý của bạn.");
-            }
-        }
-
         var significantChanged =
             !string.Equals(pkg.Title, title, StringComparison.Ordinal) ||
             !string.Equals(pkg.Description, description, StringComparison.Ordinal) ||
@@ -236,8 +230,8 @@ public sealed class TeachingPackageService : ITeachingPackageService
             pkg.CourseId != dto.CourseId ||
             pkg.FeeVnd != feeVnd ||
             pkg.TotalSessions != totalSessions ||
+            pkg.Capacity != dto.Capacity || pkg.StartDate != dto.StartDate?.Date || pkg.EndDate != dto.EndDate?.Date ||
             !string.Equals(pkg.ScheduleSummary, scheduleSummary, StringComparison.Ordinal) ||
-            pkg.LinkedClassId != dto.LinkedClassId ||
             !string.Equals(pkg.AssignmentTemplatesJson, newTemplatesJson, StringComparison.Ordinal);
 
         pkg.Title = title;
@@ -247,13 +241,16 @@ public sealed class TeachingPackageService : ITeachingPackageService
         pkg.FeeVnd = feeVnd;
         pkg.TotalSessions = totalSessions;
         pkg.ScheduleSummary = scheduleSummary;
-        pkg.LinkedClassId = dto.LinkedClassId;
+        pkg.Capacity = dto.Capacity;
+        pkg.StartDate = dto.StartDate?.Date;
+        pkg.EndDate = dto.EndDate?.Date;
         pkg.AssignmentTemplatesJson = newTemplatesJson;
         pkg.Version += 1;
         pkg.UpdatedAt = DateTime.UtcNow;
 
         if (significantChanged &&
             (string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(pkg.Status, "OPEN", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase)))
         {
             pkg.Status = "DRAFT";
@@ -308,11 +305,15 @@ public sealed class TeachingPackageService : ITeachingPackageService
             throw new UnauthorizedAccessException("Bạn không có quyền xuất bản gói giảng dạy này.");
         }
 
-        if (string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(pkg.Status, "OPEN", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase))
         {
             return await GetPackageByIdAsync(pkg.Id, teacherId, cancellationToken);
         }
 
+        // Legacy endpoint remains idempotent for existing clients. CM approval now
+        // opens registration directly, so teachers no longer publish approved offers.
         if (!string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Gói giảng dạy phải được Admin duyệt (APPROVED) trước khi xuất bản.");
@@ -358,7 +359,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
             throw new UnauthorizedAccessException("Bạn không có quyền sử dụng gói giảng dạy này.");
         }
 
-        if (!string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase))
+        if (!IsOpenForEnrollment(pkg.Status))
         {
             throw new ArgumentException("Chỉ có thể áp dụng gói giảng dạy đã xuất bản (PUBLISHED).");
         }
@@ -467,7 +468,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
             .Include(p => p.Teacher)
             .Include(p => p.Course)
             .Include(p => p.LinkedClass)
-            .Where(p => p.Status == "PUBLISHED")
+            .Where(p => p.Status == "OPEN" || p.Status == "PUBLISHED" || p.Status == "APPROVED")
             .OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt)
             .ToListAsync(cancellationToken);
 
@@ -481,7 +482,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
             .Include(p => p.Teacher)
             .Include(p => p.Course)
             .Include(p => p.LinkedClass)
-            .FirstOrDefaultAsync(p => p.Id == packageId && p.Status == "PUBLISHED", cancellationToken)
+            .FirstOrDefaultAsync(p => p.Id == packageId && (p.Status == "OPEN" || p.Status == "PUBLISHED" || p.Status == "APPROVED"), cancellationToken)
             ?? throw new KeyNotFoundException($"Không tìm thấy gói giảng dạy '{packageId}'.");
 
         return MapToDto(pkg);
@@ -493,14 +494,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
         EnrollPackageRequestDto dto,
         CancellationToken cancellationToken = default)
     {
-        var linkedClassId = await _dbContext.TeachingPackages
-            .AsNoTracking()
-            .Where(p => p.Id == packageId)
-            .Select(p => p.LinkedClassId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var lockKey = linkedClassId ?? packageId;
-        var pkgLock = PackageEnrollmentLocks.GetOrAdd(lockKey, _ => new SemaphoreSlim(1, 1));
+        var pkgLock = PackageEnrollmentLocks.GetOrAdd(packageId, _ => new SemaphoreSlim(1, 1));
         await pkgLock.WaitAsync(cancellationToken);
         try
         {
@@ -535,10 +529,22 @@ public sealed class TeachingPackageService : ITeachingPackageService
             .FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken)
             ?? throw new KeyNotFoundException($"Không tìm thấy gói giảng dạy '{packageId}'.");
 
-        if (!string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase))
+        if (!IsOpenForEnrollment(pkg.Status))
         {
             throw new ArgumentException("Gói giảng dạy này hiện chưa mở đăng ký.");
         }
+
+        if ((pkg.StartDate.HasValue && pkg.StartDate.Value.Date < DateTime.UtcNow.Date) ||
+            (pkg.EndDate.HasValue && pkg.EndDate.Value.Date < DateTime.UtcNow.Date))
+            throw new ArgumentException("Khóa học đã bắt đầu hoặc hết hạn nhận đăng ký.");
+        if (pkg.FeeVnd > 0m)
+            throw new InvalidOperationException("Khóa học có học phí cần được thanh toán và xác minh trước khi ghi danh.");
+
+        var activePackageEnrollmentCount = await _dbContext.TeachingPackageEnrollments
+            .AsNoTracking()
+            .CountAsync(e => e.PackageId == packageId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken);
+        if (pkg.Capacity > 0 && activePackageEnrollmentCount >= pkg.Capacity)
+            throw new ArgumentException("Khóa học đã đủ số lượng học viên tối đa.");
 
         if (pkg.LinkedClass != null)
         {
@@ -583,13 +589,17 @@ public sealed class TeachingPackageService : ITeachingPackageService
             PackageId = pkg.Id,
             StudentId = studentId,
             TargetClassId = pkg.LinkedClassId,
-            Status = "PENDING",
+            Status = pkg.FeeVnd == 0m ? "APPROVED" : "PENDING",
             StudentNote = studentNote,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
 
         _dbContext.TeachingPackageEnrollments.Add(enrollment);
+        if (pkg.LinkedClassId.HasValue)
+        {
+            await AddStudentToLinkedClassAsync(pkg, enrollment, cancellationToken);
+        }
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         if (_notificationService != null)
@@ -606,6 +616,63 @@ public sealed class TeachingPackageService : ITeachingPackageService
         }
 
         return await GetEnrollmentDtoAsync(enrollment.Id, cancellationToken);
+    }
+
+    private static bool IsOpenForEnrollment(string status) =>
+        string.Equals(status, "OPEN", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(status, "PUBLISHED", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(status, "APPROVED", StringComparison.OrdinalIgnoreCase);
+
+    internal async Task AddStudentToLinkedClassAsync(
+        TeachingPackage package,
+        TeachingPackageEnrollment enrollment,
+        CancellationToken cancellationToken)
+    {
+        var classId = package.LinkedClassId ?? enrollment.TargetClassId;
+        if (!classId.HasValue) return;
+
+        var cls = await _dbContext.TeachingClasses
+            .Include(c => c.Schedules)
+            .FirstOrDefaultAsync(c => c.Id == classId.Value && c.TeacherId == package.TeacherId, cancellationToken)
+            ?? throw new InvalidOperationException("Lớp học liên kết không tồn tại hoặc không thuộc giảng viên phụ trách.");
+        if (cls.IsArchived || cls.Status is "ARCHIVED" or "CANCELLED" or "COMPLETED" ||
+            (cls.EndDate.HasValue && cls.EndDate.Value.Date < DateTime.UtcNow.Date))
+        {
+            throw new InvalidOperationException("Lớp học đã đóng hoặc hết hạn đăng ký.");
+        }
+
+        var member = await _dbContext.TeachingClassMembers
+            .FirstOrDefaultAsync(m => m.ClassId == cls.Id && m.StudentId == enrollment.StudentId, cancellationToken);
+        if (member == null || !string.Equals(member.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            var activeCount = await _dbContext.TeachingClassMembers.AsNoTracking()
+                .CountAsync(m => m.ClassId == cls.Id && m.Status == "ACTIVE", cancellationToken);
+            if (cls.Capacity > 0 && activeCount >= cls.Capacity)
+            {
+                throw new InvalidOperationException("Lớp học đã đủ sĩ số tối đa.");
+            }
+        }
+
+        EnsureOfficialScheduleGenerated(cls);
+
+        if (member == null)
+        {
+            _dbContext.TeachingClassMembers.Add(new TeachingClassMember
+            {
+                Id = Guid.NewGuid(), ClassId = cls.Id, StudentId = enrollment.StudentId,
+                Status = "ACTIVE", EnrolledAt = DateTime.UtcNow, CreatedAt = DateTime.UtcNow
+            });
+        }
+        else if (!string.Equals(member.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            member.Status = "ACTIVE";
+            member.UpdatedAt = DateTime.UtcNow;
+        }
+
+        enrollment.TargetClassId = cls.Id;
+        enrollment.Status = "APPROVED";
+        enrollment.ReviewedAt = DateTime.UtcNow;
+        enrollment.UpdatedAt = DateTime.UtcNow;
     }
 
     public async Task<IReadOnlyList<TeachingPackageEnrollmentDto>> GetMyEnrollmentsAsync(Guid studentId, CancellationToken cancellationToken = default)
@@ -756,49 +823,7 @@ public sealed class TeachingPackageService : ITeachingPackageService
             }
         }
 
-        // Ensure official schedule is generated and locked when the first student joins
-        if (!cls.IsScheduleConfirmed)
-        {
-            var templates = cls.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
-            if (templates.Count > 0 && cls.EndDate.HasValue && cls.EndDate.Value.Date >= cls.StartDate.Date)
-            {
-                var existingKeys = new HashSet<string>(
-                    cls.Schedules
-                        .Where(s => s.SessionDate.HasValue)
-                        .Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
-
-                for (var date = cls.StartDate.Date; date <= cls.EndDate.Value.Date; date = date.AddDays(1))
-                {
-                    var dayKey = date.DayOfWeek.ToString().ToUpperInvariant();
-                    foreach (var tpl in templates.Where(t => t.DayOfWeek == dayKey))
-                    {
-                        var key = $"{date:yyyy-MM-dd}:{tpl.StartTime}";
-                        if (existingKeys.Contains(key)) continue;
-
-                        _dbContext.TeachingClassSchedules.Add(new TeachingClassSchedule
-                        {
-                            Id = Guid.NewGuid(),
-                            ClassId = cls.Id,
-                            SessionDate = date,
-                            DayOfWeek = tpl.DayOfWeek,
-                            StartTime = tpl.StartTime,
-                            EndTime = tpl.EndTime,
-                            Timezone = tpl.Timezone,
-                            LocationType = tpl.LocationType,
-                            MeetingUrl = tpl.MeetingUrl,
-                            RoomLocation = tpl.RoomLocation,
-                            Status = "SCHEDULED",
-                            CreatedAt = DateTime.UtcNow
-                        });
-                        existingKeys.Add(key);
-                    }
-                }
-            }
-
-            cls.IsScheduleConfirmed = true;
-            cls.ScheduleConfirmedAt ??= DateTime.UtcNow;
-            cls.UpdatedAt = DateTime.UtcNow;
-        }
+        EnsureOfficialScheduleGenerated(cls);
 
         if (member == null)
         {
@@ -842,6 +867,49 @@ public sealed class TeachingPackageService : ITeachingPackageService
         }
 
         return await GetEnrollmentDtoAsync(enrollment.Id, cancellationToken);
+    }
+
+    private void EnsureOfficialScheduleGenerated(TeachingClass cls)
+    {
+        if (cls.IsScheduleConfirmed) return;
+
+        var templates = cls.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
+        if (templates.Count > 0 && cls.EndDate.HasValue && cls.EndDate.Value.Date >= cls.StartDate.Date)
+        {
+            var existingKeys = new HashSet<string>(
+                cls.Schedules.Where(s => s.SessionDate.HasValue)
+                    .Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
+
+            for (var date = cls.StartDate.Date; date <= cls.EndDate.Value.Date; date = date.AddDays(1))
+            {
+                var dayKey = date.DayOfWeek.ToString().ToUpperInvariant();
+                foreach (var tpl in templates.Where(t => t.DayOfWeek == dayKey))
+                {
+                    var key = $"{date:yyyy-MM-dd}:{tpl.StartTime}";
+                    if (!existingKeys.Add(key)) continue;
+
+                    _dbContext.TeachingClassSchedules.Add(new TeachingClassSchedule
+                    {
+                        Id = Guid.NewGuid(),
+                        ClassId = cls.Id,
+                        SessionDate = date,
+                        DayOfWeek = tpl.DayOfWeek,
+                        StartTime = tpl.StartTime,
+                        EndTime = tpl.EndTime,
+                        Timezone = tpl.Timezone,
+                        LocationType = tpl.LocationType,
+                        MeetingUrl = tpl.MeetingUrl,
+                        RoomLocation = tpl.RoomLocation,
+                        Status = "SCHEDULED",
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+            }
+        }
+
+        cls.IsScheduleConfirmed = true;
+        cls.ScheduleConfirmedAt ??= DateTime.UtcNow;
+        cls.UpdatedAt = DateTime.UtcNow;
     }
 
     public async Task<TeachingPackageEnrollmentDto> RejectEnrollmentAsync(
@@ -1031,6 +1099,9 @@ public sealed class TeachingPackageService : ITeachingPackageService
         FeeVnd: pkg.FeeVnd,
         TotalSessions: pkg.TotalSessions,
         ScheduleSummary: pkg.ScheduleSummary,
+        Capacity: pkg.Capacity,
+        StartDate: pkg.StartDate,
+        EndDate: pkg.EndDate,
         LinkedClassId: pkg.LinkedClassId,
         LinkedClassName: pkg.LinkedClass?.Name,
         AssignmentTemplates: DeserializeTemplates(pkg.AssignmentTemplatesJson),

@@ -45,6 +45,8 @@ export interface SharedExerciseItem {
   
   // Options & Tokens
   options?: string[];
+  /** Normalized free-text answer used by fill-blank and other text exercises. */
+  correctAnswer?: string;
   correctOptionIndex?: number;
   correctOptionIndices?: number[];
   acceptableAnswers?: string[];

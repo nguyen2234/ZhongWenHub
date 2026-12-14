@@ -26,8 +26,15 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         ?? Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
         ?? DefaultTestConnectionString;
 
-    private bool IsDisposableCleanDb =>
-        DatabaseSafetyGuard.IsDisposableTestDatabase(DatabaseSafetyGuard.ExtractDatabaseName(TestConnectionString));
+    private bool IsDisposableCleanDb
+    {
+        get
+        {
+            var databaseName = DatabaseSafetyGuard.ExtractDatabaseName(TestConnectionString);
+            return DatabaseSafetyGuard.IsDisposableTestDatabase(databaseName)
+                || DatabaseSafetyGuard.IsMigrationVerificationDatabase(databaseName);
+        }
+    }
 
     private static readonly SemaphoreSlim SeedLock = new(1, 1);
     private static readonly HashSet<string> SeededConnections = new(StringComparer.OrdinalIgnoreCase);
@@ -35,9 +42,10 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         DatabaseSafetyGuard.ValidateRuntimeConnection(TestConnectionString, "Testing");
-        if (!string.Equals(DatabaseSafetyGuard.ExtractDatabaseName(TestConnectionString), "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase))
+        var databaseName = DatabaseSafetyGuard.ExtractDatabaseName(TestConnectionString);
+        if (!string.Equals(databaseName, "ZhongWenHub_Test", StringComparison.OrdinalIgnoreCase) && !DatabaseSafetyGuard.IsAuthorizedTestDatabase(databaseName))
         {
-            throw new InvalidOperationException("Integration application tests must reuse ZhongWenHub_Test. Only migration verification tests may create controlled temporary databases.");
+            throw new InvalidOperationException("Integration application tests may use ZhongWenHub_Test or an explicitly isolated ZhongWenHub_MigrationVerify_<32 hex> database.");
         }
         builder.UseEnvironment("Testing");
 

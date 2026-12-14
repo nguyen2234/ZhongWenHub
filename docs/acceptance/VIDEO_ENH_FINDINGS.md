@@ -69,3 +69,17 @@ Local uploaded-video playback and broader browser/device coverage remain unverif
 - Regression coverage snapshots the authenticated student's `xpTotal`, completes the uploaded video in the UI, checks no XP reward notification, submits eight concurrent idempotent completion requests at the saved playback position, and checks stable completion time and unchanged `xpTotal`. Desktop and mobile uploaded-video browser runs passed. Read-only SQL after both runs recorded XP balance 320, 11 existing XP transactions, and 0 video-sourced transactions for the test Student; no historical XP rows or balances were changed.
 - The Admin Usage reconciliation and diagnostic E2E added no video XP; read-only Test SQL confirms the video transaction count remains zero.
 - Final browser interaction evidence is complete for upload/playback, subtitles, vocabulary link, per-user progress, completion, publication visibility and the listed negative cases. Owner review and broader physical-device/browser compatibility remain open. Development schema synchronization is a separate pending database operation; no Dev migration was run. Mark VIDEO-ENH runtime requirements VERIFIED, with final owner review still open.
+
+## Uploaded video role authorization follow-up — 2026-12-13
+
+- Closed the learner-endpoint role gap: both `GET /api/v1/videos/{id}/learning-data` and `PUT /api/v1/videos/{id}/progress` require `StudentAccess`.
+- Targeted browser run: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5181/ZhongWenHub/ bunx playwright test e2e/video-enh-uploaded-workflow.spec.ts --project=desktop-1440 --retries=0 --reporter=list` — **1/1 PASS (57.1s)**. Global setup verified API `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`; proxy port 5181 targeted API port 5019, never the shared API port 5000. Real UI upload/playback and student progress still pass; Teacher, Admin and Content Manager each receive 403 from both learner endpoints, while Student receives 200.
+- SQL read-back on the same disposable DB confirmed the created uploaded video, progress completion and stored playback position. The test intentionally leaves the video Draft at its final negative visibility check; test artifacts remain confined to the disposable DB and local ignored upload fixture.
+- This closes the targeted role regression only; broader VIDEO-ENH acceptance and SYS07 role audit remain open.
+
+## Isolated mobile regression — 2026-12-13
+
+- Reused the guarded UI/API processes at FE `http://127.0.0.1:5181/ZhongWenHub/` → API `5019`. Playwright preflight verified `Testing`, `isTestDatabase=true`, and disposable DB `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143` before writes.
+- `bunx playwright test e2e/video-enh-uploaded-workflow.spec.ts --config=playwright.config.ts --project=mobile-390 --workers=1 --retries=0 --reporter=list` — **1/1 PASS (57.6s)**. This real mobile viewport run exercised manager upload and configuration, student HTML5 playback/seek/resume/completion, per-student progress isolation, and the spec's authorization/validation negatives.
+- No production, Dev, or shared database was targeted; no paid provider or external delivery was used. Runtime/browser evidence is still not a migration Up/Down/reapply test. That SQL Server migration gate remains blocked because the explicitly authorized test connection anchor is unset; no connection was guessed and no database was changed for that gate.
+- VIDEO-ENH / SYS08 remains **OPEN** pending guarded migration round-trip verification, remaining issue criteria, and physical-device/owner review.

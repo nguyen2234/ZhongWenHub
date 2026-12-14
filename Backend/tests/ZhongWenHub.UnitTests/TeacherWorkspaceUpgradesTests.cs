@@ -541,5 +541,74 @@ public class TeacherWorkspaceUpgradesTests
         Assert.Equal("Draft feedback", studentPubView.FeedbackNote);
         Assert.NotNull(studentPubView.ReviewQuestions);
         Assert.Equal(7.5, studentPubView.ReviewQuestions![0].PointsEarned);
+
+        var firstPublishedAt = db.StudentAssignmentSubmissions.Single(x => x.Id == sub.Id).PublishedAt;
+        var repeatedPublish = await teacherSvc.PublishSubmissionGradeAsync(sub.Id);
+        Assert.True(repeatedPublish.IsResultPublished);
+        Assert.Equal(firstPublishedAt, db.StudentAssignmentSubmissions.Single(x => x.Id == sub.Id).PublishedAt);
+
+        // Regrading hides the previously published result until the revised grade is republished.
+        await teacherSvc.GradeSubmissionAsync(sub.Id, new GradeSubmissionDto
+        {
+            CustomScore = 82,
+            FeedbackNote = "Revised feedback",
+            PublishImmediately = false
+        });
+        var withheldRevision = await studentSvc.GetHomeworkResultAsync(sub.Id);
+        Assert.Equal(0, withheldRevision.Score);
+        Assert.Null(withheldRevision.FeedbackNote);
+
+        await teacherSvc.PublishSubmissionGradeAsync(sub.Id);
+        var republishedResult = await studentSvc.GetHomeworkResultAsync(sub.Id);
+        Assert.Equal(82, republishedResult.Score);
+        Assert.Equal("Revised feedback", republishedResult.FeedbackNote);
+        Assert.True(db.StudentAssignmentSubmissions.Single(x => x.Id == sub.Id).PublishedAt > firstPublishedAt);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(125, 100)]
+    public async Task GradeSubmission_CustomScoreIsClampedToSubmissionBounds(double requestedScore, double expectedScore)
+    {
+        using var db = CreateDbContext();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var classId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var submissionId = Guid.NewGuid();
+        var cls = new TeachingClass { Id = classId, TeacherId = teacherId, Name = "Score bounds", Code = "SCORE" };
+        var assignment = new TeachingAssignment
+        {
+            Id = assignmentId, TeacherId = teacherId, Title = "Score bounds", HskLevelId = "level-hsk-1",
+            Status = "PUBLISHED", PassingPoints = 60
+        };
+        var submission = new StudentAssignmentSubmission
+        {
+            Id = submissionId, AssignmentId = assignmentId, Assignment = assignment,
+            StudentId = studentId, ClassId = classId, TeachingClass = cls,
+            Status = "SUBMITTED", MaxScore = 100, StudentAnswersJson = "[]"
+        };
+        db.Users.AddRange(
+            new ApplicationUser { Id = teacherId, UserName = "score-teacher", DisplayName = "Teacher" },
+            new ApplicationUser { Id = studentId, UserName = "score-student", DisplayName = "Student" });
+        db.TeachingClasses.Add(cls);
+        db.TeachingAssignments.Add(assignment);
+        db.StudentAssignmentSubmissions.Add(submission);
+        await db.SaveChangesAsync();
+
+        var service = new TeacherAssignmentService(
+            db, new StubCurrentUserService { UserId = teacherId },
+            NullLogger<TeacherAssignmentService>.Instance, new StubNotificationService());
+        await service.GradeSubmissionAsync(submissionId, new GradeSubmissionDto
+        {
+            CustomScore = requestedScore,
+            PublishImmediately = false
+        });
+
+        var saved = await db.StudentAssignmentSubmissions.SingleAsync(s => s.Id == submissionId);
+        Assert.Equal(expectedScore, saved.Score);
+        Assert.Equal(expectedScore >= assignment.PassingPoints, saved.IsPassed);
+        Assert.False(saved.IsResultPublished);
+        Assert.Equal("GRADING", saved.Status);
     }
 }

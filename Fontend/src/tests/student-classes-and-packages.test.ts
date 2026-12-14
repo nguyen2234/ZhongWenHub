@@ -20,24 +20,15 @@ describe('P05 Teaching Packages & P06 Student Classes Contracts', () => {
     expect(src).toContain('teacherPortalService.getMyEnrolledClasses()');
   });
 
-  it('teachingPackageService calls /teacher/packages and apply endpoint', async () => {
-    const calls: string[] = [];
+  it('uses the direct student course enrollment endpoint', async () => {
+    let requestedUrl = '';
     globalThis.fetch = async (url: string) => {
-      calls.push(String(url));
-      return new Response(
-        JSON.stringify({
-          packageId: 'pkg-1',
-          appliedVersion: 2,
-          classId: 'cls-1',
-          curriculumUpdated: true,
-          createdDraftAssignmentsCount: 1,
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
+      requestedUrl = String(url);
+      return Response.json({ id: 'enr-1', status: 'APPROVED' });
     };
 
-    const res = await teachingPackageService.applyToClass('pkg-1', 'cls-1', true);
-    expect(res.appliedVersion).toBe(2);
-    expect(calls[0]).toContain('/teacher/packages/pkg-1/apply/cls-1');
+    const res = await teachingPackageService.enrollInPackage('pkg-1');
+    expect(res.id).toBe('enr-1');
+    expect(requestedUrl).toContain('/teaching-packages/pkg-1/enroll');
   });
 });

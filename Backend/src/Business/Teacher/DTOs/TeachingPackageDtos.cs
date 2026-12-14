@@ -30,7 +30,10 @@ public sealed record TeachingPackageDto(
     DateTime? SubmittedForApprovalAt = null,
     Guid? ReviewedByAdminId = null,
     DateTime? ReviewedAt = null,
-    string? RejectionReason = null
+    string? RejectionReason = null,
+    int Capacity = 30,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null
 );
 
 public sealed record CreateTeachingPackageDto(
@@ -42,7 +45,9 @@ public sealed record CreateTeachingPackageDto(
     decimal FeeVnd = 0m,
     int TotalSessions = 12,
     string? ScheduleSummary = null,
-    Guid? LinkedClassId = null
+    int Capacity = 30,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null
 );
 
 public sealed record UpdateTeachingPackageDto(
@@ -54,7 +59,9 @@ public sealed record UpdateTeachingPackageDto(
     decimal FeeVnd = 0m,
     int TotalSessions = 12,
     string? ScheduleSummary = null,
-    Guid? LinkedClassId = null
+    int Capacity = 30,
+    DateTime? StartDate = null,
+    DateTime? EndDate = null
 );
 
 public sealed record ApplyTeachingPackageDto(

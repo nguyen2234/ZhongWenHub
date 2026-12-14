@@ -1,11 +1,49 @@
 # P05 Findings — Teaching, Homework, and Grading
 
+> **Active checkpoint correction (2026-12-13):** The current guarded disposable database for the successful browser run is `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`. Older references below to `ZhongWenHub_Test` or other run-specific databases are historical only. Follow root `AGENTS.md`; never write to Dev, production, or shared API/database instances.
+
+## Isolated P05 closure work (2026-12-13)
+
+- Follow-up navigation regression: the earlier failure redirected the Student page to Dashboard before the assignment row rendered. Added role/API preconditions and URL/API trace to the browser assertion. A subsequent isolated desktop run completed the continuous published-assignment → submission → grade/publication → result flow: **1/1 PASS (42.8s)**. The transient redirect did not reproduce; keep the route assertion and failure trace for future runs.
+- Corrected the browser login assertion to wait for an authenticated response and require a non-empty bearer token; the spec routes API calls through the configured isolated UI proxy and never targets shared API port 5000.
+- Added role-separated authorization checks: another Teacher cannot read/grade the submission, and an unenrolled Student cannot see the result. An authenticated duplicate submission returns the existing submission ID without creating another attempt.
+- Desktop Chromium Playwright against guarded disposable `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143` (Testing): **5/5 PASS**, including Teacher assignment publication, Student submission, Teacher draft grade then publication, and Student result visibility after reauthentication. SQL read-back confirms the UI-created assignment is PUBLISHED, exactly one associated submission is GRADED and result-published, and the submitted answer/score/feedback match the UI flow.
+- Deadline policy is verified by `SubmitHomeworkAsync_RejectsSubmissionAfterDeadlineWithoutPersistingAnswers`: late submission is rejected and leaves status, answers, and SubmittedAt unchanged.
+- Regression: Frontend lint PASS (existing warnings only), production build PASS (existing bundle/dynamic-import warnings), frontend tests **617/617 PASS**, Backend unit tests **551/551 PASS**. Runtime browser re-login was required after a full-page reload reached the login route; the test authenticates again and confirms the published result.
+- Teacher grading re-publication and grade/statistics aggregation still need explicit acceptance coverage; P05 remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED** until those and the remaining acceptance checks are evidenced.
+
+## Isolated runtime update (2026-12-13)
+
+- A disposable SQL Server database `ZhongWenHub_MigrationVerify_941bdc1953d74df89c13aafe20c895b8` was created and migrated through `20261213080000_KH03UnifiedCourseLifecycle` (48 migration-history rows). Dedicated API/UI used Testing and the guarded database; test-only accounts were registered through the API and elevated roles only in this disposable DB.
+- Real desktop Chromium UI: isolated-database preflight **PASS**; Teacher creates and reloads lesson draft **PASS**; Teacher creates and reloads assignment draft **PASS** on focused rerun. Initial combined run exposed HSK validation; focused rerun passed, so retain this as intermittent/investigate if reproduced.
+- Continuous assignment → Student submission → Teacher grading → Student result is **NOT RUN past precondition**. The current local E2E spec hardcodes API origin `http://127.0.0.1:5000` at line 65 while the isolated API is on `5101`; its isolated Teacher bearer token correctly receives 401 from the shared API. Initial invocation also found the expected disposable test-only class/content prerequisite absent. Fix the test routing and establish prerequisites through verified UI operations before retrying; do not point acceptance at port 5000.
+- SQL migration/unit/frontend regression evidence is recorded above and in commits `9505f13`, `1099461`, and `ce6ef9f`. No grade/submission SQL read-back or end-to-end completion is claimed.
+- Current verdict: **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**.
+
+## Cross-scope verification update (2026-12-13)
+
+- Workspace branch: `feature/course-unification`; HEAD before this update: `7bae5d2`. PR #49 remains Draft to `integration/zhongwenhub-consolidated`.
+- Frontend required checks: `bun run lint`, `bun run build`, and `bun test src/tests` passed; 617 tests passed. Lint/build emitted existing warnings (lint warnings, large bundle/dynamic-import warnings).
+- Backend unit-safe regression: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --no-build --filter "Category!=Integration"` passed, 517/517. The normal build-and-test invocation could not copy assemblies because the existing API process (PID 16700) held `Backend/src/Api/bin/Debug/net10.0` files. It was not stopped because ownership was unknown.
+- Safety: integration-marked SQL tests in this project default to the shared `ZhongWenHub_Test`; none were run. New runtime/migration QA must first use a disposable `ZhongWenHub_MigrationVerify_<32 hex>` database. Historical P05 browser results on `ZhongWenHub_Test` remain historical only and do not satisfy the current isolated-database acceptance gate.
+- Disposable SQL migration regression: `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --no-build --filter "FullyQualifiedName~MigrationPreflightSqlServerTests|FullyQualifiedName~VietQrMigrationSqlServerTests"` passed 4/4. Each test provisioned and dropped a unique `ZhongWenHub_MigrationVerify_<32 hex>` database; no application data was written to `ZhongWenHub_Test`.
+- Backend unit regression rebuilt into `.tmp/artifacts/backend-assignment` to avoid the running API's locked default output directory: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-assignment --no-restore --filter "Category!=Integration"` passed 520/520. Includes `UpdateAssignmentAsync_DraftReconcilesQuestionAndTargetRowsWithoutLosingIdentity`, covering update-in-place identity for retained question/target rows and adding rows. Existing nullable and ImageSharp license warnings remain non-fatal.
+- E2E preflight was tightened to reject shared `ZhongWenHub_Test` and accept only `ZhongWenHub_MigrationVerify_<32 hex>` in Testing for write acceptance. Frontend lint/build and unit tests rerun after the change: lint/build passed with existing warnings; 617/617 tests passed. Runtime browser tests await a disposable DB and isolated API process.
+- No new P05 end-to-end acceptance is claimed in this update: the continuous Teacher → Student submission → Teacher grade/publish → Student re-login/results flow and SQL reconciliation remain outstanding. Current status remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**.
+
 ## P05 resumed runtime update (2026-12-12)
 
 - Dedicated desktop real-browser spec: **3/3 PASS** against the guarded Test database. The checks cover Test DB preflight, Teacher lesson draft creation and persistence after reload, and assignment draft creation and persistence after reload.
 - These passing cases do not yet exercise lesson-to-class/P02-content association, question/class assignment targeting or publication, Student homework submission, Teacher grading/publication, or Student result and reauthentication. No continuous P05 completion claim is made.
 - Frontend required regressions: lint completed with pre-existing warnings and no errors; production build PASS; unit tests **617/617 PASS**. Backend unit suite previously verified **547/547 PASS** on this branch.
 - Current verdict remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**. Continue the real role-separated workflow and SQL reconciliation; P04 student class navigation remains an open prerequisite/evidence gap.
+
+## Grade republication regression — 2026-12-13
+
+- Extended `Grading_ZH1_ZH3_ZH4_WithholdsDraftFromStudent_PreservesQuestionGrades_AndGuardsPublish`: republishing an already-published grade is idempotent; regrading hides the revised score/feedback from Student until republished; after republication Student sees the revised score/feedback and `PublishedAt` advances.
+- Targeted command: `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-course-regression --no-restore --filter "FullyQualifiedName~Grading_ZH1_ZH3_ZH4_WithholdsDraftFromStudent_PreservesQuestionGrades_AndGuardsPublish"` — **1/1 PASS**. This is an InMemory unit test, not SQL evidence.
+- Combined P05/P04/SYS07 focused regression in the same isolated artifact tree passed **32/32**. Browser workflow remains separately evidenced at **1/1 PASS** in the isolated desktop run recorded above.
+- P05 remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED** pending remaining criteria including canonical course linkage/history and broader browser/SQL/statistics/notification reconciliation.
 
 **Status:** APPROVED — NEXT PRIORITY / IMPLEMENTATION AND QA IN PROGRESS (2026-12-12)
 
@@ -36,3 +74,36 @@ Existing unit coverage includes assignment lifecycle, teacher ownership, student
 - Browser: dedicated P05 Playwright spec required; separate Teacher A, enrolled Student, outsider Student and (if available) Teacher B contexts. No browser result is claimed yet.
 - SQL: no fixture result may substitute for browser-created assignment/submission/grade IDs. Verify relationships and publication state using read-only queries after UI completion.
 - Current verdict: **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED**. P05 remains the next priority. P06 and VIDEO-ENH work remain deferred and preserved.
+
+## P05 isolated rerun — 2026-12-13
+
+- Fixed fixture setup by registering Teacher B through `/api/v1/auth/register`, then assigning its single Teacher role only inside the guarded disposable database. A mismatched shared `ZhongWenHub_Test` SQL connection was detected and rejected before any write; the exact API DB was then connected through `SQLEXPRESS` and re-verified before fixture role setup.
+- Playwright: `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5180 bunx playwright test e2e/p05-teaching-homework-acceptance.spec.ts --project=desktop-1440 --reporter=list` — **5/5 PASS** against `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143` (Testing, guarded). This run includes UI lesson and assignment persistence, Content Manager question precondition, and full Teacher → enrolled Student → Teacher grading/publication → Student re-authenticated result journey.
+- SQL read-only reconciliation for the browser-created IDs: assignment `PUBLISHED`; exactly one submission `GRADED`, attempt 1, result published, score 100/100, submitted answer and feedback match the UI. The repeated grade-publish API calls both succeeded while preserving `PublishedAt` and status. `CompletedAssignmentsCount=17` matches the status-derived submission count (17).
+- Authorization/regression within the suite: Teacher B cannot read or grade the other Teacher's work; unenrolled Student B cannot view the result; an authenticated duplicate submit returns the existing submission; student cannot see grading feedback before publication. Late submission non-persistence remains covered by the passing Backend unit test recorded above.
+- Latest verdict: **P05 runtime journey and repeat-publication checks pass; full phase remains NOT ACCEPTED** pending any remaining Issue #52-specific checks and complete documented acceptance evidence. No shared, Dev, or production DB was written.
+
+## P05 navigation regression follow-up — 2026-12-13
+
+- Fixed a browser-test race in the final student result navigation: the homework list refresh can detach a row during hover. The test now verifies the actual sidebar button, waits for the route-triggered homework API response, and activates the visible result link directly.
+- Repeated full desktop Chromium P05 suite after the change: **5/5 PASS (55.3s)** against the verified disposable Testing DB; a focused continuous-workflow run also passed (36.8s).
+- SQL read-only reconciliation of the latest browser-generated assignment `420788b7-77df-4b98-97b8-c36deea4480b`: PUBLISHED, exactly one submission `e8801478-629f-4e1c-a13a-80871e95f8a4`, GRADED attempt 1, score 100, feedback present, result published. No submission or grade was pre-seeded.
+- P05 remains **IMPLEMENTATION/QA IN PROGRESS — NOT ACCEPTED** until remaining Issue #52 acceptance items (including broader regression/evidence reconciliation) are closed.
+
+## P05 backend regression follow-up — 2026-12-13
+
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-assignment --no-restore --filter FullyQualifiedName~StudentHomeworkServiceTests --verbosity quiet` passed **5/5**. Coverage includes deadline rejection without answer persistence, owner/status validation, draft autosave ownership and stale sequence handling, and unpublished result protection.
+- The default output path was initially blocked by the running API holding its DLLs; using the existing isolated artifacts output passed without restarting the API. No source changes were needed.
+- P05 browser 5/5 + SQL reconciliation and this targeted backend 5/5 satisfy the P05 technical workflows exercised. Remaining Issue #52 criteria are not represented as verified here; issue remains open pending full criterion reconciliation.
+
+## P05 score-bound regression follow-up — 2026-12-13
+
+- Added a focused grade-service theory for custom scores below zero and above `MaxScore`. Both values are clamped to the valid range, update pass/fail from the normalized score, and remain an unpublished `GRADING` draft when `PublishImmediately=false`.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/backend-assignment --no-restore --filter FullyQualifiedName~TeacherWorkspaceUpgradesTests --verbosity quiet` passed **9/9**. The initial assertion exposed the DTO's default `PublishImmediately=true`; the fixture now explicitly requests draft grading and preserves the intended publication assertion.
+- This adds score-bound evidence only. P05/Issue #52 remains open for criterion reconciliation and outstanding class-history/notification/cancel/modify cases.
+
+## P05 homework navigation retry — 2026-12-13
+
+- The isolated full workflow once reproduced Student sidebar navigation returning to `/dashboard`; a focused rerun passed the complete Teacher → Student → grading → published result workflow (1/1, 39.1s). It still exercises the real “Bài tập được giao” button and verifies the destination and rendered assignment.
+- Added role context and browser/API navigation trace to the failing assertion, so another regression records the route and homework API events. This transient was not repeatable on the subsequent run; no product behavior or assertion was weakened.
+- A later targeted rerun reproduced the defect after entering `/homework`: the SPA navigated back to `/dashboard` while the list still showed its loading state; the homework API returned HTTP 200. Root cause remains unconfirmed. Preserve the failure trace and investigate the auth/route transition before claiming navigation stable. P05/Issue #52 remains open.

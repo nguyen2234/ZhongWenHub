@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ZhongWenHub.Business.Authorization;
 using ZhongWenHub.Business.Teacher.DTOs;
 using ZhongWenHub.Business.Teacher.Services;
 
@@ -39,6 +40,7 @@ public class StudentTeachingPackagesController : BaseApiController
     }
 
     [HttpPost("{packageId:guid}/enroll")]
+    [Authorize(Policy = PolicyConstants.StudentAccess)]
     public async Task<IActionResult> Enroll(
         Guid packageId,
         [FromBody] EnrollPackageRequestDto? dto,
@@ -51,6 +53,7 @@ public class StudentTeachingPackagesController : BaseApiController
     }
 
     [HttpGet("my-enrollments")]
+    [Authorize(Policy = PolicyConstants.StudentAccess)]
     public async Task<IActionResult> GetMyEnrollments(CancellationToken cancellationToken)
     {
         var studentId = GetCurrentUserId();

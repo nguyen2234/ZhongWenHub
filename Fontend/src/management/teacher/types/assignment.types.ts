@@ -123,6 +123,9 @@ export interface AssignmentQuestionViewItem {
   promptHanzi?: string;
   promptPinyin?: string;
   promptVietnamese?: string;
+  options?: string[];
+  correctAnswer?: string;
+  explanation?: string;
   hskLevel?: number;
   isSnapshotted: boolean;
 }

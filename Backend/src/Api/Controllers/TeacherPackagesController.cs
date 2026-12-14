@@ -66,14 +66,6 @@ public class TeacherPackagesController : BaseApiController
         return Ok(await _packageService.SubmitForApprovalAsync(packageId, teacherId.Value, cancellationToken));
     }
 
-    [HttpPost("{packageId:guid}/publish")]
-    public async Task<IActionResult> Publish(Guid packageId, CancellationToken cancellationToken)
-    {
-        var teacherId = GetCurrentUserId();
-        if (!teacherId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không xác định được giảng viên.");
-        return Ok(await _packageService.PublishPackageAsync(packageId, teacherId.Value, cancellationToken));
-    }
-
     [HttpPost("{packageId:guid}/archive")]
     public async Task<IActionResult> Archive(Guid packageId, CancellationToken cancellationToken)
     {
@@ -82,46 +74,4 @@ public class TeacherPackagesController : BaseApiController
         return Ok(await _packageService.ArchivePackageAsync(packageId, teacherId.Value, cancellationToken));
     }
 
-    [HttpPost("{packageId:guid}/apply/{classId:guid}")]
-    public async Task<IActionResult> ApplyToClass(
-        Guid packageId,
-        Guid classId,
-        [FromBody] ApplyTeachingPackageDto? dto,
-        CancellationToken cancellationToken)
-    {
-        var teacherId = GetCurrentUserId();
-        if (!teacherId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không xác định được giảng viên.");
-        var result = await _packageService.ApplyToClassAsync(packageId, classId, teacherId.Value, dto ?? new ApplyTeachingPackageDto(), cancellationToken);
-        return Ok(result);
-    }
-
-    [HttpGet("enrollments")]
-    public async Task<IActionResult> GetTeacherEnrollments(CancellationToken cancellationToken)
-    {
-        var teacherId = GetCurrentUserId();
-        if (!teacherId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không xác định được giảng viên.");
-        return Ok(await _packageService.GetTeacherEnrollmentsAsync(teacherId.Value, cancellationToken));
-    }
-
-    [HttpPost("enrollments/{enrollmentId:guid}/approve")]
-    public async Task<IActionResult> ApproveEnrollment(
-        Guid enrollmentId,
-        [FromBody] ReviewPackageEnrollmentDto? dto,
-        CancellationToken cancellationToken)
-    {
-        var teacherId = GetCurrentUserId();
-        if (!teacherId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không xác định được giảng viên.");
-        return Ok(await _packageService.ApproveEnrollmentAsync(enrollmentId, teacherId.Value, dto ?? new ReviewPackageEnrollmentDto(), cancellationToken));
-    }
-
-    [HttpPost("enrollments/{enrollmentId:guid}/reject")]
-    public async Task<IActionResult> RejectEnrollment(
-        Guid enrollmentId,
-        [FromBody] ReviewPackageEnrollmentDto? dto,
-        CancellationToken cancellationToken)
-    {
-        var teacherId = GetCurrentUserId();
-        if (!teacherId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không xác định được giảng viên.");
-        return Ok(await _packageService.RejectEnrollmentAsync(enrollmentId, teacherId.Value, dto ?? new ReviewPackageEnrollmentDto(), cancellationToken));
-    }
 }

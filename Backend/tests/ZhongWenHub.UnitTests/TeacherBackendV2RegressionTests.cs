@@ -171,7 +171,7 @@ public class TeacherBackendV2RegressionTests
             new ApplicationUser { Id = teacherId, UserName = "t1", DisplayName = "GV 1" },
             new ApplicationUser { Id = studentId, UserName = "s1", DisplayName = "HV 1", Email = "s1@test.vn" });
 
-        var start = new DateTime(2026, 12, 7, 0, 0, 0, DateTimeKind.Utc);
+        var start = DateTime.UtcNow.Date.AddDays(3);
         var cls = new TeachingClass
         {
             Id = Guid.NewGuid(),
@@ -197,31 +197,30 @@ public class TeacherBackendV2RegressionTests
         var pkgSvc = new TeachingPackageService(db, notifSvc);
         var adminSvc = new AdminOperationsService(db, null!, NullLogger<AdminOperationsService>.Instance);
 
-        var pkg = await pkgSvc.CreatePackageAsync(teacherId, new CreateTeachingPackageDto("Gói HSK 2", "Mô tả", "level-hsk-2", null, [], 500000, 10, "T2 19:00", cls.Id));
+        var pkg = await pkgSvc.CreatePackageAsync(teacherId, new CreateTeachingPackageDto("Gói HSK 2", "Mô tả", "level-hsk-2", null, [], 0, 10, "T2 19:00"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => pkgSvc.PublishPackageAsync(pkg.Id, teacherId));
 
         var submitted = await pkgSvc.SubmitForApprovalAsync(pkg.Id, teacherId);
         Assert.Equal("PENDING_APPROVAL", submitted.Status);
 
         var approvedPkg = await adminSvc.ApproveTeachingPackageAsync(pkg.Id, adminId);
-        Assert.Equal("APPROVED", approvedPkg!.Status);
+        Assert.Equal("OPEN", approvedPkg!.Status);
         Assert.Equal(adminId, approvedPkg.ReviewedByAdminId);
 
         var published = await pkgSvc.PublishPackageAsync(pkg.Id, teacherId);
-        Assert.Equal("PUBLISHED", published.Status);
+        Assert.Equal("OPEN", published.Status);
 
         var enr = await pkgSvc.EnrollAsync(pkg.Id, studentId, new EnrollPackageRequestDto("Đăng ký"));
         // Retry notification idempotency check
         await notifSvc.CreateIdempotentNotificationAsync(teacherId, $"pkg-enroll:{enr.Id}", "Dup", "Dup");
         Assert.Single(await db.UserNotifications.Where(n => n.UserId == teacherId).ToListAsync());
 
-        var approvedEnr = await pkgSvc.ApproveEnrollmentAsync(enr.Id, teacherId, new ReviewPackageEnrollmentDto());
-        Assert.Equal("APPROVED", approvedEnr.Status);
+        Assert.Equal("APPROVED", enr.Status);
 
-        var refreshedClass = await db.TeachingClasses.FirstAsync(c => c.Id == cls.Id);
+        var refreshedClass = await db.TeachingClasses.FirstAsync(c => c.Id == approvedPkg.TargetClassId);
         Assert.True(refreshedClass.IsScheduleConfirmed);
-        Assert.Equal(2, await db.TeachingClassSchedules.CountAsync(s => s.ClassId == cls.Id && s.SessionDate.HasValue));
-        Assert.True(await db.TeachingClassMembers.AnyAsync(m => m.ClassId == cls.Id && m.StudentId == studentId && m.Status == "ACTIVE"));
+        Assert.Empty(await db.TeachingClassSchedules.Where(s => s.ClassId == refreshedClass.Id).ToListAsync());
+        Assert.True(await db.TeachingClassMembers.AnyAsync(m => m.ClassId == refreshedClass.Id && m.StudentId == studentId && m.Status == "ACTIVE"));
     }
 
     [Fact]

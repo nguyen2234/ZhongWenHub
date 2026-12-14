@@ -31,10 +31,10 @@ export default defineConfig({
   expect: {
     timeout: 5000,
   },
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: 1,
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
@@ -45,6 +45,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'off',
   },
+  // Write acceptance suites share a disposable SQL Server database. A single
+  // worker prevents cross-suite races and accidental fixture/result collisions.
   projects: [
     {
       name: 'desktop-1440',

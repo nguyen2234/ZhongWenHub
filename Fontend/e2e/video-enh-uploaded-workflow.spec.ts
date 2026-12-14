@@ -4,16 +4,17 @@ import path from 'node:path';
 import { testCredentials } from './config/test-credentials.config';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
 
-async function login(page: Page, role: 'contentManager' | 'student' | 'studentB') {
+async function login(page: Page, role: 'admin' | 'contentManager' | 'student' | 'studentB' | 'teacher' | 'teacherB') {
   const credentials = testCredentials[role];
   await page.goto('/ZhongWenHub/login');
   await page.fill('#login-email', credentials.email);
   await page.fill('#login-password', credentials.password());
-  await Promise.all([
+  const response = await Promise.all([
     page.waitForResponse((response) => response.url().includes('/auth/login') && response.status() === 200),
     page.locator('button[type="submit"]').click(),
-  ]);
+  ]).then(([loginResponse]) => loginResponse);
   await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+  return (await response.json() as { accessToken: string }).accessToken;
 }
 
 test.describe('VIDEO-ENH uploaded HTML5 workflow', () => {
@@ -60,7 +61,7 @@ test.describe('VIDEO-ENH uploaded HTML5 workflow', () => {
     await writeFile(fixturePath, Buffer.from(fixtureBase64, 'base64'));
 
     const manager = await browser.newPage();
-    await login(manager, 'contentManager');
+    const managerToken = await login(manager, 'contentManager');
     await manager.goto('/ZhongWenHub/management/content-manager/videos');
     await manager.getByRole('button', { name: 'Thêm video' }).click();
     const editor = manager.getByRole('dialog');
@@ -103,6 +104,17 @@ test.describe('VIDEO-ENH uploaded HTML5 workflow', () => {
     expect(rejectedSubtitleWrite.status()).toBe(403);
     const rejectedPosition = await student.request.put(`/api/v1/videos/${created.id}/progress`, { headers: { authorization: authHeader! }, data: { positionSeconds: -1, viewedDeltaSeconds: 0 } });
     expect(rejectedPosition.status()).toBe(400);
+    const studentLearningData = await student.request.get(`/api/v1/videos/${created.id}/learning-data`, { headers: { authorization: authHeader! } });
+    expect(studentLearningData.status()).toBe(200);
+    const learnerOnlyPayload = { positionSeconds: 0, viewedDeltaSeconds: 0 };
+    for (const token of [managerToken, ...await Promise.all((['teacher', 'admin'] as const).map(async (role) => {
+      const rolePage = await browser.newPage();
+      try { return await login(rolePage, role); } finally { await rolePage.close(); }
+    }))]) {
+      const headers = { authorization: `Bearer ${token}` };
+      expect((await student.request.get(`/api/v1/videos/${created.id}/learning-data`, { headers })).status()).toBe(403);
+      expect((await student.request.put(`/api/v1/videos/${created.id}/progress`, { headers, data: learnerOnlyPayload })).status()).toBe(403);
+    }
     const player = student.locator('video[aria-label="' + title + '"]');
     const detail = await student.evaluate(async (id) => (await fetch(`/api/v1/videos/${id}`)).json(), created.id);
     const resolvedMediaUrl = new URL(detail.videoUrl, await student.evaluate(() => location.href)).href;
