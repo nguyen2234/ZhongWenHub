@@ -24,7 +24,7 @@ public sealed class AdminSePayController(ISePayPollingService sePay) : BaseApiCo
     {
         try { return Ok(await sePay.ValidateApiTokenAsync(dto.ApiToken, cancellationToken)); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
-        catch (InvalidOperationException ex) { return BadGateway(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return StatusCode(StatusCodes.Status502BadGateway, new { message = ex.Message }); }
     }
 
     [HttpPut("config")]
