@@ -58,7 +58,7 @@ public static class FileSignatureValidator
             detectedFormat = "audio/ogg";
             return cleanMime == "audio/ogg";
         }
-        if (bytesRead >= 8 && header[4] == 0x66 && header[5] == 0x74 && header[6] == 0x79 && header[7] == 0x70)
+        if (cleanMime == "audio/mp4" && bytesRead >= 8 && header[4] == 0x66 && header[5] == 0x74 && header[6] == 0x79 && header[7] == 0x70)
         {
             detectedFormat = "audio/mp4";
             return cleanMime == "audio/mp4";

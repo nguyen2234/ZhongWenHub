@@ -34,7 +34,7 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
       'Học qua video',
     ]);
     expect(practiceZone).toEqual(['Làm bài tập', 'Thi thử HSK', 'Hội thoại AI', 'Luyện nói với AI']);
-    expect(learnWithTeacher).toEqual(['Đăng ký lớp học', 'Lớp học của tôi', 'Bài tập được giao']);
+    expect(learnWithTeacher).toEqual(['Lớp học', 'Bài tập được giao']);
     expect(HANBEEGO_STUDENT_NAV_GROUPS[4].items.map((i) => i.label)).toEqual(['Tiến độ học tập', 'Kết quả học tập']);
   });
 

@@ -9,6 +9,7 @@ describe('Student Experience V3 route and learning companion rules', () => {
     expect(isStudentChatbotVisible('/dashboard', true, 'STUDENT')).toBe(true);
     expect(isStudentChatbotVisible('/lesson/42', true, 'STUDENT')).toBe(true);
     expect(isStudentChatbotVisible('/lesson/focus', true, 'STUDENT')).toBe(false);
+    expect(isStudentChatbotVisible('/Lesson/Focus/', true, 'STUDENT')).toBe(false);
     expect(isStudentChatbotVisible('/homework/42/run', true, 'STUDENT')).toBe(false);
     expect(isStudentChatbotVisible('/mock-exams/42/run', true, 'STUDENT')).toBe(false);
     expect(isStudentChatbotVisible('/dashboard', true, 'ADMIN')).toBe(false);

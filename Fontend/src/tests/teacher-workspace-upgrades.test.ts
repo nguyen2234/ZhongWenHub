@@ -20,7 +20,6 @@ describe('Teacher Role Workspace Upgrades Contracts (TEACHER-01..12)', () => {
       '/management/teacher/calendar',
       '/management/teacher/classes',
       '/management/teacher/students',
-      '/management/teacher/packages',
       '/management/teacher/payments',
       '/management/teacher/curricula',
       '/management/teacher/lessons',

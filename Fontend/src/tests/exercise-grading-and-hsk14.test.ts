@@ -196,7 +196,7 @@ describe('Exercise Grading & HSK 1-4 Curriculum Regression Suite', () => {
     const expSrc = readFileSync(join(srcRoot, 'features/lesson/LessonExperience.tsx'), 'utf8');
     const exStepSrc = readFileSync(join(srcRoot, 'features/lesson/steps/ExerciseStep.tsx'), 'utf8');
 
-    expect(quizSrc).toContain('onCompleteQuiz(correctCount, quiz.length)');
+    expect(quizSrc).toContain('onCompleteQuiz(countCorrect(), quiz.length)');
     expect(quizSrc).not.toContain('isCorrect ? correctCount + 1 : correctCount');
     expect(expSrc).not.toContain('quizScore ?? 4');
     expect(exStepSrc).toContain('useEffect(');

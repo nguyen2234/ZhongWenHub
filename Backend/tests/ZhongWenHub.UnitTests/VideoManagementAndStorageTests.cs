@@ -149,6 +149,16 @@ public class VideoManagementAndStorageTests
     }
 
     [Fact]
+    public void FileSignatureValidator_Mp4Container_AcceptsDeclaredAudioType()
+    {
+        using var stream = new MemoryStream(CreateValidMp4Bytes());
+        var valid = FileSignatureValidator.ValidateSignature(stream, "audio/mp4", out var detected);
+        Assert.True(valid);
+        Assert.Equal("audio/mp4", detected);
+        Assert.Equal(0, stream.Position);
+    }
+
+    [Fact]
     public void FileSignatureValidator_SpoofedMimeType_RejectsFakeFile()
     {
         // Fake text/script pretending to be video/mp4

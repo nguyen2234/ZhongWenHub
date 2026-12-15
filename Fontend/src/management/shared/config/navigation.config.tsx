@@ -61,6 +61,13 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
         icon: <GraduationCap size={17} />,
         roles: ['ADMIN'],
       },
+      {
+        id: 'admin-roles',
+        label: 'Vai trò & Phân quyền',
+        path: '/management/admin/roles',
+        icon: <ShieldCheck size={17} />,
+        roles: ['ADMIN'],
+      },
     ],
   },
   {
