@@ -512,3 +512,8 @@ Người dùng cần restart backend demo cũ theo cấu hình Testing và DB c�
 - Targeted Playwright results were P08 free enrollment 1/1, Admin creates Teacher B 1/1, P05 preparation 4/4 and continuous journey 1/1 after fixing a class-name selector collision, AI/support 2/2, and responsive 1/1 at 1920/1440/1366/768/390/375 widths. The responsive check exposed and fixed the AI button transition covering navigation.
 - Demo readiness is conditional on the prepared test data. A single uninterrupted Admin-to-wallet/VIP journey and independent HSK publication were not demonstrated. Automated durations do not measure the 10–15 minute owner demo.
 - Full technical acceptance remains open. The full QA01–42 matrix, complete FE/BE suites, approved HSK corpus, physical devices and live providers were not verified in this basic pass.
+
+### Auth regression follow-up
+
+- Focused auth/admin unit tests passed 10/10. A guarded SQL integration test passed 1/1 for the four single-role logins, role-based endpoint access, and rejection of old access/refresh tokens after locking or changing a role. Password reset used a fake sender in unit tests.
+- `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/auth-session-revocation --filter 'FullyQualifiedName~AuthSessionRevocationIsolationTests' --verbosity quiet` passed with the MigrationVerify anchor and Mock provider configuration. The test created and removed its own database.
