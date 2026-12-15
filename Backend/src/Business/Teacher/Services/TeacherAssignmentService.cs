@@ -779,13 +779,19 @@ Chỉ dùng questionType trong: SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, FILL
         {
             answerMap.TryGetValue(q.Id, out var ans);
             var studentAns = ans?.SelectedOption ?? ans?.TextAnswer;
-            var isCorrect = !string.IsNullOrWhiteSpace(studentAns) &&
-                string.Equals(studentAns.Trim(), q.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase);
+            var isCorrect = AssignmentAnswerEvaluator.IsCorrect(q.QuestionType, q.CorrectAnswer, q.OptionsJson, studentAns);
 
             List<string>? opts = null;
             if (!string.IsNullOrWhiteSpace(q.OptionsJson))
             {
                 try { opts = JsonSerializer.Deserialize<List<string>>(q.OptionsJson); } catch { }
+            }
+            var reviewCorrectAnswer = q.CorrectAnswer;
+            if (q.QuestionType.Equals("TRUE_FALSE", StringComparison.OrdinalIgnoreCase))
+            {
+                var valid = AssignmentAnswerEvaluator.TryTrueFalseChoices(q.CorrectAnswer, q.OptionsJson, out var choices, out var letter);
+                opts = valid ? choices : [];
+                if (valid) reviewCorrectAnswer = letter;
             }
 
             var pointsEarned = savedQuestionGrades.TryGetValue(q.Id, out var savedGrade)
@@ -799,7 +805,7 @@ Chỉ dùng questionType trong: SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, FILL
                 QuestionType = q.QuestionType,
                 Options = opts,
                 StudentAnswer = studentAns,
-                CorrectAnswer = q.CorrectAnswer,
+                CorrectAnswer = reviewCorrectAnswer,
                 Explanation = q.Explanation,
                 PointsEarned = pointsEarned,
                 MaxPoints = q.Points,

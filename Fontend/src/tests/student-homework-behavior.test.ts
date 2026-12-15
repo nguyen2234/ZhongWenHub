@@ -73,11 +73,15 @@ describe('Student homework behavior against the backend contract', () => {
     const attemptId = `submission-lock-${Date.now()}`;
     const attempt = studentAttemptService.rememberServerAttempt({ submissionId: attemptId, assignmentId: 'asgn-lock', startedAt: new Date().toISOString(), timeLimitMinutes: 20 }, studentId);
     const answer: StudentQuestionAnswer = { questionId: 'question-lock', exerciseType: 'multiple-choice' as never, value: 'B', answeredAt: new Date().toISOString() };
+    const draftResponse = () => new Response(JSON.stringify({ draftVersion: 1, staleIgnored: false }), { status: 200 });
+    globalThis.fetch = (async () => draftResponse()) as typeof fetch;
     await studentAttemptService.saveAttemptAnswers(attemptId, studentId, { 'question-lock': answer }, 1);
     let calls = 0;
-    globalThis.fetch = (async (_input: RequestInfo | URL, options?: RequestInit) => {
+    let submittedPayload: unknown;
+    globalThis.fetch = (async (input: RequestInfo | URL, options?: RequestInit) => {
+      if (String(input).endsWith('/draft')) return draftResponse();
       calls++;
-      expect(JSON.parse(String(options?.body))).toMatchObject({ timeSpentSeconds: 93, answers: [{ questionId: 'question-lock', selectedOption: 'B' }] });
+      submittedPayload = JSON.parse(String(options?.body));
       await new Promise((resolve) => setTimeout(resolve, 10));
       return new Response(JSON.stringify({ submissionId: attemptId, assignmentId: 'asgn-lock', status: 'GRADING', score: 0, maxScore: 100, isPassed: false, submittedAt: new Date().toISOString(), timeSpentSeconds: 93 }), { status: 200 });
     }) as typeof fetch;
@@ -87,11 +91,13 @@ describe('Student homework behavior against the backend contract', () => {
       studentAttemptService.submitAttempt(attemptId, studentId, answers, 93),
     ]);
     expect(calls).toBe(1);
+    expect(submittedPayload).toMatchObject({ timeSpentSeconds: 93, answers: [{ questionId: 'question-lock', selectedOption: 'B' }] });
     expect(first.status).toBe('GRADING');
     expect(second.status).toBe('GRADING');
 
     const failedId = `submission-failed-${Date.now()}`;
     studentAttemptService.rememberServerAttempt({ submissionId: failedId, assignmentId: 'asgn-lock', startedAt: new Date().toISOString() }, studentId);
+    globalThis.fetch = (async () => draftResponse()) as typeof fetch;
     await studentAttemptService.saveAttemptAnswers(failedId, studentId, answers, 2);
     globalThis.fetch = (async () => new Response(JSON.stringify({ detail: 'Mạng tạm thời gián đoạn.' }), { status: 503 })) as typeof fetch;
     await expect(studentAttemptService.submitAttempt(failedId, studentId, answers, 30)).rejects.toThrow('Mạng tạm thời gián đoạn.');

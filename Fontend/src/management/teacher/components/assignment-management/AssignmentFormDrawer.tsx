@@ -24,6 +24,7 @@ import type {
   UpdateDraftAssignmentDTO,
 } from '../../types';
 import { AssignmentQuestionPickerModal } from './AssignmentQuestionPickerModal';
+import { mapBankQuestionToHomework } from '../../services/assignment-question-mapping';
 import type { ClassMemberViewDTO } from '../../types/class.types';
 import './assignment-individual.css';
 
@@ -294,27 +295,20 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
 
     const newEntries: SelectedQuestionFormItem[] = [];
     pickedItems.forEach((p) => {
-      if (!existingIds.has(String(p.id))) {
-        let derivedCorrectAnswer = p.correctAnswer || 'A';
-        if (p.type !== 'fill-blank' && p.correctOptionIndex !== undefined) {
-          derivedCorrectAnswer = String.fromCharCode(65 + p.correctOptionIndex);
-        } else if (p.correctSentence) {
-          derivedCorrectAnswer = p.correctSentence;
-        } else if (p.acceptableAnswers && p.acceptableAnswers.length > 0) {
-          derivedCorrectAnswer = p.acceptableAnswers[0];
-        }
+      const mapped = mapBankQuestionToHomework(p);
+      if (mapped && !existingIds.has(String(p.id))) {
 
         newEntries.push({
           questionBankId: p.id,
           orderIndex: selectedQuestions.length + newEntries.length,
           points: 5, // Default 5 points
           title: p.title || p.promptHanzi || `Câu hỏi #${p.id}`,
-          exerciseType: p.type || 'multiple-choice',
+          exerciseType: mapped.exerciseType,
           promptHanzi: p.promptHanzi,
           promptPinyin: p.promptPinyin,
           promptVietnamese: p.promptVietnamese,
           options: p.options,
-          correctAnswer: derivedCorrectAnswer,
+          correctAnswer: mapped.correctAnswer,
           explanation: p.explanation,
         });
       }

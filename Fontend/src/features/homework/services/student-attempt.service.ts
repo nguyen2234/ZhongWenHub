@@ -3,6 +3,7 @@ import { studentHomeworkService } from './student-homework.service';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
 import { defaultApiConfig } from '../../../core/api/client/api-config';
 import { authService } from '../../auth/services/authService';
+import { parseHomeworkUtcDate } from '../homework-dates';
 import type {
   StudentAssignmentAttempt,
   StudentQuestionAnswer,
@@ -115,9 +116,10 @@ class StudentAttemptService {
   rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number; timeSpentSeconds?: number; draftVersion?: number; draftAnswers?: Array<{ questionId: string; selectedOption?: string | null; textAnswer?: string | null }> }, studentId: string): StudentAssignmentAttempt {
     this.hydrateFromStorage(studentId);
     const existing = this.attemptsStore.find((attempt) => attempt.id === taking.submissionId && attempt.studentId === studentId);
-    const startedAt = taking.startedAt || existing?.startedAt || new Date().toISOString();
+    const startedAtMs = parseHomeworkUtcDate(taking.startedAt || existing?.startedAt || new Date().toISOString());
+    const startedAt = new Date(startedAtMs).toISOString();
     const expiresAt = taking.timeLimitMinutes && taking.timeLimitMinutes > 0
-      ? new Date(Date.parse(startedAt) + taking.timeLimitMinutes * 60_000).toISOString()
+      ? new Date(startedAtMs + taking.timeLimitMinutes * 60_000).toISOString()
       : undefined;
     const serverAnswers: Record<string, StudentQuestionAnswer> = {};
     if (Array.isArray(taking.draftAnswers)) {

@@ -24,9 +24,7 @@ export function useAuth() {
         const response = await authContext.login(request);
         if (response.success && response.user) {
           setApiSuccess(response.message || 'Đăng nhập thành công!');
-          setTimeout(() => {
-            onSuccess(response.user!);
-          }, 450);
+          onSuccess(response.user);
         }
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.';

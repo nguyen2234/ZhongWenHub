@@ -1,15 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { parseHomeworkUtcDate } from '../homework-dates';
 
 export interface UseAssignmentTimerProps {
   expiresAt?: string;
   onExpire?: () => void;
-}
-
-function parseTimerDateMs(iso: string): number {
-  const trimmed = iso.trim();
-  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed);
-  const normalized = !hasZone && /^\d{4}-\d{2}-\d{2}T/.test(trimmed) ? `${trimmed}Z` : trimmed;
-  return Date.parse(normalized);
 }
 
 export function useAssignmentTimer({ expiresAt, onExpire }: UseAssignmentTimerProps) {
@@ -18,7 +12,7 @@ export function useAssignmentTimer({ expiresAt, onExpire }: UseAssignmentTimerPr
 
   const calculateRemaining = useCallback(() => {
     if (!expiresAt) return null;
-    const diffMs = parseTimerDateMs(expiresAt) - Date.now();
+    const diffMs = parseHomeworkUtcDate(expiresAt) - Date.now();
     return Math.max(0, Math.floor(diffMs / 1000));
   }, [expiresAt]);
 

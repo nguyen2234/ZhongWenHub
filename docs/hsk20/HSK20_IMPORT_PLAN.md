@@ -1,4 +1,6 @@
 # ZHONGWENHUB — KẾ HOẠCH IMPORT VÀ QUY TRÌNH AN TOÀN DỮ LIỆU
+
+> **Quy trình lịch sử đã được thay thế.** Theo `AGENTS.md`, chỉ database cô lập được phép ghi. Importer legacy hiện chỉ hỗ trợ xem trước offline và chặn `--execute`. Không thực hiện các bước ghi vào `ZhongWenHub_Test` bên dưới.
 ## HSK 2.0 DATA IMPORT, TRANSACTION INTEGRITY & ROLLBACK SPECIFICATION
 
 - **Mã nhiệm vụ:** `ZWH-HSK20-VOCAB-GRAMMAR-IMPLEMENTATION`

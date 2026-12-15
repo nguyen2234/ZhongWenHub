@@ -1,4 +1,5 @@
 using ZhongWenHub.Business.QuestionBank.Helpers;
+using ZhongWenHub.Business.QuestionBank.DTOs;
 using ZhongWenHub.Data.Entities.Content;
 
 namespace ZhongWenHub.UnitTests;
@@ -78,6 +79,28 @@ public class QuestionValidationHelperTests
         };
         Assert.True(QuestionValidationHelper.GradeSubmission(fill, null, null, null, "火车站。").IsCorrect);
         Assert.False(QuestionValidationHelper.GradeSubmission(fill, null, null, null, "飞机场").IsCorrect);
+    }
+
+    [Fact]
+    public void GradeSubmission_MatchingRequiresKnownPairs()
+    {
+        var exercise = new ExerciseEntity { Type = "matching", CorrectAnswer = "" };
+        var expected = new[] { ("L1", "R2"), ("L2", "R1") };
+        var correct = new List<MatchingSelectionDto>
+        {
+            new() { LeftId = "L1", RightId = "R2" },
+            new() { LeftId = "L2", RightId = "R1" }
+        };
+        var wrong = new List<MatchingSelectionDto>
+        {
+            new() { LeftId = "L1", RightId = "R1" },
+            new() { LeftId = "L2", RightId = "R2" }
+        };
+        Assert.True(QuestionValidationHelper.GradeSubmission(exercise, null, null, null, null,
+            matchingSelections: correct, expectedMatchingSelections: expected).IsCorrect);
+        Assert.False(QuestionValidationHelper.GradeSubmission(exercise, null, null, null, null,
+            matchingSelections: wrong, expectedMatchingSelections: expected).IsCorrect);
+        Assert.False(QuestionValidationHelper.GradeSubmission(exercise, null, null, ["invented"], null).IsCorrect);
     }
 
     [Fact]

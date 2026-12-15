@@ -107,3 +107,20 @@ Existing unit coverage includes assignment lifecycle, teacher ownership, student
 - The isolated full workflow once reproduced Student sidebar navigation returning to `/dashboard`; a focused rerun passed the complete Teacher → Student → grading → published result workflow (1/1, 39.1s). It still exercises the real “Bài tập được giao” button and verifies the destination and rendered assignment.
 - Added role context and browser/API navigation trace to the failing assertion, so another regression records the route and homework API events. This transient was not repeatable on the subsequent run; no product behavior or assertion was weakened.
 - A later targeted rerun reproduced the defect after entering `/homework`: the SPA navigated back to `/dashboard` while the list still showed its loading state; the homework API returned HTTP 200. Root cause remains unconfirmed. Preserve the failure trace and investigate the auth/route transition before claiming navigation stable. P05/Issue #52 remains open.
+
+## Basic homework follow-up — 2026-12-15
+
+- Sửa điều hướng sau đăng nhập để callback chạy ngay, tránh callback trì hoãn chuyển người dùng về dashboard khi đã mở bài tập. Kiểm tra thao tác điều hướng trên giao diện 3/3 lần và `e2e/student-homework-navigation.spec.ts` 1/1 trên API và cơ sở dữ liệu Testing riêng.
+- Sửa ánh xạ câu hỏi ngân hàng vào bài tập, tải các trang câu hỏi đã duyệt và hỗ trợ câu đúng/sai có đáp án rõ ràng. Bỏ qua câu có cấu trúc đáp án không được luồng bài tập hỗ trợ. Chấm và hiển thị kết quả đúng/sai dùng cùng bộ xử lý đáp án.
+- Sửa xử lý thời điểm bắt đầu UTC của lượt làm bài để bộ đếm không tính sai thời hạn khi SQL trả thời gian thiếu múi giờ. Bổ sung kiểm tra hồi quy cho ngày giờ.
+- Tại thời điểm kiểm tra trước bổ sung ngày giờ, `cd Fontend; bun test src/tests/assignment-question-mapping.test.ts src/tests/student-homework-behavior.test.ts src/tests/wallet-fullstack-integration.test.ts` đạt 15/15. Kết quả này chỉ áp dụng cho các kiểm tra tập trung đó. Kết quả thao tác nộp bài và đối chiếu SQL sẽ được ghi riêng sau khi kiểm tra giao diện.
+- P05 và Issue #52 vẫn mở. Chưa nghiệm thu toàn bộ tiêu chí của giai đoạn.
+
+## Basic UI submission verification — 2026-12-15
+
+- Reproduced premature submission when a zone-less SQL UTC start time was interpreted as local time. The start response now specifies UTC and the client normalizes older responses before calculating expiry.
+- Against a verified isolated Testing database, a teacher selected a bank question and published an assignment. A separate student signed in, selected an answer, confirmed submission and viewed the result. The start response included the UTC zone. Read-only SQL reconciliation showed PUBLISHED, one GRADED attempt and 100/100.
+- `cd Fontend; bun test src/tests/homework-dates.test.ts src/tests/assignment-question-mapping.test.ts src/tests/student-homework-behavior.test.ts src/tests/wallet-fullstack-integration.test.ts` passed 18/18. `bunx tsc --noEmit` passed.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/exercise-types --no-restore --filter "FullyQualifiedName~AssignmentAnswerEvaluatorTests|FullyQualifiedName~QuestionValidationHelperTests|FullyQualifiedName~StudentHomeworkServiceTests" --verbosity quiet` passed 20/20.
+- `cd Fontend; bunx playwright test e2e/student-homework-navigation.spec.ts --project=desktop-1440 --reporter=list` passed 1/1 with the isolated API origin, Edge channel and synthetic student credentials supplied through environment variables. An initial run lacked the password environment variable and was rerun successfully.
+- P05 and Issue #52 remain open for criteria outside this focused check.

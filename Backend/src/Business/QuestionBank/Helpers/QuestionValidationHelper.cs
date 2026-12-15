@@ -486,12 +486,9 @@ public static partial class QuestionValidationHelper
             return (isCorrect, $"{submittedIds.Count}/{expectedIds.Count}");
         }
 
-        if (normalizedType == "matching" && options.Count == 0 && (matchedPairs?.Count ?? 0) > 0)
-        {
-            var expectedCount = sentenceTokens.Count > 0 ? sentenceTokens.Count : Math.Max(1, matchedPairs!.Count);
-            var isCorrect = matchedPairs!.Count >= expectedCount;
-            return (isCorrect, isCorrect ? "matched pairs" : $"{matchedPairs.Count}/{expectedCount}");
-        }
+        // Missing matching keys cannot establish correctness.
+        if (normalizedType == "matching" && options.Count == 0)
+            return (false, string.Empty);
 
         if ((normalizedType is "reading-cloze" or "listen-fill-blank") && (expectedClozeAnswers?.Count ?? 0) > 0)
         {
