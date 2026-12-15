@@ -133,3 +133,8 @@ Existing unit coverage includes assignment lifecycle, teacher ownership, student
 - `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/structured-homework --no-restore --filter "FullyQualifiedName~AssignmentStructuredQuestionsTests|FullyQualifiedName~AssignmentAnswerEvaluatorTests|FullyQualifiedName~QuestionValidationHelperTests" --verbosity quiet` passed 18/18.
 - `cd Fontend; bun test src/tests/assignment-question-mapping.test.ts src/tests/student-homework-behavior.test.ts src/tests/homework-dates.test.ts` passed 15/15. `bunx tsc --noEmit` passed.
 - The browser check covers the basic successful path and one draft reload. Full P05 acceptance remains open.
+
+## Assignment and grading notification follow-up — 2026-12-15
+
+- The continuous P05 desktop workflow now opens assignment and grade notifications through the Student bell, verifies navigation to `/homework`, and checks persisted read timestamps. A separate Student cannot see or mark the other Student's notifications.
+- `cd Fontend; bunx playwright test --config ../.tmp/playwright-edge.config.cjs --project=desktop-1440 --grep 'P05 continuous published assignment' --reporter=list` passed 1/1 on the guarded isolated Testing database using installed Edge. Read-only SQL confirmed both notification read timestamps and links. No external calls were made.

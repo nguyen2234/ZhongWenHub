@@ -57,8 +57,15 @@ public class AdminOperationsService : IAdminOperationsService
     public async Task<IReadOnlyList<AdminSupportRequestDto>> GetAdminSupportRequestsAsync(string? status, string? search, CancellationToken cancellationToken = default)
     {
         var query = _dbContext.SupportTickets.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("ALL", StringComparison.OrdinalIgnoreCase)) query = query.Where(t => t.Status == status);
-        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(t => t.TicketCode.Contains(search) || t.Subject.Contains(search) || t.StudentEmail.Contains(search) || t.StudentName.Contains(search));
+        if (string.Equals(status, "NEW", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(t => t.Status != "RESOLVED" && t.Status != "CLOSED");
+        else if (!string.IsNullOrWhiteSpace(status) && !status.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(t => t.Status == status);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(t => t.TicketCode.Contains(term) || t.Subject.Contains(term) || t.StudentEmail.Contains(term) || t.StudentName.Contains(term) || t.Description.Contains(term));
+        }
         return await query.OrderByDescending(t => t.CreatedAt).Select(t => new AdminSupportRequestDto(t.Id, t.TicketCode, t.StudentName, t.StudentEmail, t.Subject, t.Description, t.Category, t.Priority, t.Status, t.CreatedAt, t.AdminResponse, t.AdminResponseSentAt, t.AdminResponderName, t.ResponseDeliveryStatus)).ToListAsync(cancellationToken);
     }
 
@@ -477,15 +484,12 @@ public class AdminOperationsService : IAdminOperationsService
                 if (settings != null) return settings;
             }
 
-            var defaultSettings = new AdminSystemSettingsDto();
-            var jsonText = JsonSerializer.Serialize(defaultSettings, new JsonSerializerOptions { WriteIndented = true });
-            await File.WriteAllTextAsync(SettingsFilePath, jsonText, cancellationToken);
-            return defaultSettings;
+            return new AdminSystemSettingsDto { LastUpdatedAt = default };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error reading system settings from {Path}", SettingsFilePath);
-            return new AdminSystemSettingsDto();
+            throw;
         }
         finally
         {

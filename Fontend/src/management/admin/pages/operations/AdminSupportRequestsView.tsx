@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Archive, Check, CheckCheck, ChevronLeft, Clock3, Inbox, Mail, RefreshCw, Search, Send, UserRound } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Archive, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Inbox, Mail, RefreshCw, Search, Send, UserRound } from 'lucide-react';
 import { adminOperationsService, type AdminSupportRequest } from '../../services/admin-operations.service';
 import { supportTicketService } from '../../../support/services/support-ticket.service';
 import type { SupportTicket } from '../../../support/types/support-ticket.types';
+import { getSupportPage } from './admin-support-pagination';
 import './admin-support-inbox.css';
 
 type StatusFilter = 'ALL' | 'NEW' | 'RESOLVED' | 'CLOSED';
@@ -24,19 +25,27 @@ export const AdminSupportRequestsView: React.FC = () => {
   const [ticketDetail, setTicketDetail] = useState<SupportTicket | null>(null);
   const [escalationReason, setEscalationReason] = useState('');
   const [ticketBusy, setTicketBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     try {
       const rows = await adminOperationsService.getAdminSupportRequests(status, query);
+      if (currentRequest !== requestId.current) return;
       setItems(rows);
-      setSelectedId((current) => current && rows.some((row) => row.id === current) ? current : rows[0]?.id ?? null);
       setError('');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Không tải được yêu cầu hỗ trợ.'); }
-    finally { setLoading(false); }
+    } catch (e) { if (currentRequest === requestId.current) setError(e instanceof Error ? e.message : 'Không tải được yêu cầu hỗ trợ.'); }
+    finally { if (currentRequest === requestId.current) setLoading(false); }
   }, [status, query]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { requestId.current++; }; }, [load]);
+  const resultPage = useMemo(() => getSupportPage(items, page), [items, page]);
+  useEffect(() => {
+    if (page !== resultPage.page) setPage(resultPage.page);
+    setSelectedId((current) => resultPage.items.some((item) => item.id === current) ? current : resultPage.items[0]?.id ?? null);
+  }, [page, resultPage]);
   useEffect(() => {
     let active = true;
     setTicketDetail(null);
@@ -100,9 +109,14 @@ export const AdminSupportRequestsView: React.FC = () => {
 
     <div className={`si-workspace ${mobileDetail ? 'si-mobile-detail' : ''}`}>
       <aside className="si-list-pane" aria-label="Danh sách yêu cầu">
-        <div className="si-list-tools"><label className="si-search"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm tên, email hoặc nội dung" aria-label="Tìm yêu cầu"/></label><div className="si-filters" role="group" aria-label="Lọc trạng thái">{([['ALL', 'Tất cả'], ['NEW', 'Chưa phản hồi'], ['RESOLVED', 'Đã phản hồi'], ['CLOSED', 'Đã đóng']] as [StatusFilter, string][]).map(([value, label]) => <button key={value} type="button" onClick={() => setStatus(value)} className={status === value ? 'active' : ''}>{label}</button>)}</div></div>
+        <div className="si-list-tools"><label className="si-search"><Search size={16}/><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Tìm tên, email hoặc nội dung" aria-label="Tìm yêu cầu"/></label><div className="si-filters" role="group" aria-label="Lọc trạng thái">{([['ALL', 'Tất cả'], ['NEW', 'Chưa phản hồi'], ['RESOLVED', 'Đã phản hồi'], ['CLOSED', 'Đã đóng']] as [StatusFilter, string][]).map(([value, label]) => <button key={value} type="button" onClick={() => { setStatus(value); setPage(1); }} className={status === value ? 'active' : ''}>{label}</button>)}</div></div>
         <div className="si-list-caption"><span>HỘP THƯ ĐẾN</span><span>{items.length}</span></div>
-        <div className="si-request-list" aria-live="polite">{loading && !items.length ? <div className="si-list-empty"><RefreshCw size={20} className="si-spin"/><span>Đang tải yêu cầu…</span></div> : !items.length ? <div className="si-list-empty"><Inbox size={23}/><strong>Chưa có yêu cầu phù hợp</strong><span>Thay đổi từ khóa hoặc bộ lọc.</span></div> : items.map((item) => <button key={item.id} type="button" onClick={() => selectItem(item.id)} disabled={sending} className={`si-request ${selectedId === item.id ? 'selected' : ''}`} aria-current={selectedId === item.id ? 'true' : undefined}><span className="si-request-top"><span className={`si-status-dot ${item.status === 'CLOSED' ? 'closed' : item.status === 'RESOLVED' ? 'replied' : ''}`}/><strong>{item.requesterName}</strong><time>{date(item.createdAt, { day: '2-digit', month: 'short' })}</time></span><span className="si-request-subject">{item.subject}</span><span className="si-request-preview">{item.description.replace(/\s+/g, ' ')}</span><span className="si-request-bottom"><span>{item.ticketCode}</span><span>{statusLabel[item.status] || item.status}</span></span></button>)}</div>
+        <div className="si-request-list" aria-live="polite">{loading && !items.length ? <div className="si-list-empty"><RefreshCw size={20} className="si-spin"/><span>Đang tải yêu cầu…</span></div> : !items.length ? <div className="si-list-empty"><Inbox size={23}/><strong>Chưa có yêu cầu phù hợp</strong><span>Thay đổi từ khóa hoặc bộ lọc.</span></div> : resultPage.items.map((item) => <button key={item.id} type="button" onClick={() => selectItem(item.id)} disabled={sending} className={`si-request ${selectedId === item.id ? 'selected' : ''}`} aria-current={selectedId === item.id ? 'true' : undefined}><span className="si-request-top"><span className={`si-status-dot ${item.status === 'CLOSED' ? 'closed' : item.status === 'RESOLVED' ? 'replied' : ''}`}/><strong>{item.requesterName}</strong><time>{date(item.createdAt, { day: '2-digit', month: 'short' })}</time></span><span className="si-request-subject">{item.subject}</span><span className="si-request-preview">{item.description.replace(/\s+/g, ' ')}</span><span className="si-request-bottom"><span>{item.ticketCode}</span><span>{statusLabel[item.status] || item.status}</span></span></button>)}</div>
+        {resultPage.pageCount > 1 && <nav className="si-pagination" aria-label="Phân trang yêu cầu">
+          <button type="button" disabled={resultPage.page <= 1 || loading} onClick={() => setPage(resultPage.page - 1)} aria-label="Trang trước"><ChevronLeft size={16}/></button>
+          <span>Trang {resultPage.page} / {resultPage.pageCount}</span>
+          <button type="button" disabled={resultPage.page >= resultPage.pageCount || loading} onClick={() => setPage(resultPage.page + 1)} aria-label="Trang sau"><ChevronRight size={16}/></button>
+        </nav>}
       </aside>
 
       <article className="si-detail-pane" aria-label="Chi tiết yêu cầu">{!selected ? <div className="si-detail-empty"><Mail size={27}/><strong>Chọn một yêu cầu</strong><span>Nội dung và lịch sử trao đổi sẽ xuất hiện tại đây.</span></div> : <>

@@ -14,6 +14,29 @@ namespace ZhongWenHub.UnitTests;
 
 public sealed class AdminUserServiceRegressionTests
 {
+    [Fact]
+    public async Task Dashboard_CountsEscalatedAndReopenedTicketsAndUsesCalendarDates()
+    {
+        var fixture = await CreateFixtureAsync();
+        await using var db = fixture.Db;
+        using var users = fixture.Users;
+        using var roles = fixture.Roles;
+        foreach (var status in new[] { "NEW", "REOPENED", "ESCALATED", "IN_PROGRESS", "WAITING_STUDENT", "RESOLVED", "CLOSED" })
+            db.SupportTickets.Add(new SupportTicket { Id = Guid.NewGuid(), TicketCode = status, Status = status });
+        await db.SaveChangesAsync();
+
+        var stats = await fixture.Service.GetDashboardStatsAsync(new AdminDashboardFilterDto
+        {
+            Range = "custom", StartDate = new DateTime(2026, 12, 1), EndDate = new DateTime(2026, 12, 3)
+        });
+        Assert.Equal(2, stats.OpenSupportTickets);
+        Assert.Equal(3, stats.InProgressSupportTickets);
+        Assert.Equal(5, stats.PendingSupportTickets);
+        Assert.Equal(2, stats.ResolvedSupportTickets);
+        Assert.Equal(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), stats.AppliedStartDateUtc);
+        Assert.Equal(new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc).AddTicks(-1), stats.AppliedEndDateUtc);
+    }
+
     private static async Task<(ApplicationDbContext Db, UserManager<ApplicationUser> Users, RoleManager<ApplicationRole> Roles, AdminUserService Service)> CreateFixtureAsync(
         params (string Name, string Email, string Role)[] users)
     {
