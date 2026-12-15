@@ -61,3 +61,14 @@ Historical isolated-runtime evidence remains as recorded below and in the linked
 - Legacy direct-wallet upgrade and renewal routes return 410 for students. Cancellation requires Student access. Administrative grants remain available.
 - `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/vip-controller-audit --filter 'FullyQualifiedName~SubscriptionLegacyControllerTests|FullyQualifiedName~VietQrPaymentServiceTests|FullyQualifiedName~SubscriptionServiceTests' --verbosity quiet` passed 32/32.
 - `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/vip-fulfillment-audit --filter FullyQualifiedName~VipFulfillmentSqlServerTests --verbosity quiet` passed 1/1. A guarded disposable SQL Server database verified plan changes, cancellation, renewal and replay with synthetic transactions. No live payment was made.
+
+
+## 2026-12-15 — Admin connection versus learner QR readiness
+
+- Read-only runtime check at `GET http://localhost:5000/api/v1/system/database-environment` confirmed Development / ZhongWenHub_Dev / isTestDatabase=false.
+- Read-only SQL projection of `system_settings` for `sepay_config` confirmed PollingEnabled=false, HasProtectedToken=1, HasAccount=1. No secrets or account details were selected.
+- Learner QR creation is rejected by VietQrPaymentService when SePay readiness is false despite an existing token. Admin previously displayed connection success without checking readiness.
+- Admin heading, saved-connection notice and configuration badge now use readiness and display actionable guidance when synchronization is disabled.
+- `cd Fontend; bun run build` PASS. Existing bundle size and mixed static/dynamic import warnings remain. No browser acceptance or live payment test was performed.
+- User explicitly authorized live SePay polling and the SePay configuration write on ZhongWenHub_Dev. Enabled LivePollingAuthorized in local Development configuration for both source and the running binary directory, then transactionally changed only PollingEnabled from false to true in the existing sepay_config row (one row updated). Local environment configuration is excluded from the commit.
+- Runtime reloaded configuration without restart. SQL read-back confirmed PollingEnabled=true and a fresh sepay_poll_status of OK at 2026-12-15T14:46:31.1293306+00:00, demonstrating the running worker passed the same IsReady predicate used by learner QR creation and completed a provider poll. No new payment order or bank transfer was created for verification. Learner browser acceptance remains unperformed.

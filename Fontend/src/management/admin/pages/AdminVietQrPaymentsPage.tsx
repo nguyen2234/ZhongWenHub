@@ -171,7 +171,7 @@ export function AdminVietQrPaymentsPage() {
     try {
       const updated = await sePayAdminService.update({ apiToken, bankCode: account.bankCode, bankAccountNumber: account.accountNumber });
       setSepay(updated); setApiToken(''); setConfigOpen(false); setConfigMode('view');
-      setNotice(`Đã kết nối SePay với ${account.bankName} · ${account.accountNumber}.`);
+      setNotice(updated.isReady ? `SePay đã sẵn sàng nhận thanh toán qua ${account.bankName}.` : 'Đã lưu kết nối SePay. Thanh toán chưa được kích hoạt. Xem hướng dẫn bên dưới.');
       setResourceError('config');
     } catch (error) {
       const message = requestError('PUT /api/v1/admin/payments/sepay/config', error);
@@ -246,7 +246,7 @@ export function AdminVietQrPaymentsPage() {
   return <main className="vpa-page">
     <header className="vpa-header">
       <div><p className="vpa-eyebrow">VẬN HÀNH &amp; TÀI CHÍNH</p><h1>Quản lý thanh toán</h1><p>Quản lý giao dịch, đối soát và yêu cầu rút tiền.</p></div>
-      <div className="vpa-header-actions"><span className={`vpa-connection ${connectionIsPresent ? 'is-connected' : 'is-disconnected'}`}><i />{connectionIsPresent ? 'SePay đã kết nối' : 'SePay chưa kết nối'}</span><Button variant="secondary" className="vpa-config-trigger" type="button" icon={<Settings2 size={16} />} onClick={openConfig}>Cấu hình SePay</Button></div>
+      <div className="vpa-header-actions"><span className={`vpa-connection ${sepay?.isReady ? 'is-connected' : 'is-disconnected'}`}><i />{sepay?.isReady ? 'SePay sẵn sàng thanh toán' : connectionIsPresent ? 'SePay chưa sẵn sàng thanh toán' : 'SePay chưa kết nối'}</span><Button variant="secondary" className="vpa-config-trigger" type="button" icon={<Settings2 size={16} />} onClick={openConfig}>Cấu hình SePay</Button></div>
     </header>
 
     <section className="vpa-metrics" aria-label="Thống kê thanh toán">
@@ -257,6 +257,11 @@ export function AdminVietQrPaymentsPage() {
     </section>
 
     {Object.entries(apiErrors).filter(([key]) => key !== 'detail' && key !== 'action').map(([key, message]) => <div className="vpa-alert vpa-alert-error" role="alert" key={key}><AlertCircle size={17} /><span>{message}</span></div>)}
+    {connectionIsPresent && !sepay?.isReady && <div className="vpa-alert vpa-alert-error" role="alert"><AlertCircle size={17} /><span>{!sepay?.livePollingAuthorized
+      ? 'Đã lưu kết nối SePay, nhưng máy chủ chưa cho phép đồng bộ giao dịch. Quản trị triển khai cần bật SePay__LivePollingAuthorized trên API, khởi động lại API rồi lưu lại kết nối SePay. Học viên hiện chưa thể tạo mã QR.'
+      : !sepay?.pollingEnabled
+        ? 'Đã lưu kết nối SePay, nhưng đồng bộ giao dịch chưa bật. Mở Cấu hình SePay và kết nối lại bằng API Token để kích hoạt. Học viên hiện chưa thể tạo mã QR.'
+        : 'Cấu hình SePay chưa đủ điều kiện nhận thanh toán. Mở Cấu hình SePay để kiểm tra lại token và tài khoản ngân hàng.'}</span></div>}
     {notice && <div className="vpa-alert vpa-alert-success" role="status"><Check size={17} /><span>{notice}</span><button type="button" aria-label="Đóng thông báo" onClick={() => setNotice('')}><X size={15} /></button></div>}
 
     <section className="vpa-workspace">
@@ -292,7 +297,7 @@ export function AdminVietQrPaymentsPage() {
       <button className="vpa-modal-close" type="button" aria-label="Đóng cấu hình" onClick={closeConfig} disabled={configBusy}><X size={19} /></button>
       <div className="vpa-modal-heading"><span className="vpa-modal-icon"><Landmark size={21} /></span><div><h2 id="vpa-config-title">Kết nối SePay</h2><p>Thiết lập thanh toán tự động</p></div></div>
       {connectionIsPresent && configMode === 'view' ? <>
-        <div className="vpa-connected-card"><div className="vpa-connected-top"><h3>Kết nối SePay</h3><span className="vpa-connected-badge"><i />Đã kết nối</span></div><div className="vpa-bank-account"><span className="vpa-bank-icon"><Landmark size={18} /></span><div><strong>{sepay?.bankName}</strong><span>{sepay?.accountHolder || 'Chủ tài khoản chưa được SePay cung cấp'}</span><span>•••• •••• {sepay?.accountNumber?.slice(-4)}</span></div><BadgeCheck size={18} /></div><div className="vpa-config-meta"><div><span>API Token</span><strong>{sepay?.maskedApiToken || '••••••••••••'}</strong></div><div><span>Chu kỳ đồng bộ</span><strong>30 giây</strong></div><div><span>Trạng thái đồng bộ</span><strong className={sepay?.isReady ? 'is-ready' : 'is-locked'}>{sepay?.isReady ? 'Hoạt động' : sepay?.livePollingAuthorized ? 'Chưa bật đồng bộ' : 'Đang khóa theo quyền triển khai'}</strong></div><div>{sepay?.lastSyncAt && <><span>Lần gần nhất</span><strong>{dateTime(sepay.lastSyncAt)}</strong></>}</div></div></div>
+        <div className="vpa-connected-card"><div className="vpa-connected-top"><h3>Kết nối SePay</h3><span className="vpa-connected-badge"><i />{sepay?.isReady ? 'Sẵn sàng thanh toán' : 'Chưa sẵn sàng thanh toán'}</span></div><div className="vpa-bank-account"><span className="vpa-bank-icon"><Landmark size={18} /></span><div><strong>{sepay?.bankName}</strong><span>{sepay?.accountHolder || 'Chủ tài khoản chưa được SePay cung cấp'}</span><span>•••• •••• {sepay?.accountNumber?.slice(-4)}</span></div><BadgeCheck size={18} /></div><div className="vpa-config-meta"><div><span>API Token</span><strong>{sepay?.maskedApiToken || '••••••••••••'}</strong></div><div><span>Chu kỳ đồng bộ</span><strong>30 giây</strong></div><div><span>Trạng thái đồng bộ</span><strong className={sepay?.isReady ? 'is-ready' : 'is-locked'}>{sepay?.isReady ? 'Hoạt động' : sepay?.livePollingAuthorized ? 'Chưa bật đồng bộ' : 'Đang khóa theo quyền triển khai'}</strong></div><div>{sepay?.lastSyncAt && <><span>Lần gần nhất</span><strong>{dateTime(sepay.lastSyncAt)}</strong></>}</div></div></div>
         <button className="vpa-change-token" type="button" onClick={() => { setApiToken(''); setConfigMode('token'); setConfigError(''); }}>Thay đổi API Token</button>
         <button className="vpa-change-token" type="button" disabled={configBusy} onClick={() => void disconnect()}>Ngắt kết nối</button>
         {configError && <div className="vpa-inline-error" role="alert"><AlertCircle size={16} />{configError}</div>}
