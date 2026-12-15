@@ -535,6 +535,8 @@ public class TeacherClassService : ITeacherClassService
                     throw new InvalidOperationException("Không thể ghi danh vào lớp học đã kết thúc hoặc đã lưu trữ.");
                 }
 
+                await EnsureStandaloneClassMembershipAsync(classId, cancellationToken);
+
                 // Capacity check inside serialized critical section
                 var activeCount = await _dbContext.TeachingClassMembers
                     .CountAsync(m => m.ClassId == classId && m.Status == "ACTIVE", cancellationToken);
@@ -678,6 +680,8 @@ public class TeacherClassService : ITeacherClassService
             throw new UnauthorizedAccessException("Bạn không có quyền quản lý thành viên lớp học này.");
         }
 
+        await EnsureStandaloneClassMembershipAsync(classId, cancellationToken);
+
         var member = await _dbContext.TeachingClassMembers
             .FirstOrDefaultAsync(m => m.ClassId == classId && m.StudentId == studentId, cancellationToken);
 
@@ -691,6 +695,13 @@ public class TeacherClassService : ITeacherClassService
 
         _logger.LogInformation("Đã xóa học viên {StudentId} khỏi lớp {ClassId}", studentId, classId);
         return true;
+    }
+
+    // Linked cohorts are populated by the canonical course enrollment/payment flow.
+    private async Task EnsureStandaloneClassMembershipAsync(Guid classId, CancellationToken cancellationToken)
+    {
+        if (await _dbContext.TeachingPackages.AnyAsync(p => p.LinkedClassId == classId, cancellationToken))
+            throw new InvalidOperationException("Lớp thuộc khóa học. Vui lòng quản lý ghi danh qua khóa học.");
     }
 
     public async Task<IReadOnlyList<ClassScheduleDto>> GetClassSchedulesAsync(Guid classId, CancellationToken cancellationToken = default)

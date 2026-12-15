@@ -354,6 +354,10 @@ public class TeacherClassesController : BaseApiController
         {
             return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
         }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Lỗi khi xóa học viên {StudentId} khỏi lớp {ClassId}", studentId, classId);

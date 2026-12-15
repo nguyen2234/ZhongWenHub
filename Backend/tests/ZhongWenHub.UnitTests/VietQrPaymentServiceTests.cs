@@ -89,6 +89,29 @@ public class VietQrPaymentServiceTests
         new(db, new FakeSubscriptionService(), CreateSePayPollingService(db));
 
     [Fact]
+    public async Task OrderReadback_LabelsSqlUtcTimestampsForBrowser()
+    {
+        using var db = CreateDb();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, UserName = "utc-test", Email = "utc@test.local" });
+        var createdAt = new DateTime(2026, 12, 15, 2, 0, 0, DateTimeKind.Unspecified);
+        var order = new VietQrPaymentOrder
+        {
+            UserId = studentId, OrderCode = "ZWHQRUTC001", TargetType = "VIP_PLAN", TargetId = "Premium",
+            CreatedAt = createdAt, ExpiresAt = createdAt.AddMinutes(30), Status = "PENDING",
+        };
+        db.VietQrPaymentOrders.Add(order);
+        await db.SaveChangesAsync();
+
+        var result = await CreateOrders(db).GetMyOrderByIdAsync(studentId, order.Id);
+        Assert.NotNull(result);
+        Assert.Equal(DateTimeKind.Utc, result.CreatedAt.Kind);
+        Assert.Equal(DateTimeKind.Utc, result.ExpiresAt!.Value.Kind);
+        Assert.Equal(createdAt.AddMinutes(30).Ticks, result.ExpiresAt.Value.Ticks);
+        Assert.EndsWith("Z", JsonSerializer.Serialize(result.ExpiresAt).Trim('"'));
+    }
+
+    [Fact]
     public async Task SePayConfig_CannotEnablePollingWithoutDeploymentAuthorization()
     {
         using var db = CreateDb();

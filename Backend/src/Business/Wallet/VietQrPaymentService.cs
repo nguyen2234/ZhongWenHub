@@ -961,6 +961,10 @@ public class VietQrPaymentService : IVietQrPaymentService
         };
     }
 
+    // SQL Server does not preserve DateTime.Kind for UTC datetime2 columns.
+    private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+    private static DateTime? AsUtc(DateTime? value) => value.HasValue ? AsUtc(value.Value) : null;
+
     private static VietQrOrderDto MapToDto(VietQrPaymentOrder o) => new()
     {
         Id = o.Id,
@@ -983,19 +987,19 @@ public class VietQrPaymentService : IVietQrPaymentService
         AccountHolder = o.AccountHolder,
         TransferContent = o.TransferContent,
         QrImageUrl = o.QrImageUrl,
-        StudentTransferredAt = o.StudentTransferredAt,
-        ExpiresAt = o.ExpiresAt,
+        StudentTransferredAt = AsUtc(o.StudentTransferredAt),
+        ExpiresAt = AsUtc(o.ExpiresAt),
         StudentNote = o.StudentNote,
         ReviewedByAdminId = o.ReviewedByAdminId,
-        ReviewedAt = o.ReviewedAt,
+        ReviewedAt = AsUtc(o.ReviewedAt),
         AdminNote = o.AdminNote,
         BankTransactionReference = o.BankTransactionReference,
         RefundReference = o.RefundReference,
         RefundedByAdminId = o.RefundedByAdminId,
-        RefundedAt = o.RefundedAt,
+        RefundedAt = AsUtc(o.RefundedAt),
         RefundNote = o.RefundNote,
         WalletTransactionId = o.WalletTransactionId,
-        CreatedAt = o.CreatedAt,
-        UpdatedAt = o.UpdatedAt,
+        CreatedAt = AsUtc(o.CreatedAt),
+        UpdatedAt = AsUtc(o.UpdatedAt),
     };
 }

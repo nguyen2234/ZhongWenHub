@@ -65,6 +65,51 @@ public class TeacherClassServiceTests
     }
 
     [Fact]
+    public async Task LinkedCourseCohort_ManualMembershipChangesCannotBypassEnrollment()
+    {
+        using var db = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var user = new FakeCurrentUserService { UserId = teacherId };
+        var service = new TeacherClassService(db, user, NullLogger<TeacherClassService>.Instance);
+        var cls = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Paid course cohort", Code = "PAID-COHORT", HskLevelId = "level-hsk-1",
+            Capacity = 5, StartDate = DateTime.UtcNow.AddDays(7)
+        });
+        var enrolledId = Guid.NewGuid();
+        var outsiderId = Guid.NewGuid();
+        var outsider = new ApplicationUser { Id = outsiderId, UserName = "outsider", Email = "outsider@example.test" };
+        db.Users.Add(outsider);
+        await db.SaveChangesAsync();
+        await EnsureStudentRoleAsync(db, outsider);
+        db.TeachingPackages.Add(new TeachingPackage
+        {
+            Id = Guid.NewGuid(), TeacherId = teacherId, LinkedClassId = cls.Id,
+            Title = "Paid course", FeeVnd = 100000m, Status = "OPEN"
+        });
+        db.TeachingClassMembers.Add(new TeachingClassMember
+        {
+            Id = Guid.NewGuid(), ClassId = cls.Id, StudentId = enrolledId,
+            Status = "ACTIVE", EnrolledAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.AddMemberAsync(cls.Id, new AddClassMemberDto { StudentIdentifier = outsiderId.ToString() }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RemoveMemberAsync(cls.Id, enrolledId));
+        var members = await db.TeachingClassMembers.Where(m => m.ClassId == cls.Id).ToListAsync();
+        Assert.Single(members);
+        Assert.Equal(enrolledId, members[0].StudentId);
+        Assert.Equal("ACTIVE", members[0].Status);
+        Assert.Empty(await db.TeachingPackageEnrollments.ToListAsync());
+
+        user.UserId = Guid.NewGuid();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.AddMemberAsync(cls.Id, new AddClassMemberDto { StudentIdentifier = outsiderId.ToString() }));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RemoveMemberAsync(cls.Id, enrolledId));
+    }
+
+    [Fact]
     public async Task GetClassesAsync_UnauthenticatedUser_ThrowsUnauthorizedAccessException()
     {
         using var dbContext = CreateInMemoryDbContext();
