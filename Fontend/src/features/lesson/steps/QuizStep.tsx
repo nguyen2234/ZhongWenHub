@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { HelpCircle, ArrowRight } from 'lucide-react';
 import { type QuizQuestionItem } from '../types';
 import { AnswerFeedback } from '../components/AnswerFeedback';
@@ -6,19 +6,22 @@ import { AnswerFeedback } from '../components/AnswerFeedback';
 interface QuizStepProps {
   quiz: QuizQuestionItem[];
   onCompleteQuiz: (score: number, total: number) => void;
+  onQuestionAnswered?: (questionId: string, isCorrect: boolean, durationMs: number) => void;
 }
 
-export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
+export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz, onQuestionAnswered }) => {
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [hasChecked, setHasChecked] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
+  const questionStartedAt = useRef(Date.now());
 
   useEffect(() => {
     setCurrentQIndex(0);
     setSelectedOption(null);
     setHasChecked(false);
     setCorrectCount(0);
+    questionStartedAt.current = Date.now();
   }, [quiz]);
 
   if (!quiz || quiz.length === 0 || !quiz[currentQIndex]) {
@@ -56,7 +59,9 @@ export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
   const handleCheck = () => {
     if (selectedOption !== null && !hasChecked) {
       setHasChecked(true);
-      if (selectedOption === currentQ.correctIndex) {
+      const correct = selectedOption === currentQ.correctIndex;
+      onQuestionAnswered?.(String(currentQ.id), correct, Math.max(0, Date.now() - questionStartedAt.current));
+      if (correct) {
         setCorrectCount((c) => c + 1);
       }
     }
@@ -67,6 +72,7 @@ export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
       setCurrentQIndex((idx) => idx + 1);
       setSelectedOption(null);
       setHasChecked(false);
+      questionStartedAt.current = Date.now();
     } else {
       // correctCount was already incremented inside handleCheck when checking the final question
       onCompleteQuiz(correctCount, quiz.length);

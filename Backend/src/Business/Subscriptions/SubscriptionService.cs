@@ -56,6 +56,34 @@ public sealed class SubscriptionService : ISubscriptionService
         ["ai_error_analysis"] = true,
     };
 
+    private static readonly IReadOnlyDictionary<string, int> FreeDefaultFeatureDailyLimits = new Dictionary<string, int>
+    {
+        ["ai_tutor"] = 10, ["ai_personalized_exercises"] = 0, ["ai_conversation"] = 0, ["ai_error_analysis"] = 0
+    };
+    private static readonly IReadOnlyDictionary<string, int> BasicDefaultFeatureDailyLimits = new Dictionary<string, int>
+    {
+        ["ai_tutor"] = 50, ["ai_personalized_exercises"] = 20, ["ai_conversation"] = 30, ["ai_error_analysis"] = 0
+    };
+    private static readonly IReadOnlyDictionary<string, int> PremiumDefaultFeatureDailyLimits = new Dictionary<string, int>
+    {
+        ["ai_tutor"] = -1, ["ai_personalized_exercises"] = -1, ["ai_conversation"] = -1, ["ai_error_analysis"] = 20
+    };
+
+    private static IReadOnlyDictionary<string, int> ResolveFeatureDailyLimits(string code, IReadOnlyDictionary<string, int>? custom)
+    {
+        var defaults = code.Equals("Premium", StringComparison.OrdinalIgnoreCase)
+            ? PremiumDefaultFeatureDailyLimits
+            : code.Equals("Basic", StringComparison.OrdinalIgnoreCase)
+                ? BasicDefaultFeatureDailyLimits
+                : FreeDefaultFeatureDailyLimits;
+        var result = new Dictionary<string, int>(defaults);
+        if (custom is not null)
+            foreach (var kv in custom)
+                if (defaults.ContainsKey(kv.Key))
+                    result[kv.Key] = Math.Clamp(kv.Value, -1, 10000);
+        return result;
+    }
+
     private static IReadOnlyDictionary<string, bool> ResolveFeatureEntitlements(string code, IReadOnlyDictionary<string, bool>? custom)
     {
         var defaults = code.Equals("Premium", StringComparison.OrdinalIgnoreCase)
@@ -96,7 +124,8 @@ public sealed class SubscriptionService : ISubscriptionService
             ],
             DefaultDurationMonths: 1,
             IsActive: true,
-            FeatureEntitlements: FreeDefaultEntitlements),
+            FeatureEntitlements: FreeDefaultEntitlements,
+            FeatureDailyLimits: FreeDefaultFeatureDailyLimits),
         new SubscriptionPlanDto(
             Code: "Basic",
             Name: "VIP Basic",
@@ -106,17 +135,18 @@ public sealed class SubscriptionService : ISubscriptionService
             MockExamMonthlyLimit: 10,
             HasAdvancedAiPath: true,
             HasPriorityAiGrading: false,
-            IsAdFree: true,
+            IsAdFree: false,
             Features:
             [
                 "50 lượt hỏi AI Tutor mỗi ngày",
                 "10 đề thi thử HSK mỗi tháng",
                 "Lộ trình học tập AI cá nhân hóa",
-                "Trải nghiệm học tập không quảng cáo"
+                "Giới hạn AI rộng hơn gói miễn phí"
             ],
             DefaultDurationMonths: 1,
             IsActive: true,
-            FeatureEntitlements: BasicDefaultEntitlements),
+            FeatureEntitlements: BasicDefaultEntitlements,
+            FeatureDailyLimits: BasicDefaultFeatureDailyLimits),
         new SubscriptionPlanDto(
             Code: "Premium",
             Name: "VIP Premium",
@@ -126,17 +156,18 @@ public sealed class SubscriptionService : ISubscriptionService
             MockExamMonthlyLimit: -1,
             HasAdvancedAiPath: true,
             HasPriorityAiGrading: true,
-            IsAdFree: true,
+            IsAdFree: false,
             Features:
             [
                 "AI Tutor không giới hạn lượt mỗi ngày",
                 "Đề thi thử HSK không giới hạn",
                 "Chấm điểm AI Speaking & Writing ưu tiên",
-                "Lộ trình học tập AI nâng cao & không quảng cáo"
+                "Lộ trình học tập AI nâng cao"
             ],
             DefaultDurationMonths: 1,
             IsActive: true,
-            FeatureEntitlements: PremiumDefaultEntitlements)
+            FeatureEntitlements: PremiumDefaultEntitlements,
+            FeatureDailyLimits: PremiumDefaultFeatureDailyLimits)
     ];
 
     private readonly ApplicationDbContext _dbContext;
@@ -201,11 +232,12 @@ public sealed class SubscriptionService : ISubscriptionService
             MockExamMonthlyLimit = dto.MockExamMonthlyLimit,
             HasAdvancedAiPath = dto.HasAdvancedAiPath,
             HasPriorityAiGrading = dto.HasPriorityAiGrading,
-            IsAdFree = dto.IsAdFree,
+            IsAdFree = false,
             Features = dto.Features is { Count: > 0 }
                 ? dto.Features.Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim()).ToList()
                 : existing.Features,
-            FeatureEntitlements = ResolveFeatureEntitlements(existing.Code, dto.FeatureEntitlements ?? existing.FeatureEntitlements)
+            FeatureEntitlements = ResolveFeatureEntitlements(existing.Code, dto.FeatureEntitlements ?? existing.FeatureEntitlements),
+            FeatureDailyLimits = ResolveFeatureDailyLimits(existing.Code, dto.FeatureDailyLimits ?? existing.FeatureDailyLimits)
         };
 
         catalog[index] = updated;
@@ -245,7 +277,41 @@ public sealed class SubscriptionService : ISubscriptionService
             .AsNoTracking()
             .FirstOrDefaultAsync(w => w.UserId == userId, cancellationToken);
 
-        return BuildSummary(subscription, wallet, catalog);
+        var summary = BuildSummary(subscription, wallet, catalog);
+        var requestsUsedToday = await _dbContext.AiUsageLogs
+            .AsNoTracking()
+            .CountAsync(x => x.UserId == userId && x.CreatedAt >= DateTime.UtcNow.Date && x.Success && x.Feature == "AI_TUTOR", cancellationToken);
+        var featureUsage = await _dbContext.AiUsageLogs
+            .AsNoTracking()
+            .Where(x => x.UserId == userId && x.CreatedAt >= DateTime.UtcNow.Date && x.Success)
+            .GroupBy(x => x.Feature)
+            .Select(g => new { Feature = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Feature, x => x.Count, cancellationToken);
+        var featureRequestsUsedToday = new Dictionary<string, int>
+        {
+            ["ai_tutor"] = featureUsage.GetValueOrDefault("AI_TUTOR"),
+            ["ai_personalized_exercises"] = featureUsage.GetValueOrDefault("AI_EXERCISE_GEN"),
+            // A voice turn can generate separate STT/TTS usage rows. Count those
+            // against the same conversation allowance so the audio endpoints
+            // cannot bypass the configured daily quota.
+            ["ai_conversation"] = featureUsage.GetValueOrDefault("AI_CONVERSATION")
+                + featureUsage.GetValueOrDefault("AI_CONVERSATION_STT")
+                + featureUsage.GetValueOrDefault("AI_CONVERSATION_TTS"),
+            ["ai_error_analysis"] = featureUsage.GetValueOrDefault("AI_ERROR_ANALYSIS")
+        };
+        var monthStartUtc = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var mockExamAttemptsUsedThisMonth = await _dbContext.StudentExamAttempts
+            .AsNoTracking()
+            .CountAsync(x => x.UserId == userId && x.StartedAt >= monthStartUtc && x.Exam != null && x.Exam.ExamType == "MOCK", cancellationToken);
+        return summary with
+        {
+            Entitlements = summary.Entitlements with
+            {
+                AiTutorRequestsUsedToday = requestsUsedToday,
+                FeatureRequestsUsedToday = featureRequestsUsedToday,
+                MockExamAttemptsUsedThisMonth = mockExamAttemptsUsedThisMonth
+            }
+        };
     }
 
     public async Task<SubscriptionEntitlementsDto> GetEntitlementsAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -369,7 +435,12 @@ public sealed class SubscriptionService : ISubscriptionService
                 var parsed = JsonSerializer.Deserialize<List<SubscriptionPlanDto>>(setting.Value, JsonOptions);
                 if (parsed is { Count: 3 })
                 {
-                    return parsed;
+                    return parsed.Select(plan => plan with
+                    {
+                        IsAdFree = false,
+                        FeatureEntitlements = ResolveFeatureEntitlements(plan.Code, plan.FeatureEntitlements),
+                        FeatureDailyLimits = ResolveFeatureDailyLimits(plan.Code, plan.FeatureDailyLimits)
+                    }).ToList();
                 }
             }
             catch
@@ -378,7 +449,12 @@ public sealed class SubscriptionService : ISubscriptionService
             }
         }
 
-        return DefaultPlanCatalog;
+        return DefaultPlanCatalog.Select(plan => plan with
+        {
+            IsAdFree = false,
+            FeatureEntitlements = ResolveFeatureEntitlements(plan.Code, plan.FeatureEntitlements),
+            FeatureDailyLimits = ResolveFeatureDailyLimits(plan.Code, plan.FeatureDailyLimits)
+        }).ToList();
     }
 
     private async Task<SubscriptionActionResultDto> ExecuteWalletPurchaseAsync(
@@ -572,8 +648,9 @@ public sealed class SubscriptionService : ISubscriptionService
                 MockExamMonthlyLimit: effectivePlanDto.MockExamMonthlyLimit,
                 HasAdvancedAiPath: effectivePlanDto.HasAdvancedAiPath,
                 HasPriorityAiGrading: effectivePlanDto.HasPriorityAiGrading,
-                IsAdFree: effectivePlanDto.IsAdFree,
-                FeatureEntitlements: ResolveFeatureEntitlements(effectivePlanDto.Code, effectivePlanDto.FeatureEntitlements)));
+                IsAdFree: false,
+                FeatureEntitlements: ResolveFeatureEntitlements(effectivePlanDto.Code, effectivePlanDto.FeatureEntitlements),
+                FeatureDailyLimits: ResolveFeatureDailyLimits(effectivePlanDto.Code, effectivePlanDto.FeatureDailyLimits)));
     }
 
     public async Task<IReadOnlyList<AdminSubscriberItemDto>> GetAdminSubscribersAsync(CancellationToken cancellationToken = default)

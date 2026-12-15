@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ZhongWenHub.Data.Entities.Content;
@@ -14,7 +15,8 @@ public interface IUploadAssetService
         string contentType,
         long fileSize,
         string assetType = "Video",
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? originalFileName = null);
 
     Task<VideoUploadAsset> ValidateAndClaimAssetAsync(
         Guid uploadId,
@@ -26,5 +28,12 @@ public interface IUploadAssetService
 
     Task<VideoUploadAsset?> GetAssetByIdAsync(
         Guid uploadId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<VideoUploadAsset>> GetAudioLibraryAsync(
+        string userId,
+        bool isAdmin,
+        string? search,
+        int limit,
         CancellationToken cancellationToken = default);
 }

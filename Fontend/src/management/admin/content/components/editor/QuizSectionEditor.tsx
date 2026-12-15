@@ -5,12 +5,14 @@ import type { LessonExerciseItem } from '../../types';
 
 interface QuizSectionEditorProps {
   lessonId: string;
+  hskLevel: number;
   exercises: LessonExerciseItem[];
   onChange: (updatedExercises: LessonExerciseItem[]) => void;
 }
 
 export const QuizSectionEditor: React.FC<QuizSectionEditorProps> = ({
   lessonId,
+  hskLevel,
   exercises,
   onChange,
 }) => {
@@ -270,6 +272,7 @@ export const QuizSectionEditor: React.FC<QuizSectionEditorProps> = ({
         section="QUIZ"
         initialItem={editingItem}
         lessonId={lessonId}
+        hskLevel={hskLevel}
         nextOrder={quizItems.length + 1}
         onSave={handleSaveItem}
       />

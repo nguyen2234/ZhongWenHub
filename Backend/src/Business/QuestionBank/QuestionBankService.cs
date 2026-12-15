@@ -1,4 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Learning;
@@ -13,6 +16,7 @@ namespace ZhongWenHub.Business.QuestionBank;
 
 public class QuestionBankService : IQuestionBankService
 {
+    private static readonly JsonSerializerOptions FormatJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly ApplicationDbContext _dbContext;
     private readonly ILearningService _learningService;
 
@@ -133,6 +137,7 @@ public class QuestionBankService : IQuestionBankService
                 PromptVietnamese = e.PromptVietnamese,
                 AudioUrl = e.AudioUrl,
                 OptionsJson = e.OptionsJson,
+                LessonPresentationJson = e.LessonPresentationJson,
                 CorrectOptionIndex = e.CorrectOptionIndex,
                 CorrectAnswer = e.CorrectAnswer,
                 Explanation = e.Explanation,
@@ -166,7 +171,12 @@ public class QuestionBankService : IQuestionBankService
 
         foreach (var item in items)
         {
+            var format = ReadFormatContent(item.LessonPresentationJson);
             item.Options = QuestionValidationHelper.ParseOptions(item.OptionsJson);
+            item.MatchingPairs = format.MatchingPairs ?? [];
+            item.SentenceTokens = format.SentenceTokens ?? QuestionValidationHelper.ParseBracketedTokens(item.PromptHanzi);
+            item.ReadingPassage = format.ReadingPassage;
+            item.ClozeBlanks = format.ClozeBlanks ?? [];
             item.HasSubstantiveExplanation = QuestionValidationHelper.HasSubstantiveExplanation(
                 item.Explanation,
                 item.CorrectAnswer);
@@ -196,7 +206,11 @@ public class QuestionBankService : IQuestionBankService
             dto.Type, dto.Skill, dto.HskLevel, dto.Difficulty,
             dto.Title, dto.Instruction, dto.PromptHanzi, dto.PromptPinyin,
             dto.PromptVietnamese, dto.AudioUrl, optionsJson, dto.CorrectOptionIndex,
-            dto.CorrectAnswer, dto.Explanation, dto.Tags);
+            dto.CorrectAnswer, dto.Explanation, dto.Tags,
+            dto.SentenceTokens,
+            dto.MatchingPairs?.Select(p => (p.Id, p.Hanzi, p.Meaning)).ToList(),
+            dto.ReadingPassage,
+            dto.ClozeBlanks?.Select(b => (b.Answer, (IReadOnlyCollection<string>?)b.Options)).ToList());
 
         if (!validation.IsValid)
         {
@@ -220,6 +234,7 @@ public class QuestionBankService : IQuestionBankService
             PromptVietnamese = dto.PromptVietnamese?.Trim(),
             AudioUrl = dto.AudioUrl?.Trim(),
             OptionsJson = optionsJson,
+            LessonPresentationJson = MergeFormatContent(null, dto.MatchingPairs, dto.SentenceTokens, dto.ReadingPassage, dto.ClozeBlanks),
             CorrectOptionIndex = validation.NormalizedCorrectOptionIndex,
             CorrectAnswer = validation.NormalizedCorrectAnswer,
             Explanation = dto.Explanation?.Trim(),
@@ -248,11 +263,22 @@ public class QuestionBankService : IQuestionBankService
         if (entity == null) return null;
 
         var optionsJson = ResolveOptionsJson(dto.OptionsJson, dto.Options);
+        var existingFormat = ReadFormatContent(entity.LessonPresentationJson);
+        // Update payloads may omit these newly introduced fields; retain the saved format payload
+        // so editing unrelated metadata does not make a valid structured question fail validation.
+        var matchingPairs = dto.MatchingPairs ?? existingFormat.MatchingPairs;
+        var sentenceTokens = dto.SentenceTokens ?? existingFormat.SentenceTokens;
+        var readingPassage = dto.ReadingPassage ?? existingFormat.ReadingPassage;
+        var clozeBlanks = dto.ClozeBlanks ?? existingFormat.ClozeBlanks;
         var validation = QuestionValidationHelper.ValidateQuestion(
             dto.Type, dto.Skill, dto.HskLevel, dto.Difficulty,
             dto.Title, dto.Instruction, dto.PromptHanzi, dto.PromptPinyin,
             dto.PromptVietnamese, dto.AudioUrl, optionsJson, dto.CorrectOptionIndex,
-            dto.CorrectAnswer, dto.Explanation, dto.Tags);
+            dto.CorrectAnswer, dto.Explanation, dto.Tags,
+            sentenceTokens,
+            matchingPairs?.Select(p => (p.Id, p.Hanzi, p.Meaning)).ToList(),
+            readingPassage,
+            clozeBlanks?.Select(b => (b.Answer, (IReadOnlyCollection<string>?)b.Options)).ToList());
 
         if (!validation.IsValid)
         {
@@ -270,6 +296,7 @@ public class QuestionBankService : IQuestionBankService
         entity.PromptVietnamese = dto.PromptVietnamese?.Trim();
         entity.AudioUrl = dto.AudioUrl?.Trim();
         entity.OptionsJson = optionsJson;
+        entity.LessonPresentationJson = MergeFormatContent(entity.LessonPresentationJson, dto.MatchingPairs, dto.SentenceTokens, dto.ReadingPassage, dto.ClozeBlanks);
         entity.CorrectOptionIndex = validation.NormalizedCorrectOptionIndex;
         entity.CorrectAnswer = validation.NormalizedCorrectAnswer;
         entity.Explanation = dto.Explanation?.Trim();
@@ -541,7 +568,11 @@ public class QuestionBankService : IQuestionBankService
                 item.CorrectOptionIndex,
                 item.CorrectAnswer,
                 item.Explanation,
-                item.Tags);
+                item.Tags,
+                item.SentenceTokens,
+                item.MatchingPairs?.Select(p => (p.Id, p.Hanzi, p.Meaning)).ToList(),
+                item.ReadingPassage,
+                item.ClozeBlanks?.Select(b => (b.Answer, (IReadOnlyCollection<string>?)b.Options)).ToList());
 
             if (!val.IsValid)
             {
@@ -578,6 +609,7 @@ public class QuestionBankService : IQuestionBankService
                 PromptVietnamese = item.PromptVietnamese?.Trim(),
                 AudioUrl = item.AudioUrl?.Trim(),
                 OptionsJson = optionsJson,
+                LessonPresentationJson = MergeFormatContent(null, item.MatchingPairs, item.SentenceTokens, item.ReadingPassage, item.ClozeBlanks),
                 CorrectOptionIndex = val.NormalizedCorrectOptionIndex,
                 CorrectAnswer = val.NormalizedCorrectAnswer,
                 Explanation = item.Explanation?.Trim(),
@@ -772,7 +804,11 @@ public class QuestionBankService : IQuestionBankService
                 entity.Type, entity.Skill, entity.HskLevel, entity.Difficulty,
                 entity.Title, entity.Instruction, entity.PromptHanzi, entity.PromptPinyin,
                 entity.PromptVietnamese, entity.AudioUrl, entity.OptionsJson, entity.CorrectOptionIndex,
-                entity.CorrectAnswer, entity.Explanation, entity.Tags);
+                entity.CorrectAnswer, entity.Explanation, entity.Tags,
+                ReadFormatContent(entity.LessonPresentationJson).SentenceTokens,
+                ReadFormatContent(entity.LessonPresentationJson).MatchingPairs?.Select(p => (p.Id, p.Hanzi, p.Meaning)).ToList(),
+                ReadFormatContent(entity.LessonPresentationJson).ReadingPassage,
+                ReadFormatContent(entity.LessonPresentationJson).ClozeBlanks?.Select(b => (b.Answer, (IReadOnlyCollection<string>?)b.Options)).ToList());
 
             if (!val.IsValid)
             {
@@ -867,7 +903,11 @@ public class QuestionBankService : IQuestionBankService
             entity.Type, entity.Skill, entity.HskLevel, entity.Difficulty,
             entity.Title, entity.Instruction, entity.PromptHanzi, entity.PromptPinyin,
             entity.PromptVietnamese, entity.AudioUrl, entity.OptionsJson, entity.CorrectOptionIndex,
-            entity.CorrectAnswer, entity.Explanation, entity.Tags);
+            entity.CorrectAnswer, entity.Explanation, entity.Tags,
+            ReadFormatContent(entity.LessonPresentationJson).SentenceTokens,
+            ReadFormatContent(entity.LessonPresentationJson).MatchingPairs?.Select(p => (p.Id, p.Hanzi, p.Meaning)).ToList(),
+            ReadFormatContent(entity.LessonPresentationJson).ReadingPassage,
+            ReadFormatContent(entity.LessonPresentationJson).ClozeBlanks?.Select(b => (b.Answer, (IReadOnlyCollection<string>?)b.Options)).ToList());
 
         if (!QuestionValidationHelper.IsPublishQualified(val, entity.Explanation, entity.CorrectAnswer, out var publishReason))
         {
@@ -1378,7 +1418,7 @@ public class QuestionBankService : IQuestionBankService
 
         var questions = exerciseIds
             .Where(id => exercises.ContainsKey(id))
-            .Select(id => MapToStudentQuestionDto(exercises[id], reasons.GetValueOrDefault(id)))
+            .Select(id => MapToStudentQuestionDto(exercises[id], reasons.GetValueOrDefault(id), session.Id))
             .ToList();
 
         return new PracticeSessionDto
@@ -1461,7 +1501,13 @@ public class QuestionBankService : IQuestionBankService
                 userAns?.SelectedOption,
                 userAns?.OrderedTokens,
                 userAns?.MatchedPairs,
-                userAns?.TextAnswer);
+                userAns?.TextAnswer,
+                userAns?.ClozeAnswers,
+                ReadFormatContent(ex.LessonPresentationJson).ClozeBlanks?.Select(b => b.Answer).ToList(),
+                ReadFormatContent(ex.LessonPresentationJson).SentenceTokens,
+                ReadFormatContent(ex.LessonPresentationJson).MatchingPairs?.Select(p => p.Id).ToList(),
+                userAns?.MatchingSelections,
+                BuildExpectedMatchingSelections(session.Id, ex.Id, ReadFormatContent(ex.LessonPresentationJson).MatchingPairs));
 
             if (isCorrect) correctCount++;
 
@@ -1894,7 +1940,7 @@ public class QuestionBankService : IQuestionBankService
 
         var questions = ids
             .Where(id => loaded.ContainsKey(id))
-            .Select(id => MapToStudentQuestionDto(loaded[id], reasonDict.GetValueOrDefault(id)))
+            .Select(id => MapToStudentQuestionDto(loaded[id], reasonDict.GetValueOrDefault(id), entity.Id))
             .ToList();
 
         return new PracticeSessionDto
@@ -2165,7 +2211,54 @@ public class QuestionBankService : IQuestionBankService
         return clean.Count == 0 ? null : string.Join(",", clean);
     }
 
-    private static QuestionBankItemDto MapToDto(ExerciseEntity e) => new()
+    private sealed class ExerciseFormatContent
+    {
+        public List<MatchingPairDto>? MatchingPairs { get; set; }
+        public List<string>? SentenceTokens { get; set; }
+        public string? ReadingPassage { get; set; }
+        public List<ClozeBlankDto>? ClozeBlanks { get; set; }
+    }
+
+    private static string? MergeFormatContent(
+        string? existingJson,
+        List<MatchingPairDto>? matchingPairs,
+        List<string>? sentenceTokens,
+        string? readingPassage,
+        List<ClozeBlankDto>? clozeBlanks)
+    {
+        if (matchingPairs == null && sentenceTokens == null && readingPassage == null && clozeBlanks == null)
+            return existingJson;
+
+        JsonObject root;
+        try
+        {
+            root = string.IsNullOrWhiteSpace(existingJson)
+                ? new JsonObject()
+                : JsonNode.Parse(existingJson) as JsonObject ?? new JsonObject();
+        }
+        catch (JsonException)
+        {
+            root = new JsonObject();
+        }
+
+        if (matchingPairs != null) root["matchingPairs"] = JsonSerializer.SerializeToNode(matchingPairs, FormatJsonOptions);
+        if (sentenceTokens != null) root["sentenceTokens"] = JsonSerializer.SerializeToNode(sentenceTokens, FormatJsonOptions);
+        if (readingPassage != null) root["readingPassage"] = JsonValue.Create(readingPassage);
+        if (clozeBlanks != null) root["clozeBlanks"] = JsonSerializer.SerializeToNode(clozeBlanks, FormatJsonOptions);
+        return root.ToJsonString(FormatJsonOptions);
+    }
+
+    private static ExerciseFormatContent ReadFormatContent(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new ExerciseFormatContent();
+        try { return JsonSerializer.Deserialize<ExerciseFormatContent>(json, FormatJsonOptions) ?? new ExerciseFormatContent(); }
+        catch (JsonException) { return new ExerciseFormatContent(); }
+    }
+
+    private static QuestionBankItemDto MapToDto(ExerciseEntity e)
+    {
+        var format = ReadFormatContent(e.LessonPresentationJson);
+        return new QuestionBankItemDto
     {
         Id = e.Id,
         Type = e.Type,
@@ -2180,6 +2273,10 @@ public class QuestionBankService : IQuestionBankService
         AudioUrl = e.AudioUrl,
         OptionsJson = e.OptionsJson,
         Options = QuestionValidationHelper.ParseOptions(e.OptionsJson),
+        MatchingPairs = format.MatchingPairs ?? [],
+        SentenceTokens = format.SentenceTokens ?? QuestionValidationHelper.ParseBracketedTokens(e.PromptHanzi),
+        ReadingPassage = format.ReadingPassage,
+        ClozeBlanks = format.ClozeBlanks ?? [],
         CorrectOptionIndex = e.CorrectOptionIndex,
         CorrectAnswer = e.CorrectAnswer,
         Explanation = e.Explanation,
@@ -2211,10 +2308,28 @@ public class QuestionBankService : IQuestionBankService
         CreatedAt = e.CreatedAt,
         UpdatedAt = e.UpdatedAt
     };
+    }
 
     private static StudentPracticeQuestionDto MapToStudentQuestionDto(
         ExerciseEntity e,
-        PracticeQuestionSelectionReasonDto? reason) => new()
+        PracticeQuestionSelectionReasonDto? reason,
+        Guid sessionId)
+    {
+        var format = ReadFormatContent(e.LessonPresentationJson);
+        var matchingPairs = format.MatchingPairs ?? [];
+        var matchingLeftItems = matchingPairs.Select(p => new StudentMatchingHanziDto
+        {
+            Id = CreateOpaqueMatchingId(sessionId, e.Id, p.Id, "left"),
+            Hanzi = p.Hanzi
+        }).ToList();
+        var matchingRightItems = matchingPairs.Select(p => new StudentMatchingMeaningDto
+        {
+            Id = CreateOpaqueMatchingId(sessionId, e.Id, p.Id, "right"),
+            Meaning = p.Meaning
+        }).ToList();
+        Shuffle(matchingLeftItems);
+        Shuffle(matchingRightItems);
+        return new StudentPracticeQuestionDto
     {
         Id = e.Id,
         Type = e.Type,
@@ -2229,6 +2344,12 @@ public class QuestionBankService : IQuestionBankService
         AudioUrl = e.AudioUrl,
         Options = QuestionValidationHelper.ParseOptions(e.OptionsJson),
         OptionsJson = e.OptionsJson,
+        MatchingPairs = QuestionValidationHelper.NormalizeType(e.Type) == "matching" ? [] : matchingPairs,
+        MatchingLeftItems = matchingLeftItems,
+        MatchingRightItems = matchingRightItems,
+        SentenceTokens = format.SentenceTokens ?? QuestionValidationHelper.ParseBracketedTokens(e.PromptHanzi),
+        ReadingPassage = format.ReadingPassage,
+        ClozeBlanks = format.ClozeBlanks?.Select(b => new StudentClozeBlankDto { Id = b.Id, Options = b.Options }).ToList() ?? [],
         XpReward = e.XpReward,
         LessonId = e.LessonId,
         GrammarPointId = e.GrammarPointId,
@@ -2238,6 +2359,33 @@ public class QuestionBankService : IQuestionBankService
         SelectionReasonCode = reason?.ReasonCode,
         SelectionReasonLabel = reason?.ReasonLabel
     };
+    }
+
+    private static List<(string LeftId, string RightId)>? BuildExpectedMatchingSelections(
+        Guid sessionId,
+        Guid questionId,
+        IReadOnlyCollection<MatchingPairDto>? pairs)
+    {
+        if (pairs == null || pairs.Count == 0) return null;
+        return pairs.Select(p => (
+            CreateOpaqueMatchingId(sessionId, questionId, p.Id, "left"),
+            CreateOpaqueMatchingId(sessionId, questionId, p.Id, "right"))).ToList();
+    }
+
+    private static string CreateOpaqueMatchingId(Guid sessionId, Guid questionId, string pairId, string side)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{sessionId:N}|{questionId:N}|{side}|{pairId}"));
+        return Convert.ToHexString(bytes.AsSpan(0, 16)).ToLowerInvariant();
+    }
+
+    private static void Shuffle<T>(IList<T> items)
+    {
+        for (var i = items.Count - 1; i > 0; i--)
+        {
+            var j = RandomNumberGenerator.GetInt32(i + 1);
+            (items[i], items[j]) = (items[j], items[i]);
+        }
+    }
 
     private static string ResolveCanonicalPracticeType(string? rawType)
     {
@@ -2246,9 +2394,9 @@ public class QuestionBankService : IQuestionBankService
         {
             "sentence-ordering" or "sentence-order" or "sentence_order" or "sap-xep-cau" => "sentence-order",
             "fill-in-the-blank" or "fill-blank" or "fill_blank" or "dien-tu" => "fill-blank",
-            "listen-fill-blank" or "listening-fill-blank" => "listen-fill-blank",
-            "listen-order" or "listening-order" => "listen-order",
-            "reading-cloze" => "reading-cloze",
+            "listen-fill-blank" or "listening-fill-blank" or "listen_fill_blank" or "listening_fill_blank" => "listen-fill-blank",
+            "listen-order" or "listening-order" or "listen_order" or "listen-sentence-order" => "listen-order",
+            "reading-cloze" or "reading_cloze" or "cloze" => "reading-cloze",
             "listen-choice" or "listening" => "listen-choice",
             "reading" => "reading",
             "multiple-choice" or "mcq" or "meaning" or "" => "multiple-choice",
@@ -2263,6 +2411,9 @@ public class QuestionBankService : IQuestionBankService
         {
             "sentence-order" => ["sentence-ordering", "sentence-order", "sentence_order"],
             "fill-blank" => ["fill-in-the-blank", "fill-blank", "fill_blank"],
+            "listen-fill-blank" => ["listen-fill-blank", "listening-fill-blank", "listen_fill_blank", "listening_fill_blank"],
+            "listen-order" => ["listen-order", "listening-order", "listen_order", "listen-sentence-order"],
+            "reading-cloze" => ["reading-cloze", "reading_cloze", "cloze"],
             "listen-choice" => ["listen-choice", "listening"],
             "multiple-choice" => ["multiple-choice", "mcq", "meaning"],
             _ => [canonical]

@@ -10,9 +10,8 @@ public class CreateTeachingClassDto
     [MaxLength(200, ErrorMessage = "Tên lớp học không được vượt quá 200 ký tự.")]
     public string Name { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Mã lớp học là bắt buộc.")]
     [MaxLength(50, ErrorMessage = "Mã lớp học không được vượt quá 50 ký tự.")]
-    public string Code { get; set; } = string.Empty;
+    public string? Code { get; set; }
 
     [MaxLength(2000, ErrorMessage = "Mô tả không được vượt quá 2000 ký tự.")]
     public string Description { get; set; } = string.Empty;

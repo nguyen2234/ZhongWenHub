@@ -6,7 +6,7 @@ import { DashboardPage } from '../../features/dashboard';
 import { LearningPathPage } from '../../features/learning-path';
 import { PracticePage } from '../../features/practice';
 import { VocabularyPage } from '../../features/vocabulary';
-import { LessonPage, HskTextbookLessonPage } from '../../features/lesson';
+import { HskTextbookLessonPage } from '../../features/lesson';
 import { DesignSystemShowcasePage } from '../../design-system';
 import {
   StudentHomeworkListPage,
@@ -38,18 +38,10 @@ import { StudentSupportPage } from '../../features/support/pages/StudentSupportP
 import { VideoLibraryPage, VideoDetailPage } from '../../features/videos';
 
 export const studentRoutes: RouteObject[] = [
-  // Focus Modes (protected by StudentRouteGuard + scoped Student theme)
+  // Routes that do not use the standard student shell
   {
     element: <StudentRouteGuard applyThemeScope />,
     children: [
-      {
-        path: '/lesson/focus',
-        element: <LessonPage />,
-      },
-      {
-        path: '/lesson/:lessonId/focus',
-        element: <LessonPage />,
-      },
       {
         path: '/homework/:assignmentId/run',
         element: <StudentAssignmentRunnerPage />,

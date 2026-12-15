@@ -188,6 +188,27 @@ export const SubscriptionPage: React.FC = () => {
         </div>
       </header>
 
+      {summary?.entitlements && <section className="subscription-usage" aria-label="Hạn mức AI hôm nay">
+        <div><Sparkles size={17} /><span><strong>Lượt AI hôm nay</strong><small>Hạn mức được tính theo tài khoản và đặt lại mỗi ngày.</small></span></div>
+        <strong>{summary.entitlements.aiTutorDailyLimit < 0
+          ? `${summary.entitlements.aiTutorRequestsUsedToday ?? 0} lượt · Không giới hạn`
+          : `${summary.entitlements.aiTutorRequestsUsedToday ?? 0} / ${summary.entitlements.aiTutorDailyLimit} lượt`}</strong>
+        <div className="subscription-usage-features">{[
+          ['ai_personalized_exercises', 'Bài tập AI cá nhân hóa'],
+          ['ai_conversation', 'Hội thoại AI'],
+          ['ai_error_analysis', 'Phân tích lỗi sai'],
+        ].map(([key, label]) => {
+          const enabled = summary.entitlements.featureEntitlements?.[key] ?? false;
+          const quota = summary.entitlements.featureDailyLimits?.[key] ?? -1;
+          const used = summary.entitlements.featureRequestsUsedToday?.[key] ?? 0;
+          return <div key={key}><span>{label}</span><strong>{!enabled ? 'Chưa mở khóa' : quota < 0 ? `${used} lượt · Không giới hạn` : `${used} / ${quota} lượt`}</strong></div>;
+        })}
+          <div><span>Đề thi thử tháng này</span><strong>{summary.entitlements.mockExamMonthlyLimit < 0
+            ? `${summary.entitlements.mockExamAttemptsUsedThisMonth ?? 0} lượt · Không giới hạn`
+            : `${summary.entitlements.mockExamAttemptsUsedThisMonth ?? 0} / ${summary.entitlements.mockExamMonthlyLimit} lượt`}</strong></div>
+        </div>
+      </section>}
+
       <section className="subscription-plans-section" aria-labelledby="subscription-plans-title">
         <div className="subscription-section-heading"><div><h2 id="subscription-plans-title">Lựa chọn gói học</h2><p>Chọn thời hạn phù hợp với lộ trình của bạn.</p></div><button className="subscription-history-link" type="button" onClick={() => void openPaymentHistory()}><History size={16} />Lịch sử thanh toán</button></div>
         <div className="subscription-periods" role="group" aria-label="Thời hạn gói học">{periods.map(month => <button key={month} type="button" aria-pressed={durationMonths === month} className={durationMonths === month ? 'is-selected' : ''} onClick={() => setDurationMonths(month)}>{month} tháng</button>)}</div>

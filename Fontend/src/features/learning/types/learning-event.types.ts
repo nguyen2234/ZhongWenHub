@@ -27,7 +27,9 @@ export type LearningEventType =
   | 'speaking_practice_started'
   | 'speaking_practice_completed'
   | 'vocabulary_saved'
-  | 'video_session_completed';
+  | 'video_session_completed'
+  | 'textbook_section_viewed'
+  | 'textbook_audio_played';
 
 export interface LearningEvent {
   /** Unique identifier for this event */
@@ -68,11 +70,15 @@ export interface LearningBehaviorSummary {
   activeLearningTimeMs: number;
   totalAttempts: number;
   correctAttempts: number;
-  /** Accuracy rate between 0.0 and 1.0 */
-  accuracyRate: number;
+  /** Accuracy rate between 0.0 and 1.0; null until at least one answer exists. */
+  accuracyRate: number | null;
   /** Skills or categories where accuracy was lower than target */
   weakSkillTags: string[];
   hintUsageCount: number;
   completedSessions: number;
   averageStepTimeMs: number;
+  textbookSectionViews: number;
+  textbookAudioPlays: number;
+  vocabularySaves: number;
+  sectionCounts: Record<string, number>;
 }

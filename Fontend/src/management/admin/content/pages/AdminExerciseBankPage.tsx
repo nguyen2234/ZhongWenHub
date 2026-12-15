@@ -935,7 +935,7 @@ export const AdminExerciseBankPage: React.FC = () => {
           }}
           searchPlaceholder="Tìm tiêu đề, chữ Hán, nguồn, tags..."
           filterActions={
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div className="lcm-question-bank-filter-grid">
               <select
                 className="ds-input"
                 aria-label="Lọc cấp độ HSK"

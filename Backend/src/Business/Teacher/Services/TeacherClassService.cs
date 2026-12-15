@@ -193,13 +193,22 @@ public class TeacherClassService : ITeacherClassService
     {
         var (userId, _) = GetCurrentUserInfo();
 
-        var normalizedCode = dto.Code.Trim();
-        var codeExists = await _dbContext.TeachingClasses
-            .AnyAsync(c => c.Code.ToLower() == normalizedCode.ToLower(), cancellationToken);
-
-        if (codeExists)
+        var normalizedCode = dto.Code?.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedCode))
         {
-            throw new InvalidOperationException($"Mã lớp học '{dto.Code}' đã tồn tại trong hệ thống.");
+            var hskNumber = new string(dto.HskLevelId.Where(char.IsDigit).ToArray());
+            var hskSegment = string.IsNullOrEmpty(hskNumber) ? "X" : hskNumber;
+            do
+            {
+                normalizedCode = $"CLS-HSK{hskSegment}-{Guid.NewGuid():N}"[..17].ToUpperInvariant();
+            }
+            while (await _dbContext.TeachingClasses.AnyAsync(
+                c => c.Code.ToLower() == normalizedCode.ToLower(), cancellationToken));
+        }
+        else if (await _dbContext.TeachingClasses.AnyAsync(
+            c => c.Code.ToLower() == normalizedCode.ToLower(), cancellationToken))
+        {
+            throw new InvalidOperationException($"Mã lớp học '{normalizedCode}' đã tồn tại trong hệ thống.");
         }
 
         ValidateCourseDuration(dto.StartDate, dto.EndDate);

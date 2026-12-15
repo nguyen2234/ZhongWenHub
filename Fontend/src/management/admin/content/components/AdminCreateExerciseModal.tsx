@@ -2,7 +2,8 @@ import './content-studio-editor.css';
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import type { CreateAdminExerciseDTO } from '../types/admin-content.types';
-import type { ExerciseType, SkillCategory, MatchingPair } from '../../../../features/exercise-engine/types';
+import type { ExerciseType, SkillCategory, MatchingPair, ClozeBlank } from '../../../../features/exercise-engine/types';
+import { AudioAssetField } from './editor/AudioAssetField';
 
 export interface AdminCreateExerciseModalProps {
   isOpen: boolean;
@@ -21,6 +22,9 @@ const SUPPORTED_TYPES: Array<{ type: ExerciseType; label: string }> = [
   { type: 'chinese-to-vietnamese', label: 'Dịch Hán sang Việt (ZH → VI)' },
   { type: 'vietnamese-to-chinese', label: 'Dịch Việt sang Hán (VI → ZH)' },
   { type: 'listen-choice', label: 'Nghe và chọn đáp án (Listening Choice)' },
+  { type: 'listen-fill-blank', label: 'Nghe và điền chỗ trống (HSK 1–4)' },
+  { type: 'listen-order', label: 'Nghe và sắp xếp câu (HSK 1–4)' },
+  { type: 'reading-cloze', label: 'Đọc và điền nhiều chỗ trống (HSK 1–4)' },
 ];
 
 const SKILLS: Array<{ id: SkillCategory; label: string }> = [
@@ -57,6 +61,9 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
     { id: '1', hanzi: '', meaning: '' },
     { id: '2', hanzi: '', meaning: '' },
   ]);
+  const [audioUrl, setAudioUrl] = useState('');
+  const [readingPassage, setReadingPassage] = useState('');
+  const [clozeBlanks, setClozeBlanks] = useState<ClozeBlank[]>([{ id: '1', answer: '', options: [] }]);
   const [explanation, setExplanation] = useState('');
   const [grammarPointId, setGrammarPointId] = useState(prefilledGrammarId || '');
   const [lessonId, setLessonId] = useState(prefilledLessonId || '');
@@ -77,11 +84,15 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
       setErrorMsg('Vui lòng nhập hướng dẫn làm bài.');
       return;
     }
+    if (['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(exerciseType) && (hskLevel < 1 || hskLevel > 4)) {
+      setErrorMsg('Các dạng bài mới chỉ hỗ trợ HSK 1–4.');
+      return;
+    }
     if (!explanation.trim()) {
       setErrorMsg('Vui lòng nhập lời giải thích chuẩn.');
       return;
     }
-    if (!promptHanzi.trim() && !promptVietnamese.trim()) {
+    if (!promptHanzi.trim() && !promptVietnamese.trim() && !readingPassage.trim() && !['listen-fill-blank', 'listen-order'].includes(exerciseType)) {
       setErrorMsg('Vui lòng nhập ít nhất Đề bài Chữ Hán hoặc Bản dịch tiếng Việt.');
       return;
     }
@@ -127,6 +138,19 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
       }
     }
 
+    if (exerciseType === 'listen-fill-blank' && (!audioUrl.trim() || !correctSentence.trim())) {
+      setErrorMsg('Dạng nghe điền chỗ trống cần audio và đáp án đúng.');
+      return;
+    }
+    if (exerciseType === 'listen-order' && (!audioUrl.trim() || sentenceTokensInput.split(',').filter((t) => t.trim()).length < 2 || !correctSentence.trim())) {
+      setErrorMsg('Dạng nghe sắp xếp cần audio, ít nhất 2 mảnh từ và câu chuẩn.');
+      return;
+    }
+    if (exerciseType === 'reading-cloze' && (!readingPassage.trim() || !clozeBlanks.some((blank) => (blank.answer ?? '').trim()))) {
+      setErrorMsg('Dạng đọc điền nhiều chỗ trống cần đoạn văn và ít nhất một đáp án.');
+      return;
+    }
+
     // Default status: strictly DRAFT per requirement
     onSubmit({
       type: exerciseType,
@@ -139,6 +163,7 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
       promptHanzi: promptHanzi.trim() || undefined,
       promptPinyin: promptPinyin.trim() || undefined,
       promptVietnamese: promptVietnamese.trim() || undefined,
+      audioUrl: audioUrl.trim() || undefined,
       options: options.map((o) => o.trim()).filter((o) => o.length > 0),
       correctOptionIndex,
       sentenceTokens: sentenceTokensInput
@@ -147,6 +172,12 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
         .filter((t) => t.length > 0),
       correctSentence: correctSentence.trim() || undefined,
       matchingPairs: matchingPairs.filter((p) => p.hanzi.trim() && p.meaning.trim()),
+      readingPassage: readingPassage.trim() || undefined,
+      clozeBlanks: clozeBlanks.filter((blank) => (blank.answer ?? '').trim()).map((blank) => ({
+        ...blank,
+        answer: (blank.answer ?? '').trim(),
+        options: blank.options?.map((option) => option.trim()).filter(Boolean),
+      })),
       explanation: explanation.trim(),
       grammarPointId: grammarPointId.trim() || undefined,
       lessonId: lessonId.trim() || undefined,
@@ -203,7 +234,11 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
               <select
                 className="ds-input"
                 value={exerciseType}
-                onChange={(e) => setExerciseType(e.target.value as ExerciseType)}
+                onChange={(e) => {
+                  const nextType = e.target.value as ExerciseType;
+                  setExerciseType(nextType);
+                  if (['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(nextType) && hskLevel > 4) setHskLevel(4);
+                }}
                 style={{ width: '100%', height: '36px' }}
               >
                 {SUPPORTED_TYPES.map((t) => (
@@ -244,7 +279,7 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
                 onChange={(e) => setHskLevel(Number(e.target.value))}
                 style={{ width: '100%', height: '36px' }}
               >
-                {[1, 2, 3, 4, 5, 6].map((l) => (
+                {(['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(exerciseType) ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map((l) => (
                   <option key={l} value={l}>
                     HSK {l}
                   </option>
@@ -357,6 +392,13 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
             />
           </div>
 
+          {['listen-fill-blank', 'listen-order'].includes(exerciseType) && (
+            <div>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>URL audio *</label>
+              <AudioAssetField value={audioUrl} hskLevel={hskLevel} kind="listening" onChange={setAudioUrl} />
+            </div>
+          )}
+
           </section>
           <section className="cs-form-group"><h4>Đáp án theo dạng câu hỏi</h4>
           {/* Type specific: Options for Multiple choice / Fill blank */}
@@ -401,7 +443,7 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
           )}
 
           {/* Type specific: Sentence order */}
-          {exerciseType === 'sentence-order' && (
+          {(exerciseType === 'sentence-order' || exerciseType === 'listen-order') && (
             <div style={{ padding: 'var(--space-3)', backgroundColor: 'var(--background)', borderRadius: 'var(--radius-md)' }}>
               <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
                 Các mảnh từ (ngăn cách bằng dấu phẩy) *
@@ -429,6 +471,33 @@ export const AdminCreateExerciseModal: React.FC<AdminCreateExerciseModalProps> =
           )}
 
           {/* Type specific: Matching pairs */}
+          {exerciseType === 'listen-fill-blank' && (
+            <div style={{ padding: 'var(--space-3)', backgroundColor: 'var(--background)', borderRadius: 'var(--radius-md)' }}>
+              <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Câu có chỗ trống (dùng ___) *</label>
+              <input type="text" className="ds-input" value={promptHanzi} onChange={(e) => setPromptHanzi(e.target.value)} placeholder="我___去学校。" style={{ width: '100%', height: '34px', marginBottom: 8 }} />
+              <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Đáp án đúng *</label>
+              <input type="text" className="ds-input" value={correctSentence} onChange={(e) => setCorrectSentence(e.target.value)} placeholder="明天" style={{ width: '100%', height: '34px' }} />
+            </div>
+          )}
+
+          {exerciseType === 'reading-cloze' && (
+            <div style={{ padding: 'var(--space-3)', backgroundColor: 'var(--background)', borderRadius: 'var(--radius-md)' }}>
+              <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Đoạn văn (đánh dấu vị trí trống bằng ___) *</label>
+              <textarea className="ds-input" rows={4} value={readingPassage} onChange={(e) => setReadingPassage(e.target.value)} placeholder="小明每天早上___去学校。" style={{ width: '100%', padding: 8, marginBottom: 10 }} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <strong style={{ fontSize: 11 }}>Đáp án theo thứ tự chỗ trống *</strong>
+                <button type="button" className="ds-btn ds-btn-ghost ds-btn-xs" onClick={() => setClozeBlanks([...clozeBlanks, { id: String(Date.now()), answer: '', options: [] }])}>Thêm chỗ trống</button>
+              </div>
+              {clozeBlanks.map((blank, index) => (
+                <div key={blank.id} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 6, marginBottom: 6 }}>
+                  <input className="ds-input" value={blank.answer} onChange={(e) => setClozeBlanks(clozeBlanks.map((item, i) => i === index ? { ...item, answer: e.target.value } : item))} placeholder={`Đáp án ${index + 1}`} />
+                  <input className="ds-input" value={blank.options?.join(', ') || ''} onChange={(e) => setClozeBlanks(clozeBlanks.map((item, i) => i === index ? { ...item, options: e.target.value.split(',').map((value) => value.trim()).filter(Boolean) } : item))} placeholder="Các lựa chọn (phân cách dấu phẩy, tùy chọn)" />
+                  {clozeBlanks.length > 1 && <button type="button" className="ds-btn ds-btn-ghost ds-btn-xs" onClick={() => setClozeBlanks(clozeBlanks.filter((_, i) => i !== index))}>Xóa</button>}
+                </div>
+              ))}
+            </div>
+          )}
+
           {exerciseType === 'matching' && (
             <div style={{ padding: 'var(--space-3)', backgroundColor: 'var(--background)', borderRadius: 'var(--radius-md)' }}>
               <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '6px' }}>

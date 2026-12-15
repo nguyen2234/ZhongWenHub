@@ -21,8 +21,10 @@ import type {
 import type {
   SkillCategory,
   MatchingPair,
+  ClozeBlank,
 } from '../../../../features/exercise-engine/types';
 import type { ContentStatus } from '../types/common-content.types';
+import { AudioAssetField } from './editor/AudioAssetField';
 
 export interface AdminExerciseDetailDrawerProps {
   isOpen: boolean;
@@ -81,6 +83,9 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   const [sentenceTokens, setSentenceTokens] = useState<string[]>([]);
   const [correctSentence, setCorrectSentence] = useState('');
   const [matchingPairs, setMatchingPairs] = useState<MatchingPair[]>([]);
+  const [audioUrl, setAudioUrl] = useState('');
+  const [readingPassage, setReadingPassage] = useState('');
+  const [clozeBlanks, setClozeBlanks] = useState<ClozeBlank[]>([]);
   const [explanation, setExplanation] = useState('');
   const [xpReward, setXpReward] = useState<number>(3);
   const [grammarPointId, setGrammarPointId] = useState<string | undefined>(undefined);
@@ -102,6 +107,9 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
       setSentenceTokens(exercise.sentenceTokens ? [...exercise.sentenceTokens] : []);
       setCorrectSentence(exercise.correctSentence || '');
       setMatchingPairs(exercise.matchingPairs ? exercise.matchingPairs.map((m) => ({ ...m })) : []);
+      setAudioUrl(exercise.audioUrl || '');
+      setReadingPassage(exercise.readingPassage || '');
+      setClozeBlanks(exercise.clozeBlanks ? exercise.clozeBlanks.map((blank) => ({ ...blank })) : []);
       setExplanation(exercise.explanation);
       setXpReward(exercise.xpReward);
       setGrammarPointId(exercise.grammarPointId);
@@ -113,6 +121,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   if (!isOpen || !exercise) return null;
 
   const handleSave = () => {
+    if (['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(exercise.type) && (hskLevel < 1 || hskLevel > 4)) return;
     onSave(exercise.id, {
       title,
       instruction,
@@ -128,6 +137,9 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
       sentenceTokens: sentenceTokens.filter((t) => t.trim().length > 0),
       correctSentence: correctSentence.trim() || undefined,
       matchingPairs: matchingPairs.length > 0 ? matchingPairs : undefined,
+      audioUrl: audioUrl.trim() || undefined,
+      readingPassage: readingPassage.trim() || undefined,
+      clozeBlanks: clozeBlanks.filter((blank) => (blank.answer ?? '').trim()).map((blank) => ({ ...blank, answer: (blank.answer ?? '').trim() })),
       explanation,
       xpReward,
       grammarPointId: grammarPointId?.trim() || undefined,
@@ -499,7 +511,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                     onChange={(e) => setHskLevel(Number(e.target.value))}
                     style={{ width: '100%', height: '36px' }}
                   >
-                    {[1, 2, 3, 4, 5, 6].map((l) => (
+                    {(['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(exercise.type) ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map((l) => (
                       <option key={l} value={l}>
                         HSK {l}
                       </option>
@@ -670,7 +682,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
               )}
 
               {/* Sentence Order Tokens */}
-              {exercise.type === 'sentence-order' && (
+              {(exercise.type === 'sentence-order' || exercise.type === 'listen-order') && (
                 <div
                   style={{
                     padding: 'var(--space-3)',
@@ -704,6 +716,49 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                     placeholder="e.g. 我想喝茶"
                     style={{ width: '100%', height: '36px' }}
                   />
+                </div>
+              )}
+
+              {['listen-fill-blank', 'listen-order'].includes(exercise.type) && (
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Audio URL</label>
+                  <AudioAssetField value={audioUrl} hskLevel={hskLevel} kind="listening" onChange={setAudioUrl} />
+                </div>
+              )}
+
+              {exercise.type === 'listen-fill-blank' && (
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Đáp án nghe điền chỗ trống</label>
+                  <input type="text" className="ds-input" value={correctSentence} onChange={(e) => setCorrectSentence(e.target.value)} placeholder="Đáp án đúng" style={{ width: '100%', height: 36 }} />
+                </div>
+              )}
+
+              {exercise.type === 'reading-cloze' && (
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Đoạn đọc (đánh dấu chỗ trống bằng ___)</label>
+                  <textarea className="ds-input" rows={4} value={readingPassage} onChange={(e) => setReadingPassage(e.target.value)} style={{ width: '100%', padding: 8 }} />
+                  {clozeBlanks.map((blank, index) => (
+                    <div key={blank.id} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 6, marginTop: 6 }}>
+                      <input className="ds-input" value={blank.answer} onChange={(e) => setClozeBlanks(clozeBlanks.map((item, i) => i === index ? { ...item, answer: e.target.value } : item))} placeholder={`Đáp án ${index + 1}`} />
+                      <input className="ds-input" value={blank.options?.join(', ') || ''} onChange={(e) => setClozeBlanks(clozeBlanks.map((item, i) => i === index ? { ...item, options: e.target.value.split(',').map((value) => value.trim()).filter(Boolean) } : item))} placeholder="Lựa chọn cách nhau bằng dấu phẩy" />
+                      {clozeBlanks.length > 1 && <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={() => setClozeBlanks(clozeBlanks.filter((_, i) => i !== index))}>Xóa</button>}
+                    </div>
+                  ))}
+                  <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => setClozeBlanks([...clozeBlanks, { id: crypto.randomUUID(), answer: '', options: [] }])} style={{ marginTop: 8 }}>+ Thêm chỗ trống</button>
+                </div>
+              )}
+
+              {exercise.type === 'matching' && (
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Các cặp nối Hán tự và nghĩa</label>
+                  {matchingPairs.map((pair, index) => (
+                    <div key={pair.id} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6, marginTop: 6 }}>
+                      <input className="ds-input" value={pair.hanzi} onChange={(e) => setMatchingPairs(matchingPairs.map((item, i) => i === index ? { ...item, hanzi: e.target.value } : item))} placeholder={`Hán tự ${index + 1}`} />
+                      <input className="ds-input" value={pair.meaning} onChange={(e) => setMatchingPairs(matchingPairs.map((item, i) => i === index ? { ...item, meaning: e.target.value } : item))} placeholder={`Nghĩa ${index + 1}`} />
+                      {matchingPairs.length > 2 && <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={() => setMatchingPairs(matchingPairs.filter((_, i) => i !== index))}>Xóa</button>}
+                    </div>
+                  ))}
+                  <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => setMatchingPairs([...matchingPairs, { id: crypto.randomUUID(), hanzi: '', meaning: '' }])} style={{ marginTop: 8 }}>+ Thêm cặp</button>
                 </div>
               )}
 

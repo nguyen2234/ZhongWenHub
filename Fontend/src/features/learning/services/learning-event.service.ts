@@ -36,6 +36,10 @@ export class LearningEventService {
     this.currentStudentId = studentId || DEFAULT_STUDENT_ID;
   }
 
+  public getStudentId(): string {
+    return this.currentStudentId;
+  }
+
   /**
    * Current active session ID.
    */
@@ -215,6 +219,18 @@ export class LearningEventService {
     });
   }
 
+  public trackTextbookSectionViewed(sectionId: string, hskLevel: number): void {
+    this.recordEvent({ eventType: 'textbook_section_viewed', hskLevel, stepId: sectionId });
+  }
+
+  public trackTextbookAudioPlayed(hskLevel: number, sectionId?: string): void {
+    this.recordEvent({ eventType: 'textbook_audio_played', hskLevel, stepId: sectionId });
+  }
+
+  public trackVocabularySaved(vocabId: string, hanzi: string): void {
+    this.recordEvent({ eventType: 'vocabulary_saved', durationMs: 0, metadata: { vocabId, hanzi } });
+  }
+
   /**
    * Track vocabulary reviewed in flashcard or list.
    */
@@ -265,11 +281,15 @@ export class LearningEventService {
         activeLearningTimeMs: 0,
         totalAttempts: 0,
         correctAttempts: 0,
-        accuracyRate: 1,
+        accuracyRate: null,
         weakSkillTags: [],
         hintUsageCount: 0,
         completedSessions: 0,
         averageStepTimeMs: 0,
+        textbookSectionViews: 0,
+        textbookAudioPlays: 0,
+        vocabularySaves: 0,
+        sectionCounts: {},
       };
     }
 
@@ -281,6 +301,10 @@ export class LearningEventService {
     let completedSessions = 0;
     let totalStepTime = 0;
     let stepCompletedCount = 0;
+    let textbookSectionViews = 0;
+    let textbookAudioPlays = 0;
+    let vocabularySaves = 0;
+    const sectionCounts: Record<string, number> = {};
     const incorrectTagsCount: Record<string, number> = {};
 
     evts.forEach((ev) => {
@@ -309,9 +333,16 @@ export class LearningEventService {
         totalStepTime += ev.durationMs;
         stepCompletedCount++;
       }
+      if (ev.eventType === 'textbook_section_viewed') {
+        textbookSectionViews++;
+        const section = ev.stepId || 'other';
+        sectionCounts[section] = (sectionCounts[section] || 0) + 1;
+      }
+      if (ev.eventType === 'textbook_audio_played' || ev.eventType === 'pronunciation_played') textbookAudioPlays++;
+      if (ev.eventType === 'vocabulary_saved') vocabularySaves++;
     });
 
-    const accuracyRate = totalAttempts > 0 ? +(correctAttempts / totalAttempts).toFixed(3) : 1;
+    const accuracyRate = totalAttempts > 0 ? +(correctAttempts / totalAttempts).toFixed(3) : null;
     const weakSkillTags = Object.entries(incorrectTagsCount)
       .sort((a, b) => b[1] - a[1])
       .map(([tag]) => tag);
@@ -332,6 +363,10 @@ export class LearningEventService {
       hintUsageCount: hintCount,
       completedSessions,
       averageStepTimeMs,
+      textbookSectionViews,
+      textbookAudioPlays,
+      vocabularySaves,
+      sectionCounts,
     };
   }
 

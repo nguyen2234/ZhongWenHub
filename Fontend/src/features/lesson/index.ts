@@ -16,7 +16,6 @@ export * from './steps/ListeningStep';
 export * from './steps/ExerciseStep';
 export * from './steps/QuizStep';
 export * from './steps/LessonComplete';
-export * from './pages/LessonPage';
 export * from './pages/HskTextbookLessonPage';
 export * from './components/LessonPracticeModal';
 export * from './services/hsk-textbook.service';

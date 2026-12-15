@@ -46,6 +46,9 @@ public interface IVideoStorageService
     /// </summary>
     Task<StorageUploadResult> UploadVideoAsync(Stream stream, string fileName, string contentType, CancellationToken cancellationToken = default);
 
+    /// <summary>Uploads a validated audio asset for lesson content.</summary>
+    Task<StorageUploadResult> UploadAudioAsync(Stream stream, string fileName, string contentType, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Uploads a video thumbnail image stream and returns the persisted storage path &amp; public URL.
     /// </summary>

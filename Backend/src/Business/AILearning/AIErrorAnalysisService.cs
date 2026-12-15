@@ -117,6 +117,8 @@ public sealed class AIErrorAnalysisService : IAIErrorAnalysisService
         RequestErrorAnalysisDto request,
         CancellationToken cancellationToken = default)
     {
+        if (_usageLogger is not null)
+            await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_error_analysis", cancellationToken);
         var questionText = request.QuestionText?.Trim() ?? string.Empty;
         var userAnswer = request.UserAnswer?.Trim() ?? string.Empty;
         var correctAnswer = request.CorrectAnswer?.Trim() ?? string.Empty;

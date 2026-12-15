@@ -97,6 +97,7 @@ public sealed class AIConversationService : IAIConversationService
 
     public async Task<AiConversationSessionDto> StartSessionAsync(Guid userId, StartConversationRequestDto request, CancellationToken cancellationToken = default)
     {
+        await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_conversation", cancellationToken);
         var hskLevel = Math.Clamp(request.HskLevel, 1, 4);
         var scenario = Scenarios.FirstOrDefault(s => string.Equals(s.Code, request.ScenarioCode?.Trim(), StringComparison.OrdinalIgnoreCase))
             ?? Scenarios[0];
@@ -152,6 +153,7 @@ public sealed class AIConversationService : IAIConversationService
         SendConversationMessageRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_conversation", cancellationToken);
         if (request is null || string.IsNullOrWhiteSpace(request.Message))
         {
             throw AITutorException.BadRequest("Tin nhắn hội thoại không được để trống.");
@@ -264,6 +266,7 @@ public sealed class AIConversationService : IAIConversationService
         bool requestVietnamese = false,
         CancellationToken cancellationToken = default)
     {
+        await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_conversation", cancellationToken);
         if (audioStream == null || audioStream.Length == 0)
         {
             throw AITutorException.BadRequest("Tệp âm thanh ghi âm trống.");

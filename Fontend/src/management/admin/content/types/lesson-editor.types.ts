@@ -145,6 +145,7 @@ export interface LessonExerciseItem {
 export interface LessonEditorDraft {
   lessonId: string;
   unitId: string;
+  hskLevel?: number;
   lessonNumber: number;
   orderIndex?: number;
   status: ContentStatus;

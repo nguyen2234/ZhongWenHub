@@ -70,6 +70,7 @@ public sealed class AIExerciseService : IAIExerciseService
         GenerateAiExercisesRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_personalized_exercises", cancellationToken);
         var hskLevel = Math.Clamp(request.HskLevel, 1, 4);
         var count = Math.Clamp(request.Count, 1, 5);
         var sourceType = AllowedSourceTypes.Contains(request.SourceType?.Trim() ?? "")
@@ -396,6 +397,8 @@ public sealed class AIExerciseService : IAIExerciseService
         GenerateAdaptiveSessionRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_personalized_exercises", cancellationToken);
+        await _usageLogger.EnsureWithinDailyBudgetAsync(userId, cancellationToken);
         var targetHsk = request.TargetHskLevel.HasValue && request.TargetHskLevel.Value >= 1 && request.TargetHskLevel.Value <= 4
             ? request.TargetHskLevel.Value
             : 1;

@@ -114,7 +114,21 @@ public sealed class EfAITutorContextVerifier : IAITutorContextVerifier
             LessonVocabularyPreview = lessonVocabularyPreview,
             VerifiedVocabulary = verifiedVocabulary,
             VerifiedExercise = verifiedExercise,
-            Weaknesses = weaknesses
+            Weaknesses = weaknesses,
+            LearningBehavior = requestedContext?.LearningBehavior is { } behavior
+                ? new VerifiedAITutorLearningBehavior
+                {
+                    TotalAttempts = Math.Clamp(behavior.TotalAttempts ?? 0, 0, 10000),
+                    AccuracyPercent = (behavior.TotalAttempts ?? 0) > 0 && behavior.AccuracyPercent.HasValue
+                        ? Math.Clamp(behavior.AccuracyPercent.Value, 0, 100)
+                        : null,
+                    HintUsageCount = Math.Clamp(behavior.HintUsageCount ?? 0, 0, 10000),
+                    ActiveLearningMinutes = Math.Clamp(behavior.ActiveLearningMinutes ?? 0, 0, 100000),
+                    TextbookSectionViews = Math.Clamp(behavior.TextbookSectionViews ?? 0, 0, 10000),
+                    TextbookAudioPlays = Math.Clamp(behavior.TextbookAudioPlays ?? 0, 0, 10000),
+                    VocabularySaves = Math.Clamp(behavior.VocabularySaves ?? 0, 0, 10000)
+                }
+                : null
         };
     }
 

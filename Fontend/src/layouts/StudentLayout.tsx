@@ -17,6 +17,7 @@ import { StudentBottomNav } from './components/StudentBottomNav';
 import { ACCOUNT_MENU_ITEMS } from '../config/student-navigation.config';
 import { useAuthContext } from '../features/auth/context/AuthContext';
 import { resolveSafeAvatarUrl } from '../features/auth/services/avatar-url';
+import { VipLimitNotice } from '../features/subscription/components/VipLimitNotice';
 import './student-shell.css';
 
 export const StudentLayout: React.FC = () => {
@@ -855,6 +856,7 @@ export const StudentLayout: React.FC = () => {
           }
         }
       `}</style>
+      <VipLimitNotice />
     </div>
   );
 };

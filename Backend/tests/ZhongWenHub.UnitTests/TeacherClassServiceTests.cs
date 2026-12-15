@@ -113,6 +113,73 @@ public class TeacherClassServiceTests
     }
 
     [Fact]
+    public async Task CreateClassAsync_MissingCode_GeneratesUniqueCode()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var service = new TeacherClassService(dbContext,
+            new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+
+        var first = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp HSK 1",
+            HskLevelId = "level-hsk-1",
+            Capacity = 20,
+            StartDate = DateTime.UtcNow.AddDays(1),
+        });
+        var second = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp HSK 2",
+            HskLevelId = "level-hsk-2",
+            Capacity = 20,
+            StartDate = DateTime.UtcNow.AddDays(1),
+        });
+
+        Assert.StartsWith("CLS-HSK1-", first.Code);
+        Assert.StartsWith("CLS-HSK2-", second.Code);
+        Assert.NotEqual(first.Code, second.Code);
+        Assert.Equal(2, await dbContext.TeachingClasses.CountAsync());
+    }
+
+    [Fact]
+    public async Task UpdateClassAsync_StatusActive_PublishesClass()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        dbContext.Users.Add(new ApplicationUser
+        {
+            Id = teacherId,
+            UserName = "class-publisher",
+            DisplayName = "Class Publisher",
+            Email = "class-publisher@test.local",
+        });
+        await dbContext.SaveChangesAsync();
+        var service = new TeacherClassService(dbContext,
+            new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+        var created = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp công bố HSK 1",
+            HskLevelId = "level-hsk-1",
+            Capacity = 20,
+            StartDate = DateTime.UtcNow.AddDays(1),
+        });
+
+        Assert.Equal("UPCOMING", created.Status);
+
+        var updated = await service.UpdateClassAsync(created.Id, new UpdateTeachingClassDto
+        {
+            Name = "Lớp công bố HSK 1",
+            HskLevelId = "level-hsk-1",
+            Capacity = 20,
+            StartDate = DateTime.UtcNow.AddDays(1),
+            Status = "ACTIVE",
+        });
+
+        Assert.Equal("ACTIVE", updated.Status);
+        Assert.Equal("ACTIVE", (await dbContext.TeachingClasses.SingleAsync(c => c.Id == created.Id)).Status);
+    }
+
+    [Fact]
     public async Task UpdateClassSchedulesAsync_LeavesAttendanceWhenReplacingItsSchedule()
     {
         await using var dbContext = CreateInMemoryDbContext();

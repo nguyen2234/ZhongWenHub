@@ -36,6 +36,8 @@ export interface TextbookGrammar {
 export interface TextbookDialogue {
   title: string;
   contextDescription: string;
+  /** Complete dialogue recording; used for play-all, never for individual lines. */
+  audioUrl?: string;
   speakers: { id: string; name: string; role: string; avatarChar: string }[];
   lines: DialogueLine[];
 }
@@ -63,6 +65,16 @@ export interface HskTextbookData {
 }
 
 class HskTextbookService {
+  private getLocalAudioUrl(hskLevel: number, lessonNumber: number, kind: 'dialogue' | 'listening'): string | undefined {
+    const lessonCounts: Record<number, number> = { 1: 15, 2: 15, 3: 20, 4: 20, 5: 30, 6: 40 };
+    const maxLesson = lessonCounts[hskLevel];
+    if (!maxLesson || !Number.isInteger(lessonNumber) || lessonNumber < 1 || lessonNumber > maxLesson) {
+      return undefined;
+    }
+    // Keep this relative so the shared playback manager can apply import.meta.env.BASE_URL.
+    return `audio/hsk${hskLevel}/les${lessonNumber}_${kind}.mp3`;
+  }
+
   /**
    * Loads normalized Textbook data for a given lessonId.
    * Matches curriculum metadata, lesson detail DTO, authentic vocabulary items,
@@ -80,6 +92,15 @@ class HskTextbookService {
     const hskLevel = Number.parseInt(detailDto.hskLevel.code.replace(/\D/g, ''), 10) || 0;
     const lessonNumber = detailDto.lessonNumber;
     const unitNumber = detailDto.unitNumber ?? 0;
+    const localDialogueAudioUrl = this.getLocalAudioUrl(hskLevel, lessonNumber, 'dialogue');
+    const localListeningAudioUrl = this.getLocalAudioUrl(hskLevel, lessonNumber, 'listening');
+    const dialogueAudioUrl = detailDto.dialogue?.audioUrl?.trim() || localDialogueAudioUrl;
+    const listeningAudioUrl = detailDto.listenings?.[0]?.audioUrl?.trim() || localListeningAudioUrl;
+    // The legacy step player is also consumed by the textbook practice modal.
+    // Preserve server URLs and only fill the missing audio field.
+    if (!playerLessonData.listening.audioUrl?.trim() && listeningAudioUrl) {
+      playerLessonData.listening.audioUrl = listeningAudioUrl;
+    }
 
     // Resolve Unit Title
     let unitTitleVi = '';
@@ -173,6 +194,7 @@ class HskTextbookService {
     const dialogue: TextbookDialogue = {
       title: dialogueSource?.title || `Hội thoại bài học: ${titleZh}`,
       contextDescription: dialogueSource?.situation || detailDto.intro.summary || '',
+      audioUrl: dialogueAudioUrl,
       speakers: dialogueLines.length > 0 ? [
         {
           id: 'speaker-a',

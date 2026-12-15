@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -285,6 +286,78 @@ public class VideosController : BaseApiController
 
         result.UploadId = asset.Id;
         return Ok(result);
+    }
+
+    /// <summary>Uploads an audio file for lesson content (maximum 20 MB).</summary>
+    [HttpPost("manage/upload-audio")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(22020096)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 22020096)]
+    [ProducesResponseType(typeof(StorageUploadResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UploadAudioFile(IFormFile file, CancellationToken cancellationToken)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "Vui lòng chọn tệp audio hợp lệ để tải lên." });
+
+        await using var stream = file.OpenReadStream();
+        var result = await _storageService.UploadAudioAsync(stream, file.FileName, file.ContentType, cancellationToken);
+        if (!result.Success)
+            return BadRequest(new { message = result.ErrorMessage });
+
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value
+            ?? User.Identity?.Name
+            ?? "system";
+        var asset = await _uploadAssetService.RegisterUploadAsync(
+            result.StoragePath!, _storageService.ProviderName, userId, result.ContentType!, file.Length,
+            assetType: "Audio", originalFileName: SafeOriginalFileName(file.FileName), cancellationToken: cancellationToken);
+        result.UploadId = asset.Id;
+        return Ok(result);
+    }
+
+    /// <summary>Lists audio uploads available to the current content manager.</summary>
+    [HttpGet("manage/audio-library")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAudioLibrary(
+        [FromQuery] string? search,
+        [FromQuery] int limit = 50,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value
+            ?? User.Identity?.Name;
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized();
+
+        var assets = await _uploadAssetService.GetAudioLibraryAsync(
+            userId,
+            User.IsInRole(RoleConstants.Admin),
+            search,
+            limit,
+            cancellationToken);
+
+        return Ok(assets.Select(asset => new
+        {
+            uploadId = asset.Id,
+            publicUrl = _storageService.GetPublicUrl(asset.StoragePath),
+            fileName = asset.OriginalFileName ?? Path.GetFileName(asset.StoragePath),
+            contentType = asset.ContentType,
+            fileSizeBytes = asset.FileSizeBytes,
+            createdAt = asset.CreatedAt,
+            status = asset.UploadStatus
+        }));
+    }
+
+    private static string SafeOriginalFileName(string? fileName)
+    {
+        var basename = (fileName ?? string.Empty).Replace('\\', '/').Split('/').LastOrDefault() ?? string.Empty;
+        var safeName = new string(basename.Where(character => !char.IsControl(character)).ToArray()).Trim();
+        if (safeName.Length > 255)
+            safeName = safeName[^255..];
+        return string.IsNullOrWhiteSpace(safeName) ? "audio" : safeName;
     }
 
     /// <summary>

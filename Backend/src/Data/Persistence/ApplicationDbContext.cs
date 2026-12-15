@@ -713,6 +713,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(a => a.UploadedByUserId).HasMaxLength(450).IsRequired();
             b.Property(a => a.UploadStatus).HasMaxLength(50).IsRequired().HasDefaultValue(VideoUploadAssetStatus.Completed);
             b.Property(a => a.ContentType).HasMaxLength(100);
+            b.Property(a => a.OriginalFileName).HasMaxLength(255);
             b.Property(a => a.FileSizeBytes).HasDefaultValue(0L);
             b.Property(a => a.AssetType).HasMaxLength(50).IsRequired().HasDefaultValue("Video");
 

@@ -44,6 +44,11 @@ public sealed class AITutorException : Exception
         "Vượt quá giới hạn yêu cầu AI",
         "Dịch vụ AI đang quá tải hoặc hết hạn mức tạm thời (429). Vui lòng thử lại sau ít phút.");
 
+    public static AITutorException PlanLimitExceeded() => new(
+        StatusCodes.Status429TooManyRequests,
+        "Đã hết lượt trong gói",
+        "Bạn đã dùng hết hạn mức của tính năng này. Hãy nâng cấp gói VIP để tiếp tục sử dụng.");
+
     public static AITutorException ProviderUnavailable(string detail = "Không thể kết nối tới dịch vụ AI lúc này. Vui lòng thử lại sau.") => new(
         StatusCodes.Status502BadGateway,
         "Lỗi dịch vụ AI",

@@ -36,6 +36,8 @@ describe('FE-6 & FE-6.1: HSK Digital Textbook & Sticky Scroll-Spy', () => {
     expect(lesson.dialogue).toBeDefined();
     expect(lesson.dialogue.lines.length).toBeGreaterThanOrEqual(2);
     expect(lesson.dialogue.speakers.length).toBeGreaterThanOrEqual(2);
+    expect(lesson.dialogue.audioUrl).toBe('https://assets.zhongwenhub.com/audio/les8-dialogue.mp3');
+    expect(lesson.playerLessonData.listening.audioUrl).toBe('https://assets.zhongwenhub.com/audio/les8-listening-1.mp3');
   });
 
   it('should load authentic textbook content for les-1 (HSK 2 Lesson 1)', async () => {
@@ -46,10 +48,20 @@ describe('FE-6 & FE-6.1: HSK Digital Textbook & Sticky Scroll-Spy', () => {
     expect(lesson.lessonId).toBe('les-1');
     expect(lesson.hskLevel).toBe(2);
     expect(lesson.vocabularies.length).toBeGreaterThanOrEqual(1);
+    expect(lesson.dialogue.audioUrl).toBe('https://assets.zhongwenhub.com/audio/les8-dialogue.mp3');
+    expect(lesson.playerLessonData.listening.audioUrl).toBe('https://assets.zhongwenhub.com/audio/les8-listening-1.mp3');
   });
 
   it('rejects an unknown lesson key instead of showing a different lesson fixture', async () => {
     await expect(hskTextbookService.getTextbookLesson('unknown-id-xyz')).rejects.toThrow('Không tìm thấy mã bài học');
+  });
+
+  it('resolves local recordings only for bundled HSK lesson ranges', () => {
+    const resolveLocalAudioUrl = (hskTextbookService as any).getLocalAudioUrl.bind(hskTextbookService);
+    expect(resolveLocalAudioUrl(1, 1, 'dialogue')).toBe('audio/hsk1/les1_dialogue.mp3');
+    expect(resolveLocalAudioUrl(6, 40, 'listening')).toBe('audio/hsk6/les40_listening.mp3');
+    expect(resolveLocalAudioUrl(1, 16, 'dialogue')).toBeUndefined();
+    expect(resolveLocalAudioUrl(7, 1, 'listening')).toBeUndefined();
   });
 
   it('builds the reading outline from loaded content and supports responsive navigation', () => {
@@ -85,5 +97,7 @@ describe('FE-6 & FE-6.1: HSK Digital Textbook & Sticky Scroll-Spy', () => {
 
     const l15 = await hskTextbookService.getTextbookLesson('les-hsk1-15');
     expect(l15.titleZh).toContain('我是坐飞机来的');
+    expect(l15.dialogue.audioUrl).toBe('https://assets.zhongwenhub.com/audio/les8-dialogue.mp3');
+    expect(l15.playerLessonData.listening.audioUrl).toBe('https://assets.zhongwenhub.com/audio/les8-listening-1.mp3');
   });
 });

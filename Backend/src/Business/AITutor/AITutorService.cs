@@ -57,27 +57,17 @@ public sealed class AITutorService : IAITutorService
 
         if (_usageLogger is not null)
         {
-            await _usageLogger.EnsureWithinDailyBudgetAsync(userId, cancellationToken);
-
-            if (_subscriptionService is not null)
+            await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_tutor", cancellationToken);
+        }
+        else if (_subscriptionService is not null)
+        {
+            var entitlements = await _subscriptionService.GetEntitlementsAsync(userId, cancellationToken);
+            if (entitlements.FeatureEntitlements?.TryGetValue("ai_tutor", out var aiTutorAllowed) == true && !aiTutorAllowed)
             {
-                var entitlements = await _subscriptionService.GetEntitlementsAsync(userId, cancellationToken);
-                if (entitlements.FeatureEntitlements != null &&
-                    entitlements.FeatureEntitlements.TryGetValue("ai_tutor", out var aiTutorAllowed) &&
-                    !aiTutorAllowed)
-                {
-                    throw AITutorException.Forbidden("Gói VIP hiện tại của bạn chưa mở khóa tính năng AI Tutor.");
-                }
-                if (entitlements.AiTutorDailyLimit >= 0)
-                {
-                    var todayRequests = await _usageLogger.GetTodayRequestCountAsync(userId, cancellationToken);
-                    if (todayRequests >= entitlements.AiTutorDailyLimit)
-                    {
-                        throw AITutorException.QuotaExceeded();
-                    }
-                }
+                throw AITutorException.Forbidden("Gói hiện tại của bạn chưa mở khóa tính năng AI Tutor. Hãy nâng cấp gói VIP để sử dụng.");
             }
         }
+        if (_usageLogger is not null) await _usageLogger.EnsureWithinDailyBudgetAsync(userId, cancellationToken);
 
         var normalizedMode = !string.IsNullOrWhiteSpace(request.Mode) && AllowedModes.Contains(request.Mode.Trim())
             ? request.Mode.Trim().ToUpperInvariant()
@@ -207,6 +197,16 @@ public sealed class AITutorService : IAITutorService
         if (!string.IsNullOrWhiteSpace(context.CurrentStep))
         {
             sb.AppendLine($"- Bước học hiện tại: {context.CurrentStep}");
+        }
+
+        if (context.LearningBehavior is { } behavior &&
+            (behavior.TotalAttempts > 0 || behavior.TextbookSectionViews > 0 || behavior.TextbookAudioPlays > 0 || behavior.VocabularySaves > 0))
+        {
+            sb.AppendLine("- Thống kê hành vi học tổng hợp từ thiết bị người học (chỉ dùng để điều chỉnh cách giảng, không coi là kết quả kiểm tra chính thức):");
+            var accuracySummary = behavior.TotalAttempts > 0 && behavior.AccuracyPercent.HasValue
+                ? $"độ chính xác {behavior.AccuracyPercent}%"
+                : "chưa có dữ liệu độ chính xác";
+            sb.AppendLine($"  {behavior.TotalAttempts} lượt trả lời, {accuracySummary}, yêu cầu gợi ý {behavior.HintUsageCount} lần, học chủ động {behavior.ActiveLearningMinutes} phút; xem phần giáo trình {behavior.TextbookSectionViews} lần, phát audio {behavior.TextbookAudioPlays} lần, lưu từ vựng {behavior.VocabularySaves} lần.");
         }
 
         if (context.VerifiedGrammar is not null)

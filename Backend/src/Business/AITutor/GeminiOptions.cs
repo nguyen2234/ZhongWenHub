@@ -29,5 +29,4 @@ public class GeminiOptions
 
     public int DailyTokenBudgetPerUser { get; set; } = 60000;
 
-    public int RateLimitPermitPerMinute { get; set; } = 20;
 }

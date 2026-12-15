@@ -136,7 +136,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
     teacherPortalService
       .getClasses({ search: '', hskLevelId: 'ALL', status: 'ALL', locationType: 'ALL' }, { page: 1, pageSize: 100 })
       .then((res) => {
-        const owned = res.items.map((c) => ({ id: c.id, name: c.name, code: c.code }));
+        const owned = res.items.map((c) => ({ id: c.id, name: c.name, code: c.code ?? '' }));
         if (assignmentId) {
           // Edit / View existing assignment
           setLoading(true);

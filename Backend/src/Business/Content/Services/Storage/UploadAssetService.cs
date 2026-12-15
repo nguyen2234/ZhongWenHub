@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +31,8 @@ public class UploadAssetService : IUploadAssetService
         string contentType,
         long fileSize,
         string assetType = "Video",
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? originalFileName = null)
     {
         var asset = new VideoUploadAsset
         {
@@ -39,9 +42,14 @@ public class UploadAssetService : IUploadAssetService
             UploadedByUserId = userId,
             UploadStatus = VideoUploadAssetStatus.Completed,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddHours(24),
+            // Audio uploads are reusable content assets (for example vocabulary
+            // pronunciation), so they must outlive the temporary video upload window.
+            ExpiresAt = string.Equals(assetType, "Audio", StringComparison.OrdinalIgnoreCase)
+                ? DateTime.MaxValue
+                : DateTime.UtcNow.AddHours(24),
             LinkedVideoId = null,
             ContentType = contentType,
+            OriginalFileName = string.IsNullOrWhiteSpace(originalFileName) ? null : originalFileName.Trim(),
             FileSizeBytes = fileSize,
             AssetType = assetType
         };
@@ -126,5 +134,34 @@ public class UploadAssetService : IUploadAssetService
         return await _context.VideoUploadAssets
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == uploadId, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<VideoUploadAsset>> GetAudioLibraryAsync(
+        string userId,
+        bool isAdmin,
+        string? search,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.VideoUploadAssets
+            .AsNoTracking()
+            .Where(a => a.AssetType == "Audio" &&
+                        (a.UploadStatus == VideoUploadAssetStatus.Completed ||
+                         a.UploadStatus == VideoUploadAssetStatus.Linked));
+
+        if (!isAdmin)
+            query = query.Where(a => a.UploadedByUserId == userId);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(a => (a.OriginalFileName != null && a.OriginalFileName.Contains(term)) ||
+                                     a.StoragePath.Contains(term));
+        }
+
+        return await query
+            .OrderByDescending(a => a.CreatedAt)
+            .Take(Math.Clamp(limit, 1, 100))
+            .ToListAsync(cancellationToken);
     }
 }

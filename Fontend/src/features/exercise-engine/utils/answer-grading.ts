@@ -1,4 +1,4 @@
-import type { ExerciseType, MatchingPair, SharedExerciseItem, SkillCategory } from '../types';
+import type { ClozeBlank, ExerciseType, MatchingPair, SharedExerciseItem, SkillCategory } from '../types';
 
 const PUNCTUATION_AND_SPACE_RE = /[\s\u3000.,!?。！？，、；："'“”‘’（）()【】\[\]—\-·…~]/g;
 
@@ -38,11 +38,15 @@ export function normalizeBackendExerciseType(rawType?: string | null): ExerciseT
   if (t === 'listening' || t === 'listen-choice') {
     return 'listen-choice';
   }
-  if (t === 'listen-fill-blank' || t === 'listening-fill-blank') return 'fill-blank';
-  if (t === 'listen-order' || t === 'listening-order') return 'sentence-order';
+  if (t === 'listen-fill-blank' || t === 'listening-fill-blank') return 'listen-fill-blank';
+  if (t === 'listen-order' || t === 'listening-order') return 'listen-order';
+  if (t === 'reading-cloze' || t === 'reading_cloze') return 'reading-cloze';
   if (
     t === 'multiple-choice' ||
     t === 'matching' ||
+    t === 'listen-fill-blank' ||
+    t === 'listen-order' ||
+    t === 'reading-cloze' ||
     t === 'chinese-to-vietnamese' ||
     t === 'vietnamese-to-chinese' ||
     t === 'pronunciation' ||
@@ -85,6 +89,7 @@ export interface ExerciseGradingInput {
   orderedTokens?: string[];
   matchedPairs?: string[];
   textAnswer?: string;
+  clozeAnswers?: string[];
 }
 
 /**
@@ -100,10 +105,11 @@ export function gradeExerciseSubmission(
     orderedTokens = [],
     matchedPairs = [],
     textAnswer = '',
+    clozeAnswers = [],
   } = input;
 
   const hasTokenBuilder =
-    exercise.type === 'sentence-order' &&
+    (exercise.type === 'sentence-order' || exercise.type === 'listen-order') &&
     Array.isArray(exercise.sentenceTokens) &&
     exercise.sentenceTokens.length > 0 &&
     (!exercise.options || exercise.options.length === 0);
@@ -116,6 +122,15 @@ export function gradeExerciseSubmission(
       (normalizeAnswerText(assembled) === normalizeAnswerText(exercise.correctSentence) ||
         normalizeAnswerText(assembled) === normalizeAnswerText(targetRaw));
     return { isCorrect, givenAnswer: assembled };
+  }
+
+  if ((exercise.type === 'reading-cloze' || exercise.type === 'listen-fill-blank') && exercise.clozeBlanks?.length) {
+    const answers = exercise.clozeBlanks.map((_, index) => clozeAnswers[index] ?? '');
+    const isCorrect = answers.length > 0 && answers.every((answer, index) => {
+      const expected = exercise.clozeBlanks![index].answer;
+      return Boolean(answer.trim()) && Boolean(expected) && normalizeAnswerText(answer) === normalizeAnswerText(expected);
+    });
+    return { isCorrect, givenAnswer: answers.join(' / ') };
   }
 
   if (exercise.type === 'matching' && Array.isArray(exercise.matchingPairs)) {
@@ -180,7 +195,7 @@ export function adaptBackendExerciseToShared(raw: any): SharedExerciseItem {
   const rawCorrect = raw.correctSentence || raw.correctAnswer || undefined;
 
   // If sentence-order arrives with NO MCQ options and bracketed tokens in promptHanzi, use interactive token builder.
-  if (normalizedType === 'sentence-order' && (!options || options.length === 0) && !sentenceTokens) {
+  if ((normalizedType === 'sentence-order' || normalizedType === 'listen-order') && (!options || options.length === 0) && !sentenceTokens) {
     const extracted = parseBracketedTokens(raw.promptHanzi);
     if (extracted.length > 0) {
       sentenceTokens = extracted;
@@ -214,6 +229,12 @@ export function adaptBackendExerciseToShared(raw: any): SharedExerciseItem {
     matchingPairs,
     sentenceTokens,
     correctSentence: rawCorrect,
+    readingPassage: typeof raw.readingPassage === 'string' ? raw.readingPassage : undefined,
+    clozeBlanks: Array.isArray(raw.clozeBlanks) ? raw.clozeBlanks.map((blank: ClozeBlank) => ({
+      id: String(blank.id),
+      answer: blank.answer,
+      options: Array.isArray(blank.options) ? blank.options.map(String) : undefined,
+    })) : undefined,
     explanation: raw.explanation || 'Xem lại giải thích chi tiết trong phần bài học.',
     xpReward: typeof raw.xpReward === 'number' ? raw.xpReward : 5,
   };

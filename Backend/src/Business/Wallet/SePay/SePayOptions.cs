@@ -17,7 +17,7 @@ public sealed class SePayOptions
     public bool LivePollingAuthorized { get; set; }
     public int PollIntervalSeconds { get; set; } = 30;
     public int PageSize { get; set; } = 100;
-    public int RequestTimeoutSeconds { get; set; } = 15;
+    public int RequestTimeoutSeconds { get; set; } = 30;
 
     public bool IsReady => PollingEnabled && LivePollingAuthorized && Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri)
         && uri.Scheme == Uri.UriSchemeHttps && string.Equals(uri.Host, "my.sepay.vn", StringComparison.OrdinalIgnoreCase)

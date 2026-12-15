@@ -3,6 +3,7 @@ import type {
   ExerciseType,
   SkillCategory,
   MatchingPair,
+  ClozeBlank,
 } from '../../../../features/exercise-engine/types';
 import type { GrammarPracticeExercise } from '../../../../features/grammar/types/grammar.types';
 
@@ -131,6 +132,8 @@ export interface AdminExerciseItem {
   matchingPairs?: MatchingPair[];
   sentenceTokens?: string[];
   correctSentence?: string;
+  readingPassage?: string;
+  clozeBlanks?: ClozeBlank[];
   explanation: string;
   grammarPointId?: string;
   grammarTitle?: string;
@@ -178,6 +181,8 @@ export interface CreateAdminExerciseDTO {
   matchingPairs?: MatchingPair[];
   sentenceTokens?: string[];
   correctSentence?: string;
+  readingPassage?: string;
+  clozeBlanks?: ClozeBlank[];
   explanation: string;
   grammarPointId?: string;
   lessonId?: string;

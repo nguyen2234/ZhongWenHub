@@ -3,11 +3,15 @@ import { describe, it, expect, afterEach } from 'bun:test';
 import fs from 'fs';
 import path from 'path';
 import { subscriptionService } from '../features/subscription/services/subscription.service';
+import { HttpClient } from '../core/api/client/http-client';
 
 const originalFetch = globalThis.fetch;
+const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+  else Reflect.deleteProperty(globalThis, 'window');
 });
 
 describe('P04 VIP Subscriptions & Entitlements Contracts', () => {
@@ -73,5 +77,44 @@ describe('P04 VIP Subscriptions & Entitlements Contracts', () => {
     );
     expect(routesSrc).toContain("path: 'subscription'");
     expect(navSrc).toContain("path: '/subscription'");
+  });
+
+  it('dispatches the VIP limit event for plan quota responses, but not provider quota errors', async () => {
+    const events: CustomEvent[] = [];
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        location: { origin: 'http://localhost:5173', protocol: 'http:' },
+        dispatchEvent: (event: Event) => { events.push(event as CustomEvent); return true; },
+      },
+    });
+    const client = new HttpClient({ baseUrl: 'http://localhost:5173/api/v1' });
+
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      title: 'Đã hết lượt trong gói', status: 429, detail: 'Bạn đã dùng hết lượt trong ngày.',
+    }), { status: 429, headers: { 'Content-Type': 'application/problem+json' } });
+    await expect(client.get('/ai/test')).rejects.toMatchObject({ status: 429 });
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe('zwh:vip-limit-reached');
+    expect(events[0].detail).toMatchObject({ title: 'Đã hết lượt trong gói' });
+
+    events.length = 0;
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      title: 'AI Provider Quota Exceeded', status: 429, detail: 'Nhà cung cấp AI đã hết quota.',
+    }), { status: 429, headers: { 'Content-Type': 'application/problem+json' } });
+    await expect(client.get('/ai/test')).rejects.toMatchObject({ status: 429 });
+    expect(events).toHaveLength(0);
+  });
+
+  it('shows the upgrade action and only exposes enforced VIP feature controls to admins', () => {
+    const modal = fs.readFileSync(path.resolve(__dirname, '../features/subscription/components/VipLimitNotice.tsx'), 'utf8');
+    const admin = fs.readFileSync(path.resolve(__dirname, '../management/admin/pages/operations/AdminVipPlansView.tsx'), 'utf8');
+    expect(modal).toContain('Xem gói VIP');
+    expect(modal).toContain("navigate('/subscription')");
+    expect(admin).toContain('ai_personalized_exercises');
+    expect(admin).toContain('mockExamMonthlyLimit');
+    expect(admin).not.toContain("['hasAdvancedAiPath'");
+    expect(admin).not.toContain("['hasPriorityAiGrading'");
+    expect(admin).toContain('isAdFree: false');
   });
 });

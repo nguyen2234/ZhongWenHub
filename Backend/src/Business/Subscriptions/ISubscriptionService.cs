@@ -13,7 +13,8 @@ public sealed record SubscriptionPlanDto(
     IReadOnlyList<string> Features,
     int DefaultDurationMonths = 1,
     bool IsActive = true,
-    IReadOnlyDictionary<string, bool>? FeatureEntitlements = null
+    IReadOnlyDictionary<string, bool>? FeatureEntitlements = null,
+    IReadOnlyDictionary<string, int>? FeatureDailyLimits = null
 );
 
 public sealed record UpdateAdminSubscriptionPlanDto(
@@ -28,7 +29,8 @@ public sealed record UpdateAdminSubscriptionPlanDto(
     bool HasPriorityAiGrading,
     bool IsAdFree,
     IReadOnlyList<string>? Features = null,
-    IReadOnlyDictionary<string, bool>? FeatureEntitlements = null
+    IReadOnlyDictionary<string, bool>? FeatureEntitlements = null,
+    IReadOnlyDictionary<string, int>? FeatureDailyLimits = null
 );
 
 public sealed record SubscriptionEntitlementsDto(
@@ -38,7 +40,11 @@ public sealed record SubscriptionEntitlementsDto(
     bool HasAdvancedAiPath,
     bool HasPriorityAiGrading,
     bool IsAdFree,
-    IReadOnlyDictionary<string, bool>? FeatureEntitlements = null
+    IReadOnlyDictionary<string, bool>? FeatureEntitlements = null,
+    int AiTutorRequestsUsedToday = 0,
+    IReadOnlyDictionary<string, int>? FeatureDailyLimits = null,
+    IReadOnlyDictionary<string, int>? FeatureRequestsUsedToday = null,
+    int MockExamAttemptsUsedThisMonth = 0
 );
 
 public sealed record AdminSubscriberItemDto(

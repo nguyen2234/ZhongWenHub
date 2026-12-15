@@ -87,7 +87,7 @@ export const TeacherDashboardPage: React.FC = () => {
   useEffect(() => {
     teacherPortalService
       .getClasses({ search: '', hskLevelId: 'ALL', status: 'ALL', locationType: 'ALL' }, { page: 1, pageSize: 100 })
-      .then((res) => setAllClassOptions(res.items.map((c) => ({ id: c.id, name: c.name, code: c.code }))))
+      .then((res) => setAllClassOptions(res.items.map((c) => ({ id: c.id, name: c.name, code: c.code ?? '' }))))
       .catch(() => {});
   }, []);
 

@@ -47,7 +47,7 @@ export const MyPathSection: React.FC<MyPathSectionProps> = ({ path, selectedHskL
               {milestone.lessons.map((lesson) => <article className={`path-lesson ${lesson.isCompleted ? 'is-complete' : ''}`} key={lesson.lessonId}>
                 <span className="path-lesson-status">{lesson.isCompleted ? <CheckCircle2 size={16} /> : <Clock3 size={15} />}</span>
                 <div className="path-lesson-copy"><strong lang="zh">{lesson.titleZh || `Bài ${lesson.lessonNumber}`}</strong><span>{lesson.titleVi}{lesson.pinyin ? ` · ${lesson.pinyin}` : ''}</span><small>Bài {lesson.lessonNumber} · {lesson.durationMinutes} phút</small></div>
-                <button type="button" onClick={() => navigate(`/lesson/focus?id=${encodeURIComponent(lesson.lessonId)}`)}>{lesson.isCompleted ? 'Xem lại' : 'Mở bài'}<ArrowRight size={14} /></button>
+                <button type="button" onClick={() => navigate(`/lesson?id=${encodeURIComponent(lesson.lessonId)}`)}>{lesson.isCompleted ? 'Xem lại' : 'Mở bài'}<ArrowRight size={14} /></button>
               </article>)}
             </div>}
           </section>;

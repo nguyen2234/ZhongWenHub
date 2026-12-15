@@ -20,6 +20,8 @@ export interface ExerciseRendererProps {
   // Free-text answer input (for fill-blank or translation without predefined options)
   textAnswer?: string;
   onTextAnswerChange?: (val: string) => void;
+  clozeAnswers?: string[];
+  onClozeAnswerChange?: (index: number, val: string) => void;
 
   onAnswerChange?: (isReady: boolean, currentAnswer: string | number | string[]) => void;
   onAskAI?: (context: AIExplanationContext) => void;
@@ -30,6 +32,7 @@ export interface ExerciseRendererProps {
   onSelectToken: (token: string, idx: number) => void;
   onRemoveToken: (token: string, idx: number) => void;
   matchedPairs: string[];
+  matchingSelections?: Array<{ leftId: string; rightId: string }>;
   selectedLeft: string | null;
   selectedRight: string | null;
   onLeftClick: (id: string) => void;
@@ -45,6 +48,8 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   onToggleFlag,
   textAnswer = '',
   onTextAnswerChange,
+  clozeAnswers = [],
+  onClozeAnswerChange,
   onAskAI,
   selectedOption,
   onSelectOption,
@@ -53,6 +58,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   onSelectToken,
   onRemoveToken,
   matchedPairs,
+  matchingSelections = [],
   selectedLeft,
   selectedRight,
   onLeftClick,
@@ -98,7 +104,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   };
 
   const useTokenBuilder =
-    exercise.type === 'sentence-order' &&
+    (exercise.type === 'sentence-order' || exercise.type === 'listen-order') &&
     Array.isArray(exercise.sentenceTokens) &&
     exercise.sentenceTokens.length > 0 &&
     (!exercise.options || exercise.options.length === 0);
@@ -106,10 +112,22 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   const isFreeTextType =
     (!exercise.options || exercise.options.length === 0) &&
     !useTokenBuilder &&
-    (exercise.type === 'fill-blank' ||
+    !(exercise.type === 'listen-fill-blank' && exercise.clozeBlanks?.length) &&
+    (exercise.type === 'fill-blank' || exercise.type === 'listen-fill-blank' ||
       exercise.type === 'chinese-to-vietnamese' ||
       exercise.type === 'vietnamese-to-chinese' ||
       exercise.type === 'sentence-order');
+
+  const renderClozeAnswer = (blankIndex: number) => {
+    const blank = exercise.clozeBlanks?.[blankIndex];
+    if (!blank) return null;
+    const commonStyle: React.CSSProperties = { margin: '0 4px', padding: '4px 8px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--foreground)', fontFamily: 'var(--font-hanzi)', fontSize: 'var(--text-base)' };
+    return blank.options?.length ? (
+      <select key={blank.id} aria-label={`Khoảng trống ${blankIndex + 1}`} disabled={showCheckedFeedback} value={clozeAnswers[blankIndex] ?? ''} onChange={(event) => onClozeAnswerChange?.(blankIndex, event.target.value)} style={commonStyle}>
+        <option value="">Chọn từ</option>{blank.options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    ) : <input key={blank.id} aria-label={`Khoảng trống ${blankIndex + 1}`} disabled={showCheckedFeedback} value={clozeAnswers[blankIndex] ?? ''} onChange={(event) => onClozeAnswerChange?.(blankIndex, event.target.value)} style={{ ...commonStyle, width: 120 }} />;
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', width: '100%' }}>
@@ -177,7 +195,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
       )}
 
       {/* 1. Audio Focus Mode for 'listen-choice' */}
-      {exercise.type === 'listen-choice' && (
+      {(exercise.type === 'listen-choice' || exercise.type === 'listen-fill-blank' || exercise.type === 'listen-order') && (
         <div
           style={{
             padding: 'var(--space-6)',
@@ -234,7 +252,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
       )}
 
       {/* 2. Visual Prompt (Hanzi / Pinyin / Vietnamese) for reading, grammar, translation */}
-      {exercise.type !== 'listen-choice' && exercise.promptHanzi && (
+      {exercise.type !== 'listen-choice' && exercise.type !== 'listen-fill-blank' && exercise.type !== 'listen-order' && exercise.type !== 'reading-cloze' && exercise.promptHanzi && (
         <div
           style={{
             padding: 'var(--space-4)',
@@ -274,6 +292,19 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
           <div style={{ fontSize: 'var(--text-base)', fontWeight: 700, color: 'var(--foreground)' }}>
             &quot;{exercise.promptVietnamese}&quot;
           </div>
+        </div>
+      )}
+
+      {(exercise.type === 'reading-cloze' || (exercise.type === 'listen-fill-blank' && exercise.clozeBlanks?.length)) && (
+        <div style={{ padding: 'var(--space-4)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--border)', background: 'var(--background)', fontFamily: 'var(--font-hanzi)', fontSize: 'var(--text-lg)', lineHeight: 2.2 }}>
+          {exercise.type === 'reading-cloze' && exercise.readingPassage ? exercise.readingPassage.split(/(__{1,}|\{\{\d+\}\}|【\d+】)/g).map((part, index) => {
+            if (!/^_{2,}|\{\{\d+\}\}|【\d+】$/.test(part)) return <React.Fragment key={index}>{part}</React.Fragment>;
+            const marker = part.match(/\d+/);
+            const blankIndex = marker ? Math.max(0, Number(marker[0]) - 1) : Math.floor(index / 2);
+            const blank = exercise.clozeBlanks?.[blankIndex];
+            if (!blank) return <span key={index}>{part}</span>;
+            return renderClozeAnswer(blankIndex);
+          }) : <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>{exercise.clozeBlanks?.map((blank, index) => <label key={blank.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', fontFamily: 'inherit', fontSize: 'var(--text-sm)' }}><span>Chỗ trống {index + 1}</span>{renderClozeAnswer(index)}</label>)}</div>}
         </div>
       )}
 
@@ -462,7 +493,26 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
       )}
 
       {/* 5. Matching Pairs UI */}
-      {exercise.type === 'matching' && exercise.matchingPairs && (
+      {exercise.type === 'matching' && exercise.matchingLeftItems && exercise.matchingRightItems && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            {exercise.matchingLeftItems.map((item) => {
+              const isPaired = matchingSelections.some((selection) => selection.leftId === item.id);
+              const isSelected = selectedLeft === item.id;
+              return <button key={item.id} type="button" disabled={showCheckedFeedback || isPaired} onClick={() => onLeftClick(item.id)} style={{ padding: 'var(--space-3)', borderRadius: 'var(--radius-lg)', border: isSelected || isPaired ? '1.5px solid var(--primary)' : '1px solid var(--border)', background: isSelected || isPaired ? 'var(--primary-light)' : 'var(--surface)', color: 'var(--foreground)', fontFamily: 'var(--font-hanzi)', fontSize: 'var(--text-lg)', fontWeight: 700, cursor: showCheckedFeedback || isPaired ? 'default' : 'pointer' }}>{item.hanzi}</button>;
+            })}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            {exercise.matchingRightItems.map((item) => {
+              const isPaired = matchingSelections.some((selection) => selection.rightId === item.id);
+              const isSelected = selectedRight === item.id;
+              return <button key={item.id} type="button" disabled={showCheckedFeedback || isPaired} onClick={() => onRightClick(item.id)} style={{ padding: 'var(--space-3)', borderRadius: 'var(--radius-lg)', border: isSelected || isPaired ? '1.5px solid var(--primary)' : '1px solid var(--border)', background: isSelected || isPaired ? 'var(--primary-light)' : 'var(--surface)', color: 'var(--foreground)', fontSize: 'var(--text-sm)', fontWeight: 600, cursor: showCheckedFeedback || isPaired ? 'default' : 'pointer' }}>{item.meaning}</button>;
+            })}
+          </div>
+        </div>
+      )}
+
+      {exercise.type === 'matching' && !exercise.matchingLeftItems && exercise.matchingPairs && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
           {/* Left column (Hanzi) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>

@@ -5,6 +5,7 @@ import type { LessonExerciseItem } from '../../types';
 
 interface PracticeSectionEditorProps {
   lessonId: string;
+  hskLevel: number;
   exercises: LessonExerciseItem[];
   onChange: (updatedExercises: LessonExerciseItem[]) => void;
 }
@@ -20,6 +21,7 @@ const TYPE_NAMES: Record<string, string> = {
 
 export const PracticeSectionEditor: React.FC<PracticeSectionEditorProps> = ({
   lessonId,
+  hskLevel,
   exercises,
   onChange,
 }) => {
@@ -259,6 +261,7 @@ export const PracticeSectionEditor: React.FC<PracticeSectionEditorProps> = ({
         section="PRACTICE"
         initialItem={editingItem}
         lessonId={lessonId}
+        hskLevel={hskLevel}
         nextOrder={practiceItems.length + 1}
         onSave={handleSaveItem}
       />

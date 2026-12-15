@@ -27,6 +27,5 @@ export function isStudentChatbotVisible(
 ): boolean {
   const isStudent = role?.toUpperCase() === 'STUDENT' || roles?.some((item) => item.toUpperCase() === 'STUDENT');
   if (!isAuthenticated || !isStudent) return false;
-  if (pathname === '/lesson/focus' || matchPath({ path: '/lesson/:lessonId/focus', end: true }, pathname)) return false;
   return STUDENT_CHATBOT_ROUTES.some((route) => Boolean(matchPath({ path: route, end: true }, pathname)));
 }

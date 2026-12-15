@@ -4,6 +4,7 @@ import type { LessonProgressDTO } from '../types/lesson-progress.types';
 import type { UserLearningSummaryDTO } from '../types/user-learning-summary.types';
 import { LessonExperience } from '../LessonExperience';
 import { useLearningTracking } from '../../learning/hooks/useLearningTracking';
+import type { AITutorContext } from '../../ai-tutor/types';
 import './LessonPracticeModal.css';
 
 export interface LessonPracticeModalProps {
@@ -17,6 +18,8 @@ export interface LessonPracticeModalProps {
   onStepChange?: (stepIndex: number, maxUnlocked: number) => void;
   onLessonComplete?: (quizScore: number, totalQuestions: number, xpEarned: number) => void;
   onRestartLesson?: () => void;
+  learningBehavior?: AITutorContext['learningBehavior'];
+  onLearningBehaviorChange?: () => void;
 }
 
 export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
@@ -30,6 +33,8 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
   onStepChange,
   onLessonComplete,
   onRestartLesson,
+  learningBehavior,
+  onLearningBehaviorChange,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const {
@@ -140,9 +145,10 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
   const handleLessonComplete = useCallback(
     (quizScore: number, totalQuestions: number, xpEarned: number) => {
       completeSession(quizScore, totalQuestions, xpEarned);
+      onLearningBehaviorChange?.();
       onLessonComplete?.(quizScore, totalQuestions, xpEarned);
     },
-    [completeSession, onLessonComplete]
+    [completeSession, onLessonComplete, onLearningBehaviorChange]
   );
 
   if (!isOpen) return null;
@@ -172,6 +178,8 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
           onStepChange={handleStepChange}
           onLessonComplete={handleLessonComplete}
           onRestartLesson={onRestartLesson}
+          learningBehavior={learningBehavior}
+          onLearningBehaviorChange={onLearningBehaviorChange}
         />
       </div>
     </div>

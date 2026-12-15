@@ -352,17 +352,9 @@ export const AdminExamRepositoryPage: React.FC = () => {
 
       {/* Filters */}
       <div
-        className="ds-card"
-        style={{
-          padding: 'var(--space-3) var(--space-4)',
-          marginBottom: 'var(--space-4)',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 'var(--space-3)',
-          alignItems: 'center',
-        }}
+        className="ds-card lcm-exam-filters"
       >
-        <div style={{ position: 'relative', flex: '1 1 240px' }}>
+        <div className="lcm-exam-search">
           <Search size={14} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--muted)' }} />
           <input
             type="text"

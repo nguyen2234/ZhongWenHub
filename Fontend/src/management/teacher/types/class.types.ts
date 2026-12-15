@@ -111,7 +111,7 @@ export interface ClassSchedule {
 export interface ClassSummaryDTO {
   id: string;
   name: string;
-  code: string;
+  code?: string;
   description: string;
   hskLevelId: string;
   hskLevelName: string;
@@ -171,7 +171,7 @@ export interface ClassMemberViewDTO {
  */
 export interface CreateTeachingClassDTO {
   name: string;
-  code: string;
+  code?: string;
   description: string;
   hskLevelId: string;
   courseId?: string;

@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using ZhongWenHub.Business.AILearning;
 using ZhongWenHub.Business.AILearning.DTOs;
 using ZhongWenHub.Business.AILearning.Services.Competency;
@@ -17,7 +16,6 @@ namespace ZhongWenHub.Api.Controllers;
 [Authorize(Policy = PolicyConstants.StudentAccess)]
 [ApiController]
 [Route("api/v1/ai")]
-[EnableRateLimiting("AITutorRateLimit")]
 public class AILearningEngineController : BaseApiController
 {
     private readonly IAIConversationService _conversationService;
@@ -285,6 +283,10 @@ public class AILearningEngineController : BaseApiController
         try
         {
             return Ok(await _errorAnalysisService.AnalyzeErrorDetailAsync(userId.Value, request, cancellationToken));
+        }
+        catch (AITutorException ex)
+        {
+            return ProblemDetailsResult(ex.StatusCode, ex.Title, ex.Message);
         }
         catch (KeyNotFoundException ex)
         {

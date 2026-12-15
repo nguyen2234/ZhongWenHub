@@ -6,6 +6,9 @@ export type ExerciseType =
   | 'sentence-order'
   | 'matching'
   | 'listen-choice'
+  | 'listen-fill-blank'
+  | 'listen-order'
+  | 'reading-cloze'
   | 'chinese-to-vietnamese'
   | 'vietnamese-to-chinese'
   | 'pronunciation'
@@ -24,6 +27,19 @@ export interface MatchingPair {
   id: string;
   hanzi: string;
   meaning: string;
+}
+
+export interface MatchingSideItem {
+  id: string;
+  hanzi?: string;
+  meaning?: string;
+}
+
+export interface ClozeBlank {
+  id: string;
+  /** Present in authoring and server grading payloads; omitted from student question payloads. */
+  answer?: string;
+  options?: string[];
 }
 
 export interface SharedExerciseItem {
@@ -51,8 +67,12 @@ export interface SharedExerciseItem {
   correctOptionIndices?: number[];
   acceptableAnswers?: string[];
   matchingPairs?: MatchingPair[];
+  matchingLeftItems?: MatchingSideItem[];
+  matchingRightItems?: MatchingSideItem[];
   sentenceTokens?: string[];
   correctSentence?: string;
+  readingPassage?: string;
+  clozeBlanks?: ClozeBlank[];
   
   // Explanations & Context
   explanation: string;

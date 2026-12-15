@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { LessonData, StepMetadata } from './types';
 import type { LessonProgressDTO } from './types/lesson-progress.types';
 import type { UserLearningSummaryDTO } from './types/user-learning-summary.types';
@@ -15,6 +15,8 @@ import { LessonComplete } from './steps/LessonComplete';
 import { ReadingPassageCard } from './components/ReadingPassageCard';
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { useAITutor, ContextBuilder } from '../ai-tutor';
+import { useLearningTracking } from '../learning/hooks/useLearningTracking';
+import type { AITutorContext } from '../ai-tutor/types';
 import './components/LessonPracticeModal.css';
 
 export interface LessonExperienceProps {
@@ -28,6 +30,8 @@ export interface LessonExperienceProps {
   onStepChange?: (stepIndex: number, maxUnlocked: number) => void;
   onLessonComplete?: (quizScore: number, totalQuestions: number, xpEarned: number) => void;
   onRestartLesson?: () => void;
+  learningBehavior?: AITutorContext['learningBehavior'];
+  onLearningBehaviorChange?: () => void;
 }
 
 const STEP_METADATA_LIST: StepMetadata[] = [
@@ -52,6 +56,8 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
   onStepChange,
   onLessonComplete,
   onRestartLesson,
+  learningBehavior,
+  onLearningBehaviorChange,
 }) => {
   const steps = useMemo(() => STEP_METADATA_LIST.filter((step) => {
     if (step.id === 'intro') return true;
@@ -86,6 +92,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
   const streakDays = learningSummary?.streakDays ?? lessonData.streakDays ?? 0;
 
   const { setContext } = useAITutor();
+  const { trackQuestionAnswered } = useLearningTracking();
   const [currentVocabHanzi, setCurrentVocabHanzi] = useState<string>(
     lessonData.vocabulary[0]?.hanzi || ''
   );
@@ -106,10 +113,21 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
           ? { hanzi: matchedVocab.hanzi, pinyin: matchedVocab.pinyin, meaning: matchedVocab.meaning }
           : undefined,
     });
-    setContext(ctx);
+    setContext({ ...ctx, learningBehavior });
 
     return () => setContext(null);
-  }, [currentStepIndex, lessonData, currentVocabHanzi, setContext, steps]);
+  }, [currentStepIndex, lessonData, currentVocabHanzi, setContext, steps, learningBehavior]);
+
+  const handleQuestionAnswered = useCallback((questionId: string, isCorrect: boolean, durationMs: number) => {
+    trackQuestionAnswered({
+      questionId,
+      attemptNumber: 1,
+      isCorrect,
+      durationMs,
+      metadata: { category: 'hsk_quiz', hskLevel: lessonData.hskLevel },
+    });
+    onLearningBehaviorChange?.();
+  }, [lessonData.hskLevel, onLearningBehaviorChange, trackQuestionAnswered]);
 
   // Navigate to step (only allowed if unlocked or already completed)
   const handleSelectStep = (index: number) => {
@@ -404,7 +422,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
                 />
               )}
               {steps[currentStepIndex]?.id === 'quiz' && (
-                <QuizStep quiz={lessonData.quiz} onCompleteQuiz={handleCompleteQuiz} />
+                <QuizStep quiz={lessonData.quiz} onCompleteQuiz={handleCompleteQuiz} onQuestionAnswered={handleQuestionAnswered} />
               )}
             </>
           )}
