@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
-import { parseSubtitleImport, parseYouTubeSubtitleDraft } from '../../../features/videos/services/subtitle-time';
+import { parseYouTubeSubtitleDraft } from '../../../features/videos/services/subtitle-time';
 
 type Segment = { order: number; startMs: number; endMs: number; chineseText: string; pinyin: string; vietnameseText: string; vocabularyId: string };
 type VocabularyOption = { id: string; hanzi: string; pinyin: string; meaningVi: string };
@@ -10,7 +10,6 @@ const labelStyle: React.CSSProperties = { display: 'grid', gap: 4, minWidth: 0, 
 
 export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: string; durationSeconds: number }> = ({ videoId, sourceType, durationSeconds }) => {
   const [segments, setSegments] = useState<Segment[]>([]);
-  const [jsonInput, setJsonInput] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -59,13 +58,6 @@ export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: 
   };
 
   const update = (index: number, field: keyof Segment, value: string) => setSegments((items) => items.map((item, i) => i === index ? { ...item, [field]: field === 'startMs' || field === 'endMs' ? Number(value) : value } : item));
-  const importJson = () => {
-    try {
-      const parsed = parseSubtitleImport(jsonInput);
-      setSegments(parsed.map((s, i) => ({ order: i, startMs: Number(s.startMs), endMs: Number(s.endMs), chineseText: String(s.chineseText ?? ''), pinyin: String(s.pinyin ?? ''), vietnameseText: String(s.vietnameseText ?? ''), vocabularyId: String(s.vocabularyId ?? '') })));
-      setMessage('Đã nạp phụ đề JSON vào biểu mẫu. Nhấn Lưu phụ đề để ghi.');
-    } catch { setMessage('JSON không hợp lệ. Dùng mảng các trường startMs, endMs, chineseText, pinyin, vietnameseText, vocabularyId.'); }
-  };
   const save = async () => {
     if (segments.some((s) => !Number.isInteger(s.startMs) || !Number.isInteger(s.endMs) || s.startMs < 0 || s.endMs <= s.startMs || !s.chineseText.trim())) { setMessage('Kiểm tra thời gian mili giây bắt đầu/kết thúc và nội dung tiếng Trung.'); return; }
     if (!segments.length && !window.confirm('Lưu danh sách trống sẽ xóa toàn bộ phụ đề đã lưu. Tiếp tục?')) return;
@@ -92,7 +84,7 @@ export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: 
     <fieldset disabled={!loaded || busy || importing} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     <p style={{ fontSize: 13 }}>Thời gian tính bằng mili giây. Có thể gắn từ vựng cho từng dòng.</p>
     {segments.map((s, i) => <div key={i} style={{ display: 'grid', gap: 8, marginBottom: 10, padding: 12, border: '1px solid #e5dce0', borderRadius: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><strong>Dòng {i + 1}</strong><button type="button" onClick={() => setSegments((items) => items.filter((_, index) => index !== i))}>Xóa</button></div>
+      <strong>Dòng {i + 1}</strong>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
         <label style={labelStyle}>Bắt đầu (ms)<input style={fieldStyle} aria-label={`Bắt đầu ${i + 1}`} type="number" min="0" step="1" value={s.startMs} onChange={(e) => update(i, 'startMs', e.target.value)} /></label>
         <label style={labelStyle}>Kết thúc (ms)<input style={fieldStyle} aria-label={`Kết thúc ${i + 1}`} type="number" min="0" step="1" value={s.endMs} onChange={(e) => update(i, 'endMs', e.target.value)} /></label>
@@ -102,11 +94,9 @@ export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: 
       <label style={labelStyle}>Tiếng Việt<input style={fieldStyle} aria-label={`Dịch nghĩa ${i + 1}`} value={s.vietnameseText} onChange={(e) => update(i, 'vietnameseText', e.target.value)} placeholder="Tiếng Việt" /></label>
       <label style={labelStyle}>Từ vựng<select style={fieldStyle} aria-label={`Từ vựng ${i + 1}`} value={s.vocabularyId} onFocus={() => setFocusedVocabulary(i)} onBlur={() => setFocusedVocabulary(null)} onChange={(e) => update(i, 'vocabularyId', e.target.value)}><option value="">Không gắn từ</option>{vocabularyOptions.filter((word) => focusedVocabulary === i || word.id === s.vocabularyId).map((word) => <option key={word.id} value={word.id}>{word.hanzi} · {word.pinyin} · {word.meaningVi}</option>)}</select></label>
     </div>)}
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-      <button type="button" onClick={() => setSegments((items) => [...items, { order: items.length, startMs: 0, endMs: 1000, chineseText: '', pinyin: '', vietnameseText: '', vocabularyId: '' }])}>Thêm dòng</button>
-      <button type="button" disabled={busy} onClick={() => void save()}>{busy ? 'Đang lưu…' : 'Lưu phụ đề'}</button>
-      <textarea aria-label="Nhập phụ đề JSON" value={jsonInput} onChange={(e) => setJsonInput(e.target.value)} placeholder='[{"startMs":0,"endMs":2000,"chineseText":"你好"}]' />
-      <button type="button" onClick={importJson}>Nhập JSON</button>
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 4 }}>
+      <button type="button" onClick={() => setSegments((items) => [...items, { order: items.length, startMs: 0, endMs: 1000, chineseText: '', pinyin: '', vietnameseText: '', vocabularyId: '' }])} style={{ border: '1px solid #641c2b', borderRadius: 8, padding: '9px 14px', background: '#fff', color: '#641c2b', fontWeight: 700, cursor: 'pointer' }}>Thêm dòng phụ đề</button>
+      <button type="button" disabled={busy || !loaded} onClick={() => void save()} style={{ border: '1px solid #641c2b', borderRadius: 8, padding: '9px 16px', background: busy || !loaded ? '#b99da3' : '#641c2b', color: '#fff', fontWeight: 700, cursor: busy || !loaded ? 'not-allowed' : 'pointer' }}>{busy ? 'Đang lưu…' : 'Lưu phụ đề'}</button>
     </div>
     </fieldset>
     {message && <p role="status">{message}</p>}
