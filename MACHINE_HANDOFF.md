@@ -3,14 +3,14 @@
 ## 1. Repository & Branch State
 - **Repository**: `https://github.com/nguyen2234/ZhongWenHub.git`
 - **Active Branch**: `codex/sepay-live-fullstack`
-- **Base Checkpoint**: `56b3bc20bf3b5f5afc7beae855fac8e44b82ab5e` (*Enable automatic SePay polling and bounded reconciliation*) + local uncommitted feature work committed in the handoff commit on this branch.
+- **Base Checkpoint**: `5b81ac7` (*Expose video subtitle actions and clarify practice availability*) + this handoff update.
 
 ## 2. Current Progress & In-Progress Work
 - **Completed / Integrated**:
   - SePay / VietQR payment flow, wallet top-up & withdrawal modals, VIP subscription & wallet checkout, and Admin SePay payment management (`AdminSePayController`, `AdminVietQrPaymentsPage`).
+  - SYS09 fixes, structured HSK practice content from local sources, video subtitle draft generation & subtitle actions, and lesson navigation fixes.
   - EF Core migrations up to `20261214120000_AddOriginalFileNameToUploadAssets` (note: `ZhongWenHub_Dev` on the new machine will need `dotnet ef database update` if restored from an older backup).
 - **In-Progress / Remaining**:
-  - Finalize and run regression tests for the latest uncommitted batch (VIP error analysis, lesson/exercise/audio asset updates, and subscription components).
   - Complete PR #60 final review and merge gate when ready.
 
 ## 3. Prerequisites on New Machine
