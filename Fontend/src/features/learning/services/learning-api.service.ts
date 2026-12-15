@@ -208,12 +208,13 @@ export class LearningApiService {
   /**
    * Complete SRS session
    */
-  public async completeSrsSession(sessionXp: number = 30, count: number = 0): Promise<StudentLearningState | null> {
+  public async completeSrsSession(sessionId: string, sessionXp: number = 30, count: number = 0): Promise<StudentLearningState | null> {
     try {
       const response = await fetch(getApiUrl('/learning/me/vocabulary/session-complete'), {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
+          sessionId,
           sessionXp,
           wordsReviewedCount: count,
         }),

@@ -10,7 +10,7 @@ export interface VocabularyReviewContextType {
   exitReviewSession: () => void;
   setReviewQueue: React.Dispatch<React.SetStateAction<ReviewQueueItem[]>>;
   onRateWord: (vocabId: string, rating: SRSRating) => void;
-  onFinishSession: (stats?: { count?: number; xp?: number }) => void;
+  onFinishSession: (stats: { sessionId: string; count: number }) => void;
 }
 
 export const VocabularyReviewContext = createContext<VocabularyReviewContextType | null>(null);

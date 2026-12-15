@@ -377,8 +377,10 @@ describe('Phase FE-3: Connected Learning Experience', () => {
       const state = createInitialStudentLearningState(testStudentId);
       const initialXP = state.xpTotal;
 
-      const updated = completeSrsSession(state, 30, 10);
+      const updated = completeSrsSession(state, 30, 10, 'test-session-1');
       expect(updated.xpTotal).toBe(initialXP + 30);
+      expect(completeSrsSession(updated, 30, 10, 'test-session-1')).toEqual(updated);
+      expect(completeSrsSession(updated, 30, 10, 'test-session-2').xpTotal).toBe(initialXP + 60);
     });
   });
 

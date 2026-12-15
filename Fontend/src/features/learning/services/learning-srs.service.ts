@@ -86,13 +86,15 @@ export function recordWordReview(
 export function completeSrsSession(
   state: StudentLearningState,
   sessionXp: number = 30,
-  wordsReviewedCount: number = 0
+  wordsReviewedCount: number = 0,
+  sessionId: string = String(Date.now())
 ): StudentLearningState {
   const todayStr = getLocalDateString();
-  const eventId = `srs_session_${todayStr}_${Date.now()}`;
+  const eventId = `srs_session_${sessionId}`;
 
   // Award XP idempotently
-  const { updatedState } = awardIdempotentXp(state, eventId, sessionXp);
+  const { updatedState, alreadyRewarded } = awardIdempotentXp(state, eventId, sessionXp);
+  if (alreadyRewarded) return updatedState;
 
   const existingDaily = updatedState.dailyActivityHistory[todayStr] || {
     date: todayStr,

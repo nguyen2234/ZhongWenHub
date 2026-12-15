@@ -54,14 +54,20 @@ public class UpdateLearningPreferencesDto
 public class SrsReviewRequestDto
 {
     [Required]
+    [StringLength(100)]
     public string VocabularyId { get; set; } = string.Empty;
     [Required]
-    public string Rating { get; set; } = "good"; // again, hard, good, easy
+    [RegularExpression("(?i)^(again|hard|good|easy)$")]
+    public string Rating { get; set; } = string.Empty;
 }
 
 public class CompleteSrsSessionDto
 {
+    [Required]
+    [StringLength(100)]
+    public string SessionId { get; set; } = string.Empty;
     public int SessionXp { get; set; } = 30;
+    [Range(1, int.MaxValue)]
     public int WordsReviewedCount { get; set; }
 }
 

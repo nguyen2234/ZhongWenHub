@@ -48,7 +48,7 @@ export interface LearningStateContextType {
   recordPracticeAttempt: (attempt: PracticeAttemptRecord) => void;
   recordPracticeSession: (result: PracticeSessionResult) => void;
   recordSrsReview: (vocabId: string, rating: SRSRating) => void;
-  completeSrsSession: (sessionXp?: number, count?: number) => void;
+  completeSrsSession: (sessionId: string, sessionXp?: number, count?: number) => void;
   addVocabularyWord: (payload: AddVocabularyPayload) => AddVocabularyResult;
   isVocabularySaved: (vocabularyIdOrHanzi: string) => boolean;
   resetDemoProgress: () => void;
@@ -123,8 +123,8 @@ export const LearningStateProvider: React.FC<{ children: React.ReactNode }> = ({
     learningStateService.recordSrsReview(vocabId, rating);
   }, []);
 
-  const completeSrsSession = useCallback((sessionXp: number = 30, count: number = 0) => {
-    learningStateService.completeSrsSession(sessionXp, count);
+  const completeSrsSession = useCallback((sessionId: string, sessionXp: number = 30, count: number = 0) => {
+    learningStateService.completeSrsSession(sessionId, sessionXp, count);
   }, []);
 
   const addVocabularyWord = useCallback((payload: AddVocabularyPayload) => {
