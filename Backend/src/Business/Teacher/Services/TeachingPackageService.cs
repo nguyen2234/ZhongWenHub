@@ -194,6 +194,8 @@ public sealed class TeachingPackageService : ITeachingPackageService
         {
             throw new UnauthorizedAccessException("Bạn không có quyền chỉnh sửa gói giảng dạy này.");
         }
+        if (string.Equals(pkg.Status, "ARCHIVED", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Không thể chỉnh sửa lớp học đã lưu trữ.");
 
         var (title, description, feeVnd, totalSessions, scheduleSummary) =
             ValidatePackageInput(dto.Title, dto.Description, dto.FeeVnd, dto.TotalSessions, dto.ScheduleSummary, dto.Capacity, dto.StartDate, dto.EndDate);
@@ -234,6 +236,20 @@ public sealed class TeachingPackageService : ITeachingPackageService
             !string.Equals(pkg.ScheduleSummary, scheduleSummary, StringComparison.Ordinal) ||
             !string.Equals(pkg.AssignmentTemplatesJson, newTemplatesJson, StringComparison.Ordinal);
 
+        if (significantChanged && await _dbContext.TeachingPackageEnrollments.AsNoTracking()
+            .AnyAsync(e => e.PackageId == packageId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken))
+            throw new InvalidOperationException("Không thể thay đổi thông tin lớp đã có học viên đăng ký.");
+
+        TeachingClass? linked = null;
+        if (significantChanged && pkg.LinkedClassId.HasValue)
+        {
+            linked = await _dbContext.TeachingClasses.FirstOrDefaultAsync(
+                c => c.Id == pkg.LinkedClassId.Value && c.TeacherId == teacherId, cancellationToken)
+                ?? throw new InvalidOperationException("Lớp học liên kết không tồn tại hoặc không thuộc giảng viên phụ trách.");
+            if (linked.IsScheduleConfirmed && (pkg.StartDate != dto.StartDate?.Date || pkg.EndDate != dto.EndDate?.Date))
+                throw new InvalidOperationException("Không thể đổi thời hạn lớp sau khi xác nhận lịch chính thức.");
+        }
+
         pkg.Title = title;
         pkg.Description = description;
         pkg.HskLevelId = hskLevelId;
@@ -251,13 +267,26 @@ public sealed class TeachingPackageService : ITeachingPackageService
         if (significantChanged &&
             (string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(pkg.Status, "OPEN", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase)))
+             string.Equals(pkg.Status, "PUBLISHED", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(pkg.Status, "PENDING_APPROVAL", StringComparison.OrdinalIgnoreCase)))
         {
             pkg.Status = "DRAFT";
             pkg.SubmittedForApprovalAt = null;
             pkg.ReviewedByAdminId = null;
             pkg.ReviewedAt = null;
             pkg.RejectionReason = null;
+            if (linked != null)
+            {
+                linked.Name = pkg.Title;
+                linked.Description = pkg.Description;
+                linked.HskLevelId = pkg.HskLevelId;
+                linked.CourseId = pkg.CourseId;
+                linked.Capacity = pkg.Capacity;
+                linked.StartDate = (pkg.StartDate ?? linked.StartDate).Date;
+                linked.EndDate = pkg.EndDate?.Date;
+                linked.Status = "DRAFT";
+                linked.UpdatedAt = DateTime.UtcNow;
+            }
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -336,8 +365,26 @@ public sealed class TeachingPackageService : ITeachingPackageService
             throw new UnauthorizedAccessException("Bạn không có quyền lưu trữ gói giảng dạy này.");
         }
 
+        var linked = pkg.LinkedClassId.HasValue
+            ? await _dbContext.TeachingClasses.FirstOrDefaultAsync(c => c.Id == pkg.LinkedClassId.Value && c.TeacherId == teacherId, cancellationToken)
+                ?? throw new InvalidOperationException("Lớp học liên kết không tồn tại hoặc không thuộc giảng viên phụ trách.")
+            : null;
+        var expired = (linked?.EndDate ?? pkg.EndDate)?.Date < DateTime.UtcNow.Date;
+        if (!expired && (await _dbContext.TeachingPackageEnrollments.AnyAsync(
+                e => e.PackageId == packageId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken) ||
+            (linked != null && await _dbContext.TeachingClassMembers.AnyAsync(
+                m => m.ClassId == linked.Id && m.Status != "DROPPED" && m.Status != "COMPLETED" && m.Status != "REMOVED", cancellationToken))))
+            throw new InvalidOperationException("Chỉ có thể lưu trữ lớp đã kết thúc hoặc không còn học viên đăng ký.");
+
         pkg.Status = "ARCHIVED";
         pkg.UpdatedAt = DateTime.UtcNow;
+        if (linked != null)
+        {
+            linked.Status = "ARCHIVED";
+            linked.IsArchived = true;
+            linked.ArchivedAt ??= DateTime.UtcNow;
+            linked.UpdatedAt = DateTime.UtcNow;
+        }
         await _dbContext.SaveChangesAsync(cancellationToken);
         return await GetPackageByIdAsync(pkg.Id, teacherId, cancellationToken);
     }
@@ -363,6 +410,10 @@ public sealed class TeachingPackageService : ITeachingPackageService
         {
             throw new ArgumentException("Chỉ có thể áp dụng gói giảng dạy đã xuất bản (PUBLISHED).");
         }
+        if (pkg.LinkedClassId.HasValue && pkg.LinkedClassId.Value != classId)
+            throw new InvalidOperationException("Khóa học chỉ được áp dụng cho lớp học đã liên kết.");
+        if (await _dbContext.TeachingPackages.AnyAsync(p => p.Id != packageId && p.LinkedClassId == classId, cancellationToken))
+            throw new InvalidOperationException("Lớp học đã liên kết với khóa học khác.");
 
         var cls = await _dbContext.TeachingClasses
             .FirstOrDefaultAsync(c => c.Id == classId, cancellationToken)
@@ -889,39 +940,40 @@ public sealed class TeachingPackageService : ITeachingPackageService
         if (cls.IsScheduleConfirmed) return;
 
         var templates = cls.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
-        if (templates.Count > 0 && cls.EndDate.HasValue && cls.EndDate.Value.Date >= cls.StartDate.Date)
+        if (templates.Count == 0 || !cls.EndDate.HasValue || cls.EndDate.Value.Date < cls.StartDate.Date)
+            return;
+
+        var existingKeys = new HashSet<string>(
+            cls.Schedules.Where(s => s.SessionDate.HasValue)
+                .Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
+        for (var date = cls.StartDate.Date; date <= cls.EndDate.Value.Date; date = date.AddDays(1))
         {
-            var existingKeys = new HashSet<string>(
-                cls.Schedules.Where(s => s.SessionDate.HasValue)
-                    .Select(s => $"{s.SessionDate!.Value:yyyy-MM-dd}:{s.StartTime}"));
-
-            for (var date = cls.StartDate.Date; date <= cls.EndDate.Value.Date; date = date.AddDays(1))
+            var dayKey = date.DayOfWeek.ToString().ToUpperInvariant();
+            foreach (var tpl in templates.Where(t => t.DayOfWeek == dayKey))
             {
-                var dayKey = date.DayOfWeek.ToString().ToUpperInvariant();
-                foreach (var tpl in templates.Where(t => t.DayOfWeek == dayKey))
-                {
-                    var key = $"{date:yyyy-MM-dd}:{tpl.StartTime}";
-                    if (!existingKeys.Add(key)) continue;
+                var key = $"{date:yyyy-MM-dd}:{tpl.StartTime}";
+                if (!existingKeys.Add(key)) continue;
 
-                    _dbContext.TeachingClassSchedules.Add(new TeachingClassSchedule
-                    {
-                        Id = Guid.NewGuid(),
-                        ClassId = cls.Id,
-                        SessionDate = date,
-                        DayOfWeek = tpl.DayOfWeek,
-                        StartTime = tpl.StartTime,
-                        EndTime = tpl.EndTime,
-                        Timezone = tpl.Timezone,
-                        LocationType = tpl.LocationType,
-                        MeetingUrl = tpl.MeetingUrl,
-                        RoomLocation = tpl.RoomLocation,
-                        Status = "SCHEDULED",
-                        CreatedAt = DateTime.UtcNow
-                    });
-                }
+                _dbContext.TeachingClassSchedules.Add(new TeachingClassSchedule
+                {
+                    Id = Guid.NewGuid(),
+                    ClassId = cls.Id,
+                    SessionDate = date,
+                    DayOfWeek = tpl.DayOfWeek,
+                    StartTime = tpl.StartTime,
+                    EndTime = tpl.EndTime,
+                    Timezone = tpl.Timezone,
+                    LocationType = tpl.LocationType,
+                    MeetingUrl = tpl.MeetingUrl,
+                    RoomLocation = tpl.RoomLocation,
+                    Status = "SCHEDULED",
+                    CreatedAt = DateTime.UtcNow
+                });
             }
         }
 
+        // A class without actual dated sessions must remain editable for scheduling.
+        if (existingKeys.Count == 0) return;
         cls.IsScheduleConfirmed = true;
         cls.ScheduleConfirmedAt ??= DateTime.UtcNow;
         cls.UpdatedAt = DateTime.UtcNow;

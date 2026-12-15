@@ -79,9 +79,9 @@ export const StudentClassDetailPage: React.FC = () => {
   const noLongerEnrolled = /404|không tìm thấy lớp|chưa được ghi danh|không có quyền/i.test(error ?? '');
 
   return <div className="student-classes-page student-class-detail-page">
-    <Link to="/classes" className="classroom-back-link"><ArrowLeft size={16} /> Lớp học của tôi</Link>
+    <Link to="/classes?tab=mine" className="classroom-back-link"><ArrowLeft size={16} /> Lớp học của tôi</Link>
     {loading ? <div className="classroom-loading classroom-detail-loading" role="status" aria-busy="true"><span className="classroom-spinner" />Đang tải chi tiết lớp học…</div>
-      : error || !classInfo ? <section className="classroom-state classroom-state-error" role="alert"><h1>{noLongerEnrolled ? 'Không thể truy cập lớp này' : 'Không tải được lớp học'}</h1><p>{noLongerEnrolled ? 'Lớp không còn trong danh sách ghi danh của bạn hoặc đã được đóng.' : error}</p><div className="classroom-state-actions"><button type="button" className="classroom-button classroom-button-primary" onClick={() => void loadClass()}><RefreshCw size={15} /> Thử lại</button><Link className="classroom-button" to="/classes">Quay lại danh sách</Link></div></section>
+      : error || !classInfo ? <section className="classroom-state classroom-state-error" role="alert"><h1>{noLongerEnrolled ? 'Không thể truy cập lớp này' : 'Không tải được lớp học'}</h1><p>{noLongerEnrolled ? 'Lớp không còn trong danh sách ghi danh của bạn hoặc đã được đóng.' : error}</p><div className="classroom-state-actions"><button type="button" className="classroom-button classroom-button-primary" onClick={() => void loadClass()}><RefreshCw size={15} /> Thử lại</button><Link className="classroom-button" to="/classes?tab=mine">Quay lại danh sách</Link></div></section>
       : <>
         <header className="classroom-detail-heading">
           <div className="classroom-detail-title">

@@ -136,37 +136,11 @@ public class TeacherClassesController : BaseApiController
     /// </summary>
     [HttpPost("classes")]
     [Authorize(Policy = PolicyConstants.TeacherAccess)]
-    [ProducesResponseType(typeof(TeachingClassDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiProblemDetailsDto), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateClass([FromBody] CreateTeachingClassDto dto, CancellationToken cancellationToken)
+    public IActionResult CreateClass([FromBody] CreateTeachingClassDto dto, CancellationToken cancellationToken)
     {
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(ModelState);
-        }
-
-        try
-        {
-            var created = await _teacherClassService.CreateClassAsync(dto, cancellationToken);
-            return CreatedAtAction(nameof(GetClassById), new { classId = created.Id }, created);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request", ex.Message);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return ProblemDetailsResult(StatusCodes.Status403Forbidden, "Forbidden", ex.Message);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Lỗi khi tạo lớp giảng dạy mới.");
-            return ProblemDetailsResult(StatusCodes.Status500InternalServerError, "Internal Server Error", "Đã xảy ra lỗi khi tạo lớp học.");
-        }
+        return ProblemDetailsResult(StatusCodes.Status400BadRequest, "Bad Request",
+            "Vui lòng tạo lớp học tại mục Lớp học và gửi phê duyệt để mở đăng ký.");
     }
 
     /// <summary>

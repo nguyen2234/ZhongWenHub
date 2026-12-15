@@ -48,7 +48,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
       const data = await httpClient.get<AdminTeachingPackageItem[]>('/content-manager/courses');
       setPackages(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      setError(err?.message || 'Không thể tải danh sách khóa học.');
+      setError(err?.message || 'Không thể tải danh sách lớp học.');
     } finally {
       setLoading(false);
     }
@@ -75,9 +75,9 @@ export const AdminTeachingPackagesView: React.FC = () => {
         {}
       );
       setPackages((prev) => prev.map((p) => (p.id === id ? updated : p)));
-      setSuccessMsg(`Đã phê duyệt khóa học "${updated.title}".`);
+      setSuccessMsg(`Đã phê duyệt lớp học "${updated.title}".`);
     } catch (err: any) {
-      setError(err?.message || 'Không thể phê duyệt khóa học.');
+      setError(err?.message || 'Không thể phê duyệt lớp học.');
     } finally {
       setUpdatingId(null);
     }
@@ -86,7 +86,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
   const handleRejectSubmit = async (id: string) => {
     const trimmed = rejectReason.trim();
     if (!trimmed) {
-      setError('Vui lòng nhập lý do từ chối khóa học.');
+      setError('Vui lòng nhập lý do từ chối lớp học.');
       return;
     }
     setUpdatingId(id);
@@ -98,11 +98,11 @@ export const AdminTeachingPackagesView: React.FC = () => {
         { reason: trimmed }
       );
       setPackages((prev) => prev.map((p) => (p.id === id ? updated : p)));
-      setSuccessMsg(`Đã từ chối khóa học "${updated.title}".`);
+      setSuccessMsg(`Đã từ chối lớp học "${updated.title}".`);
       setRejectingId(null);
       setRejectReason('');
     } catch (err: any) {
-      setError(err?.message || 'Không thể từ chối khóa học.');
+      setError(err?.message || 'Không thể từ chối lớp học.');
     } finally {
       setUpdatingId(null);
     }
@@ -113,7 +113,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 700 }}>
           <BookOpen size={18} />
-          <span>Tổng số khóa học: {packages.length}</span>
+          <span>Tổng số lớp học: {packages.length}</span>
         </div>
         <button type="button" onClick={() => void loadPackages()} className="ds-btn ds-btn-secondary" style={{ gap: '6px' }}>
           <RefreshCw size={14} />
@@ -134,20 +134,20 @@ export const AdminTeachingPackagesView: React.FC = () => {
         </div>
       )}
 
-      <div className="a11-summary" aria-label="Thống kê khóa học">{([['ALL','Tổng số khóa học'],['PENDING_APPROVAL','Chờ phê duyệt'],['OPEN','Đang mở ghi danh'],['DRAFT','Bản nháp']] as const).map(([key,label]) => <div key={key} className="a11-summary-item"><span>{label}</span><strong>{counts[key]}</strong></div>)}</div>
+      <div className="a11-summary" aria-label="Thống kê lớp học">{([['ALL','Tổng số lớp học'],['PENDING_APPROVAL','Chờ phê duyệt'],['OPEN','Đang mở ghi danh'],['DRAFT','Bản nháp']] as const).map(([key,label]) => <div key={key} className="a11-summary-item"><span>{label}</span><strong>{counts[key]}</strong></div>)}</div>
       <div className="a11-toolbar">{(['ALL', 'DRAFT', 'PENDING_APPROVAL', 'OPEN', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED'] as const).map((s) => <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>{STATUS_LABELS[s] || s}</button>)}</div>
       {loading ? (
-        <div style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>Đang tải danh sách khóa học...</div>
+        <div style={{ padding: '36px', textAlign: 'center', color: 'var(--muted)' }}>Đang tải danh sách lớp học...</div>
       ) : visible.length === 0 ? (
         <div style={{ padding: '36px', textAlign: 'center', border: '1px dashed var(--border)', borderRadius: '12px', color: 'var(--muted)' }}>
-          {filter === 'ALL' ? 'Chưa có khóa học nào được giáo viên tạo trên hệ thống.' : 'Không có khóa học ở trạng thái đã chọn.'}
+          {filter === 'ALL' ? 'Chưa có lớp học nào được giáo viên tạo trên hệ thống.' : 'Không có lớp học ở trạng thái đã chọn.'}
         </div>
       ) : (
         <div className="a11-table-wrap" style={{ overflowX: 'auto', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
-                <th style={{ padding: '10px 12px' }}>Tên khóa học</th>
+                <th style={{ padding: '10px 12px' }}>Tên lớp học</th>
                 <th style={{ padding: '10px 12px' }}>Giáo viên</th>
                 <th style={{ padding: '10px 12px' }}>Học phí</th>
                 <th style={{ padding: '10px 12px' }}>Số buổi</th>
@@ -158,7 +158,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
             <tbody>
               {visible.map((pkg) => (
                 <tr key={pkg.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td data-label="Tên khóa học" style={{ padding: '10px 12px', fontWeight: 600 }}>{pkg.title}</td>
+                  <td data-label="Tên lớp học" style={{ padding: '10px 12px', fontWeight: 600 }}>{pkg.title}</td>
                   <td data-label="Giáo viên" style={{ padding: '10px 12px' }}>
                     <div>{pkg.teacherName}</div>
                     <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>{pkg.teacherEmail}</div>
@@ -170,6 +170,7 @@ export const AdminTeachingPackagesView: React.FC = () => {
                   </td>
                   <td data-label="Trạng thái" style={{ padding: '10px 12px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <span>{STATUS_LABELS[pkg.status] || pkg.status}</span>
                       {pkg.status === 'PENDING_APPROVAL' && (
                         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                           <button

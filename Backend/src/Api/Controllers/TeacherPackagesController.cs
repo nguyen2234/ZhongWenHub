@@ -55,7 +55,9 @@ public class TeacherPackagesController : BaseApiController
     {
         var teacherId = GetCurrentUserId();
         if (!teacherId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không xác định được giảng viên.");
-        return Ok(await _packageService.UpdatePackageAsync(packageId, teacherId.Value, dto, cancellationToken));
+        try { return Ok(await _packageService.UpdatePackageAsync(packageId, teacherId.Value, dto, cancellationToken)); }
+        catch (InvalidOperationException ex) { return ProblemDetailsResult(400, "Bad Request", ex.Message); }
+        catch (UnauthorizedAccessException ex) { return ProblemDetailsResult(403, "Forbidden", ex.Message); }
     }
 
     [HttpPost("{packageId:guid}/submit-approval")]
@@ -71,7 +73,9 @@ public class TeacherPackagesController : BaseApiController
     {
         var teacherId = GetCurrentUserId();
         if (!teacherId.HasValue) return ProblemDetailsResult(401, "Chưa xác thực", "Không xác định được giảng viên.");
-        return Ok(await _packageService.ArchivePackageAsync(packageId, teacherId.Value, cancellationToken));
+        try { return Ok(await _packageService.ArchivePackageAsync(packageId, teacherId.Value, cancellationToken)); }
+        catch (InvalidOperationException ex) { return ProblemDetailsResult(400, "Bad Request", ex.Message); }
+        catch (UnauthorizedAccessException ex) { return ProblemDetailsResult(403, "Forbidden", ex.Message); }
     }
 
 }

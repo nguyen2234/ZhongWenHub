@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, BookOpen, CalendarDays, Check, Clock3, GraduationCap, LoaderCircle,
   PackageOpen, RefreshCw, Search, X,
@@ -15,6 +15,7 @@ import {
 import './student-packages-page.css';
 import { PaymentOrderDialog } from '../../payments/vietqr/PaymentOrderDialog';
 import { vietQrPaymentService, type VietQrOrder } from '../../payments/vietqr/vietqr-payment.service';
+import { StudentClassesPage } from './StudentClassesPage';
 
 type View = 'catalog' | 'enrollments';
 
@@ -41,7 +42,14 @@ export const StudentPackagesPage = () => {
   const [enrollmentsLoading, setEnrollmentsLoading] = useState(true);
   const [packagesError, setPackagesError] = useState<string | null>(null);
   const [enrollmentsError, setEnrollmentsError] = useState<string | null>(null);
-  const [view, setView] = useState<View>('catalog');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view: View = searchParams.get('tab') === 'mine' ? 'enrollments' : 'catalog';
+  const setView = (next: View) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'enrollments') params.set('tab', 'mine');
+    else params.delete('tab');
+    setSearchParams(params);
+  };
   const [query, setQuery] = useState('');
   const [hskFilter, setHskFilter] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -67,7 +75,7 @@ export const StudentPackagesPage = () => {
     try {
       setPackages(await studentTeachingPackagesService.listPublished());
     } catch (error) {
-      setPackagesError(errorMessage(error, 'Không thể tải danh sách gói học.'));
+      setPackagesError(errorMessage(error, 'Không thể tải danh sách lớp học.'));
     } finally {
       setPackagesLoading(false);
     }
@@ -113,7 +121,7 @@ export const StudentPackagesPage = () => {
     setDetailError(null);
     void studentTeachingPackagesService.getPublished(selectedId)
       .then((result) => { if (!cancelled) setDetail(result); })
-      .catch((error) => { if (!cancelled) setDetailError(errorMessage(error, 'Không thể tải thông tin gói học.')); })
+      .catch((error) => { if (!cancelled) setDetailError(errorMessage(error, 'Không thể tải thông tin lớp học.')); })
       .finally(() => { if (!cancelled) setDetailLoading(false); });
     return () => { cancelled = true; };
   }, [selectedId, detailAttempt]);
@@ -164,7 +172,7 @@ export const StudentPackagesPage = () => {
     try {
       await studentTeachingPackagesService.enroll(detail.id, { note: studentNote });
       await loadEnrollments();
-    } catch (error) { setSubmitError(errorMessage(error, 'Không thể ghi danh khóa học miễn phí.')); }
+    } catch (error) { setSubmitError(errorMessage(error, 'Không thể ghi danh lớp học miễn phí.')); }
     finally { submittingRef.current = false; setSubmitting(false); }
   };
 
@@ -183,32 +191,32 @@ export const StudentPackagesPage = () => {
       <header className="packages-header">
         <div>
           <p className="packages-eyebrow">HỌC CÙNG GIẢNG VIÊN</p>
-          <h1>Gói học tập</h1>
-          <p className="packages-intro">Khám phá khóa học, xem lịch và ghi danh trực tiếp.</p>
+          <h1>Lớp học</h1>
+          <p className="packages-intro">Khám phá lớp đang mở, theo dõi ghi danh và lịch học của bạn.</p>
         </div>
         <div className="packages-count" aria-live="polite">
-          <strong>{packages.length}</strong><span>gói đang mở</span>
+          <strong>{packages.length}</strong><span>lớp đang mở</span>
           <button type="button" className="packages-button packages-button-secondary" onClick={() => void openPaymentHistory()}>Lịch sử thanh toán</button>
         </div>
       </header>
 
       <div className="packages-workspace">
-        <div className="packages-tabs" role="tablist" aria-label="Nội dung gói học">
+        <div className="packages-tabs" role="tablist" aria-label="Lớp học">
           <button type="button" role="tab" aria-selected={view === 'catalog'} onClick={() => setView('catalog')}>
-            Khám phá gói <span>{packages.length}</span>
+            Đang mở <span>{packages.length}</span>
           </button>
           <button type="button" role="tab" aria-selected={view === 'enrollments'} onClick={() => setView('enrollments')}>
-            Yêu cầu của tôi <span>{enrollments.length}</span>
+            Của tôi
           </button>
         </div>
 
         {view === 'catalog' ? (
           <>
-            <div className="packages-toolbar" aria-label="Tìm và lọc gói học">
+            <div className="packages-toolbar" aria-label="Tìm và lọc lớp học">
               <label className="packages-search">
                 <Search size={18} aria-hidden="true" />
-                <span className="packages-sr-only">Tìm tên gói, giáo viên hoặc giáo trình</span>
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên gói, giáo viên, giáo trình" />
+                <span className="packages-sr-only">Tìm tên lớp, giáo viên hoặc giáo trình</span>
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên lớp, giáo viên, giáo trình" />
               </label>
               <label className="packages-level-filter">
                 <span>Cấp độ</span>
@@ -222,15 +230,15 @@ export const StudentPackagesPage = () => {
 
             {packagesError ? (
               <section className="packages-state packages-state-error" role="alert">
-                <RefreshCw size={22} /><h2>Chưa thể tải gói học</h2><p>{packagesError}</p>
+                <RefreshCw size={22} /><h2>Chưa thể tải lớp học</h2><p>{packagesError}</p>
                 <button className="packages-button packages-button-secondary" type="button" onClick={() => void loadPackages()}>Thử lại</button>
               </section>
             ) : packagesLoading ? (
-              <div className="packages-loading" role="status"><LoaderCircle size={22} className="packages-spin" />Đang tải các gói được mở đăng ký…</div>
+              <div className="packages-loading" role="status"><LoaderCircle size={22} className="packages-spin" />Đang tải các lớp được mở đăng ký…</div>
             ) : packages.length === 0 ? (
-              <section className="packages-state"><PackageOpen size={24} /><h2>Chưa có gói học đang mở</h2><p>Các gói sẽ xuất hiện tại đây khi giảng viên công khai đăng ký.</p></section>
+              <section className="packages-state"><PackageOpen size={24} /><h2>Chưa có lớp học đang mở</h2><p>Các lớp sẽ xuất hiện tại đây khi giảng viên công khai đăng ký.</p></section>
             ) : filteredPackages.length === 0 ? (
-              <section className="packages-state"><Search size={22} /><h2>Không tìm thấy gói phù hợp</h2><p>Thử thay đổi tên tìm kiếm hoặc cấp độ HSK.</p><button className="packages-button packages-button-secondary" type="button" onClick={() => { setQuery(''); setHskFilter('all'); }}>Xóa bộ lọc</button></section>
+              <section className="packages-state"><Search size={22} /><h2>Không tìm thấy lớp phù hợp</h2><p>Thử thay đổi tên tìm kiếm hoặc cấp độ HSK.</p><button className="packages-button packages-button-secondary" type="button" onClick={() => { setQuery(''); setHskFilter('all'); }}>Xóa bộ lọc</button></section>
             ) : (
               <div className="packages-grid">
                 {filteredPackages.map((item) => {
@@ -259,13 +267,16 @@ export const StudentPackagesPage = () => {
             {enrollmentsError && !packagesError && <div className="packages-inline-error" role="status">Chưa kiểm tra được yêu cầu hiện có nên tạm khóa đăng ký mới. <button type="button" onClick={() => void loadEnrollments()}>Tải lại yêu cầu</button></div>}
           </>
         ) : (
-          <section className="my-package-requests">
+          <>
+          <StudentClassesPage embedded />
+          <details className="my-package-requests" open={Boolean(enrollmentsError) || enrollments.some((item) => item.status !== 'APPROVED')}>
+            <summary>Lịch sử đăng ký ({enrollments.length})</summary>
             {enrollmentsError ? (
               <div className="packages-state packages-state-error" role="alert"><RefreshCw size={22} /><h2>Chưa thể tải yêu cầu</h2><p>{enrollmentsError}</p><button className="packages-button packages-button-secondary" type="button" onClick={() => void loadEnrollments()}>Thử lại</button></div>
             ) : enrollmentsLoading ? (
               <div className="packages-loading" role="status"><LoaderCircle size={22} className="packages-spin" />Đang tải yêu cầu đăng ký…</div>
             ) : enrollments.length === 0 ? (
-              <div className="packages-state"><BookOpen size={24} /><h2>Bạn chưa gửi yêu cầu đăng ký</h2><p>Những yêu cầu bạn gửi sẽ được lưu tại đây để theo dõi phản hồi của giảng viên.</p><button className="packages-button packages-button-primary" type="button" onClick={() => setView('catalog')}>Khám phá gói học</button></div>
+              <div className="packages-state"><BookOpen size={24} /><h2>Bạn chưa gửi yêu cầu đăng ký</h2><p>Những yêu cầu bạn gửi sẽ được lưu tại đây để theo dõi phản hồi của giảng viên.</p><button className="packages-button packages-button-primary" type="button" onClick={() => setView('catalog')}>Khám phá lớp học</button></div>
             ) : (
               <div className="request-list">
                 {enrollments.map((item) => (
@@ -277,27 +288,28 @@ export const StudentPackagesPage = () => {
                 ))}
               </div>
             )}
-          </section>
+          </details>
+          </>
         )}
       </div>
 
       {selectedId && (
         <div className="package-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closePackage(); }}>
           <section className="package-dialog" role="dialog" aria-modal="true" aria-labelledby="package-dialog-title">
-            <header className="package-dialog-header"><div><p className="packages-eyebrow">THÔNG TIN GÓI HỌC</p><span>Thông tin được cung cấp bởi giảng viên</span></div><button type="button" className="package-dialog-close" aria-label="Đóng chi tiết gói học" onClick={closePackage} disabled={submitting}><X size={20} /></button></header>
-            {detailLoading ? <div className="packages-loading package-detail-loading" role="status"><LoaderCircle size={22} className="packages-spin" />Đang tải thông tin gói…</div> : detailError ? <div className="packages-state packages-state-error"><RefreshCw size={22} /><h2>Chưa tải được chi tiết</h2><p>{detailError}</p><button className="packages-button packages-button-secondary" type="button" onClick={() => setDetailAttempt((attempt) => attempt + 1)}>Thử lại</button></div> : detail ? (
+            <header className="package-dialog-header"><div><p className="packages-eyebrow">THÔNG TIN LỚP HỌC</p><span>Thông tin được cung cấp bởi giảng viên</span></div><button type="button" className="package-dialog-close" aria-label="Đóng chi tiết lớp học" onClick={closePackage} disabled={submitting}><X size={20} /></button></header>
+            {detailLoading ? <div className="packages-loading package-detail-loading" role="status"><LoaderCircle size={22} className="packages-spin" />Đang tải thông tin lớp…</div> : detailError ? <div className="packages-state packages-state-error"><RefreshCw size={22} /><h2>Chưa tải được chi tiết</h2><p>{detailError}</p><button className="packages-button packages-button-secondary" type="button" onClick={() => setDetailAttempt((attempt) => attempt + 1)}>Thử lại</button></div> : detail ? (
               <>
                 <div className="package-dialog-content">
                   <div className="package-detail-meta"><span className="package-level">{formatHsk(detail.hskLevelId)}</span><span><GraduationCap size={16} />{detail.teacherName}</span></div>
                   <h1 id="package-dialog-title">{detail.title}</h1>
-                  <p className="package-detail-description">{detail.description?.trim() || 'Giảng viên chưa thêm mô tả cho gói học này.'}</p>
+                  <p className="package-detail-description">{detail.description?.trim() || 'Giảng viên chưa thêm mô tả cho lớp học này.'}</p>
                   <div className="package-detail-facts"><div><BookOpen size={17} /><span>Giáo trình</span><strong>{detail.courseTitle || 'Chưa liên kết'}</strong></div><div><Clock3 size={17} /><span>Số buổi</span><strong>{detail.totalSessions} buổi</strong></div><div><CalendarDays size={17} /><span>Lịch dự kiến</span><strong>{detail.scheduleSummary || 'Trao đổi với giảng viên'}</strong></div><div><PackageOpen size={17} /><span>Học phí</span><strong>{formatMoney(detail.feeVnd)} ₫</strong></div></div>
-                  {detail.assignmentTemplates.length > 0 && <section className="package-program"><h2>Nội dung chương trình</h2><p>Các nội dung được giảng viên đính kèm trong gói.</p><ol>{detail.assignmentTemplates.map((entry, index) => <li key={`${entry.title}-${index}`}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{entry.title}</strong>{entry.description && <p>{entry.description}</p>}<small>{entry.durationMinutes} phút <span aria-hidden="true">·</span> Điểm đạt {entry.passScore}</small></div></li>)}</ol></section>}
+                  {detail.assignmentTemplates.length > 0 && <section className="package-program"><h2>Nội dung chương trình</h2><p>Các nội dung được giảng viên đính kèm trong lớp.</p><ol>{detail.assignmentTemplates.map((entry, index) => <li key={`${entry.title}-${index}`}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{entry.title}</strong>{entry.description && <p>{entry.description}</p>}<small>{entry.durationMinutes} phút <span aria-hidden="true">·</span> Điểm đạt {entry.passScore}</small></div></li>)}</ol></section>}
                   {detail.feeVnd > 0 && <p className="package-payment-note">Thanh toán bằng ví hoặc QR SePay; ghi danh tự động sau khi giao dịch hợp lệ.</p>}
                 </div>
                 <footer className="package-dialog-footer">
                   {enrollmentsLoading ? <p className="package-form-note">Đang kiểm tra yêu cầu đăng ký hiện có…</p> : enrollmentsError ? <div className="package-form-error">Không kiểm tra được yêu cầu hiện có. <button type="button" onClick={() => void loadEnrollments()}>Thử lại</button></div> : activeEnrollment ? <div className="package-enrolled-state"><Check size={17} />{enrollmentLabel[activeEnrollment.status]}{activeEnrollment.status === 'APPROVED' && activeEnrollment.targetClassId && <Link to={`/classes/${encodeURIComponent(activeEnrollment.targetClassId)}`}>Mở lớp học</Link>}</div> : (
-                    <div className="package-enroll-form"><label htmlFor="package-student-note">Lời nhắn <span>(không bắt buộc)</span></label><textarea id="package-student-note" value={studentNote} maxLength={500} onChange={(event) => setStudentNote(event.target.value)} placeholder="Chia sẻ mục tiêu hoặc lưu ý cho giảng viên" rows={3} /><div className="package-enroll-form-bottom"><span>{studentNote.length}/500</span>{detail.feeVnd===0?<button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void enrollFreePackage()}>{submitting?<><LoaderCircle size={16} className="packages-spin"/>Đang xử lý</>:<>Ghi danh miễn phí <ArrowRight size={16}/></>}</button>:<><button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void createPackagePayment('WALLET')}>Thanh toán bằng ví <ArrowRight size={16}/></button><button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void createPackagePayment('QR')}>Thanh toán bằng QR SePay <ArrowRight size={16}/></button></>}</div>{!isOpenForEnrollment && <p className="package-form-error">Khóa học này hiện không nhận ghi danh.</p>}{submitError && <p className="package-form-error" role="alert">{submitError}</p>}</div>
+                    <div className="package-enroll-form"><label htmlFor="package-student-note">Lời nhắn <span>(không bắt buộc)</span></label><textarea id="package-student-note" value={studentNote} maxLength={500} onChange={(event) => setStudentNote(event.target.value)} placeholder="Chia sẻ mục tiêu hoặc lưu ý cho giảng viên" rows={3} /><div className="package-enroll-form-bottom"><span>{studentNote.length}/500</span>{detail.feeVnd===0?<button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void enrollFreePackage()}>{submitting?<><LoaderCircle size={16} className="packages-spin"/>Đang xử lý</>:<>Ghi danh miễn phí <ArrowRight size={16}/></>}</button>:<><button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void createPackagePayment('WALLET')}>Thanh toán bằng ví <ArrowRight size={16}/></button><button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void createPackagePayment('QR')}>Thanh toán bằng QR SePay <ArrowRight size={16}/></button></>}</div>{!isOpenForEnrollment && <p className="package-form-error">Lớp học này hiện không nhận ghi danh.</p>}{submitError && <p className="package-form-error" role="alert">{submitError}</p>}</div>
                   )}
                 </footer>
               </>

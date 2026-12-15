@@ -197,7 +197,7 @@ public class TeacherBackendV2RegressionTests
         var pkgSvc = new TeachingPackageService(db, notifSvc);
         var adminSvc = new AdminOperationsService(db, null!, NullLogger<AdminOperationsService>.Instance);
 
-        var pkg = await pkgSvc.CreatePackageAsync(teacherId, new CreateTeachingPackageDto("Gói HSK 2", "Mô tả", "level-hsk-2", null, [], 0, 10, "T2 19:00"));
+        var pkg = await pkgSvc.CreatePackageAsync(teacherId, new CreateTeachingPackageDto("Gói HSK 2", "Mô tả", "level-hsk-2", null, [], 0, 10, "T2 19:00", 10, start, start.AddDays(7)));
         await Assert.ThrowsAsync<InvalidOperationException>(() => pkgSvc.PublishPackageAsync(pkg.Id, teacherId));
 
         var submitted = await pkgSvc.SubmitForApprovalAsync(pkg.Id, teacherId);
@@ -218,9 +218,19 @@ public class TeacherBackendV2RegressionTests
         Assert.Equal("APPROVED", enr.Status);
 
         var refreshedClass = await db.TeachingClasses.FirstAsync(c => c.Id == approvedPkg.TargetClassId);
-        Assert.True(refreshedClass.IsScheduleConfirmed);
+        Assert.False(refreshedClass.IsScheduleConfirmed);
         Assert.Empty(await db.TeachingClassSchedules.Where(s => s.ClassId == refreshedClass.Id).ToListAsync());
         Assert.True(await db.TeachingClassMembers.AnyAsync(m => m.ClassId == refreshedClass.Id && m.StudentId == studentId && m.Status == "ACTIVE"));
+
+        var classSvc = new TeacherClassService(db, new StubCurrentUser { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+        await classSvc.UpdateClassSchedulesAsync(refreshedClass.Id,
+        [
+            new ClassScheduleDto { DayOfWeek = start.DayOfWeek.ToString().ToUpperInvariant(), StartTime = "19:00", EndTime = "20:30" }
+        ]);
+        var sessions = await classSvc.GenerateOfficialScheduleAsync(refreshedClass.Id);
+        Assert.NotEmpty(sessions);
+        Assert.True(refreshedClass.IsScheduleConfirmed);
+        await Assert.ThrowsAsync<ScheduleConflictException>(() => classSvc.UpdateClassSchedulesAsync(refreshedClass.Id, []));
     }
 
     [Fact]

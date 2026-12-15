@@ -28,6 +28,7 @@ import {
   ClassStudentsTab,
 } from '../components';
 import { teacherPortalService } from '../services';
+import { teachingPackageService } from '../services/teaching-package.service';
 import type {
   ClassDetailDTO,
   ClassMemberViewDTO,
@@ -49,6 +50,9 @@ export const TeacherClassDetailPage: React.FC = () => {
 
   // Data State
   const [detail, setDetail] = useState<ClassDetailDTO | null>(null);
+  const [linkedPackageId, setLinkedPackageId] = useState<string | null>(null);
+  const [packageLookupError, setPackageLookupError] = useState(false);
+  const [packageLookupComplete, setPackageLookupComplete] = useState(false);
   const [members, setMembers] = useState<ClassMemberViewDTO[]>([]);
   const [hskLevels, setHskLevels] = useState<HskLevel[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -64,12 +68,22 @@ export const TeacherClassDetailPage: React.FC = () => {
     if (!classId) return;
     setLoading(true);
     setError(null);
+    setPackageLookupComplete(false);
+    setPackageLookupError(false);
+    setLinkedPackageId(null);
     try {
       const data = await teacherPortalService.getClassById(classId);
       if (data) {
         setDetail(data);
         const memberList = await teacherPortalService.getClassMembers(classId);
         setMembers(memberList);
+        try {
+          const packages = await teachingPackageService.getMyPackages();
+          setLinkedPackageId(packages.find((pkg) => pkg.linkedClassId === classId)?.id ?? null);
+          setPackageLookupComplete(true);
+        } catch {
+          setPackageLookupError(true);
+        }
       } else {
         setDetail(null);
       }
@@ -89,15 +103,17 @@ export const TeacherClassDetailPage: React.FC = () => {
 
   const handleUpdateClass = async (dto: CreateTeachingClassDTO | UpdateTeachingClassDTO) => {
     if (!classId) return;
+    if (!packageLookupComplete || linkedPackageId) throw new Error('Vui lòng chỉnh sửa thông tin lớp từ danh sách lớp học.');
     await teacherPortalService.updateClass(classId, dto as UpdateTeachingClassDTO);
     await loadClassDetail();
   };
 
   const handleConfirmArchive = async () => {
-    if (!classId) return;
+    if (!classId || !packageLookupComplete) return;
     setArchiveError(null);
     try {
-      await teacherPortalService.archiveClass(classId);
+      if (linkedPackageId) await teachingPackageService.archivePackage(linkedPackageId);
+      else await teacherPortalService.archiveClass(classId);
       setIsArchiveDialogOpen(false);
       navigate('/management/teacher/classes');
     } catch (err: any) {
@@ -189,12 +205,18 @@ export const TeacherClassDetailPage: React.FC = () => {
       {/* Class Detail Header */}
       <ClassDetailHeader
         detail={detail}
-        onEdit={() => setIsEditDrawerOpen(true)}
+        actionsAvailable={packageLookupComplete}
+        onEdit={() => linkedPackageId
+          ? navigate(`/management/teacher/classes?edit=${linkedPackageId}`)
+          : setIsEditDrawerOpen(true)}
               onArchive={() => {
                 setArchiveError(null);
                 setIsArchiveDialogOpen(true);
               }}
       />
+      {packageLookupError && <div role="alert" style={{ marginBottom: 'var(--space-4)', color: 'var(--muted)' }}>
+        Chưa xác định được thông tin liên kết của lớp. <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => void loadClassDetail()}>Thử lại</button>
+      </div>}
 
       {/* 5 Tabs Navigation */}
       <div className="tp-tabs-nav" role="tablist">
@@ -282,10 +304,21 @@ export const TeacherClassDetailPage: React.FC = () => {
       {activeTab === 'schedule' && (
         <ClassScheduleTab
           schedules={detail.schedules}
+          classInfo={detail.classInfo}
+          canEditSchedule={packageLookupComplete && !['COMPLETED', 'ARCHIVED'].includes(detail.classInfo.status) &&
+            ((!detail.classInfo.isScheduleConfirmed && (members.length === 0 || Boolean(linkedPackageId))) ||
+              (Boolean(linkedPackageId) && detail.schedules.length === 0))}
           classId={classId}
           className={detail.classInfo.name}
           members={members}
           onAttendanceSaved={loadClassDetail}
+          onScheduleSaved={async (schedules) => {
+            await teacherPortalService.updateClassSchedules(classId!, schedules);
+            await loadClassDetail();
+          }}
+          onEditClass={() => linkedPackageId
+            ? navigate(`/management/teacher/classes?edit=${linkedPackageId}`)
+            : setIsEditDrawerOpen(true)}
           onScheduleConfirmed={async () => {
             await teacherPortalService.confirmOfficialSchedule(classId!);
             await loadClassDetail();

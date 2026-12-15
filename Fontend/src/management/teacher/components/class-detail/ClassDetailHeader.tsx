@@ -8,12 +8,14 @@ export interface ClassDetailHeaderProps {
   detail: ClassDetailDTO;
   onEdit: () => void;
   onArchive: () => void;
+  actionsAvailable?: boolean;
 }
 
 export const ClassDetailHeader: React.FC<ClassDetailHeaderProps> = ({
   detail,
   onEdit,
   onArchive,
+  actionsAvailable = true,
 }) => {
   const { classInfo, hskLevel } = detail;
 
@@ -187,7 +189,7 @@ export const ClassDetailHeader: React.FC<ClassDetailHeaderProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+        {actionsAvailable && <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
           <button
             type="button"
             onClick={onEdit}
@@ -207,7 +209,7 @@ export const ClassDetailHeader: React.FC<ClassDetailHeaderProps> = ({
               <Archive size={14} /> Lưu trữ lớp
             </button>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );

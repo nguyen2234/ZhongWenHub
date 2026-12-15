@@ -19,6 +19,7 @@ import type {
   ClassMember,
   ClassMemberViewDTO,
   ClassSchedule,
+  ClassScheduleInput,
   ClassSort,
   ClassSummaryDTO,
   CreateTeachingClassDTO,
@@ -493,7 +494,7 @@ class TeacherPortalService {
     return await res.json();
   }
 
-  async updateClassSchedules(classId: string, schedules: ClassSchedule[]): Promise<ClassSchedule[]> {
+  async updateClassSchedules(classId: string, schedules: ClassScheduleInput[]): Promise<ClassSchedule[]> {
     const res = await fetch(getApiUrl(`/teacher/classes/${classId}/schedules`), {
       method: 'PUT',
       headers: getAuthHeaders(),

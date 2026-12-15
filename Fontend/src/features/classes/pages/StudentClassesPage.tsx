@@ -11,7 +11,7 @@ import '../student-classes-page.css';
 
 type ClassFilter = 'current' | 'completed';
 
-export const StudentClassesPage: React.FC = () => {
+export const StudentClassesPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { isLoading: authLoading, isAuthenticated } = useAuthContext();
   const [classes, setClasses] = useState<StudentEnrolledClassDTO[]>([]);
   const [sessions, setSessions] = useState<StudentCalendarSession[]>([]);
@@ -90,15 +90,15 @@ export const StudentClassesPage: React.FC = () => {
   const activeCount = classes.length - completedCount;
   const nextMeeting = nextSession ? resolveSafeMeetingUrl(nextSession.meetingUrl) : null;
 
-  return <div className="student-classes-page">
-    <header className="classroom-heading">
+  return <div className={`student-classes-page${embedded ? ' student-classes-embedded' : ''}`}>
+    {!embedded && <header className="classroom-heading">
       <div>
         <p className="classroom-eyebrow">HỌC CÙNG GIÁO VIÊN</p>
         <h1>Lớp học của tôi</h1>
         <p>Theo dõi lịch học và những việc lớp đang chờ bạn.</p>
       </div>
       {!pageLoading && !pageError && <div className="classroom-count"><strong>{activeCount}</strong><span>lớp đang ghi danh</span></div>}
-    </header>
+    </header>}
 
     {!pageLoading && !pageError && nextSession && <section className="classroom-next-session" aria-label="Buổi học sắp tới">
       <div className="classroom-next-icon"><CalendarDays size={20} /></div>

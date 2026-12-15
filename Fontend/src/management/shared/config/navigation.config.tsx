@@ -14,7 +14,6 @@ import {
   Video,
   ShieldAlert,
   Calendar,
-  Package,
   ClipboardCheck,
   ClipboardList,
   LifeBuoy,
@@ -135,7 +134,7 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
     items: [
       {
         id: 'teacher-classes',
-        label: 'Quản lý lớp học',
+        label: 'Lớp học',
         path: '/management/teacher/classes',
         icon: <FolderKanban size={17} />,
         roles: ['TEACHER'],
@@ -145,13 +144,6 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Quản lý học sinh',
         path: '/management/teacher/students',
         icon: <Users size={17} />,
-        roles: ['TEACHER'],
-      },
-      {
-        id: 'teacher-packages',
-        label: 'Gói dạy học',
-        path: '/management/teacher/packages',
-        icon: <Package size={17} />,
         roles: ['TEACHER'],
       },
       {
@@ -235,8 +227,8 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
 export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
   {
     id: 'cm-courses',
-    title: 'QUẢN LÝ KHÓA HỌC',
-    items: [{ id: 'cm-course-review', label: 'Duyệt khóa học', path: '/management/content-manager/courses', icon: <BookOpen size={17} />, roles: ['CONTENT_MANAGER'] }],
+    title: 'QUẢN LÝ LỚP HỌC',
+    items: [{ id: 'cm-course-review', label: 'Duyệt lớp học', path: '/management/content-manager/courses', icon: <BookOpen size={17} />, roles: ['CONTENT_MANAGER'] }],
   },
   {
     id: 'cm-overview',

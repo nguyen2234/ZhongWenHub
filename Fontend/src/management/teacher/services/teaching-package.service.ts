@@ -17,6 +17,8 @@ export interface TeachingPackageDto {
   hskLevelId: string;
   courseId?: string | null;
   courseTitle?: string | null;
+  linkedClassId?: string | null;
+  linkedClassName?: string | null;
   status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'REJECTED' | 'PUBLISHED' | 'ARCHIVED';
   version: number;
   feeVnd: number;

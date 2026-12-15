@@ -87,7 +87,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     if (path.includes('/teacher/calendar')) return { group: 'Tổng quan', title: 'Lịch giảng dạy', link: '/management/teacher/calendar' };
     if (path.includes('/teacher/classes')) return { group: 'Quản lý giảng dạy', title: 'Lớp học của tôi', link: '/management/teacher/classes' };
     if (path.includes('/teacher/students')) return { group: 'Quản lý giảng dạy', title: 'Học viên', link: '/management/teacher/students' };
-    if (path.includes('/teacher/packages')) return { group: 'Quản lý giảng dạy', title: 'Gói dạy học', link: '/management/teacher/packages' };
+    if (path.includes('/teacher/packages')) return { group: 'Quản lý giảng dạy', title: 'Lớp học', link: '/management/teacher/classes' };
     if (path.includes('/teacher/curricula')) return { group: 'Nghiệp vụ chuyên môn', title: 'Giáo trình', link: '/management/teacher/curricula' };
     if (path.includes('/teacher/lessons')) return { group: 'Nghiệp vụ chuyên môn', title: 'Giáo trình & soạn bài', link: '/management/teacher/lessons' };
     if (path.includes('/teacher/assignments')) return { group: 'Nghiệp vụ chuyên môn', title: 'Bài tập giao lớp', link: '/management/teacher/assignments' };

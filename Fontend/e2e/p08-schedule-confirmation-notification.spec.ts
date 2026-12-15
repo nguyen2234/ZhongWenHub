@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { testCredentials } from './config/test-credentials.config';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
 import { apiUrl } from './helpers/api-url';
+import { configureWeeklySchedule, createApprovedClass, enrollFreeClass } from './helpers/unified-class-fixture';
 
 const BASE = '/ZhongWenHub';
 
@@ -27,29 +28,14 @@ test('Confirmed class schedule notifies only enrolled students once', async ({ b
   try {
     const [teacher, student, other] = await Promise.all(contexts.map(c => c.newPage()));
     for (const page of [teacher, student, other]) page.setDefaultTimeout(12000);
-    await login(teacher, testCredentials.teacher);
-    await teacher.goto(`${BASE}/management/teacher/classes`);
+    const teacherToken = await login(teacher, testCredentials.teacher);
     const name = `P08 schedule ${Date.now()}`;
-    await teacher.getByRole('button', { name: /Tạo Lớp Mới/i }).first().click();
-    const dialog = teacher.getByRole('dialog', { name: /Tạo Lớp Học Mới/i });
-    await dialog.getByRole('textbox').first().fill(name);
-    const dateString = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    const start = new Date();
-    const end = new Date(start); end.setDate(end.getDate() + 35);
-    await teacher.locator('input[type="date"]').nth(0).fill(dateString(start));
-    await teacher.locator('input[type="date"]').nth(1).fill(dateString(end));
-    await teacher.getByRole('button', { name: /Thêm buổi học/i }).click();
-    await teacher.getByRole('button', { name: /Tạo lớp học/i }).click();
-    await expect(dialog).toBeHidden();
-    await teacher.getByPlaceholder(/Tìm theo tên hoặc mã lớp/i).fill(name);
-    await teacher.getByRole('link', { name }).first().click();
+    const { packageId, classId } = await createApprovedClass(request, teacherToken, name);
+    await enrollFreeClass(request, packageId);
+    await configureWeeklySchedule(request, classId, teacherToken);
+    await teacher.goto(`${BASE}/management/teacher/classes/${classId}`);
     await expect(teacher.getByRole('heading', { name }).first()).toBeVisible();
-    const classId = new URL(teacher.url()).pathname.match(/\/classes\/([^/]+)/)?.[1];
-    expect(classId).toBeTruthy();
     await teacher.getByRole('tab', { name: /Học viên|Students/i }).click();
-    await teacher.getByRole('button', { name: /Thêm Học Viên/i }).click();
-    await teacher.getByPlaceholder(/student@zhongwenhub/i).fill(testCredentials.student.email);
-    await teacher.getByRole('button', { name: /Xác nhận ghi danh/i }).click();
     await expect(teacher.getByRole('table').getByText(testCredentials.student.email).first()).toBeVisible();
     await teacher.getByRole('tab', { name: /Lịch Dạy/i }).click();
     const confirmed = teacher.waitForResponse(r => r.url().includes(`/teacher/classes/${classId}/schedules/confirm`) && r.request().method() === 'POST');

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { testCredentials } from './config/test-credentials.config';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
 import { apiUrl } from './helpers/api-url';
+import { authHeaders, createDraftClass } from './helpers/unified-class-fixture';
 
 const BASE = '/ZhongWenHub';
 
@@ -28,38 +29,26 @@ test('Free class enrollment notifies only its student and opens classes', async 
     const [teacher, manager, student, other] = await Promise.all(contexts.map((context) => context.newPage()));
     for (const page of [teacher, manager, student, other]) page.setDefaultTimeout(12000);
     const teacherToken = await login(teacher, testCredentials.teacher);
-    const headers = { Authorization: `Bearer ${teacherToken}` };
     const stamp = Date.now().toString().slice(-8);
     const title = `P08 free class ${stamp}`;
-    // Create synthetic setup through the same authenticated APIs used by the UI.
-    const classResponse = await teacher.request.post(apiUrl('/teacher/classes'), { headers, data: {
-      name: title, code: `P08-${stamp}`, description: 'Synthetic notification fixture', hskLevelId: 'level-hsk-1', capacity: 10,
-      startDate: new Date(Date.now() + 86400000).toISOString(), locationType: 'ONLINE',
-      meetingUrl: 'https://meet.zhongwenhub.test/p08', schedules: [{ dayOfWeek: 'MONDAY', startTime: '19:00', endTime: '20:00' }],
-    } });
-    expect(classResponse.ok(), `create class: ${classResponse.status()}`).toBe(true);
-    const cls = await classResponse.json() as { id: string };
-    const packageResponse = await teacher.request.post(apiUrl('/teacher/packages'), { headers, data: {
-      title, description: 'Synthetic free enrollment fixture', hskLevelId: 'level-hsk-1', feeVnd: 0,
-      totalSessions: 10, scheduleSummary: 'T2 19:00 - 20:00', linkedClassId: cls.id, assignmentTemplates: [],
-    } });
-    expect(packageResponse.ok(), `create package: ${packageResponse.status()}`).toBe(true);
-    await teacher.goto(`${BASE}/management/teacher/packages`);
+    // Create a draft through the unified class workflow, then exercise the UI review.
+    await createDraftClass(teacher.request, teacherToken, title);
+    await teacher.goto(`${BASE}/management/teacher/classes`);
     const card = teacher.locator('article.tpkg-package', { hasText: title });
-    await card.getByRole('button', { name: /Gửi phê duyệt/i }).click();
+    await card.getByRole('button', { name: /Gửi duyệt/i }).click();
     await expect(card.getByText('Chờ duyệt')).toBeVisible();
 
     await login(manager, testCredentials.contentManager);
     await manager.goto(`${BASE}/management/content-manager/courses`);
     await manager.getByRole('button', { name: 'Chờ duyệt' }).click();
     await manager.locator('tr', { hasText: title }).getByRole('button', { name: 'Phê duyệt' }).click();
-    await expect(manager.getByText(`Đã phê duyệt khóa học "${title}"`)).toBeVisible();
+    await expect(manager.getByText(`Đã phê duyệt lớp học "${title}".`)).toBeVisible();
     // Content Manager approval opens the current course workflow directly.
-    await teacher.goto(`${BASE}/management/teacher/packages`);
+    await teacher.goto(`${BASE}/management/teacher/classes`);
     await expect(card.getByText('Đang mở đăng ký')).toBeVisible();
 
     const studentToken = await login(student, testCredentials.student);
-    await student.goto(`${BASE}/packages`);
+    await student.goto(`${BASE}/classes`);
     const studentCard = student.locator('article.package-card', { hasText: title });
     await studentCard.getByRole('button', { name: /Tìm hiểu & đăng ký/i }).click();
     await student.getByRole('button', { name: 'Ghi danh miễn phí' }).click();
@@ -72,7 +61,7 @@ test('Free class enrollment notifies only its student and opens classes', async 
     expect(notice, 'student enrollment confirmation').toBeTruthy();
     expect(notice!.linkUrl).toBe('/classes');
     expect(notice!.isRead).toBe(false);
-    await student.getByRole('button', { name: 'Đóng chi tiết gói học' }).click();
+    await student.getByRole('button', { name: 'Đóng chi tiết lớp học' }).click();
     await student.getByRole('button', { name: 'Thông báo', exact: true }).click();
     const item = student.getByRole('button').filter({ hasText: 'Đăng ký gói học đã được xác nhận' }).filter({ hasText: title });
     await expect(item).toBeVisible();

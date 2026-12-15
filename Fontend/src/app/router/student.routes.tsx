@@ -1,5 +1,5 @@
 import type { RouteObject } from 'react-router-dom';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { StudentLayout } from '../../layouts/StudentLayout';
 import { StudentRouteGuard } from './StudentRouteGuard';
 import { DashboardPage } from '../../features/dashboard';
@@ -19,9 +19,9 @@ import { AITutorWorkspacePage } from '../../features/ai-tutor';
 import { GrammarPage } from '../../features/grammar';
 import { MockExamsPage } from '../../features/mock-exams';
 import { LearningGamesPage } from '../../features/games';
-import { StudentClassesPage } from '../../features/classes/pages/StudentClassesPage';
 import { StudentClassDetailPage } from '../../features/classes/pages/StudentClassDetailPage';
 import { StudentPackagesPage } from '../../features/classes/pages/StudentPackagesPage';
+
 import { StudentNotificationsPage } from '../../features/notifications/pages/StudentNotificationsPage';
 import { LearningResultsPage } from '../../features/results/pages/LearningResultsPage';
 import { AILivePage } from '../../features/ai-live/pages/AILivePage';
@@ -36,6 +36,11 @@ import { SubscriptionPage } from '../../features/subscription/pages/Subscription
 import { WalletPage } from '../../features/wallet/pages/WalletPage';
 import { StudentSupportPage } from '../../features/support/pages/StudentSupportPage';
 import { VideoLibraryPage, VideoDetailPage } from '../../features/videos';
+
+const LegacyStudentPackagesRedirect = () => {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/classes', search, hash }} replace />;
+};
 
 export const studentRoutes: RouteObject[] = [
   // Routes that do not use the standard student shell
@@ -114,7 +119,7 @@ export const studentRoutes: RouteObject[] = [
       // D. LỚP HỌC
       {
         path: 'classes',
-        element: <StudentClassesPage />,
+        element: <StudentPackagesPage />,
       },
       {
         path: 'classes/:classId',
@@ -122,7 +127,7 @@ export const studentRoutes: RouteObject[] = [
       },
       {
         path: 'packages',
-        element: <StudentPackagesPage />,
+        element: <LegacyStudentPackagesRedirect />,
       },
       {
         path: 'notifications',

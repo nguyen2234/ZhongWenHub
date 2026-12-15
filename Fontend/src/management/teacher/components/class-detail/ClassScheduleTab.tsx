@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
 import { Calendar, Clock, Video, MapPin, Globe, ExternalLink, CheckCheck } from 'lucide-react';
-import type { ClassSchedule, ClassMemberViewDTO } from '../../types/class.types';
+import type { ClassSchedule, ClassScheduleInput, ClassMemberViewDTO, TeachingClass } from '../../types/class.types';
 import { DAY_OF_WEEK_LABELS } from '../../types/class.types';
 import { ClassAttendanceModal } from './ClassAttendanceModal';
+import { ClassScheduleEditor } from './ClassScheduleEditor';
 
 export interface ClassScheduleTabProps {
   schedules: ClassSchedule[];
+  classInfo: TeachingClass;
+  canEditSchedule: boolean;
+  onScheduleSaved: (schedules: ClassScheduleInput[]) => Promise<void>;
+  onEditClass: () => void;
   classId?: string;
   className?: string;
   members?: ClassMemberViewDTO[];
@@ -15,6 +20,10 @@ export interface ClassScheduleTabProps {
 
 export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
   schedules,
+  classInfo,
+  canEditSchedule,
+  onScheduleSaved,
+  onEditClass,
   classId,
   className = 'Lớp học',
   members = [],
@@ -24,6 +33,8 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const confirmed = Boolean(classInfo.isScheduleConfirmed && schedules.length > 0);
 
   return (
     <div className="tp-card">
@@ -40,8 +51,12 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
 
         {classId && (
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            {onScheduleConfirmed && schedules.length > 0 && (
-              <button type="button" className="ds-btn ds-btn-sm ds-btn-outline" disabled={confirming}
+            {canEditSchedule && !confirmed && !editing && <button type="button" className="ds-btn ds-btn-sm ds-btn-outline" onClick={() => setEditing(true)}>
+              {schedules.length ? 'Chỉnh sửa lịch tuần' : 'Thiết lập lịch tuần'}
+            </button>}
+            {confirmed && <span>Đã xác nhận lịch</span>}
+            {onScheduleConfirmed && schedules.length > 0 && !confirmed && !editing && (
+              <button type="button" className="ds-btn ds-btn-sm ds-btn-outline" disabled={confirming || !classInfo.endDate}
                 onClick={async () => { setConfirming(true); setConfirmError(null); try { await onScheduleConfirmed(); } catch (err) { setConfirmError(err instanceof Error ? err.message : 'Không thể xác nhận thời khóa biểu.'); } finally { setConfirming(false); } }}>
                 {confirming ? 'Đang xác nhận…' : 'Xác nhận lịch chính thức'}
               </button>
@@ -54,7 +69,9 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
       </div>
       {confirmError && <div role="alert" style={{ color: 'var(--danger, #b42318)', fontSize: 'var(--text-sm)', marginBottom: '8px' }}>{confirmError}</div>}
 
-      {schedules.length === 0 ? (
+      {!confirmed && !editing && schedules.length > 0 && !classInfo.endDate && <p>Hãy cập nhật ngày kết thúc lớp trước khi xác nhận lịch. <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={onEditClass}>Chỉnh thông tin lớp</button></p>}
+      {editing && <ClassScheduleEditor schedules={schedules} classInfo={classInfo} onCancel={() => setEditing(false)} onSave={async (items) => { await onScheduleSaved(items); setEditing(false); }} />}
+      {!editing && (schedules.length === 0 ? (
         <div
           style={{
             padding: 'var(--space-8)',
@@ -186,7 +203,7 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
             );
           })}
         </div>
-      )}
+      ))}
 
       {classId && (
         <ClassAttendanceModal

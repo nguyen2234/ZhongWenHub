@@ -26,8 +26,15 @@ public sealed class ContentManagerCoursesController : BaseApiController
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"), out var reviewerId))
             return Unauthorized(new { message = "Không xác định được Content Manager." });
 
-        var result = await _operations.ApproveTeachingPackageAsync(packageId, reviewerId, cancellationToken);
-        return result is null ? NotFound(new { message = "Không tìm thấy khóa học." }) : Ok(result);
+        try
+        {
+            var result = await _operations.ApproveTeachingPackageAsync(packageId, reviewerId, cancellationToken);
+            return result is null ? NotFound(new { message = "Không tìm thấy khóa học." }) : Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(400, "Bad Request", ex.Message);
+        }
     }
 
     [HttpPost("{packageId:guid}/reject")]

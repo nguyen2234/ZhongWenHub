@@ -18,6 +18,9 @@
 .packages-count { display:flex; align-items:baseline; gap:8px; padding-bottom:3px; color:var(--packages-muted); font-size:12px; white-space:nowrap; }
 .packages-count strong { color:var(--packages-ink); font-size:21px; }
 .packages-workspace { border:1px solid var(--packages-line); border-radius:var(--radius-xl,16px); background:var(--packages-surface); }
+.student-classes-page.student-classes-embedded { width:100%; margin:0; padding:20px 23px; }
+.my-package-requests { margin:0 23px 20px; border-top:1px solid var(--packages-line); padding-top:14px; }
+.my-package-requests > summary { color:var(--packages-ink); font-size:14px; font-weight:650; cursor:pointer; }
 .packages-tabs { display:flex; gap:25px; padding:0 23px; border-bottom:1px solid var(--packages-line); }
 .packages-tabs button { position:relative; display:flex; align-items:center; gap:8px; min-height:54px; padding:0 1px; border:0; background:transparent; color:var(--packages-muted); cursor:pointer; font-size:13px; font-weight:600; }
 .packages-tabs button[aria-selected="true"] { color:var(--primary); }

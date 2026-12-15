@@ -1479,22 +1479,44 @@ public class AdminOperationsService : IAdminOperationsService
 
     public async Task<AdminTeachingPackageOversightDto?> ApproveTeachingPackageAsync(Guid packageId, Guid adminId, CancellationToken cancellationToken = default)
     {
-        var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
-        if (pkg == null) return null;
-
-        if (!string.Equals(pkg.Status, "PENDING_APPROVAL", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+        async Task<bool> ApproveAsync()
         {
-            throw new ArgumentException("Chỉ có thể duyệt gói giảng dạy đang ở trạng thái chờ duyệt (PENDING_APPROVAL).");
+            await using var transaction = _dbContext.Database.IsRelational()
+                ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+                : null;
+            try
+            {
+                var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
+                if (pkg == null) return false;
+
+                if (!string.Equals(pkg.Status, "PENDING_APPROVAL", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException("Chỉ có thể duyệt gói giảng dạy đang ở trạng thái chờ duyệt (PENDING_APPROVAL).");
+                }
+
+                await EnsurePackageCohortAsync(pkg, cancellationToken);
+                pkg.Status = "OPEN";
+                pkg.ReviewedByAdminId = adminId;
+                pkg.ReviewedAt = DateTime.UtcNow;
+                pkg.RejectionReason = null;
+                pkg.UpdatedAt = DateTime.UtcNow;
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return true;
+            }
+            catch
+            {
+                if (transaction != null) _dbContext.ChangeTracker.Clear();
+                throw;
+            }
         }
 
-        await EnsurePackageCohortAsync(pkg, cancellationToken);
-        pkg.Status = "OPEN";
-        pkg.ReviewedByAdminId = adminId;
-        pkg.ReviewedAt = DateTime.UtcNow;
-        pkg.RejectionReason = null;
-        pkg.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        // Serialize approval with cohort creation so concurrent reviews cannot create two classes.
+        var approved = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.CreateExecutionStrategy().ExecuteAsync(ApproveAsync)
+            : await ApproveAsync();
+        if (!approved) return null;
 
         var all = await GetAdminTeachingPackagesAsync(cancellationToken);
         return all.FirstOrDefault(x => x.Id == packageId);
@@ -1504,17 +1526,22 @@ public class AdminOperationsService : IAdminOperationsService
     {
         if (pkg.LinkedClassId.HasValue)
         {
+            if (await _dbContext.TeachingPackages.AnyAsync(p => p.Id != pkg.Id && p.LinkedClassId == pkg.LinkedClassId, cancellationToken))
+                throw new InvalidOperationException("Lớp học đã liên kết với một khóa học khác.");
             var linked = await _dbContext.TeachingClasses.FirstOrDefaultAsync(
                 c => c.Id == pkg.LinkedClassId.Value && c.TeacherId == pkg.TeacherId, cancellationToken);
             if (linked == null)
                 throw new InvalidOperationException("Lớp học liên kết không tồn tại hoặc không thuộc giảng viên phụ trách.");
+            if (linked.IsArchived || linked.Status == "ARCHIVED")
+                throw new InvalidOperationException("Không thể mở lớp học đã lưu trữ.");
             linked.Name = pkg.Title;
             linked.Description = pkg.Description;
             linked.HskLevelId = pkg.HskLevelId;
             linked.CourseId = pkg.CourseId;
             linked.Capacity = pkg.Capacity;
-            linked.StartDate = (pkg.StartDate ?? DateTime.UtcNow.Date).Date;
+            linked.StartDate = (pkg.StartDate ?? linked.StartDate).Date;
             linked.EndDate = pkg.EndDate?.Date;
+            if (linked.Status == "DRAFT") linked.Status = "UPCOMING";
             linked.UpdatedAt = DateTime.UtcNow;
             return;
         }
@@ -1535,7 +1562,7 @@ public class AdminOperationsService : IAdminOperationsService
             EndDate = pkg.EndDate?.Date,
             LocationType = "ONLINE",
             IsArchived = false,
-            IsScheduleConfirmed = true,
+            IsScheduleConfirmed = false,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };

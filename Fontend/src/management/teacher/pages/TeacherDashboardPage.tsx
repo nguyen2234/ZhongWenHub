@@ -232,7 +232,7 @@ export const TeacherDashboardPage: React.FC = () => {
       value: m.pendingPackageEnrollmentsCount,
       sub: `${m.pendingPackageApprovalsCount} gói đang chờ Admin xét`,
       icon: <PackageCheck size={18} />,
-      onClick: () => navigate('/management/teacher/packages'),
+      onClick: () => navigate('/management/teacher/classes'),
     },
   ];
   const visibleKpiCards = kpiCards.filter((card) => showGroup(card.group));
@@ -740,8 +740,8 @@ export const TeacherDashboardPage: React.FC = () => {
                 <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 700, margin: 0 }}>
                   Đăng ký gói học chờ duyệt ({dashboardData.pendingEnrollments?.length ?? 0})
                 </h3>
-                <Link to="/management/teacher/packages" style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>
-                  Quản lý gói
+                <Link to="/management/teacher/classes" style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+                  Quản lý lớp
                 </Link>
               </div>
               {(dashboardData.pendingEnrollments?.length ?? 0) === 0 ? (
@@ -754,7 +754,7 @@ export const TeacherDashboardPage: React.FC = () => {
                         <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>{en.studentName}</div>
                         <div style={{ fontSize: 'var(--text-xs)', color: 'var(--muted)' }}>{en.packageTitle}</div>
                       </div>
-                      <Link to="/management/teacher/packages" className="ds-btn ds-btn-outline ds-btn-sm">
+                      <Link to={`/management/teacher/classes#class-${en.packageId}`} className="ds-btn ds-btn-outline ds-btn-sm">
                         Xử lý
                       </Link>
                     </div>
