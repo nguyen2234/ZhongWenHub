@@ -102,3 +102,10 @@ Source changes are in progress in `AILivePage.tsx`, `AILearningEngineController.
 - Input: malformed stored configuration or an explicit route to a missing/disabled profile. Output: HTTP 502 before any provider call. A selected non-mock profile without its own key now returns 503 before any call, preventing fallback to a default credential.
 - `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/ai-routing --no-restore --filter "FullyQualifiedName~AdminAiProviderV2Tests|FullyQualifiedName~AIPhase3PersonalizationUnitTests" --verbosity quiet` passed 21/21. Tests use in-memory settings and an HTTP handler that fails on any outbound request.
 - No paid provider, shared database or physical microphone was used. P06 remains open for the remaining voice/device and analytics acceptance criteria.
+
+## Conversation ownership and completion — 2026-12-15
+
+- Conversation operations now require the authenticated owner and a `CONVERSATION` session. Message reads are scoped to that owner. Repeated or concurrent completion records one practice attempt.
+- In-memory `ConversationOwnershipTests` passed 1/1 with a mock provider. It checks cross-user read/send/audio/end/preferences denial, rejects a tutor session, and confirms text conversation does not create speaking-audio competency evidence.
+- `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/ai-conversation-sql --filter FullyQualifiedName~ConversationCompletionSqlServerTests --logger 'console;verbosity=normal'` passed 1/1. Two concurrent completions produced one attempt and a COMPLETED session on a newly created, guarded SQL Server database, which the test removed. No live provider was called.
+- Physical microphone and live-provider acceptance remain unverified.
