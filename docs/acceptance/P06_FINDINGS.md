@@ -96,3 +96,9 @@ Source changes are in progress in `AILivePage.tsx`, `AILearningEngineController.
 - Extended Fontend/e2e/p06-ai-exercise-runtime.spec.ts with a second Student browser session. The second student could not discover the first student's generated exercise and received HTTP 404 when attempting submission. The original student's UI generation, grading, refresh persistence and duplicate-submit idempotency remain asserted.
 - Targeted run with PLAYWRIGHT_BASE_URL=http://127.0.0.1:5180 bunx playwright test e2e/p06-ai-exercise-runtime.spec.ts --project=desktop-1440 --retries=0 --reporter=list passed 1/1 on isolated Testing database ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143; provider routing used Mock and was restored in inally. No real provider call was made.
 - This closes cross-student ownership coverage for generated AI exercises only. P06 remains OPEN for conversation ownership/history, voice failure/cleanup, personalization/analytics and remaining Issue #53 criteria.
+
+## Stored AI routing safety — 2026-12-15
+
+- Input: malformed stored configuration or an explicit route to a missing/disabled profile. Output: HTTP 502 before any provider call. A selected non-mock profile without its own key now returns 503 before any call, preventing fallback to a default credential.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/ai-routing --no-restore --filter "FullyQualifiedName~AdminAiProviderV2Tests|FullyQualifiedName~AIPhase3PersonalizationUnitTests" --verbosity quiet` passed 21/21. Tests use in-memory settings and an HTTP handler that fails on any outbound request.
+- No paid provider, shared database or physical microphone was used. P06 remains open for the remaining voice/device and analytics acceptance criteria.

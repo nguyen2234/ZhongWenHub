@@ -18,6 +18,52 @@ namespace ZhongWenHub.UnitTests;
 
 public class AdminAiProviderV2Tests
 {
+    [Theory]
+    [InlineData("{")]
+    [InlineData("{\"provider\":\"Gemini\",\"featureRouting\":{\"AI_TUTOR\":\"missing\"}}")]
+    [InlineData("{\"provider\":\"Gemini\",\"featureRouting\":{\"AI_TUTOR\":\"missing\"},\"providers\":[]}")]
+    [InlineData("{\"provider\":\"Gemini\",\"featureRouting\":{\"AI_TUTOR\":\"disabled\"},\"providers\":[{\"id\":\"disabled\",\"isEnabled\":false}]}")]
+    public async Task InvalidStoredRouting_RejectsBeforeCallingAnyProvider(string config)
+    {
+        using var db = CreateDb();
+        db.SystemSettings.Add(new SystemSetting { Key = ConfigurableAIProvider.AiConfigSettingKey, Value = config });
+        await db.SaveChangesAsync();
+        var handler = new StubHttpMessageHandler(_ => throw new InvalidOperationException("Unexpected provider call"));
+        var options = Options.Create(new GeminiOptions { ApiKey = "test-key", Model = "test-model" });
+        var router = new ConfigurableAIProvider(
+            new GeminiProvider(new HttpClient(handler), options, NullLogger<GeminiProvider>.Instance),
+            new MockAIProvider(), options,
+            new OpenAICompatibleProvider(new HttpClient(handler), NullLogger<OpenAICompatibleProvider>.Instance),
+            db, new TestHostEnvironment());
+
+        var error = await Assert.ThrowsAsync<AITutorException>(() => router.GenerateContentAsync(
+            new AIProviderRequest { Feature = "AI_TUTOR", UserPrompt = "test" }));
+        Assert.Equal(502, error.StatusCode);
+        Assert.Null(handler.LastRequestUri);
+    }
+
+    [Fact]
+    public async Task RoutedProfileWithoutKey_DoesNotSendDefaultCredentials()
+    {
+        using var db = CreateDb();
+        db.SystemSettings.Add(new SystemSetting
+        {
+            Key = ConfigurableAIProvider.AiConfigSettingKey,
+            Value = """{"provider":"Gemini","apiKey":"default-test-key","featureRouting":{"AI_TUTOR":"other"},"providers":[{"id":"other","provider":"Gemini","isEnabled":true}]}"""
+        });
+        await db.SaveChangesAsync();
+        var handler = new StubHttpMessageHandler(_ => throw new InvalidOperationException("Unexpected provider call"));
+        var options = Options.Create(new GeminiOptions { ApiKey = "app-test-key" });
+        var router = new ConfigurableAIProvider(
+            new GeminiProvider(new HttpClient(handler), options, NullLogger<GeminiProvider>.Instance),
+            new MockAIProvider(), options, dbContext: db, hostEnvironment: new TestHostEnvironment());
+
+        var error = await Assert.ThrowsAsync<AITutorException>(() => router.GenerateContentAsync(
+            new AIProviderRequest { Feature = "AI_TUTOR", UserPrompt = "test" }));
+        Assert.Equal(503, error.StatusCode);
+        Assert.Null(handler.LastRequestUri);
+    }
+
     private sealed class StubHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;
