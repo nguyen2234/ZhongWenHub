@@ -83,3 +83,9 @@ Local uploaded-video playback and broader browser/device coverage remain unverif
 - `bunx playwright test e2e/video-enh-uploaded-workflow.spec.ts --config=playwright.config.ts --project=mobile-390 --workers=1 --retries=0 --reporter=list` — **1/1 PASS (57.6s)**. This real mobile viewport run exercised manager upload and configuration, student HTML5 playback/seek/resume/completion, per-student progress isolation, and the spec's authorization/validation negatives.
 - No production, Dev, or shared database was targeted; no paid provider or external delivery was used. Runtime/browser evidence is still not a migration Up/Down/reapply test. That SQL Server migration gate remains blocked because the explicitly authorized test connection anchor is unset; no connection was guessed and no database was changed for that gate.
 - VIDEO-ENH / SYS08 remains **OPEN** pending guarded migration round-trip verification, remaining issue criteria, and physical-device/owner review.
+
+## Video subtitle migration round trip — 2026-12-15
+
+- Added `VideoSubtitleMigrationSqlServerTests`. It creates a uniquely named disposable database on the verified SQL Server, applies the seconds schema, inserts a synthetic subtitle with 1.25–2.375 seconds, upgrades to 1250–2375 ms, rolls back and reapplies. Read-back assertions verify the timing and video relationship after each transition.
+- `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/video-migration --filter "FullyQualifiedName~VideoSubtitleMigrationSqlServerTests" --verbosity quiet` passed **1/1** with `ZHONGWENHUB_TEST_SQLSERVER_CS` set to the isolated verification anchor. The test drops only its own newly created database.
+- No Dev or shared database was migrated. Physical device review and Dev schema synchronization remain outside this result.
