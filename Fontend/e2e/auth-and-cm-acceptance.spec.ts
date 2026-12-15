@@ -48,14 +48,17 @@ test.describe('Auth Hardening, Content Manager Real APIs & Responsive UI Accepta
       { width: 1366, height: 768 },
       { width: 768, height: 1024 },
       { width: 390, height: 844 },
+      { width: 375, height: 812 },
     ];
 
     for (const vp of viewports) {
       await page.setViewportSize(vp);
       const aiBtn = page.locator('.ai-tutor-floating-btn');
+      await expect(aiBtn.first()).toBeVisible();
       if ((await aiBtn.count()) > 0) {
         const btnBox = await aiBtn.first().boundingBox();
         const nav = page.locator('.student-bottom-nav');
+        if (vp.width < 1024) await expect(nav.first()).toBeVisible();
         if (vp.width < 1024 && (await nav.count()) > 0 && (await nav.first().isVisible())) {
           const navBox = await nav.first().boundingBox();
           if (btnBox && navBox) {

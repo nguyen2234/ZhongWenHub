@@ -504,3 +504,11 @@ Không chờ H01 PASS nếu thiếu nguồn học liệu. Hoàn thành cancel/ex
 
 ## H03 — C03 Browser/E2E và C04 Final
 Người dùng cần restart backend demo cũ theo cấu hình Testing và DB cô lập nếu policy vẫn chặn Codex. Không lách policy. Khi backend đúng build/DB, chạy Browser QA và E2E liên vai trò, VietQR E2E run ID khớp seeder, thực hành DEMO_SCRIPT.md. Gemini thật thiếu key ghi riêng. Chạy final regression và verdict trung thực theo C04. Nếu browser chưa sẵn sàng, làm các phần độc lập trước; không dừng toàn bộ. Không tạo worktree, ghi DB Dev, merge main, commit rỗng hoặc giả lập thành công.
+
+## SYS09 basic acceptance — 2026-12-15
+
+- Guarded Testing runtime: fresh disposable SQL Server database, API 5043, frontend 5203. Synthetic role accounts and mock AI only. No live payment, email or paid provider calls.
+- The browser journey linked free enrollment to the same class, lesson, assignment, student submission, teacher grading and student re-login/result. SQL joined the class, package, enrollment, student and published 100/100 grade. Content Manager approval was exercised; class/package fixture setup used API. Admin creation of Teacher B and AI/support were separate cases.
+- Targeted Playwright results were P08 free enrollment 1/1, Admin creates Teacher B 1/1, P05 preparation 4/4 and continuous journey 1/1 after fixing a class-name selector collision, AI/support 2/2, and responsive 1/1 at 1920/1440/1366/768/390/375 widths. The responsive check exposed and fixed the AI button transition covering navigation.
+- Demo readiness is conditional on the prepared test data. A single uninterrupted Admin-to-wallet/VIP journey and independent HSK publication were not demonstrated. Automated durations do not measure the 10–15 minute owner demo.
+- Full technical acceptance remains open. The full QA01–42 matrix, complete FE/BE suites, approved HSK corpus, physical devices and live providers were not verified in this basic pass.

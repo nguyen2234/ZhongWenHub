@@ -99,9 +99,9 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       headers: { Authorization: `Bearer ${teacherToken}` },
     });
     expect(classesResponse.ok(), await classesResponse.text()).toBe(true);
-    const classesBody = await classesResponse.json() as { items?: Array<{ id: string; name: string }> };
+    const classesBody = await classesResponse.json() as { items?: Array<{ id: string; name: string; code: string }> };
     const classes = classesBody.items ?? [];
-    let targetClass: { id: string; name: string } | undefined;
+    let targetClass: { id: string; name: string; code: string } | undefined;
     for (const cls of classes) {
       const membersResponse = await page.request.get(`${api}/teacher/classes/${cls.id}/members`, {
         headers: { Authorization: `Bearer ${teacherToken}` },
@@ -159,7 +159,7 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
     await questionChoice.click();
     await picker.getByRole('button', { name: /Thêm 1 câu vào bài tập/i }).click();
     await dialog.getByRole('button', { name: /Giao cho lớp \(0\)/i }).click();
-    const classCard = dialog.locator('.tp-target-class-card').filter({ hasText: targetClass!.name });
+    const classCard = dialog.locator('.tp-target-class-card').filter({ has: page.getByText(targetClass!.code, { exact: true }) });
     await expect(classCard).toBeVisible();
     await classCard.locator('input[type="checkbox"]').check();
     const dueDate = new Date();
