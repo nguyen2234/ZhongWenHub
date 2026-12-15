@@ -109,3 +109,8 @@ Source changes are in progress in `AILivePage.tsx`, `AILearningEngineController.
 - In-memory `ConversationOwnershipTests` passed 1/1 with a mock provider. It checks cross-user read/send/audio/end/preferences denial, rejects a tutor session, and confirms text conversation does not create speaking-audio competency evidence.
 - `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/ai-conversation-sql --filter FullyQualifiedName~ConversationCompletionSqlServerTests --logger 'console;verbosity=normal'` passed 1/1. Two concurrent completions produced one attempt and a COMPLETED session on a newly created, guarded SQL Server database, which the test removed. No live provider was called.
 - Physical microphone and live-provider acceptance remain unverified.
+
+## Learning path ownership and input — 2026-12-15
+
+- Completing a daily task now updates a linked path only when the path belongs to the same student. Invalid HSK targets outside 1–6 are rejected before changing existing paths.
+- `AIPhase4LearningPathUnitTests` passed 9/9. Guarded UI testing saved HSK 1 goals, generated a path and completed a task. A second student received 403. SQL read-back confirmed the goal, active path and task states on the isolated Testing database. The API used the mock provider.

@@ -21,6 +21,54 @@ namespace ZhongWenHub.UnitTests;
 public class AIPhase4LearningPathUnitTests
 {
     [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    public async Task GeneratePath_RejectsInvalidTargetWithoutChangingExistingPaths(int target)
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase($"LearningPathTarget_{Guid.NewGuid():N}").Options;
+        await using var db = new ApplicationDbContext(options);
+        var userId = Guid.NewGuid();
+        db.PersonalizedLearningPaths.Add(new PersonalizedLearningPathEntity { UserId = userId, Status = "ACTIVE" });
+        await db.SaveChangesAsync();
+        var service = new LearningPathService(db, null!, null!, null!, NullLogger<LearningPathService>.Instance);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.GenerateLearningPathAsync(userId,
+            new GenerateLearningPathRequestDto { TargetHskLevel = target }));
+        Assert.Equal("ACTIVE", (await db.PersonalizedLearningPaths.AsNoTracking().SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task CompletingTask_DoesNotUpdateAnotherStudentsLinkedPath()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase($"LearningPathOwnership_{Guid.NewGuid():N}").Options;
+        await using var db = new ApplicationDbContext(options);
+        var ownerId = Guid.NewGuid();
+        var foreignPath = new PersonalizedLearningPathEntity
+        {
+            Id = Guid.NewGuid(), UserId = Guid.NewGuid(), Status = "ACTIVE",
+            TotalLessonsCount = 3, CompletedLessonsCount = 1, OverallProgressPercent = 33.3
+        };
+        var task = new DailyLearningTaskEntity
+        {
+            Id = Guid.NewGuid(), UserId = ownerId, LearningPathId = foreignPath.Id,
+            PlanDate = DateTime.UtcNow.Date, CompletionStatus = "PENDING"
+        };
+        db.PersonalizedLearningPaths.Add(foreignPath);
+        db.DailyLearningTasks.Add(task);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var service = new LearningPathService(db, null!, null!, null!, NullLogger<LearningPathService>.Instance);
+        await service.CompleteTaskAsync(ownerId, task.Id);
+        var savedPath = await db.PersonalizedLearningPaths.AsNoTracking().SingleAsync(p => p.Id == foreignPath.Id);
+        Assert.Equal(1, savedPath.CompletedLessonsCount);
+        Assert.Equal(33.3, savedPath.OverallProgressPercent);
+        Assert.Equal("COMPLETED", (await db.DailyLearningTasks.AsNoTracking().SingleAsync(t => t.Id == task.Id)).CompletionStatus);
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(4)]
     [InlineData(6)]
