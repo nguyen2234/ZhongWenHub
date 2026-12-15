@@ -21,6 +21,7 @@ public class CompleteLessonDto
 public class RecordPracticeAttemptDto
 {
     [Required]
+    [StringLength(ZhongWenHub.Data.Entities.Learning.PracticeAttemptSource.MaxLegacyExerciseIdLength)]
     public string ExerciseId { get; set; } = string.Empty;
     public string? QuestionId { get; set; }
     [Required]

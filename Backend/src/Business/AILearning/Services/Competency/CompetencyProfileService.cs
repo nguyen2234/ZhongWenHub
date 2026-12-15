@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using ZhongWenHub.Data.Entities.Learning;
 using ZhongWenHub.Business.AILearning.DTOs;
 using ZhongWenHub.Data.Persistence;
 
@@ -46,7 +47,8 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
         // Exclude legacy or direct-text speaking attempts from StudentPracticeAttempts; speaking is strictly loaded from valid audio speaking attempts
         var practiceAttempts = await _dbContext.StudentPracticeAttempts
             .AsNoTracking()
-            .Where(a => a.UserId == userId && !a.ExerciseId.StartsWith("ai_") && a.Category != "speaking")
+            .Where(a => a.UserId == userId && !a.ExerciseId.StartsWith("ai_") &&
+                !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix) && a.Category != "speaking")
             .OrderByDescending(a => a.AttemptedAt)
             .Take(MaxAttemptsWindow)
             .Select(a => new AttemptRecord(

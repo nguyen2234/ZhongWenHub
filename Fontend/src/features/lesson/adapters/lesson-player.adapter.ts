@@ -47,6 +47,9 @@ export function adaptExerciseDtoToLegacy(
   const parsedId = parseInt(dto.id.replace(/\D/g, ''), 10);
   return {
     id: Number.isFinite(parsedId) && parsedId > 0 ? parsedId : idFallback,
+    sourceExerciseId: dto.id,
+    sourceExerciseType: dto.sourceType ?? dto.type,
+    sourceExerciseSkill: dto.sourceSkill,
     type: dto.type as ExerciseItem['type'],
     title: dto.title,
     instruction: dto.instruction,
@@ -72,11 +75,14 @@ export function adaptQuizExerciseToLegacy(
 ): QuizQuestionItem {
   return {
     id: index + 1,
+    sourceExerciseId: dto.id,
+    sourceExerciseType: dto.sourceType ?? dto.type,
+    sourceExerciseSkill: dto.sourceSkill,
     question: dto.promptVietnamese || dto.instruction || dto.title,
     hanzi: dto.promptHanzi,
     pinyin: dto.promptPinyin,
     options: dto.options || [],
-    correctIndex: dto.correctOptionIndex ?? 0,
+    correctIndex: dto.correctOptionIndex,
     explanation: dto.explanation,
   };
 }

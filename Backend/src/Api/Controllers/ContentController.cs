@@ -5,6 +5,7 @@ using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Content;
 using ZhongWenHub.Business.Content.DTOs;
 using ZhongWenHub.Business.Content.Excel;
+using ZhongWenHub.Business.AILearning.Services.Competency;
 using ZhongWenHub.Data.Constants;
 
 namespace ZhongWenHub.Api.Controllers;
@@ -280,6 +281,7 @@ public class ContentController : BaseApiController
         {
             return NotFound(new { message = $"Không tìm thấy bài học với ID {id}." });
         }
+        if (publishedOnly) HidePublishedLessonAnswers(lesson);
         return Ok(lesson);
     }
 
@@ -964,6 +966,8 @@ public class ContentController : BaseApiController
     {
         var publishedOnly = !IsStaff();
         var items = await _contentService.GetExercisesAsync(hskLevel, type, skill, lessonId, search, status, page, pageSize, publishedOnly, cancellationToken);
+        if (publishedOnly)
+            foreach (var item in items.Items) HidePublishedLessonAnswer(item);
         return Ok(items);
     }
 
@@ -990,7 +994,26 @@ public class ContentController : BaseApiController
         {
             return NotFound(new { message = $"Không tìm thấy bài tập với ID {id}." });
         }
+        if (publishedOnly) HidePublishedLessonAnswer(item);
         return Ok(item);
+    }
+
+    private static void HidePublishedLessonAnswers(LessonDetailDto lesson)
+    {
+        foreach (var exercise in lesson.Exercises) HidePublishedLessonAnswer(exercise);
+    }
+
+    private static void HidePublishedLessonAnswer(ExerciseDto exercise)
+    {
+        var type = exercise.Type.Trim().ToLowerInvariant();
+        var skill = CompetencyProfileService.NormalizeSkill(exercise.Skill);
+        if (!exercise.LessonId.HasValue ||
+            type is not ("multiple-choice" or "mcq" or "meaning" or "choice" or "reading_comprehension") ||
+            skill is not ("vocabulary" or "grammar" or "reading" or "listening" or "hanzi" or "pinyin")) return;
+
+        exercise.CorrectOptionIndex = null;
+        exercise.CorrectAnswer = null;
+        exercise.Explanation = null;
     }
 
     [HttpPost("exercises")]

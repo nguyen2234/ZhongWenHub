@@ -306,7 +306,7 @@ export const HskTextbookLessonPage: React.FC = () => {
       <aside className="lesson-studio-outline"><div className="lesson-studio-outline-head"><span>TRONG BÀI NÀY</span><strong>{Math.round(readingProgress)}%</strong></div><div className="lesson-studio-outline-progress"><span style={{ width: `${readingProgress}%` }} /></div><nav aria-label="Các phần bài học">{sections.map((section, index) => <button type="button" key={section.id} className={activeSection === section.id ? 'is-active' : ''} aria-current={activeSection === section.id ? 'location' : undefined} onClick={() => scrollToSection(section.id)}><span>{String(index + 1).padStart(2, '0')}</span>{section.label}</button>)}</nav></aside>
     </div>
     {toast && <div className="lesson-studio-toast" role="status"><CheckCircle2 size={17} />{toast}</div>}
-    <LessonPracticeModal key={data.lessonId} isOpen={practiceOpen} onClose={() => setPracticeOpen(false)} lessonData={data.playerLessonData} triggerRef={practiceTrigger} onNextLesson={nextLesson} onStepChange={setPracticeStep} onLessonComplete={finishPractice} learningBehavior={learningBehavior} onLearningBehaviorChange={refreshBehaviorContext} />
+    <LessonPracticeModal key={data.lessonId} isOpen={practiceOpen} onClose={() => setPracticeOpen(false)} lessonData={data.playerLessonData} sourceLessonId={data.sourceLessonId} triggerRef={practiceTrigger} onNextLesson={nextLesson} onStepChange={setPracticeStep} onLessonComplete={finishPractice} learningBehavior={learningBehavior} onLearningBehaviorChange={refreshBehaviorContext} />
   </div>;
 };
 

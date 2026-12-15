@@ -1185,7 +1185,7 @@ public class QuestionBankService : IQuestionBankService
 
         var recentAttempts = await _dbContext.StudentPracticeAttempts
             .AsNoTracking()
-            .Where(a => a.UserId == userId)
+            .Where(a => a.UserId == userId && !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix))
             .OrderByDescending(a => a.AttemptedAt)
             .Take(300)
             .ToListAsync(cancellationToken);
@@ -1235,7 +1235,7 @@ public class QuestionBankService : IQuestionBankService
         // 1. Gather user's attempt history + last 5 sessions to prevent back-to-back repetition
         var attempts = await _dbContext.StudentPracticeAttempts
             .AsNoTracking()
-            .Where(a => a.UserId == userId)
+            .Where(a => a.UserId == userId && !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix))
             .OrderByDescending(a => a.AttemptedAt)
             .Take(300)
             .ToListAsync(cancellationToken);

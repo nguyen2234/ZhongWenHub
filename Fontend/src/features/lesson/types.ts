@@ -108,6 +108,9 @@ export interface MatchingPair {
 
 export interface ExerciseItem {
   id: number;
+  sourceExerciseId?: string;
+  sourceExerciseType?: string;
+  sourceExerciseSkill?: string;
   type: ExerciseType;
   title: string;
   instruction: string;
@@ -125,11 +128,14 @@ export interface ExerciseItem {
 
 export interface QuizQuestionItem {
   id: number;
+  sourceExerciseId?: string;
+  sourceExerciseType?: string;
+  sourceExerciseSkill?: string;
   question: string;
   hanzi?: string;
   pinyin?: string;
   options: string[];
-  correctIndex: number;
+  correctIndex?: number;
   explanation: string;
 }
 

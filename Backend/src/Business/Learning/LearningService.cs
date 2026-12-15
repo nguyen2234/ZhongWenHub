@@ -388,7 +388,7 @@ public class LearningService : ILearningService
             {
                 Id = a.Id.ToString(),
                 StudentId = userId.ToString(),
-                ExerciseId = a.ExerciseId,
+                ExerciseId = PracticeAttemptSource.RestoreLegacy(a.ExerciseId),
                 QuestionId = a.QuestionId,
                 KnowledgePointId = a.KnowledgePointId,
                 TopicTitle = a.TopicTitle,
@@ -450,7 +450,12 @@ public class LearningService : ILearningService
         }
 
         // Calculate Weak Knowledge
-        state.WeakKnowledgePoints = CalculateWeakKnowledge(attempts);
+        var assessedAttempts = await _context.StudentPracticeAttempts.AsNoTracking()
+            .Where(a => a.UserId == userId && !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix))
+            .OrderByDescending(a => a.AttemptedAt)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+        state.WeakKnowledgePoints = CalculateWeakKnowledge(assessedAttempts);
         state.HskProgress = await ComputeHskProgressAsync(lessons, cancellationToken);
 
         return state;
@@ -565,6 +570,7 @@ public class LearningService : ILearningService
     private static List<WeakKnowledgeDto> CalculateWeakKnowledge(List<StudentPracticeAttempt> attempts)
     {
         var grouped = attempts
+            .Where(a => !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix, StringComparison.Ordinal))
             .GroupBy(a => new { a.KnowledgePointId, a.TopicTitle, a.Category, a.HskLevel })
             .Select(g =>
             {
@@ -955,7 +961,7 @@ public class LearningService : ILearningService
         var attempt = new StudentPracticeAttempt
         {
             UserId = userId,
-            ExerciseId = dto.ExerciseId,
+            ExerciseId = PracticeAttemptSource.MarkLegacy(dto.ExerciseId),
             QuestionId = dto.QuestionId,
             KnowledgePointId = dto.KnowledgePointId,
             TopicTitle = dto.TopicTitle,

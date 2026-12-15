@@ -11,6 +11,7 @@ export interface LessonPracticeModalProps {
   isOpen: boolean;
   onClose: () => void;
   lessonData: LessonData;
+  sourceLessonId?: string;
   initialProgress?: LessonProgressDTO;
   learningSummary?: UserLearningSummaryDTO;
   triggerRef?: React.RefObject<HTMLElement | null>;
@@ -26,6 +27,7 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
   isOpen,
   onClose,
   lessonData,
+  sourceLessonId,
   initialProgress,
   learningSummary,
   triggerRef,
@@ -170,6 +172,7 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
         <LessonExperience
           mode="modal"
           lessonData={lessonData}
+          sourceLessonId={sourceLessonId}
           initialProgress={initialProgress}
           learningSummary={learningSummary}
           onBackToLearningPath={onClose}

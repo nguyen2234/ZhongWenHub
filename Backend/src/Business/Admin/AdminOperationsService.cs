@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.Admin.DTOs;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities;
+using ZhongWenHub.Data.Entities.Learning;
 using ZhongWenHub.Data.Persistence;
 using ZhongWenHub.Business.Support;
 
@@ -338,7 +339,8 @@ public class AdminOperationsService : IAdminOperationsService
         var practiceAttempts = await (
             from pa in _dbContext.StudentPracticeAttempts.AsNoTracking()
             join ur in _dbContext.UserRoles.AsNoTracking() on pa.UserId equals ur.UserId
-            where ur.RoleId == studentRoleId && pa.AttemptedAt >= cutoffDate
+            where ur.RoleId == studentRoleId && pa.AttemptedAt >= cutoffDate &&
+                  !pa.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix)
             group pa by pa.Category.ToLower() into g
             select new
             {

@@ -1149,7 +1149,8 @@ public sealed class AIExerciseService : IAIExerciseService
         {
             var weakAttempts = await _dbContext.StudentPracticeAttempts
                 .AsNoTracking()
-                .Where(a => a.UserId == userId && !a.IsCorrect)
+                .Where(a => a.UserId == userId && !a.IsCorrect &&
+                    !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix))
                 .OrderByDescending(a => a.AttemptedAt)
                 .Take(10)
                 .Select(a => new { a.TopicTitle, a.Category, a.HskLevel })

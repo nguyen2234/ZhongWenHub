@@ -16,11 +16,13 @@ import { ReadingPassageCard } from './components/ReadingPassageCard';
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { useAITutor, ContextBuilder } from '../ai-tutor';
 import { useLearningTracking } from '../learning/hooks/useLearningTracking';
+import { LessonPracticeGrader } from './services/lesson-practice-grading';
 import type { AITutorContext } from '../ai-tutor/types';
 import './components/LessonPracticeModal.css';
 
 export interface LessonExperienceProps {
   lessonData: LessonData;
+  sourceLessonId?: string;
   initialProgress?: LessonProgressDTO;
   learningSummary?: UserLearningSummaryDTO;
   mode?: 'standalone' | 'embedded' | 'modal';
@@ -47,6 +49,7 @@ const STEP_METADATA_LIST: StepMetadata[] = [
 
 export const LessonExperience: React.FC<LessonExperienceProps> = ({
   lessonData,
+  sourceLessonId,
   initialProgress,
   learningSummary,
   mode = 'standalone',
@@ -59,6 +62,8 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
   learningBehavior,
   onLearningBehaviorChange,
 }) => {
+  const [gradingRun, setGradingRun] = useState(0);
+  const grader = useMemo(() => new LessonPracticeGrader(sourceLessonId), [sourceLessonId, gradingRun]);
   const steps = useMemo(() => STEP_METADATA_LIST.filter((step) => {
     if (step.id === 'intro') return true;
     if (step.id === 'vocabulary') return lessonData.vocabulary.length > 0;
@@ -189,6 +194,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
 
   // Restart lesson
   const handleRestart = () => {
+    setGradingRun(run => run + 1);
     setCurrentStepIndex(0);
     setIsCompleted(false);
     onRestartLesson?.();
@@ -418,11 +424,12 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
               {steps[currentStepIndex]?.id === 'exercise' && (
                 <ExerciseStep
                   exercises={lessonData.exercises}
+                  grader={grader}
                   onCompleteAllExercises={handleNextStep}
                 />
               )}
               {steps[currentStepIndex]?.id === 'quiz' && (
-                <QuizStep quiz={lessonData.quiz} onCompleteQuiz={handleCompleteQuiz} onQuestionAnswered={handleQuestionAnswered} />
+                <QuizStep quiz={lessonData.quiz} grader={grader} onCompleteQuiz={handleCompleteQuiz} onQuestionAnswered={handleQuestionAnswered} />
               )}
             </>
           )}

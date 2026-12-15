@@ -145,6 +145,8 @@ export interface ExerciseMatchingPairDTO {
  */
 export interface ExerciseDTO {
   id: string;
+  sourceType?: string;
+  sourceSkill?: string;
   type: ExerciseTypeDTO;
   title: string;
   instruction: string;

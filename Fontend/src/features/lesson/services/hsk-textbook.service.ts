@@ -44,6 +44,7 @@ export interface TextbookDialogue {
 
 export interface HskTextbookData {
   lessonId: string;
+  sourceLessonId?: string;
   hskLevel: number;
   unitNumber: number;
   unitTitleVi: string;
@@ -217,6 +218,7 @@ class HskTextbookService {
 
     return {
       lessonId,
+      sourceLessonId: detailDto.id,
       hskLevel,
       unitNumber,
       unitTitleVi,
