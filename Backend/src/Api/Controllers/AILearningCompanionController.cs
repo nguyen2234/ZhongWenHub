@@ -2,12 +2,13 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZhongWenHub.Business.AILearning.Services.Companion;
+using ZhongWenHub.Business.Authorization;
 
 namespace ZhongWenHub.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/ai-companion")]
-[Authorize]
+[Authorize(Policy = PolicyConstants.StudentAccess)]
 public class AILearningCompanionController : BaseApiController
 {
     private readonly IAILearningCompanionService _companionService;

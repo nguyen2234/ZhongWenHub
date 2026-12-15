@@ -114,3 +114,8 @@ Source changes are in progress in `AILivePage.tsx`, `AILearningEngineController.
 
 - Completing a daily task now updates a linked path only when the path belongs to the same student. Invalid HSK targets outside 1–6 are rejected before changing existing paths.
 - `AIPhase4LearningPathUnitTests` passed 9/9. Guarded UI testing saved HSK 1 goals, generated a path and completed a task. A second student received 403. SQL read-back confirmed the goal, active path and task states on the isolated Testing database. The API used the mock provider.
+
+## Learning companion access — 2026-12-15
+
+- Recommendations require Student access. Class and homework suggestions exclude inactive memberships, archived classes and cancelled sessions. Submitted, grading, graded and late submissions are excluded from upcoming homework.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/companion-access --filter 'FullyQualifiedName~WalletAndCompanionTests' --verbosity quiet` passed 9/9. A focused integration test for anonymous and Teacher denial passed 1/1 on the verified disposable Testing database with Mock provider configuration. No live AI call was made.

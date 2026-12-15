@@ -63,11 +63,12 @@ public sealed class AILearningCompanionService : IAILearningCompanionService
             from m in _dbContext.TeachingClassMembers.AsNoTracking()
             join t in _dbContext.AssignmentTargets.AsNoTracking() on m.ClassId equals t.ClassId
             join a in _dbContext.TeachingAssignments.AsNoTracking() on t.AssignmentId equals a.Id
-            where m.StudentId == userId
+            where m.StudentId == userId && m.Status == "ACTIVE" && !m.TeachingClass.IsArchived
                   && (t.StudentId == null || t.StudentId == userId)
                   && a.Status == "PUBLISHED"
                   && t.DueDate.HasValue && t.DueDate.Value >= now
-                  && !_dbContext.StudentAssignmentSubmissions.Any(s => s.AssignmentId == a.Id && s.StudentId == userId && s.Status == "SUBMITTED")
+                  && !_dbContext.StudentAssignmentSubmissions.Any(s => s.AssignmentId == a.Id && s.StudentId == userId &&
+                      (s.Status == "SUBMITTED" || s.Status == "GRADING" || s.Status == "GRADED" || s.Status == "LATE"))
             orderby t.DueDate ascending
             select new { a.Id, a.Title, DueAt = t.DueDate!.Value }
         ).FirstOrDefaultAsync(cancellationToken);
@@ -76,7 +77,8 @@ public sealed class AILearningCompanionService : IAILearningCompanionService
             from m in _dbContext.TeachingClassMembers.AsNoTracking()
             join s in _dbContext.TeachingClassSchedules.AsNoTracking() on m.ClassId equals s.ClassId
             join c in _dbContext.TeachingClasses.AsNoTracking() on m.ClassId equals c.Id
-            where m.StudentId == userId && s.SessionDate >= now.Date
+            where m.StudentId == userId && m.Status == "ACTIVE" && !c.IsArchived &&
+                  s.Status == "SCHEDULED" && s.SessionDate >= now.Date
             orderby s.SessionDate ascending, s.StartTime ascending
             select new { c.Name, s.SessionDate, s.StartTime }
         ).FirstOrDefaultAsync(cancellationToken);

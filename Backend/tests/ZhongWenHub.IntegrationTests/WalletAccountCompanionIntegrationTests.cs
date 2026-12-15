@@ -33,6 +33,18 @@ public class WalletAccountCompanionIntegrationTests : IClassFixture<CustomWebApp
     }
 
     [Fact]
+    public async Task Companion_RequiresStudentAccess()
+    {
+        using var unauthenticated = await _client.GetAsync("/api/v1/ai-companion/recommendations");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        var teacherToken = await LoginAsync("teacher@zhongwenhub.edu.vn", "TeacherPassword123!");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/ai-companion/recommendations");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task WalletAndAdminEndpoints_EnforceAuthAndRbac_AndDepositAndWebhookFailClosed()
     {
         var unauth = await _client.GetAsync("/api/v1/wallet/me");
