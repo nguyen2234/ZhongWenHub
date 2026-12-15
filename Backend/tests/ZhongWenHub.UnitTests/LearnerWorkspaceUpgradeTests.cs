@@ -374,6 +374,7 @@ public class LearnerWorkspaceUpgradeTests
         await service.SubmitForApprovalAsync(created.Id, teacher.Id);
         var pkgEntity = await db.TeachingPackages.FirstAsync(p => p.Id == created.Id);
         pkgEntity.Status = "APPROVED";
+        pkgEntity.LinkedClassId = cls.Id;
         await db.SaveChangesAsync();
         await service.PublishPackageAsync(created.Id, teacher.Id);
         await service.ApplyToClassAsync(created.Id, cls.Id, teacher.Id, new ApplyTeachingPackageDto(IncludeAssignments: true));

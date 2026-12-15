@@ -85,6 +85,9 @@ public class VietQrPaymentServiceTests
             DataProtectionProvider.Create("ZhongWenHub.SePay.Tests"), new FakeSubscriptionService());
     }
 
+    private static VietQrPaymentService CreateOrders(ApplicationDbContext db) =>
+        new(db, new FakeSubscriptionService(), CreateSePayPollingService(db));
+
     [Fact]
     public async Task SePayConfig_CannotEnablePollingWithoutDeploymentAuthorization()
     {
@@ -100,6 +103,24 @@ public class VietQrPaymentServiceTests
 
         Assert.Contains("LivePollingAuthorized", exception.Message);
         Assert.Empty(await db.SystemSettings.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SePayPolling_DoesNotImportWhenDeploymentAuthorizationIsAbsent()
+    {
+        using var db = CreateDb();
+        var options = new TestOptionsMonitor<SePayOptions>(new SePayOptions
+        {
+            PollingEnabled = true, ApiToken = "synthetic-test-token",
+            BankCode = "MB", AccountNumber = "0123456789"
+        });
+        var service = new SePayPollingService(db, new FakeSePayTransactionClient(
+            new SePayBankTransaction(101, "MB", "2026-12-14 10:11:12", "0123456789", null, "TEST", 100000m, 0m, "REF", "MB")),
+            options, DataProtectionProvider.Create("ZhongWenHub.SePay.Authorization.Tests"), new FakeSubscriptionService());
+
+        await service.PollOnceAsync();
+        Assert.Empty(await db.SePayTransactions.ToListAsync());
+        Assert.False((await service.GetAdminConfigAsync()).LivePollingAuthorized);
     }
 
     private sealed class TestOptionsMonitor<T>(T value) : Microsoft.Extensions.Options.IOptionsMonitor<T>
@@ -118,8 +139,7 @@ public class VietQrPaymentServiceTests
         db.Users.Add(new ApplicationUser { Id = studentId, Email = "topup@test.local", UserName = "topup@test.local", DisplayName = "Student" });
         db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 50000m, Currency = "VND" });
         await db.SaveChangesAsync();
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB", AccountNumber = "0123456789", AccountHolder = "TEST" });
+        var service = CreateOrders(db);
         var request = new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 100000m };
         var order = await service.CreateOrderAsync(studentId, request);
         Assert.Equal(order.Id, (await service.CreateOrderAsync(studentId, request)).Id);
@@ -128,7 +148,7 @@ public class VietQrPaymentServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.MarkTransferredAsync(Guid.NewGuid(), order.Id, new SubmitVietQrTransferProofDto()));
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.MarkTransferredAsync(studentId, order.Id, new SubmitVietQrTransferProofDto()));
         Assert.Equal(50000m, (await db.UserWallets.SingleAsync()).Balance);
-        var polling = CreateSePayPollingService(db, new SePayBankTransaction(1001, "MB", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"), "0123456789", null, order.OrderCode, 100000m, 0m, "TEST-TOPUP", "MB"));
+        var polling = CreateSePayPollingService(db, new SePayBankTransaction(1001, "MB", DateTime.UtcNow.AddHours(7).AddSeconds(2).ToString("yyyy-MM-dd HH:mm:ss"), "0123456789", null, order.OrderCode, 100000m, 0m, "TEST-TOPUP", "MB"));
         await polling.PollOnceAsync();
         var confirmed = await db.VietQrPaymentOrders.SingleAsync(x => x.Id == order.Id);
         Assert.Equal("CONFIRMED", confirmed.Status);
@@ -153,14 +173,7 @@ public class VietQrPaymentServiceTests
         db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 50000m, Currency = "VND" });
         await db.SaveChangesAsync();
 
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
-        {
-            BankCode = "MB",
-            BankName = "MB Bank",
-            AccountNumber = "0123456789",
-            AccountHolder = "ZHONGWENHUB",
-        });
+        var service = CreateOrders(db);
 
         var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto
         {
@@ -173,7 +186,7 @@ public class VietQrPaymentServiceTests
         Assert.Contains("amount=199000", order.QrImageUrl);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.MarkTransferredAsync(studentId, order.Id, new SubmitVietQrTransferProofDto { StudentNote = "Đã CK" }));
-        var polling = CreateSePayPollingService(db, new SePayBankTransaction(1002, "MB", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"), "0123456789", null, order.OrderCode, 199000m, 0m, "FT-UNIT-001", "MB"));
+        var polling = CreateSePayPollingService(db, new SePayBankTransaction(1002, "MB", DateTime.UtcNow.AddHours(7).AddSeconds(2).ToString("yyyy-MM-dd HH:mm:ss"), "0123456789", null, order.OrderCode, 199000m, 0m, "FT-UNIT-001", "MB"));
         await polling.PollOnceAsync();
         var confirmed = await db.VietQrPaymentOrders.SingleAsync(x => x.Id == order.Id);
         Assert.Equal("CONFIRMED", confirmed.Status);
@@ -196,7 +209,7 @@ public class VietQrPaymentServiceTests
 
         // The provider transaction is consumed once; a replay cannot fulfill another order.
         var order2 = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
-        var replayPolling = CreateSePayPollingService(db, new SePayBankTransaction(1002, "MB", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"), "0123456789", null, order2.OrderCode, 199000m, 0m, "FT-UNIT-001", "MB"));
+        var replayPolling = CreateSePayPollingService(db, new SePayBankTransaction(1002, "MB", DateTime.UtcNow.AddHours(7).AddSeconds(2).ToString("yyyy-MM-dd HH:mm:ss"), "0123456789", null, order2.OrderCode, 199000m, 0m, "FT-UNIT-001", "MB"));
         await replayPolling.PollOnceAsync();
         Assert.Equal("PENDING", (await db.VietQrPaymentOrders.SingleAsync(x => x.Id == order2.Id)).Status);
         Assert.Equal(1, await db.WalletTransactions.CountAsync(t => t.UserId == studentId && t.TransactionType == "VIETQR_VIP_PAYMENT"));
@@ -215,13 +228,9 @@ public class VietQrPaymentServiceTests
         db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 10000m, Currency = "VND" });
         await db.SaveChangesAsync();
 
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(Guid.NewGuid(), new UpdateVietQrBankConfigDto
-        {
-            BankCode = "MB", BankName = "MB Bank", AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB",
-        });
+        var service = CreateOrders(db);
         var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
-        var at = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+        var at = DateTime.UtcNow.AddHours(7).AddSeconds(2).ToString("yyyy-MM-dd HH:mm:ss");
         var polling = CreateSePayPollingService(db,
             new SePayBankTransaction(1101, "MB", at, "0123456789", null, order.OrderCode, 199000m, 0m, "FT-FIRST", "MB"),
             new SePayBankTransaction(1102, "MB", at, "0123456789", null, order.OrderCode, 199000m, 0m, "FT-SECOND", "MB"));
@@ -248,12 +257,12 @@ public class VietQrPaymentServiceTests
         db.Users.Add(new ApplicationUser { Id = studentId, Email = "late-topup@test.local", UserName = "late-topup@test.local", DisplayName = "Student" });
         db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 70000m, Currency = "VND" });
         await db.SaveChangesAsync();
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(Guid.NewGuid(), new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB Bank", AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB" });
+        var service = CreateOrders(db);
         var requestId = Guid.NewGuid();
         var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = requestId.ToString(), AmountVnd = 100000m });
         var expiredOrder = await db.VietQrPaymentOrders.SingleAsync(x => x.Id == order.Id);
         expiredOrder.ExpiresAt = DateTime.UtcNow.AddMinutes(-10);
+        expiredOrder.CreatedAt = DateTime.UtcNow.AddMinutes(-40);
         expiredOrder.Status = "EXPIRED";
         await db.SaveChangesAsync();
         var date = DateTimeOffset.UtcNow.AddMinutes(-5).ToString("O");
@@ -275,11 +284,11 @@ public class VietQrPaymentServiceTests
         db.Users.Add(new ApplicationUser { Id = studentId, Email = "delayed-topup@test.local", UserName = "delayed-topup@test.local", DisplayName = "Student" });
         db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 70000m, Currency = "VND" });
         await db.SaveChangesAsync();
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(Guid.NewGuid(), new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB Bank", AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB" });
+        var service = CreateOrders(db);
         var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 100000m });
         var expiredOrder = await db.VietQrPaymentOrders.SingleAsync(x => x.Id == order.Id);
         expiredOrder.ExpiresAt = DateTime.UtcNow.AddMinutes(-10);
+        expiredOrder.CreatedAt = DateTime.UtcNow.AddMinutes(-40);
         expiredOrder.Status = "EXPIRED";
         await db.SaveChangesAsync();
         var paidBeforeExpiry = new DateTimeOffset(expiredOrder.ExpiresAt!.Value, TimeSpan.Zero).AddMinutes(-1).ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd HH:mm:ss");
@@ -305,11 +314,7 @@ public class VietQrPaymentServiceTests
         db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 250000m, Currency = "VND" });
         await db.SaveChangesAsync();
 
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
-        {
-            BankCode = "MB", BankName = "MB Bank", AccountNumber = "0123456789", AccountHolder = "ZHONGWENHUB",
-        });
+        var service = CreateOrders(db);
 
         var firstOrder = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
         Assert.Equal("CONFIRMED", (await service.ConfirmOrderAsync(adminId, firstOrder.Id,
@@ -378,14 +383,7 @@ public class VietQrPaymentServiceTests
         db.TeachingPackages.Add(pkg);
         await db.SaveChangesAsync();
 
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
-        {
-            BankCode = "VCB",
-            BankName = "Vietcombank",
-            AccountNumber = "999888777",
-            AccountHolder = "ZHONGWENHUB",
-        });
+        var service = CreateOrders(db);
 
         var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto
         {
@@ -442,8 +440,44 @@ public class VietQrPaymentServiceTests
         Assert.Null(dupConfirmed.EnrollmentId);
     }
 
-    [Fact]
-    public async Task TeachingPackageOrder_ConfirmationAtCapacityRequiresRefund_WithoutEnrollment()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(0)]
+    public async Task SePayPaidCourse_EnrollsOnceAndActivatesLinkedClassMembership(int capacity)
+    {
+        using var db = CreateDb();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "course@test.local", UserName = "course@test.local" });
+        var cohort = new TeachingClass { TeacherId = teacherId, Name = "Course", Code = "TESTCOURSE", Capacity = 3, StartDate = DateTime.UtcNow.Date };
+        var package = new TeachingPackage { TeacherId = teacherId, Title = "Course", FeeVnd = 120000m, Status = "OPEN", LinkedClassId = cohort.Id, Capacity = capacity };
+        db.TeachingClasses.Add(cohort);
+        db.TeachingPackages.Add(package);
+        db.TeachingPackageEnrollments.Add(new TeachingPackageEnrollment { PackageId = package.Id, StudentId = Guid.NewGuid(), Status = "PENDING" });
+        await db.SaveChangesAsync();
+        var orders = CreateOrders(db);
+        var request = new CreateVietQrOrderRequestDto { TargetType = "TEACHING_PACKAGE", TargetId = package.Id.ToString(), IdempotencyKey = "course-test" };
+        var order = await orders.CreateOrderAsync(studentId, request);
+        var payment = CreateSePayPollingService(db, new SePayBankTransaction(1005, "MB",
+            DateTime.UtcNow.AddHours(7).AddSeconds(2).ToString("yyyy-MM-dd HH:mm:ss"), "0123456789", null, order.OrderCode, 120000m, 0m, "COURSE-REF", "MB"));
+
+        await payment.PollOnceAsync();
+        await payment.PollOnceAsync();
+
+        var savedOrder = await db.VietQrPaymentOrders.SingleAsync(x => x.Id == order.Id);
+        var enrollment = await db.TeachingPackageEnrollments.SingleAsync(x => x.PackageId == package.Id && x.StudentId == studentId);
+        Assert.Equal("CONFIRMED", savedOrder.Status);
+        Assert.Equal(enrollment.Id, savedOrder.EnrollmentId);
+        Assert.Equal("APPROVED", enrollment.Status);
+        Assert.Equal("ACTIVE", (await db.TeachingClassMembers.SingleAsync(x => x.ClassId == cohort.Id && x.StudentId == studentId)).Status);
+        Assert.Single(await db.WalletTransactions.Where(x => x.ReferenceCode == order.OrderCode).ToListAsync());
+        Assert.Equal(order.Id, (await orders.CreateOrderAsync(studentId, request)).Id);
+    }
+
+    [Theory]
+    [InlineData("APPROVED")]
+    [InlineData("PENDING")]
+    public async Task TeachingPackageOrder_ConfirmationAtCapacityRequiresRefund_WithoutEnrollment(string enrollmentStatus)
     {
         using var db = CreateDb();
         var adminId = Guid.NewGuid();
@@ -457,12 +491,14 @@ public class VietQrPaymentServiceTests
         var package = new TeachingPackage { TeacherId = teacherId, Title = "Small course", FeeVnd = 120000m, Status = "OPEN", LinkedClassId = cohort.Id, Capacity = 1 };
         db.TeachingClasses.Add(cohort);
         db.TeachingPackages.Add(package);
-        db.TeachingPackageEnrollments.Add(new TeachingPackageEnrollment { PackageId = package.Id, StudentId = enrolledStudentId, Status = "APPROVED" });
         await db.SaveChangesAsync();
 
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "VCB", BankName = "Vietcombank", AccountNumber = "999888777", AccountHolder = "ZHONGWENHUB" });
+        var service = CreateOrders(db);
         var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "TEACHING_PACKAGE", TargetId = package.Id.ToString() });
+        db.TeachingPackageEnrollments.Add(new TeachingPackageEnrollment { PackageId = package.Id, StudentId = enrolledStudentId, Status = enrollmentStatus });
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateOrderAsync(Guid.NewGuid(),
+            new CreateVietQrOrderRequestDto { TargetType = "TEACHING_PACKAGE", TargetId = package.Id.ToString() }));
 
         var confirmed = await service.ConfirmOrderAsync(adminId, order.Id, new ReviewVietQrOrderDto { BankTransactionReference = "FT-UNIT-PKG-FULL" });
 
@@ -481,14 +517,7 @@ public class VietQrPaymentServiceTests
         db.Users.Add(new ApplicationUser { Id = studentId, Email = "stu3@test.local", UserName = "stu3@test.local", DisplayName = "Student 3" });
         await db.SaveChangesAsync();
 
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto
-        {
-            BankCode = "MB",
-            BankName = "MB Bank",
-            AccountNumber = "0123456789",
-            AccountHolder = "ZHONGWENHUB",
-        });
+        var service = CreateOrders(db);
 
         var first = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
         var second = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "VIP_PLAN", TargetId = "Premium" });
@@ -504,8 +533,7 @@ public class VietQrPaymentServiceTests
         db.Users.Add(new ApplicationUser { Id = studentId, Email = "cancel@test.local", UserName = "cancel@test.local", DisplayName = "Student" });
         db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 75000m, Currency = "VND" });
         await db.SaveChangesAsync();
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB", AccountNumber = "0123", AccountHolder = "TEST" });
+        var service = CreateOrders(db);
         var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 50000m });
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() => service.CancelOrderAsync(Guid.NewGuid(), order.Id));
@@ -525,8 +553,7 @@ public class VietQrPaymentServiceTests
         db.Users.Add(new ApplicationUser { Id = studentId, Email = "expiry@test.local", UserName = "expiry@test.local", DisplayName = "Student" });
         db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 75000m, Currency = "VND" });
         await db.SaveChangesAsync();
-        var service = new VietQrPaymentService(db, new FakeSubscriptionService());
-        await service.UpdateBankConfigAsync(adminId, new UpdateVietQrBankConfigDto { BankCode = "MB", BankName = "MB", AccountNumber = "0123", AccountHolder = "TEST" });
+        var service = CreateOrders(db);
         var order = await service.CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 50000m });
         var entity = await db.VietQrPaymentOrders.SingleAsync(o => o.Id == order.Id);
         entity.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);

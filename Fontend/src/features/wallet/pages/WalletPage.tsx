@@ -115,7 +115,7 @@ export function WalletPage() {
   }, [walletAction, withdrawBusy, topupBusy]);
   const money = (amount: number) => formatWalletCurrency(amount, summary?.currency || 'VND');
   const withdrawalAmountValue = Number(withdrawAmount);
-  const canRequestWithdrawal = Number.isInteger(withdrawalAmountValue) && withdrawalAmountValue >= 50000 && withdrawalAmountValue <= 50000000 && withdrawalAmountValue <= summary?.balanceVnd && Boolean(withdrawBank.trim() && withdrawBankName.trim() && withdrawAccount.trim() && withdrawHolder.trim() && withdrawOwn);
+  const canRequestWithdrawal = Number.isInteger(withdrawalAmountValue) && withdrawalAmountValue >= 50000 && withdrawalAmountValue <= 50000000 && withdrawalAmountValue <= (summary?.balanceVnd ?? 0) && Boolean(withdrawBank.trim() && withdrawBankName.trim() && withdrawAccount.trim() && withdrawHolder.trim() && withdrawOwn);
   const pageCount = Math.max(1, Math.ceil(total / 10));
   const vipTransactions = vipHistory?.paymentTransactions.filter(item => ['VIP_UPGRADE', 'SUBSCRIPTION', 'SUBSCRIPTION_PURCHASE'].includes(item.transactionType)) ?? [];
 

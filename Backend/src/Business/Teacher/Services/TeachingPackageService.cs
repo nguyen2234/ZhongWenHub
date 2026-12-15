@@ -539,6 +539,8 @@ public sealed class TeachingPackageService : ITeachingPackageService
             throw new ArgumentException("Khóa học đã bắt đầu hoặc hết hạn nhận đăng ký.");
         if (pkg.FeeVnd > 0m)
             throw new InvalidOperationException("Khóa học có học phí cần được thanh toán và xác minh trước khi ghi danh.");
+        if (!pkg.LinkedClassId.HasValue)
+            throw new InvalidOperationException("Khóa học chưa có lớp học liên kết. Vui lòng liên hệ quản lý.");
 
         var activePackageEnrollmentCount = await _dbContext.TeachingPackageEnrollments
             .AsNoTracking()
@@ -629,7 +631,8 @@ public sealed class TeachingPackageService : ITeachingPackageService
         CancellationToken cancellationToken)
     {
         var classId = package.LinkedClassId ?? enrollment.TargetClassId;
-        if (!classId.HasValue) return;
+        if (!classId.HasValue)
+            throw new InvalidOperationException("Khóa học chưa có lớp học liên kết để ghi danh.");
 
         var cls = await _dbContext.TeachingClasses
             .Include(c => c.Schedules)

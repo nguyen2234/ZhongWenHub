@@ -41,8 +41,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
     {
         var setting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         var config = setting is null ? options.CurrentValue : JsonSerializer.Deserialize<SePayOptions>(setting.Value) ?? new SePayOptions();
-        config.LivePollingAuthorized = true;
-        if (setting is not null && !string.IsNullOrWhiteSpace(config.ApiTokenProtected)) config.PollingEnabled = true;
+        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
         return await MapConfigAsync(Unprotect(config), cancellationToken);
     }
 
@@ -57,6 +56,8 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
 
     public async Task<SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default)
     {
+        if (dto.PollingEnabled && !options.CurrentValue.LivePollingAuthorized)
+            throw new ArgumentException("SePay polling requires the LivePollingAuthorized deployment setting.");
         if (string.IsNullOrWhiteSpace(dto.ApiToken)) throw new ArgumentException("Vui lòng nhập API Token SePay để kết nối hoặc thay đổi Token.");
         var accounts = (await client.GetBankAccountsAsync(dto.ApiToken.Trim(), cancellationToken)).Where(x => x.IsActive).ToList();
         if (accounts.Count == 0) throw new ArgumentException("Token hợp lệ nhưng không tìm thấy tài khoản ngân hàng SePay đang hoạt động.");
@@ -78,15 +79,15 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             var cursor = await db.SystemSettings.FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
             if (cursor is not null) db.SystemSettings.Remove(cursor);
         }
-        config.LivePollingAuthorized = true;
+        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
         config.BaseUrl = "https://my.sepay.vn";
         config.BankCode = Clean(selectedAccount.BankCode); config.BankName = Clean(selectedAccount.BankName);
         config.AccountNumber = Clean(selectedAccount.AccountNumber); config.AccountHolder = Clean(selectedAccount.AccountHolder);
         config.QrTemplate = "compact2";
         config.PollIntervalSeconds = 30;
         config.PageSize = 5000;
-        // Saving a validated connection authorizes automatic reconciliation.
-        config.PollingEnabled = true;
+        // A validated connection does not grant deployment authorization.
+        config.PollingEnabled = config.LivePollingAuthorized;
         config.ApiTokenProtected = secretProtector.Protect(dto.ApiToken.Trim());
         config.ApiToken = null;
         var json = JsonSerializer.Serialize(config);
@@ -114,7 +115,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         else { prior.Value = json; prior.UpdatedAt = DateTime.UtcNow; }
         db.AuthAuditRecords.Add(new AuthAuditRecord { UserId = adminId, Action = "SEPAY_CONFIG_DISCONNECTED", Details = JsonSerializer.Serialize(new { adminId }) });
         await db.SaveChangesAsync(cancellationToken);
-        config.LivePollingAuthorized = true;
+        config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
         return await MapConfigAsync(config, cancellationToken);
         }
         finally { PollLock.Release(); }
@@ -128,8 +129,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             await ExpirePendingOrdersAsync(cancellationToken);
             var configRow = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
             var config = configRow is null ? options.CurrentValue : Unprotect(JsonSerializer.Deserialize<SePayOptions>(configRow.Value) ?? new SePayOptions());
-            config.LivePollingAuthorized = true;
-            if (configRow is not null && !string.IsNullOrWhiteSpace(config.ApiToken)) config.PollingEnabled = true;
+            config.LivePollingAuthorized = options.CurrentValue.LivePollingAuthorized;
             if (!config.IsReady) return;
             var cursorSetting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == CursorKey, cancellationToken);
             var cursor = cursorSetting?.Value;
@@ -181,6 +181,8 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
 
     public async Task ImportWebhookAsync(SePayBankTransaction source, CancellationToken cancellationToken = default)
     {
+        if (!options.CurrentValue.LivePollingAuthorized)
+            throw new InvalidOperationException("SePay reconciliation is disabled by deployment configuration.");
         var setting = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == "sepay_config", cancellationToken);
         if (setting is null) throw new InvalidOperationException("SePay chưa được kết nối.");
         var config = Unprotect(JsonSerializer.Deserialize<SePayOptions>(setting.Value) ?? new SePayOptions());
@@ -334,8 +336,8 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             if (package is null || package.Status is not ("OPEN" or "PUBLISHED" or "APPROVED") || package.FeeVnd != order.AmountVnd || package.StartDate.HasValue && package.StartDate.Value.Date < now.Date || package.EndDate.HasValue && package.EndDate.Value.Date < now.Date)
             { order.Status = "REFUND_REQUIRED"; order.AdminNote = "Package closed or changed before payment was confirmed; manual refund review required."; return; }
             if (db.Database.IsSqlServer()) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [teaching_packages] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {packageId}", token);
-            var enrolled = await db.TeachingPackageEnrollments.CountAsync(x => x.PackageId == packageId && x.Status == "APPROVED", token);
-            if (enrolled >= package.Capacity || await db.TeachingPackageEnrollments.AnyAsync(x => x.PackageId == packageId && x.StudentId == order.UserId && (x.Status == "PENDING" || x.Status == "APPROVED"), token))
+            var enrolled = await db.TeachingPackageEnrollments.CountAsync(x => x.PackageId == packageId && (x.Status == "PENDING" || x.Status == "APPROVED"), token);
+            if (package.Capacity > 0 && enrolled >= package.Capacity || await db.TeachingPackageEnrollments.AnyAsync(x => x.PackageId == packageId && x.StudentId == order.UserId && (x.Status == "PENDING" || x.Status == "APPROVED"), token))
             { order.Status = "REFUND_REQUIRED"; order.AdminNote = "Package full or enrollment already exists; manual refund review required."; return; }
             var enrollment = new TeachingPackageEnrollment { PackageId = packageId, StudentId = order.UserId, TargetClassId = package.LinkedClassId, Status = "APPROVED", StudentNote = $"Paid SePay order {order.OrderCode}", ReviewedAt = now };
             try { await new TeachingPackageService(db).AddStudentToLinkedClassAsync(package, enrollment, token); }

@@ -48,6 +48,7 @@ export const StudentPackagesPage = () => {
   const [detail, setDetail] = useState<TeachingPackageDto | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailAttempt, setDetailAttempt] = useState(0);
   const [studentNote, setStudentNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export const StudentPackagesPage = () => {
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
   const [paymentOrdersReady, setPaymentOrdersReady] = useState(false);
-  const [paymentIdempotencyKey,setPaymentIdempotencyKey]=useState(()=>crypto.randomUUID());
+  const paymentKeys = useRef(new Map<string, string>());
   const submittingRef = useRef(false);
 
   const loadPackages = useCallback(async () => {
@@ -105,21 +106,17 @@ export const StudentPackagesPage = () => {
     setSubmitError(null);
   }, []);
 
-  const loadDetail = useCallback(async (packageId: string) => {
+  useEffect(() => {
+    if (!selectedId) return;
+    let cancelled = false;
     setDetailLoading(true);
     setDetailError(null);
-    try {
-      setDetail(await studentTeachingPackagesService.getPublished(packageId));
-    } catch (error) {
-      setDetailError(errorMessage(error, 'Không thể tải thông tin gói học.'));
-    } finally {
-      setDetailLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (selectedId) void loadDetail(selectedId);
-  }, [selectedId, loadDetail]);
+    void studentTeachingPackagesService.getPublished(selectedId)
+      .then((result) => { if (!cancelled) setDetail(result); })
+      .catch((error) => { if (!cancelled) setDetailError(errorMessage(error, 'Không thể tải thông tin gói học.')); })
+      .finally(() => { if (!cancelled) setDetailLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedId, detailAttempt]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -141,6 +138,7 @@ export const StudentPackagesPage = () => {
 
   const levels = useMemo(() => [...new Set(packages.map((item) => item.hskLevelId).filter(Boolean))], [packages]);
   const activeEnrollment = detail ? findActivePackageEnrollment(enrollments, detail.id) : null;
+  const isOpenForEnrollment = detail != null && ['OPEN', 'PUBLISHED', 'APPROVED'].includes(detail.status);
 
   const createPackagePayment = async (paymentMethod:'WALLET'|'QR'='QR') => {
     if (!detail || submittingRef.current || enrollmentsLoading || enrollmentsError || activeEnrollment) return;
@@ -149,8 +147,13 @@ export const StudentPackagesPage = () => {
     if (activePayment) { setPaymentOrder(activePayment); return; }
     submittingRef.current = true; setSubmitting(true); setSubmitError(null);
     try {
-      const created = await vietQrPaymentService.createOrder({ targetType: 'TEACHING_PACKAGE', targetId: detail.id, studentNote: studentNote.trim() || undefined, paymentMethod, idempotencyKey:paymentIdempotencyKey });
-      setPaymentOrder(created); setPaymentOrders((previous) => [created, ...previous.filter((item) => item.id !== created.id)]); setPaymentIdempotencyKey(crypto.randomUUID());
+      const keyScope = `${detail.id}:${paymentMethod}`;
+      const idempotencyKey = paymentKeys.current.get(keyScope) ?? crypto.randomUUID();
+      paymentKeys.current.set(keyScope, idempotencyKey);
+      const created = await vietQrPaymentService.createOrder({ targetType: 'TEACHING_PACKAGE', targetId: detail.id, studentNote: studentNote.trim() || undefined, paymentMethod, idempotencyKey });
+      setPaymentOrder(created); setPaymentOrders((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
+      paymentKeys.current.delete(keyScope);
+      if (created.status === 'CONFIRMED') await loadEnrollments();
     } catch (error) { setSubmitError(errorMessage(error, 'Không thể tạo lệnh thanh toán. Nội dung bạn nhập vẫn được giữ lại.')); }
     finally { submittingRef.current = false; setSubmitting(false); }
   };
@@ -282,7 +285,7 @@ export const StudentPackagesPage = () => {
         <div className="package-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closePackage(); }}>
           <section className="package-dialog" role="dialog" aria-modal="true" aria-labelledby="package-dialog-title">
             <header className="package-dialog-header"><div><p className="packages-eyebrow">THÔNG TIN GÓI HỌC</p><span>Thông tin được cung cấp bởi giảng viên</span></div><button type="button" className="package-dialog-close" aria-label="Đóng chi tiết gói học" onClick={closePackage} disabled={submitting}><X size={20} /></button></header>
-            {detailLoading ? <div className="packages-loading package-detail-loading" role="status"><LoaderCircle size={22} className="packages-spin" />Đang tải thông tin gói…</div> : detailError ? <div className="packages-state packages-state-error"><RefreshCw size={22} /><h2>Chưa tải được chi tiết</h2><p>{detailError}</p><button className="packages-button packages-button-secondary" type="button" onClick={() => void loadDetail(selectedId)}>Thử lại</button></div> : detail ? (
+            {detailLoading ? <div className="packages-loading package-detail-loading" role="status"><LoaderCircle size={22} className="packages-spin" />Đang tải thông tin gói…</div> : detailError ? <div className="packages-state packages-state-error"><RefreshCw size={22} /><h2>Chưa tải được chi tiết</h2><p>{detailError}</p><button className="packages-button packages-button-secondary" type="button" onClick={() => setDetailAttempt((attempt) => attempt + 1)}>Thử lại</button></div> : detail ? (
               <>
                 <div className="package-dialog-content">
                   <div className="package-detail-meta"><span className="package-level">{formatHsk(detail.hskLevelId)}</span><span><GraduationCap size={16} />{detail.teacherName}</span></div>
@@ -294,7 +297,7 @@ export const StudentPackagesPage = () => {
                 </div>
                 <footer className="package-dialog-footer">
                   {enrollmentsLoading ? <p className="package-form-note">Đang kiểm tra yêu cầu đăng ký hiện có…</p> : enrollmentsError ? <div className="package-form-error">Không kiểm tra được yêu cầu hiện có. <button type="button" onClick={() => void loadEnrollments()}>Thử lại</button></div> : activeEnrollment ? <div className="package-enrolled-state"><Check size={17} />{enrollmentLabel[activeEnrollment.status]}{activeEnrollment.status === 'APPROVED' && activeEnrollment.targetClassId && <Link to={`/classes/${encodeURIComponent(activeEnrollment.targetClassId)}`}>Mở lớp học</Link>}</div> : (
-                    <div className="package-enroll-form"><label htmlFor="package-student-note">Lời nhắn <span>(không bắt buộc)</span></label><textarea id="package-student-note" value={studentNote} maxLength={500} onChange={(event) => setStudentNote(event.target.value)} placeholder="Chia sẻ mục tiêu hoặc lưu ý cho giảng viên" rows={3} /><div className="package-enroll-form-bottom"><span>{studentNote.length}/500</span>{detail.feeVnd===0?<button className="packages-button packages-button-primary" type="button" disabled={submitting || detail.status !== 'OPEN'} onClick={()=>void enrollFreePackage()}>{submitting?<><LoaderCircle size={16} className="packages-spin"/>Đang xử lý</>:<>Ghi danh miễn phí <ArrowRight size={16}/></>}</button>:<><button className="packages-button packages-button-primary" type="button" disabled={submitting || detail.status !== 'OPEN'} onClick={()=>void createPackagePayment('WALLET')}>Thanh toán bằng ví <ArrowRight size={16}/></button><button className="packages-button packages-button-primary" type="button" disabled={submitting || detail.status !== 'OPEN'} onClick={()=>void createPackagePayment('QR')}>Thanh toán bằng QR SePay <ArrowRight size={16}/></button></>}</div>{detail.status !== 'OPEN' && <p className="package-form-error">Khóa học này hiện không nhận ghi danh.</p>}{submitError && <p className="package-form-error" role="alert">{submitError}</p>}</div>
+                    <div className="package-enroll-form"><label htmlFor="package-student-note">Lời nhắn <span>(không bắt buộc)</span></label><textarea id="package-student-note" value={studentNote} maxLength={500} onChange={(event) => setStudentNote(event.target.value)} placeholder="Chia sẻ mục tiêu hoặc lưu ý cho giảng viên" rows={3} /><div className="package-enroll-form-bottom"><span>{studentNote.length}/500</span>{detail.feeVnd===0?<button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void enrollFreePackage()}>{submitting?<><LoaderCircle size={16} className="packages-spin"/>Đang xử lý</>:<>Ghi danh miễn phí <ArrowRight size={16}/></>}</button>:<><button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void createPackagePayment('WALLET')}>Thanh toán bằng ví <ArrowRight size={16}/></button><button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void createPackagePayment('QR')}>Thanh toán bằng QR SePay <ArrowRight size={16}/></button></>}</div>{!isOpenForEnrollment && <p className="package-form-error">Khóa học này hiện không nhận ghi danh.</p>}{submitError && <p className="package-form-error" role="alert">{submitError}</p>}</div>
                   )}
                 </footer>
               </>

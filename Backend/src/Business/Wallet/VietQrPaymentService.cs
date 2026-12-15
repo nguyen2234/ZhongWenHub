@@ -142,21 +142,6 @@ public class VietQrPaymentService : IVietQrPaymentService
             teacherId = pkg.TeacherId;
             targetId = pkg.Id.ToString();
 
-            var hasActiveEnrollment = await _context.TeachingPackageEnrollments
-                .AsNoTracking()
-                .AnyAsync(e => e.PackageId == packageGuid && e.StudentId == studentId, cancellationToken);
-            if (hasActiveEnrollment)
-            {
-                throw new InvalidOperationException("Bạn đã có yêu cầu đăng ký đang chờ duyệt hoặc đã được duyệt cho gói giảng dạy này.");
-            }
-
-            var hasConfirmedOrder = await _context.VietQrPaymentOrders
-                .AsNoTracking()
-                .AnyAsync(o => o.UserId == studentId && o.TargetType == "TEACHING_PACKAGE" && o.TargetId == targetId && o.Status == "CONFIRMED", cancellationToken);
-            if (hasConfirmedOrder)
-            {
-                throw new InvalidOperationException("Bạn đã thanh toán cho gói giảng dạy này.");
-            }
         }
         else
         {
@@ -174,6 +159,23 @@ public class VietQrPaymentService : IVietQrPaymentService
                     throw new InvalidOperationException("IdempotencyKey đã được dùng cho đơn thanh toán khác.");
                 return await MapOrderAsync(priorRequest, cancellationToken);
             }
+        }
+
+        if (targetType == "TEACHING_PACKAGE")
+        {
+            var packageId = Guid.Parse(targetId);
+            if (await _context.TeachingPackageEnrollments.AsNoTracking().AnyAsync(e =>
+                e.PackageId == packageId && e.StudentId == studentId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken)
+                || await _context.VietQrPaymentOrders.AsNoTracking().AnyAsync(o =>
+                    o.UserId == studentId && o.TargetType == "TEACHING_PACKAGE" && o.TargetId == targetId && o.Status == "CONFIRMED", cancellationToken))
+                throw new InvalidOperationException("Bạn đã đăng ký hoặc thanh toán cho khóa học này.");
+
+            var package = await _context.TeachingPackages.AsNoTracking().SingleAsync(p => p.Id == packageId, cancellationToken);
+            if (!package.LinkedClassId.HasValue || package.StartDate.HasValue && package.StartDate.Value.Date < DateTime.UtcNow.Date
+                || package.EndDate.HasValue && package.EndDate.Value.Date < DateTime.UtcNow.Date
+                || package.Capacity > 0 && await _context.TeachingPackageEnrollments.CountAsync(e =>
+                    e.PackageId == packageId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken) >= package.Capacity)
+                throw new InvalidOperationException("Khóa học chưa sẵn sàng hoặc đã đóng đăng ký.");
         }
 
         // Reuse a same-method open QR order; wallet checkout supersedes the pending QR order atomically.
@@ -527,8 +529,8 @@ public class VietQrPaymentService : IVietQrPaymentService
 
             var activeEnrollmentCount = await _context.TeachingPackageEnrollments
                 .AsNoTracking()
-                .CountAsync(e => e.PackageId == packageId && e.Status == "APPROVED", cancellationToken);
-            if (activeEnrollmentCount >= package.Capacity)
+                .CountAsync(e => e.PackageId == packageId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken);
+            if (package.Capacity > 0 && activeEnrollmentCount >= package.Capacity)
             {
                 await MarkTeachingPackageRefundRequiredAsync(order, adminId, bankRef, adminNote,
                     "Khóa học đã đủ sĩ số khi xác minh thanh toán; cần hoàn tiền thủ công.", cancellationToken);
