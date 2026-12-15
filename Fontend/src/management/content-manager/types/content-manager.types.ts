@@ -1,3 +1,5 @@
+import type { TicketAttachment } from '../../support/types/support-ticket.types';
+
 export type ModerationContentType = 'HSK_CHARACTER' | 'CURRICULUM_LESSON' | 'GRAMMAR_POINT' | 'EXERCISE_QUESTION';
 
 export type ModerationStatus = 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' | 'ARCHIVED';
@@ -83,5 +85,6 @@ export interface ContentIssue {
   resolvedAt?: string;
   closedAt?: string;
   isOverdue?: boolean;
+  attachments?: TicketAttachment[];
   history: ContentIssueActivity[];
 }

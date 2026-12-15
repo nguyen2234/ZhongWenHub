@@ -220,7 +220,7 @@ public interface ISupportTicketService
     Task<SupportTicketDto> EscalateTicketAsync(Guid ticketId, Guid actorId, string actorName, EscalateTicketDto dto, CancellationToken cancellationToken = default);
     Task<SupportTicketDto> RespondToResolutionAsync(Guid ticketId, Guid ownerUserId, string actorName, string actorRole, CustomerResolutionResponseDto dto, CancellationToken cancellationToken = default);
     Task<SupportTicketDto> AddAttachmentAsync(Guid ticketId, Guid actorUserId, bool isSupportStaff, string actorName, string actorRole, string fileName, string contentType, byte[] content, CancellationToken cancellationToken = default);
-    Task<SupportAttachmentFileResult> GetAttachmentAsync(Guid ticketId, string attachmentId, Guid actorUserId, string actorName, bool isSupportStaff, CancellationToken cancellationToken = default);
+    Task<SupportAttachmentFileResult> GetAttachmentAsync(Guid ticketId, string attachmentId, Guid actorUserId, string actorName, bool isSupportStaff, CancellationToken cancellationToken = default, string? actorRole = null);
     Task<SupportMetricsDto> GetMetricsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SupportInboxThreadDto>> GetInboxThreadsAsync(Guid currentUserId, string? filter = null, string? search = null, CancellationToken cancellationToken = default);
     Task<SupportAnalyticsDto> GetAnalyticsAsync(Guid currentUserId, bool isAdmin, DateTime? fromDate = null, DateTime? toDate = null, string scope = "all", CancellationToken cancellationToken = default);

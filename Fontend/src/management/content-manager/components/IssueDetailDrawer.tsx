@@ -13,6 +13,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import type { ContentIssue } from '../types/content-manager.types';
 import { IssueStatusBadge } from './IssueStatusBadge';
+import { supportTicketService } from '../../support/services/support-ticket.service';
 
 export interface IssueDetailDrawerProps {
   issue: ContentIssue | null;
@@ -185,6 +186,24 @@ export const IssueDetailDrawer: React.FC<IssueDetailDrawerProps> = ({
           </div>
 
           {/* Handler Assignment Status */}
+          {!!issue.attachments?.length && (
+            <div className="cm-card" style={{ gap: '10px' }}>
+              <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 700 }}>Tệp đính kèm</h4>
+              {issue.attachments.map((attachment) => (
+                <button
+                  key={attachment.id}
+                  type="button"
+                  className="cm-btn cm-btn-secondary cm-btn-sm"
+                  disabled={actionBusy || !issue.contentManagerId}
+                  onClick={() => void runAction(() => supportTicketService.downloadAttachmentAsync(issue.id, attachment.id, attachment.fileName))}
+                >
+                  Tải {attachment.fileName}
+                </button>
+              ))}
+              {!issue.contentManagerId && <span>Nhận xử lý báo cáo để tải tệp.</span>}
+            </div>
+          )}
+
           <div
             style={{
               padding: '12px 14px',

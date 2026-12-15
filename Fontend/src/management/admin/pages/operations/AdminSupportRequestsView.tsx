@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Archive, Check, CheckCheck, ChevronLeft, Clock3, Inbox, Mail, RefreshCw, Search, Send, UserRound } from 'lucide-react';
 import { adminOperationsService, type AdminSupportRequest } from '../../services/admin-operations.service';
+import { supportTicketService } from '../../../support/services/support-ticket.service';
+import type { SupportTicket } from '../../../support/types/support-ticket.types';
 import './admin-support-inbox.css';
 
 type StatusFilter = 'ALL' | 'NEW' | 'RESOLVED' | 'CLOSED';
@@ -19,6 +21,9 @@ export const AdminSupportRequestsView: React.FC = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [mobileDetail, setMobileDetail] = useState(false);
+  const [ticketDetail, setTicketDetail] = useState<SupportTicket | null>(null);
+  const [escalationReason, setEscalationReason] = useState('');
+  const [ticketBusy, setTicketBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -32,6 +37,30 @@ export const AdminSupportRequestsView: React.FC = () => {
   }, [status, query]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    setTicketDetail(null);
+    setEscalationReason('');
+    if (selectedId) void supportTicketService.getTicketByIdAsync(selectedId).then((ticket) => {
+      if (active) setTicketDetail(ticket);
+    }).catch((e: unknown) => {
+      if (active) setError(e instanceof Error ? e.message : 'Không tải được chi tiết yêu cầu.');
+    });
+    return () => { active = false; };
+  }, [selectedId]);
+
+  const runTicketAction = async (action: () => Promise<SupportTicket>) => {
+    if (ticketBusy) return;
+    setTicketBusy(true); setError(''); setNotice('');
+    try {
+      const updated = await action();
+      setTicketDetail((current) => current?.id === updated.id ? updated : current);
+      setItems((current) => current.map((item) => item.id === updated.id ? { ...item, status: updated.status } : item));
+      setNotice('Đã cập nhật yêu cầu.');
+      setEscalationReason('');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Không thể cập nhật yêu cầu.'); }
+    finally { setTicketBusy(false); }
+  };
   const selected = useMemo(() => items.find((item) => item.id === selectedId) ?? null, [items, selectedId]);
   const counts = useMemo(() => ({ open: items.filter((item) => !['RESOLVED', 'CLOSED'].includes(item.status)).length, replied: items.filter((item) => item.status === 'RESOLVED').length, closed: items.filter((item) => item.status === 'CLOSED').length }), [items]);
 
@@ -83,6 +112,22 @@ export const AdminSupportRequestsView: React.FC = () => {
         <div className="si-conversation"><div className="si-timeline-label"><span>NỘI DUNG YÊU CẦU</span><time><Clock3 size={13}/>{date(selected.createdAt, { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div><div className="si-message si-original"><div className="si-message-author"><span className="si-avatar small"><UserRound size={14}/></span><strong>{selected.requesterName}</strong><span>Người gửi</span></div><p>{selected.description}</p></div>
           {selected.adminResponse && <><div className="si-timeline-label si-response-label"><span>LỊCH SỬ PHẢN HỒI</span><span className={`si-delivery ${selected.responseDeliveryStatus === 'FAILED' ? 'failed' : 'sent'}`}>{selected.responseDeliveryStatus === 'FAILED' ? <><AlertCircle size={13}/>Gửi thất bại</> : <><CheckCheck size={13}/>Đã gửi</>}</span></div><div className="si-message si-admin-message"><div className="si-message-author"><span className="si-avatar small admin"><Mail size={13}/></span><strong>{selected.adminResponderName || 'Admin'}</strong><time>{selected.adminResponseSentAt ? date(selected.adminResponseSentAt, { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</time></div><p>{selected.adminResponse}</p></div></>}
         </div>
+
+        {ticketDetail && ticketDetail.id === selected.id && <section className="si-composer" aria-label="Chuyển cấp và tệp đính kèm">
+          <strong>Tệp đính kèm</strong>
+          {ticketDetail.attachments?.map((attachment) => <button key={attachment.id} type="button" disabled={ticketBusy} onClick={() => void supportTicketService.downloadAttachmentAsync(selected.id, attachment.id, attachment.fileName).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Không thể tải tệp.'))}>{attachment.fileName}</button>)}
+          {!['RESOLVED', 'CLOSED'].includes(selected.status) && <>
+            <label>Thêm tệp <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.txt" disabled={ticketBusy} onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = '';
+              if (file) void runTicketAction(() => supportTicketService.uploadAttachmentAsync(selected.id, file));
+            }}/></label>
+            {ticketDetail.escalatedToRole === 'CONTENT_MANAGER' ? <span>Đã chuyển cho Content Manager.</span> : <>
+              <textarea value={escalationReason} onChange={(e) => setEscalationReason(e.target.value)} maxLength={1000} placeholder="Lý do chuyển cho Content Manager"/>
+              <button type="button" disabled={ticketBusy || !escalationReason.trim()} onClick={() => void runTicketAction(() => supportTicketService.escalateTicketAsync(selected.id, { targetRole: 'CONTENT_MANAGER', reason: escalationReason.trim() }))}>Chuyển cho Content Manager</button>
+            </>}
+          </>}
+        </section>}
 
         {canReply ? <form className="si-composer" onSubmit={(e) => void sendResponse(e)}><div className="si-composer-title"><div><strong>{deliveryFailed ? 'Gửi lại email phản hồi' : 'Soạn phản hồi'}</strong><span>{deliveryFailed ? 'Email trước chưa gửi được. Nội dung được giữ lại để thử lại.' : 'Phản hồi sẽ được gửi trực tiếp đến địa chỉ bên trên.'}</span></div><span className="si-composer-mark"><Mail size={15}/> EMAIL</span></div><textarea key={selected.id} value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={4000} placeholder="Viết nội dung phản hồi…" aria-label="Nội dung email phản hồi"/><div className="si-composer-footer"><span>{message.length}/4000 ký tự</span><button type="submit" disabled={sending || !message.trim()} className="si-send-button"><Send size={15}/>{sending ? 'Đang gửi…' : deliveryFailed ? 'Gửi lại email' : 'Gửi phản hồi'}</button></div></form> : selected.status === 'CLOSED' ? <div className="si-closed-notice"><Archive size={16}/><span>Yêu cầu đã đóng. Không thể gửi phản hồi mới.</span></div> : <div className="si-sent-notice"><CheckCheck size={17}/><span>Đã gửi phản hồi. Yêu cầu không thể nhận phản hồi trùng.</span></div>}
         <div className="si-detail-actions">{selected.status !== 'CLOSED' && <button type="button" className="si-close-button" onClick={() => void closeRequest()} disabled={closing}><Archive size={15}/>{closing ? 'Đang đóng…' : 'Đóng yêu cầu'}</button>}</div>

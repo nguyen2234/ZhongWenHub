@@ -1,4 +1,5 @@
 import { httpClient } from '../../../core/api/client/http-client';
+import type { TicketAttachment } from '../../support/types/support-ticket.types';
 import type {
   ContentIssue,
   ContentIssueStatus,
@@ -25,6 +26,7 @@ interface SupportTicketDto {
   contentIssueId?: string;
   escalatedByName?: string;
   escalationReason?: string;
+  attachments?: TicketAttachment[];
   history: Array<{
     id: string;
     actorName: string;
@@ -70,6 +72,7 @@ function mapTicketToIssue(t: SupportTicketDto): ContentIssue {
     updatedAt: t.updatedAt || t.createdAt,
     resolvedAt: t.resolvedAt,
     isOverdue: t.isOverdue,
+    attachments: t.attachments ?? [],
     history: (t.history || []).map((h) => ({
       id: h.id,
       actorName: h.actorName,

@@ -1104,14 +1104,20 @@ public sealed class SupportTicketService : ISupportTicketService
         Guid actorUserId,
         string actorName,
         bool isSupportStaff,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? actorRole = null)
     {
         var ticket = await _dbContext.SupportTickets
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken)
             ?? throw new KeyNotFoundException($"Không tìm thấy ticket '{ticketId}'.");
 
-        if (!isSupportStaff && ticket.StudentId != actorUserId)
+        var isAssignedContentManager =
+            string.Equals(actorRole, RoleConstants.ContentManager, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(ticket.EscalatedToRole, RoleConstants.ContentManager, StringComparison.OrdinalIgnoreCase) &&
+            ticket.AssigneeId == actorUserId;
+
+        if (!isSupportStaff && ticket.StudentId != actorUserId && !isAssignedContentManager)
         {
             throw new UnauthorizedAccessException("Bạn không có quyền tải tệp đính kèm của yêu cầu này.");
         }

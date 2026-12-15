@@ -286,6 +286,23 @@ public class SupportWorkspaceUpgradeTests
 
         var downloaded = await svc.GetAttachmentAsync(ticket.Id, attId, staffId, "Support A", isSupportStaff: true);
         Assert.Equal("screen.png", downloaded.FileName);
+
+        var managerId = Guid.NewGuid();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.GetAttachmentAsync(ticket.Id, attId, managerId, "Manager", false, actorRole: RoleConstants.ContentManager));
+
+        var entity = await db.SupportTickets.SingleAsync(t => t.Id == ticket.Id);
+        entity.EscalatedToRole = RoleConstants.ContentManager;
+        entity.AssigneeId = managerId;
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.GetAttachmentAsync(ticket.Id, attId, Guid.NewGuid(), "Other manager", false, actorRole: RoleConstants.ContentManager));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.GetAttachmentAsync(ticket.Id, attId, managerId, "Wrong role", false, actorRole: RoleConstants.Teacher));
+        var managerDownload = await svc.GetAttachmentAsync(ticket.Id, attId, managerId, "Manager", false, actorRole: RoleConstants.ContentManager);
+        Assert.Equal("screen.png", managerDownload.FileName);
+        Assert.Equal(new byte[] { 137, 80, 78, 71 }, managerDownload.Content);
     }
 
     [Fact]

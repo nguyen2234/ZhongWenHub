@@ -213,7 +213,7 @@ public class SupportTicketsController : BaseApiController
         try
         {
             var file = await _supportTicketService.GetAttachmentAsync(
-                id, attachmentId, userId.Value, GetCurrentActorName(), IsSupportOrAdmin(), cancellationToken);
+                id, attachmentId, userId.Value, GetCurrentActorName(), IsSupportOrAdmin(), cancellationToken, GetCurrentActorRole());
             return File(file.Content, file.ContentType, file.FileName);
         }
         catch (UnauthorizedAccessException ex)
