@@ -30,3 +30,9 @@
 - Nguồn bài tập normalized có 55 bài reading, gồm HSK2 15, HSK3 20 và HSK4 20. Cả 55 khớp duy nhất bài học theo tên và số bài trong snapshot/mapping. Các bài có prompt Hán/Pinyin và 220 phương án gốc.
 - `python scripts/hsk30/export_lesson_reading_candidates.py` đếm ứng viên. Thêm `--output <tệp-mới.json>` để xuất kèm đường dẫn và SHA256 nguồn. Câu hỏi đích giữ `null` và trạng thái luôn chờ chuyên gia duyệt.
 - `python -m unittest discover -s scripts/hsk30 -p test_export_lesson_reading_candidates.py` đạt 2/2, gồm trường hợp tên bài trùng.
+
+### Đối chiếu câu hỏi với bản chụp bài học
+
+- Trong 55 bài reading có tên khớp, 15 bài có câu hỏi đọc trong bản chụp, mỗi cấp HSK 2/3/4 có 5 bài và mỗi bài có 2 câu. 40 bài còn lại không có câu hỏi đọc trong bản chụp này.
+- Không có `promptHanzi` nào trong 55 bài trùng nguyên văn sau khi chuẩn hóa khoảng trắng với `questionZh` của bài học tương ứng. Tệp xuất ghi `snapshotQuestionCount` và `exactPromptMatchIndices` (chỉ số bắt đầu từ 0) để hỗ trợ người duyệt. Chưa xác nhận câu nào là bản thay thế cho 110 câu còn thiếu.
+- `python -m unittest discover -s scripts/hsk30 -p test_export_lesson_reading_candidates.py` hiện đạt 3/3. Không ghi dữ liệu học thuật vào DB.

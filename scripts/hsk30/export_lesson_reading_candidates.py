@@ -19,6 +19,17 @@ def load_source(path):
     return json.loads(raw.decode("utf-8-sig")), hashlib.sha256(raw).hexdigest()
 
 
+def compare_snapshot_questions(lesson, prompt):
+    """Return literal matches for review; never infer a question alignment."""
+    dialogue = json.loads(lesson.get("dialogueJson") or "{}")
+    passage = dialogue.get("readingPassage") or {}
+    questions = passage.get("comprehensionQuestions") or []
+    normalized = " ".join((prompt or "").split())
+    matches = [i for i, question in enumerate(questions)
+               if normalized and " ".join((question.get("questionZh") or "").split()) == normalized]
+    return len(questions), matches
+
+
 def build_candidates(root=ROOT):
     snapshot_path = root / "data/hsk20/staging/pre_import_test_db_snapshot.json"
     mapping_path = root / "data/hsk20/staging/hsk20_curriculum_mapping_70_lessons.json"
@@ -52,6 +63,7 @@ def build_candidates(root=ROOT):
             except (TypeError, json.JSONDecodeError):
                 options = None
             index = exercise.get("correctOptionIndex")
+            question_count, exact_matches = compare_snapshot_questions(matches[0], exercise.get("promptHanzi"))
             issues = ["NO_VERIFIED_QUESTION_ALIGNMENT", "CHINESE_OPTIONS_REQUIRE_REVIEW"]
             if not isinstance(options, list) or len(options) < 2 or type(index) is not int or not 0 <= index < len(options):
                 issues.append("INVALID_OPTIONS_OR_ANSWER")
@@ -64,6 +76,7 @@ def build_candidates(root=ROOT):
                 "promptVietnamese": exercise.get("promptVietnamese"), "sourceOptions": options,
                 "correctOptionIndex": index, "sourceCorrectAnswer": exercise.get("correctAnswer"),
                 "sourceStatus": exercise.get("status"),
+                "snapshotQuestionCount": question_count, "exactPromptMatchIndices": exact_matches,
                 "targetQuestionIndex": None, "reviewStatus": "PENDING_HUMAN_REVIEW", "issues": issues,
                 "provenance": {"exerciseFile": source_path.relative_to(root).as_posix(), "exerciseSha256": source_hash,
                                "mappingFile": mapping_path.relative_to(root).as_posix(), "mappingSha256": mapping_hash,

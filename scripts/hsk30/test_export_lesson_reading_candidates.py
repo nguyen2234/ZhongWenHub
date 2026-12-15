@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from export_lesson_reading_candidates import build_candidates
+from export_lesson_reading_candidates import build_candidates, compare_snapshot_questions
 
 
 class ReadingCandidateTests(unittest.TestCase):
@@ -11,11 +11,21 @@ class ReadingCandidateTests(unittest.TestCase):
         result = build_candidates()
         self.assertEqual(len(result["candidates"]), 55)
         self.assertEqual(result["unmatched"], [])
+        self.assertEqual(sum(c["snapshotQuestionCount"] > 0 for c in result["candidates"]), 15)
+        self.assertEqual(sum(len(c["exactPromptMatchIndices"]) for c in result["candidates"]), 0)
         for candidate in result["candidates"]:
             self.assertEqual(candidate["reviewStatus"], "PENDING_HUMAN_REVIEW")
             self.assertIsNone(candidate["targetQuestionIndex"])
             self.assertIn("NO_VERIFIED_QUESTION_ALIGNMENT", candidate["issues"])
             self.assertEqual(len(candidate["provenance"]["exerciseSha256"]), 64)
+
+    def test_literal_matches_are_evidence_only(self):
+        lesson = {"dialogueJson": json.dumps({"readingPassage": {"comprehensionQuestions": [
+            {"questionZh": "你好"}, {"questionZh": "谢谢"}
+        ]}})}
+        self.assertEqual(compare_snapshot_questions(lesson, " 你好 "), (2, [0]))
+        self.assertEqual(compare_snapshot_questions(lesson, ""), (2, []))
+        self.assertEqual(compare_snapshot_questions({}, "你好"), (0, []))
 
     def test_ambiguous_lesson_is_not_matched(self):
         with tempfile.TemporaryDirectory() as tmp:
