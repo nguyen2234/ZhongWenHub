@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
-import { parseSubtitleImport } from '../../../features/videos/services/subtitle-time';
+import { parseSubtitleImport, parseYouTubeSubtitleDraft } from '../../../features/videos/services/subtitle-time';
 
 type Segment = { order: number; startMs: number; endMs: number; chineseText: string; pinyin: string; vietnameseText: string; vocabularyId: string };
 type VocabularyOption = { id: string; hanzi: string; pinyin: string; meaningVi: string };
@@ -14,6 +14,7 @@ export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: 
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadVersion, setLoadVersion] = useState(0);
@@ -60,6 +61,25 @@ export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: 
     } finally { if (!request.signal.aborted) setGenerating(false); }
   };
 
+  const importYouTube = async () => {
+    if (segments.length && !window.confirm('Nhập phụ đề YouTube sẽ thay thế bản nháp trên màn hình. Tiếp tục?')) return;
+    setImporting(true);
+    setMessage('');
+    const request = new AbortController();
+    generationRequest.current = request;
+    try {
+      const response = await fetch(`${apiBase}/videos/manage/${encodeURIComponent(videoId)}/subtitles/import-youtube`, { method: 'POST', headers: headers(), signal: request.signal });
+      const data = await response.json().catch(() => null);
+      if (response.status === 401) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      if (response.status === 403) throw new Error('Bạn không có quyền nhập phụ đề.');
+      if (!response.ok) throw new Error(data?.message || 'Không thể lấy phụ đề từ YouTube.');
+      setSegments(parseYouTubeSubtitleDraft(data, durationSeconds));
+      setMessage('Đã nhập bản nháp từ YouTube. Hãy kiểm tra tiếng Trung, Pinyin và bổ sung nghĩa tiếng Việt trước khi lưu.');
+    } catch (error) {
+      if (!request.signal.aborted) setMessage(error instanceof Error && error.message !== 'Failed to fetch' ? error.message : 'Không thể kết nối để nhập phụ đề YouTube.');
+    } finally { if (!request.signal.aborted) setImporting(false); }
+  };
+
   const update = (index: number, field: keyof Segment, value: string) => setSegments((items) => items.map((item, i) => i === index ? { ...item, [field]: field === 'startMs' || field === 'endMs' ? Number(value) : value } : item));
   const importJson = () => {
     try {
@@ -83,7 +103,11 @@ export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: 
   return <section aria-label="Quản lý phụ đề tương tác" style={{ padding: 16, borderTop: '1px solid var(--border)' }}>
     <h3>Phụ đề tương tác</h3>
     {sourceType.toLowerCase() === 'youtube' && <div style={{ padding: 12, border: '1px solid #e8dce0', borderRadius: 10, background: '#f7edf0', marginBottom: 12 }}>
-      <button type="button" disabled={!loaded || busy || generating || durationSeconds <= 0 || durationSeconds > 900} onClick={() => void generate()} style={{ border: 0, borderRadius: 8, padding: '9px 14px', background: '#641c2b', color: 'white', fontWeight: 700, opacity: !loaded || busy || generating || durationSeconds <= 0 || durationSeconds > 900 ? 0.65 : 1 }}>
+      <button type="button" disabled={!loaded || busy || generating || importing} onClick={() => void importYouTube()} style={{ border: 0, borderRadius: 8, padding: '9px 14px', background: '#641c2b', color: 'white', fontWeight: 700, marginRight: 8 }}>
+        {importing ? 'Đang nhập phụ đề…' : 'Nhập phụ đề từ YouTube'}
+      </button>
+      <p style={{ fontSize: 12, margin: '8px 0', color: '#65404a' }}>Lấy phụ đề tiếng Trung có sẵn của video đã lưu. Kiểm tra bản nháp và bổ sung nghĩa tiếng Việt trước khi lưu.</p>
+      <button type="button" disabled={!loaded || busy || generating || importing || durationSeconds <= 0 || durationSeconds > 900} onClick={() => void generate()} style={{ border: 0, borderRadius: 8, padding: '9px 14px', background: '#641c2b', color: 'white', fontWeight: 700, opacity: !loaded || busy || generating || importing || durationSeconds <= 0 || durationSeconds > 900 ? 0.65 : 1 }}>
         {generating ? 'Đang nghe và tạo phụ đề…' : 'Tạo phụ đề bằng AI'}
       </button>
       <p style={{ fontSize: 12, margin: '8px 0 0', color: '#65404a' }}>Gemini phân tích video YouTube công khai đã lưu, tối đa 15 phút. Bản nháp gồm tiếng Trung, Pinyin và tiếng Việt. Kiểm tra trước khi lưu.</p>
@@ -91,7 +115,7 @@ export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: 
     </div>}
     {!loaded && !loadFailed && <p role="status">Đang tải phụ đề…</p>}
     {loadFailed && <button type="button" onClick={() => setLoadVersion((v) => v + 1)}>Thử tải lại</button>}
-    <fieldset disabled={!loaded || busy || generating} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+    <fieldset disabled={!loaded || busy || generating || importing} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     <p style={{ fontSize: 13 }}>Thời gian tính bằng mili giây. Có thể gắn từ vựng cho từng dòng.</p>
     {segments.map((s, i) => <div key={i} style={{ display: 'grid', gap: 8, marginBottom: 10, padding: 12, border: '1px solid #e5dce0', borderRadius: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><strong>Dòng {i + 1}</strong><button type="button" onClick={() => setSegments((items) => items.filter((_, index) => index !== i))}>Xóa</button></div>

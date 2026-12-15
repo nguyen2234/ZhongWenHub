@@ -237,6 +237,7 @@ public static class DependencyInjection
         services.AddScoped<IDiagnosticAssessmentService, DiagnosticAssessmentService>();
         services.AddScoped<ZhongWenHub.Business.AILearning.Services.LearningPath.ILearningPathService, ZhongWenHub.Business.AILearning.Services.LearningPath.LearningPathService>();
         services.AddScoped<SpeechProviderProfileResolver>();
+        services.AddSingleton<IYouTubeTranscriptImportService, YouTubeTranscriptImportService>();
         services.AddHttpClient<ISpeechRecognitionService, GeminiSpeechRecognitionService>();
         services.AddHttpClient<IVideoSubtitleGenerationService, GeminiVideoSubtitleGenerationService>()
             .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan)

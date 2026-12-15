@@ -15,6 +15,18 @@ namespace ZhongWenHub.Api.Controllers;
 [Route("api/v1/videos")]
 public sealed class InteractiveVideoController(ApplicationDbContext db) : BaseApiController
 {
+    [HttpPost("manage/{videoId:guid}/subtitles/import-youtube"), Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    public async Task<IActionResult> ImportYouTubeSubtitles(Guid videoId, [FromServices] IYouTubeTranscriptImportService importer, CancellationToken ct)
+    {
+        var video = await db.LearningVideos.AsNoTracking().Where(v => v.Id == videoId)
+            .Select(v => new { v.SourceType, v.YouTubeVideoId, v.DurationSeconds }).FirstOrDefaultAsync(ct);
+        if (video is null) return NotFound();
+        if (!string.Equals(video.SourceType, "YouTube", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(video.YouTubeVideoId))
+            return BadRequest(new { message = "Chỉ hỗ trợ nhập phụ đề cho video YouTube đã lưu." });
+        try { return Ok(await importer.ImportAsync(video.YouTubeVideoId, video.DurationSeconds, ct)); }
+        catch (SubtitleGenerationException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
+    }
+
     [HttpPost("manage/{videoId:guid}/subtitles/generate"), Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     public async Task<IActionResult> GenerateSubtitles(Guid videoId, [FromServices] IVideoSubtitleGenerationService generator,
         [FromServices] IAIUsageLogger usage, CancellationToken ct)
