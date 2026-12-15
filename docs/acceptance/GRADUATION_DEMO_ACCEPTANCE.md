@@ -529,3 +529,9 @@ Người dùng cần restart backend demo cũ theo cấu hình Testing và DB c�
 
 - On the final gate build, Content Manager created, edited, reviewed and published a synthetic HSK 2 question. Student filtered practice by HSK 2 and reading, answered in the UI, submitted and saw 100%. The API returned 1/1, CMS writes returned 403 and a different student's session returned 404.
 - The local browser script `node .tmp/content-basic/browser.cjs` completed the management steps. After correcting a selector, the Student portion passed separately with `QA_STUDENT_ONLY` set to the synthetic question ID. The script is a local QA artifact. The guarded database was removed and SQL confirmed zero remaining owned databases.
+
+### SYS09 wallet and VIP follow-up
+
+- Edge at 1440×900 completed the sandbox wallet flow with one synthetic student. A 300,000 top-up moved the balance from 150,000 to 450,000 after a synthetic bank webhook. Buying Premium for 199,000 in the UI left 251,000 and Premium remained active after reload. A webhook without the key returned 401 and replay did not add credit again.
+- SQL read-back confirmed MATCHED/CONFIRMED, one SePay row, one VIETQR_TOPUP ledger entry, one VIETQR_VIP_PAYMENT entry and active Premium. No live provider or actual funds were used. The test host used a non-network client and disabled polling.
+- `dotnet build .tmp/sys09-finance-host/Sandbox.csproj --artifacts-path .tmp/artifacts/sys09-finance --nologo -v quiet` passed, and `node .tmp/sys09-finance-ui.cjs` passed. These harness files remain local QA artifacts. The owned database was removed through the safety guard and SQL verified its absence. Both test ports were stopped.
