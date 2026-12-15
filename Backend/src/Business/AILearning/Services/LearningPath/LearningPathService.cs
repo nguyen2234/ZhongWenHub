@@ -665,7 +665,7 @@ public sealed class LearningPathService : ILearningPathService
                     TargetSkill = "reading",
                     TargetHskLevel = targetHsk,
                     ResourceId = nextLesson.Id.ToString(),
-                    DestinationRoute = $"/lesson/focus?id={nextLesson.Id}",
+                    DestinationRoute = $"/lesson?id={nextLesson.Id}",
                     CompletionStatus = "PENDING",
                     CreatedAt = now
                 });

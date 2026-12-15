@@ -85,8 +85,13 @@ export function useStudentCompetency(includeRecommendations = false): StudentCom
   if (!context) throw new Error('useStudentCompetency must be used within StudentCompetencyProvider.');
 
   const { loadProfile, loadRecommendations } = context;
+  const refreshedOnMount = React.useRef(false);
   React.useEffect(() => {
-    void loadProfile();
+    // A previously visited page may have cached its profile before new practice
+    // was saved. Refresh once when a profile consumer mounts again.
+    const refresh = !refreshedOnMount.current;
+    refreshedOnMount.current = true;
+    void loadProfile(refresh);
     if (includeRecommendations) void loadRecommendations();
   }, [loadProfile, loadRecommendations, includeRecommendations]);
 

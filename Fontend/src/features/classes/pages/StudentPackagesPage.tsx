@@ -16,6 +16,8 @@ import './student-packages-page.css';
 import { PaymentOrderDialog } from '../../payments/vietqr/PaymentOrderDialog';
 import { vietQrPaymentService, type VietQrOrder } from '../../payments/vietqr/vietqr-payment.service';
 import { StudentClassesPage } from './StudentClassesPage';
+import { ClassPaymentDialog } from './ClassPaymentDialog';
+import { walletService } from '../../wallet/services/wallet.service';
 
 type View = 'catalog' | 'enrollments';
 
@@ -58,10 +60,18 @@ export const StudentPackagesPage = () => {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [studentNote, setStudentNote] = useState('');
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const [paymentPrompt, setPaymentPrompt] = useState<'confirm' | 'topup' | null>(null);
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const topupAttempt = useRef<{ classId: string; amount: number; id: string } | null>(null);
+  const topupForClass = useRef<{ orderId: string; classId: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [paymentOrders, setPaymentOrders] = useState<VietQrOrder[]>([]);
   const [paymentOrder, setPaymentOrder] = useState<VietQrOrder | null>(null);
+  const visiblePaymentOrderId = useRef<string | null>(null);
+  useEffect(() => { visiblePaymentOrderId.current = paymentOrder?.id ?? null; }, [paymentOrder]);
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false);
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
@@ -104,6 +114,10 @@ export const StudentPackagesPage = () => {
     setDetail(null);
     setDetailError(null);
     setStudentNote('');
+    setWalletBalance(null);
+    setWalletError(null);
+    setPaymentPrompt(null);
+    setPaymentSuccess(false);
     setSubmitError(null);
   };
 
@@ -112,7 +126,24 @@ export const StudentPackagesPage = () => {
     setSelectedId(null);
     setDetail(null);
     setSubmitError(null);
+    setPaymentPrompt(null);
   }, []);
+
+  const refreshWallet = useCallback(async () => {
+    try {
+      const wallet = await walletService.getMyWallet();
+      setWalletBalance(wallet.balanceVnd);
+      setWalletError(null);
+      return wallet.balanceVnd;
+    } catch (error) {
+      setWalletError(errorMessage(error, 'Không tải được số dư ví.'));
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (selectedId) void refreshWallet();
+  }, [selectedId, refreshWallet]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -129,11 +160,11 @@ export const StudentPackagesPage = () => {
   useEffect(() => {
     if (!selectedId) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closePackage();
+      if (event.key === 'Escape' && !paymentPrompt && !paymentOrder && !paymentHistoryOpen) closePackage();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedId, closePackage]);
+  }, [selectedId, closePackage, paymentPrompt, paymentOrder, paymentHistoryOpen]);
 
   const filteredPackages = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('vi');
@@ -148,22 +179,61 @@ export const StudentPackagesPage = () => {
   const activeEnrollment = detail ? findActivePackageEnrollment(enrollments, detail.id) : null;
   const isOpenForEnrollment = detail != null && ['OPEN', 'PUBLISHED', 'APPROVED'].includes(detail.status);
 
-  const createPackagePayment = async (paymentMethod:'WALLET'|'QR'='QR') => {
+  const startPayment = async () => {
+    if (!detail || submittingRef.current) return;
+    if (!paymentOrdersReady) { setSubmitError('Chưa kiểm tra được lịch sử thanh toán. Vui lòng tải lại trang.'); return; }
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const activePayment = paymentOrders.find(item => item.targetType === 'TEACHING_PACKAGE' && item.targetId === detail.id && ['PENDING', 'AWAITING_VERIFICATION'].includes(item.status));
+      if (activePayment) { setPaymentOrder(activePayment); return; }
+      const balance = await refreshWallet();
+      if (balance !== null) setPaymentPrompt(balance >= detail.feeVnd ? 'confirm' : 'topup');
+    } finally { submittingRef.current = false; setSubmitting(false); }
+  };
+
+  const createPackagePayment = async () => {
     if (!detail || submittingRef.current || enrollmentsLoading || enrollmentsError || activeEnrollment) return;
     if (!paymentOrdersReady) { setSubmitError('Chưa kiểm tra được lệnh thanh toán hiện có. Hãy tải lại trang trước khi tiếp tục.'); return; }
     const activePayment = paymentOrders.find((item) => item.targetType === 'TEACHING_PACKAGE' && item.targetId === detail.id && ['PENDING', 'AWAITING_VERIFICATION'].includes(item.status));
-    if (activePayment) { setPaymentOrder(activePayment); return; }
+    if (activePayment) { setPaymentPrompt(null); setPaymentOrder(activePayment); return; }
     submittingRef.current = true; setSubmitting(true); setSubmitError(null);
     try {
-      const keyScope = `${detail.id}:${paymentMethod}`;
+      const keyScope = `${detail.id}:WALLET`;
       const idempotencyKey = paymentKeys.current.get(keyScope) ?? crypto.randomUUID();
       paymentKeys.current.set(keyScope, idempotencyKey);
-      const created = await vietQrPaymentService.createOrder({ targetType: 'TEACHING_PACKAGE', targetId: detail.id, studentNote: studentNote.trim() || undefined, paymentMethod, idempotencyKey });
-      setPaymentOrder(created); setPaymentOrders((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
+      const created = await vietQrPaymentService.createOrder({ targetType: 'TEACHING_PACKAGE', targetId: detail.id, studentNote: studentNote.trim() || undefined, paymentMethod: 'WALLET', idempotencyKey });
+      setPaymentOrders((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
       paymentKeys.current.delete(keyScope);
-      if (created.status === 'CONFIRMED') await loadEnrollments();
+      setPaymentPrompt(null);
+      if (created.status === 'CONFIRMED') {
+        setPaymentSuccess(true);
+        await Promise.all([loadEnrollments(), refreshWallet()]);
+      } else setPaymentOrder(created);
     } catch (error) { setSubmitError(errorMessage(error, 'Không thể tạo lệnh thanh toán. Nội dung bạn nhập vẫn được giữ lại.')); }
     finally { submittingRef.current = false; setSubmitting(false); }
+  };
+
+  const createWalletTopup = async (amount: number) => {
+    if (!detail || submittingRef.current || !Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const previous = topupAttempt.current;
+      const previousOrder = previous && paymentOrders.find(order => order.targetId === previous.id);
+      const retryable = !previousOrder || ['PENDING', 'AWAITING_VERIFICATION'].includes(previousOrder.status);
+      const attempt = previous?.classId === detail.id && previous.amount === amount && retryable ? previous : { classId: detail.id, amount, id: crypto.randomUUID() };
+      topupAttempt.current = attempt;
+      const created = await vietQrPaymentService.createOrder({ targetType: 'WALLET_TOPUP', targetId: attempt.id, amountVnd: amount, paymentMethod: 'QR', idempotencyKey: attempt.id });
+      topupForClass.current = { orderId: created.id, classId: detail.id };
+      setPaymentOrders(previousOrders => [created, ...previousOrders.filter(item => item.id !== created.id)]);
+      setPaymentPrompt(null);
+      setPaymentOrder(created);
+    } catch (error) {
+      setSubmitError(errorMessage(error, 'Không thể tạo mã QR nạp ví. Vui lòng thử lại.'));
+    } finally { submittingRef.current = false; setSubmitting(false); }
   };
 
   const enrollFreePackage = async () => {
@@ -176,7 +246,26 @@ export const StudentPackagesPage = () => {
     finally { submittingRef.current = false; setSubmitting(false); }
   };
 
-  const refreshPaymentOrder = useCallback(async(id:string)=>{try{const updated=await vietQrPaymentService.getMyOrder(id);setPaymentOrder(updated);setPaymentOrders(previous=>previous.map(item=>item.id===id?updated:item));if(updated.status==='CONFIRMED')await loadEnrollments();}catch{}},[loadEnrollments]);
+  const refreshPaymentOrder = useCallback(async (id: string) => {
+    try {
+      const updated = await vietQrPaymentService.getMyOrder(id);
+      if (updated.status === 'CONFIRMED' && topupForClass.current?.orderId === id && topupForClass.current.classId === detail?.id) {
+        const balance = await refreshWallet();
+        // Keep polling until the new balance can be read.
+        if (balance === null) return;
+        topupForClass.current = null;
+        topupAttempt.current = null;
+        if (detail && visiblePaymentOrderId.current === id) {
+          setPaymentOrder(null);
+          setPaymentPrompt(balance >= detail.feeVnd ? 'confirm' : 'topup');
+        }
+      } else {
+        setPaymentOrder(previous => previous?.id === id ? updated : previous);
+        if (updated.status === 'CONFIRMED') await loadEnrollments();
+      }
+      setPaymentOrders(previous => previous.map(item => item.id === id ? updated : item));
+    } catch { /* Keep the current order visible and retry on the next poll. */ }
+  }, [detail, loadEnrollments, refreshWallet]);
 
   const openPaymentHistory = async () => {
     setPaymentHistoryOpen(true);
@@ -239,7 +328,7 @@ export const StudentPackagesPage = () => {
               <section className="packages-state"><PackageOpen size={24} /><h2>Chưa có lớp học đang mở</h2><p>Các lớp sẽ xuất hiện tại đây khi giảng viên công khai đăng ký.</p></section>
             ) : filteredPackages.length === 0 ? (
               <section className="packages-state"><Search size={22} /><h2>Không tìm thấy lớp phù hợp</h2><p>Thử thay đổi tên tìm kiếm hoặc cấp độ HSK.</p><button className="packages-button packages-button-secondary" type="button" onClick={() => { setQuery(''); setHskFilter('all'); }}>Xóa bộ lọc</button></section>
-            ) : (
+                  ) : (
               <div className="packages-grid">
                 {filteredPackages.map((item) => {
                   const enrollment = findActivePackageEnrollment(enrollments, item.id);
@@ -255,7 +344,6 @@ export const StudentPackagesPage = () => {
                       </div>
                       <div className="package-schedule"><CalendarDays size={16} /><span>{item.scheduleSummary || 'Lịch học được trao đổi với giảng viên'}</span></div>
                       <div className="package-card-actions">
-                        <button className="packages-button packages-button-secondary" type="button" onClick={() => openPackage(item.id)}>Xem chương trình</button>
                         {enrollment ? <span className="package-status package-status-pending">{enrollmentLabel[enrollment.status]}</span>
                           : <button className="packages-button packages-button-primary" type="button" disabled={enrollmentUnknown} onClick={() => openPackage(item.id)}>{enrollmentsError ? 'Không thể kiểm tra' : enrollmentsLoading ? 'Đang kiểm tra…' : 'Tìm hiểu & đăng ký'}</button>}
                       </div>
@@ -305,11 +393,28 @@ export const StudentPackagesPage = () => {
                   <p className="package-detail-description">{detail.description?.trim() || 'Giảng viên chưa thêm mô tả cho lớp học này.'}</p>
                   <div className="package-detail-facts"><div><BookOpen size={17} /><span>Giáo trình</span><strong>{detail.courseTitle || 'Chưa liên kết'}</strong></div><div><Clock3 size={17} /><span>Số buổi</span><strong>{detail.totalSessions} buổi</strong></div><div><CalendarDays size={17} /><span>Lịch dự kiến</span><strong>{detail.scheduleSummary || 'Trao đổi với giảng viên'}</strong></div><div><PackageOpen size={17} /><span>Học phí</span><strong>{formatMoney(detail.feeVnd)} ₫</strong></div></div>
                   {detail.assignmentTemplates.length > 0 && <section className="package-program"><h2>Nội dung chương trình</h2><p>Các nội dung được giảng viên đính kèm trong lớp.</p><ol>{detail.assignmentTemplates.map((entry, index) => <li key={`${entry.title}-${index}`}><span>{String(index + 1).padStart(2, '0')}</span><div><strong>{entry.title}</strong>{entry.description && <p>{entry.description}</p>}<small>{entry.durationMinutes} phút <span aria-hidden="true">·</span> Điểm đạt {entry.passScore}</small></div></li>)}</ol></section>}
-                  {detail.feeVnd > 0 && <p className="package-payment-note">Thanh toán bằng ví hoặc QR SePay; ghi danh tự động sau khi giao dịch hợp lệ.</p>}
+                  {detail.feeVnd > 0 && <p className="package-payment-note">Học viên được ghi danh tự động sau khi thanh toán thành công.</p>}
                 </div>
                 <footer className="package-dialog-footer">
+                  {paymentSuccess && <p className="package-form-note" role="status">Thanh toán thành công. Bạn đã được ghi danh lớp học.</p>}
                   {enrollmentsLoading ? <p className="package-form-note">Đang kiểm tra yêu cầu đăng ký hiện có…</p> : enrollmentsError ? <div className="package-form-error">Không kiểm tra được yêu cầu hiện có. <button type="button" onClick={() => void loadEnrollments()}>Thử lại</button></div> : activeEnrollment ? <div className="package-enrolled-state"><Check size={17} />{enrollmentLabel[activeEnrollment.status]}{activeEnrollment.status === 'APPROVED' && activeEnrollment.targetClassId && <Link to={`/classes/${encodeURIComponent(activeEnrollment.targetClassId)}`}>Mở lớp học</Link>}</div> : (
-                    <div className="package-enroll-form"><label htmlFor="package-student-note">Lời nhắn <span>(không bắt buộc)</span></label><textarea id="package-student-note" value={studentNote} maxLength={500} onChange={(event) => setStudentNote(event.target.value)} placeholder="Chia sẻ mục tiêu hoặc lưu ý cho giảng viên" rows={3} /><div className="package-enroll-form-bottom"><span>{studentNote.length}/500</span>{detail.feeVnd===0?<button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void enrollFreePackage()}>{submitting?<><LoaderCircle size={16} className="packages-spin"/>Đang xử lý</>:<>Ghi danh miễn phí <ArrowRight size={16}/></>}</button>:<><button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void createPackagePayment('WALLET')}>Thanh toán bằng ví <ArrowRight size={16}/></button><button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment} onClick={()=>void createPackagePayment('QR')}>Thanh toán bằng QR SePay <ArrowRight size={16}/></button></>}</div>{!isOpenForEnrollment && <p className="package-form-error">Lớp học này hiện không nhận ghi danh.</p>}{submitError && <p className="package-form-error" role="alert">{submitError}</p>}</div>
+                    <div className="package-enroll-form">
+                      <label htmlFor="package-student-note">Lời nhắn <span>(không bắt buộc)</span></label>
+                      <textarea id="package-student-note" value={studentNote} maxLength={500} onChange={event => setStudentNote(event.target.value)} placeholder="Chia sẻ mục tiêu hoặc lưu ý cho giảng viên" rows={3} />
+                      <div className={'package-enroll-form-bottom' + (detail.feeVnd > 0 ? ' has-payment' : '')}>
+                        {detail.feeVnd > 0 ? <span className="package-wallet-balance">
+                          {walletError ? <button type="button" onClick={() => void refreshWallet()}>Tải lại số dư ví</button> :
+                            walletBalance === null ? 'Đang tải số dư ví…' : 'Số dư ví: ' + formatMoney(walletBalance) + ' ₫'}
+                        </span> : <span>{studentNote.length}/500</span>}
+                        <button className="packages-button packages-button-primary" type="button" disabled={submitting || !isOpenForEnrollment}
+                          onClick={() => void (detail.feeVnd === 0 ? enrollFreePackage() : startPayment())}>
+                          {submitting ? <><LoaderCircle size={16} className="packages-spin" />Đang xử lý</> :
+                            <>{detail.feeVnd === 0 ? 'Ghi danh miễn phí' : 'Thanh toán'}</>}
+                        </button>
+                      </div>
+                      {!isOpenForEnrollment && <p className="package-form-error">Lớp học này hiện không nhận ghi danh.</p>}
+                      {submitError && <p className="package-form-error" role="alert">{submitError}</p>}
+                    </div>
                   )}
                 </footer>
               </>
@@ -317,7 +422,11 @@ export const StudentPackagesPage = () => {
           </section>
         </div>
       )}
-      <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { setPaymentOrder(null); setPaymentHistoryOpen(false); }} onRefreshOrder={refreshPaymentOrder} onSelectOrder={(order) => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
+      {paymentPrompt && detail && walletBalance !== null && <ClassPaymentDialog key={paymentPrompt} mode={paymentPrompt}
+        classTitle={detail.title} fee={detail.feeVnd} balance={walletBalance} busy={submitting} error={submitError}
+        onClose={() => { if (!submitting) { setPaymentPrompt(null); setSubmitError(null); } }}
+        onConfirm={() => void createPackagePayment()} onTopup={amount => void createWalletTopup(amount)} />}
+      <PaymentOrderDialog order={paymentOrder} orders={paymentHistoryOpen ? paymentOrders : []} showHistory={paymentHistoryOpen} loading={paymentHistoryLoading} error={paymentHistoryError} onClose={() => { visiblePaymentOrderId.current = null; setPaymentOrder(null); setPaymentHistoryOpen(false); }} onRefreshOrder={refreshPaymentOrder} onSelectOrder={(order) => { setPaymentHistoryOpen(false); setPaymentOrder(order); }} />
     </main>
   );
 };

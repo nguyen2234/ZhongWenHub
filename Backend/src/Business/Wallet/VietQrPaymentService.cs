@@ -94,8 +94,8 @@ public class VietQrPaymentService : IVietQrPaymentService
         {
             if (!Guid.TryParse(targetId, out var requestId) || requestId == Guid.Empty)
                 throw new ArgumentException("Mã yêu cầu nạp ví không hợp lệ.");
-            if (!dto.AmountVnd.HasValue || dto.AmountVnd < 10000 || dto.AmountVnd > 100000000 || decimal.Truncate(dto.AmountVnd.Value) != dto.AmountVnd.Value)
-                throw new ArgumentException("Số tiền nạp phải là số nguyên từ 10.000 đến 100.000.000 đồng.");
+            if (!dto.AmountVnd.HasValue || dto.AmountVnd < 1 || dto.AmountVnd > 100000000 || decimal.Truncate(dto.AmountVnd.Value) != dto.AmountVnd.Value)
+                throw new ArgumentException("Số tiền nạp phải là số nguyên từ 1 đến 100.000.000 đồng.");
             targetId = requestId.ToString();
             amountVnd = dto.AmountVnd.Value;
             targetTitle = "Nạp tiền vào ví";

@@ -70,6 +70,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     const path = location.pathname;
     // Content Manager routes
     if (path.includes('/content-manager/dashboard')) return { group: 'Tổng quan', title: 'Dashboard Học liệu', link: '/management/content-manager/dashboard' };
+    if (path.includes('/content-manager/courses')) return { group: 'Tổng quan', title: 'Duyệt lớp học', link: '/management/content-manager/courses' };
     if (path.includes('/content-manager/hsk-repository')) return { group: 'Học liệu & Biên tập', title: 'Kho HSK', link: '/management/content-manager/hsk-repository' };
     if (path.includes('/content-manager/curriculum/lessons/') && path.includes('/edit')) return { group: 'Học liệu & Biên tập', title: 'Giáo trình / Biên tập bài học', link: path };
     if (path.includes('/content-manager/lesson-editor')) return { group: 'Học liệu & Biên tập', title: 'Giáo trình / Biên tập bài học', link: path };
@@ -558,6 +559,21 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           }
         }
         @media (max-width: 640px) {
+          .management-header-root {
+            padding: 0 10px !important;
+            gap: 8px;
+          }
+          .management-header-leading {
+            flex: 1 1 auto;
+            gap: 6px !important;
+          }
+          .management-header-actions {
+            flex: 0 0 auto;
+            gap: 5px !important;
+          }
+          .management-breadcrumb .breadcrumb-current {
+            display: none;
+          }
           .env-indicator-pill {
             display: none !important;
           }

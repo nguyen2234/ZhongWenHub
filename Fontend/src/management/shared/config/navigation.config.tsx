@@ -226,11 +226,6 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
 
 export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
   {
-    id: 'cm-courses',
-    title: 'QUẢN LÝ LỚP HỌC',
-    items: [{ id: 'cm-course-review', label: 'Duyệt lớp học', path: '/management/content-manager/courses', icon: <BookOpen size={17} />, roles: ['CONTENT_MANAGER'] }],
-  },
-  {
     id: 'cm-overview',
     title: 'TỔNG QUAN',
     items: [
@@ -239,6 +234,13 @@ export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Tổng quan',
         path: '/management/content-manager/dashboard',
         icon: <LayoutDashboard size={17} />,
+        roles: ['CONTENT_MANAGER'],
+      },
+      {
+        id: 'cm-course-review',
+        label: 'Duyệt lớp học',
+        path: '/management/content-manager/courses',
+        icon: <ClipboardCheck size={17} />,
         roles: ['CONTENT_MANAGER'],
       },
     ],

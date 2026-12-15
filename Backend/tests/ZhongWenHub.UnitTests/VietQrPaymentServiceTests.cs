@@ -88,6 +88,33 @@ public class VietQrPaymentServiceTests
     private static VietQrPaymentService CreateOrders(ApplicationDbContext db) =>
         new(db, new FakeSubscriptionService(), CreateSePayPollingService(db));
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100000000)]
+    public async Task WalletTopup_AcceptsWholeVndWithinLimits(int amount)
+    {
+        using var db = CreateDb();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, UserName = "topup-test", Email = "topup@test.local" });
+        await db.SaveChangesAsync();
+        var order = await CreateOrders(db).CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto
+        {
+            TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = amount,
+        });
+        Assert.Equal(amount, order.AmountVnd);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(100000001)]
+    public async Task WalletTopup_RejectsAmountsOutsideLimits(int amount)
+    {
+        using var db = CreateDb();
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateOrders(db).CreateOrderAsync(Guid.NewGuid(),
+            new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = amount }));
+    }
+
     [Fact]
     public async Task OrderReadback_LabelsSqlUtcTimestampsForBrowser()
     {

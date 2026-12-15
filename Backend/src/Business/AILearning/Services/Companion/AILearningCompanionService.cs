@@ -124,7 +124,7 @@ public sealed class AILearningCompanionService : IAILearningCompanionService
                 "LESSON",
                 $"Học tiếp bài: {inProgressLesson.TitleVi}",
                 $"Bài {inProgressLesson.TitleZh} đang học dở.",
-                $"/lesson/focus?id={inProgressLesson.Id}"
+                $"/lesson?id={inProgressLesson.Id}"
             ));
         }
 

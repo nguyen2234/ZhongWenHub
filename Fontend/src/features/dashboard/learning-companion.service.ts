@@ -28,7 +28,7 @@ export function safeCompanionRoute(raw: string): string | null {
     const url = new URL(raw, 'https://zhongwenhub.invalid');
     if (url.origin !== 'https://zhongwenhub.invalid' || url.hash || url.username || url.password) return null;
     if (url.pathname === '/my-classes') url.pathname = '/classes';
-    if (url.pathname === '/lesson/focus' || /^\/lesson\/[^/]+\/focus$/.test(url.pathname)) {
+    if (url.pathname === '/lesson' || url.pathname === '/lesson/focus' || /^\/lesson\/[^/]+\/focus$/.test(url.pathname)) {
       const id = url.searchParams.get('id');
       const pathId = url.pathname.match(/^\/lesson\/([^/]+)\/focus$/)?.[1];
       const lessonId = id || pathId;

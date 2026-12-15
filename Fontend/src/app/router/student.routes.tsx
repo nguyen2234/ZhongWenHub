@@ -36,6 +36,7 @@ import { SubscriptionPage } from '../../features/subscription/pages/Subscription
 import { WalletPage } from '../../features/wallet/pages/WalletPage';
 import { StudentSupportPage } from '../../features/support/pages/StudentSupportPage';
 import { VideoLibraryPage, VideoDetailPage } from '../../features/videos';
+import { legacyLessonFocusRoutes } from './legacy-lesson-focus';
 
 const LegacyStudentPackagesRedirect = () => {
   const { search, hash } = useLocation();
@@ -79,6 +80,7 @@ export const studentRoutes: RouteObject[] = [
         path: 'lesson',
         element: <HskTextbookLessonPage />,
       },
+      ...legacyLessonFocusRoutes,
       {
         path: 'lesson/:lessonId',
         element: <HskTextbookLessonPage />,

@@ -107,7 +107,7 @@ public class AIPhase4LearningPathUnitTests
     {
         var approvedPrefixes = new[]
         {
-            "/lesson/focus?id=",
+            "/lesson?id=",
             "/srs-review",
             "/practice",
             "/ai-exercises"
@@ -115,7 +115,7 @@ public class AIPhase4LearningPathUnitTests
 
         var sampleRoutes = new[]
         {
-            "/lesson/focus?id=abc-123",
+            "/lesson?id=abc-123",
             "/srs-review",
             "/practice",
             "/ai-exercises"
@@ -156,11 +156,13 @@ public class AIPhase4LearningPathUnitTests
 public class AIPhase4SqlServerIntegrationTests
 {
     private static readonly string ConnectionString =
-        Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
-        ?? "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;";
+        Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING") ?? string.Empty;
 
     private ApplicationDbContext CreateContext()
     {
+        DatabaseSafetyGuard.ValidateRuntimeConnection(ConnectionString, "Testing");
+        if (!DatabaseSafetyGuard.IsMigrationVerificationDatabase(DatabaseSafetyGuard.ExtractDatabaseName(ConnectionString)))
+            throw new InvalidOperationException("Phase 4 SQL tests require an isolated migration verification database.");
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(ConnectionString)
             .Options;
@@ -446,11 +448,16 @@ public class AIPhase4SqlServerIntegrationTests
         Assert.NotEmpty(dailyPlan.Tasks);
 
         // Verify task routes are strictly valid
-        var validPrefixes = new[] { "/lesson/focus?id=", "/srs-review", "/practice", "/ai-exercises" };
+        var validPrefixes = new[] { "/lesson?id=", "/srs-review", "/practice", "/ai-exercises" };
         foreach (var task in dailyPlan.Tasks)
         {
             Assert.True(validPrefixes.Any(p => task.DestinationRoute.StartsWith(p)),
                 $"Task route '{task.DestinationRoute}' must be an approved app route");
+            if (task.TaskType == "lesson")
+            {
+                Assert.True(Guid.TryParse(task.ResourceId, out _));
+                Assert.Equal($"/lesson?id={task.ResourceId}", task.DestinationRoute);
+            }
         }
     }
 

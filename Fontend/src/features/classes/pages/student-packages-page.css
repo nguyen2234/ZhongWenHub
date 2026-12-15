@@ -122,6 +122,22 @@
 .package-enroll-form textarea::placeholder { color:var(--packages-muted); }
 .package-enroll-form-bottom { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; }
 .package-enroll-form-bottom > span { color:var(--packages-muted); font-size:10px; }
+.package-enroll-form-bottom.has-payment { justify-content:flex-end; flex-wrap:wrap; gap:12px; }
+.package-enroll-form-bottom .package-wallet-balance { color:var(--packages-muted); font-size:13px; }
+.package-wallet-balance button { border:0; background:transparent; color:var(--primary); cursor:pointer; text-decoration:underline; }
+.class-payment-backdrop { position:fixed; z-index:1201; inset:0; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(35,25,28,.48); }
+.class-payment-dialog { width:min(100%,420px); max-height:90dvh; overflow:auto; padding:22px; border:1px solid var(--packages-line); border-radius:16px; background:var(--surface); color:var(--packages-ink); box-shadow:0 20px 60px rgba(37,29,32,.18); }
+.class-payment-dialog header, .class-payment-dialog footer, .class-payment-dialog dl > div { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.class-payment-dialog h2 { margin:0; font-size:21px; }
+.class-payment-dialog p { color:var(--packages-muted); font-size:14px; line-height:1.55; }
+.class-payment-dialog dl { margin:16px 0; border-block:1px solid var(--packages-line); }
+.class-payment-dialog dl > div { padding:10px 0; font-size:13px; }
+.class-payment-dialog dt, .class-payment-dialog small { color:var(--packages-muted); }
+.class-payment-dialog dd { margin:0; font-weight:700; }
+.class-payment-dialog form { display:grid; gap:7px; margin:16px 0; }
+.class-payment-dialog form label { font-size:13px; font-weight:650; }
+.class-payment-dialog input { width:100%; min-height:42px; padding:8px 11px; border:1px solid var(--packages-line); border-radius:9px; background:var(--surface); color:var(--packages-ink); }
+.class-payment-dialog footer { justify-content:flex-end; margin-top:18px; }
 .package-enrolled-state { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:var(--success); font-size:12px; font-weight:650; }
 .package-enrolled-state a { margin-left:auto; color:var(--primary); font-size:12px; }
 .package-form-note { margin:0; color:var(--packages-muted); font-size:12px; }
@@ -161,3 +177,15 @@
   .package-dialog-footer { padding:13px 17px calc(15px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .student-packages-page *, .student-packages-page *::before, .student-packages-page *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+
+/* Each class has its own surface; the catalog controls sit above the cards. */
+.student-packages-page .packages-workspace { border:0; border-radius:0; background:transparent; }
+.student-packages-page .packages-tabs { padding:0; }
+.student-packages-page .packages-toolbar { padding:16px 0 20px; border:0; }
+.student-packages-page .packages-grid { gap:16px; padding:0; }
+.student-packages-page .package-card { padding:20px; border:1px solid var(--packages-line); border-radius:16px; background:var(--packages-surface); }
+.student-packages-page .package-card-actions { justify-content:flex-end; }
+@media (max-width: 700px) {
+  .student-packages-page .packages-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .student-packages-page .package-card { padding:16px; }
+}
