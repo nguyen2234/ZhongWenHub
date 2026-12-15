@@ -352,14 +352,18 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   return (
     <div className="practice-session">
       <header className="practice-session-header">
-        <div className="practice-session-exit">
-          <button type="button" onClick={onExit} title="Thoát phiên luyện tập" aria-label="Thoát phiên luyện tập"><X size={17} /></button>
-          <div><div className="practice-session-title">{title}</div><div className="practice-session-subtitle">{subtitle} · HSK {currentExercise?.hskLevel || hskLevel}</div></div>
+        <div className="practice-session-header-inner">
+          <div className="practice-session-exit">
+            <button type="button" onClick={onExit} title="Thoát phiên luyện tập" aria-label="Thoát phiên luyện tập"><X size={17} /></button>
+            <div><div className="practice-session-title">{title}</div><div className="practice-session-subtitle">{subtitle} · HSK {currentExercise?.hskLevel || hskLevel}</div></div>
+          </div>
+          <div className="practice-session-status">
+            <div className="practice-session-progress" role="progressbar" aria-label="Tiến độ câu hỏi" aria-valuemin={0} aria-valuemax={exercises.length} aria-valuenow={currentIndex + 1}>
+              <span>{currentIndex + 1} / {exercises.length}</span><div><i style={{ width: `${progressPercent}%` }} /></div>
+            </div>
+            {isBackendGraded && <span className="practice-session-source">Chấm điểm máy chủ</span>}
+          </div>
         </div>
-        <div className="practice-session-progress" role="progressbar" aria-label="Tiến độ câu hỏi" aria-valuemin={0} aria-valuemax={exercises.length} aria-valuenow={currentIndex + 1}>
-          <span>{currentIndex + 1} / {exercises.length}</span><div><i style={{ width: `${progressPercent}%` }} /></div>
-        </div>
-        <span className="practice-session-source">Luyện tập cá nhân · Chấm điểm máy chủ</span>
       </header>
 
       <main className="practice-session-content">
@@ -413,7 +417,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
           {isBackendGraded ? 'Các đáp án và lời giải sẽ hiển thị sau khi nộp bài.' : hasChecked ? (isCurrentCorrect ? 'Trả lời chính xác.' : 'Xem lại phần giải thích trước khi tiếp tục.') : 'Chọn hoặc nhập câu trả lời để tiếp tục.'}
         </div>
         <div className="practice-session-buttons">
-          {isBackendGraded && currentIndex > 0 && <button type="button" onClick={() => { saveCurrentAnswerSnapshot(); setCurrentIndex((prev) => Math.max(0, prev - 1)); }}><ArrowLeft size={15} /> Câu trước</button>}
+          {isBackendGraded && <button type="button" disabled={currentIndex === 0 || isSubmittingBackend} onClick={() => { saveCurrentAnswerSnapshot(); setCurrentIndex((prev) => Math.max(0, prev - 1)); }}><ArrowLeft size={15} /> Câu trước</button>}
           {!isBackendGraded && !hasChecked
             ? <button className="is-primary" type="button" disabled={!canProceed} onClick={handleCheck}>Kiểm tra câu trả lời</button>
             : <button className="is-primary" type="button" disabled={isSubmittingBackend || (isBackendGraded && !canProceed)} onClick={handleNext}>
