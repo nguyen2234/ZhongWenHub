@@ -102,3 +102,9 @@ Run from `Fontend` with the isolated QA role credentials supplied via the local 
 - The guarded desktop test used synthetic class/package setup, Content Manager approval and Student UI enrollment. The student opened the notification and reached classes. A second student could not see or mark it. SQL confirmed APPROVED enrollment, ACTIVE membership, one notification and `IsRead=1` with `ReadAt` set.
 - `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/class-notify-tests --filter 'FullyQualifiedName~TeachingPackageServiceTests.StudentEnrollAndTeacherApprove_AddsStudentToLinkedClass' --verbosity quiet` passed 1/1.
 - `cd Fontend; bunx playwright test --config ../.tmp/playwright-edge.config.cjs --project=desktop-1440 --grep 'Free class enrollment notifies' --reporter=list` passed 1/1 using Edge and the guarded Testing database. Separate schedule-change notification UI was not tested in this run.
+
+## Official schedule confirmation — 2026-12-15
+
+- Official schedule confirmation now sends one idempotent `/classes` notification to each active class member, including on retry. Official schedule editing/cancellation remains restricted by the existing workflow.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/schedule-notify-test --filter 'FullyQualifiedName~TeacherScheduleT02Tests' --verbosity quiet` passed 6/6.
+- `cd Fontend; bunx playwright test --config ../.tmp/playwright-edge.config.cjs --project=desktop-1440 e2e/p08-schedule-confirmation-notification.spec.ts --reporter=list --retries=0` passed 1/1 on guarded Testing. Teacher created the class, enrolled a student and confirmed the schedule. The student opened the notification and a second student received 404 on marking it read. SQL confirmed five dated sessions, active membership and one read notification.

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.Common.DTOs;
+using ZhongWenHub.Business.Notifications;
 using ZhongWenHub.Business.Teacher.DTOs;
 using ZhongWenHub.Business.Teacher.Exceptions;
 using ZhongWenHub.Business.Users;
@@ -24,16 +25,19 @@ public class TeacherClassService : ITeacherClassService
     private readonly ApplicationDbContext _dbContext;
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<TeacherClassService> _logger;
+    private readonly INotificationService? _notifications;
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, SemaphoreSlim> _classEnrollmentLocks = new();
 
     public TeacherClassService(
         ApplicationDbContext dbContext,
         ICurrentUserService currentUserService,
-        ILogger<TeacherClassService> logger)
+        ILogger<TeacherClassService> logger,
+        INotificationService? notifications = null)
     {
         _dbContext = dbContext;
         _currentUserService = currentUserService;
         _logger = logger;
+        _notifications = notifications;
     }
 
     private (Guid UserId, bool IsAdmin) GetCurrentUserInfo()
@@ -820,6 +824,7 @@ public class TeacherClassService : ITeacherClassService
 
         if (classEntity.IsScheduleConfirmed)
         {
+            await NotifyScheduleConfirmedAsync(classEntity, cancellationToken);
             return classEntity.Schedules
                 .Where(s => s.SessionDate.HasValue)
                 .OrderBy(s => s.SessionDate)
@@ -927,6 +932,7 @@ public class TeacherClassService : ITeacherClassService
 
             if (concurrentResult.Count > 0)
             {
+                await NotifyScheduleConfirmedAsync(classEntity, cancellationToken);
                 return concurrentResult;
             }
         }
@@ -935,6 +941,7 @@ public class TeacherClassService : ITeacherClassService
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        await NotifyScheduleConfirmedAsync(classEntity, cancellationToken);
         _logger.LogInformation("Đã xác lập lịch giảng dạy chính thức cho lớp {ClassId}", classId);
         return classEntity.Schedules
             .Where(s => s.SessionDate.HasValue)
@@ -942,6 +949,21 @@ public class TeacherClassService : ITeacherClassService
             .ThenBy(s => s.StartTime)
             .Select(MapToScheduleDto)
             .ToList();
+    }
+
+    private async Task NotifyScheduleConfirmedAsync(TeachingClass cls, CancellationToken cancellationToken)
+    {
+        if (_notifications == null) return;
+        var studentIds = await _dbContext.TeachingClassMembers.AsNoTracking()
+            .Where(m => m.ClassId == cls.Id && m.Status == "ACTIVE")
+            .Select(m => m.StudentId).Distinct().ToListAsync(cancellationToken);
+        foreach (var studentId in studentIds)
+        {
+            await _notifications.CreateIdempotentNotificationAsync(
+                studentId, $"class-schedule-confirmed:{cls.Id}", "Lịch học đã được xác nhận",
+                $"Lịch học chính thức của lớp {cls.Name} đã được xác nhận.",
+                "INFO", "/classes", cancellationToken);
+        }
     }
 
     public async Task<TeacherDashboardDto> GetDashboardAsync(TeacherDashboardFilterDto? filter = null, CancellationToken cancellationToken = default)
