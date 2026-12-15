@@ -61,3 +61,11 @@ python scripts/hsk20/snapshot_and_rollback.py --rollback
    Chạy `python scripts/hsk20/import_hsk20_vocab_grammar.py --execute`.
 5. **Giai đoạn 5 — Kiểm tra Hậu kiểm (Post-import QA):**
    Chạy lại bộ kiểm thử tự động `scripts/hsk20/verify_hsk20_data_quality.py` trên database thực tế.
+
+## Chuẩn bị dữ liệu offline — 15/12/2026
+
+- Chạy `python scripts/hsk20/prepare_hsk_import.py` để xem tổng hợp, thêm `--json` để xuất toàn bộ ánh xạ và nguồn, hoặc `--dataset hsk20` / `--dataset hsk30` để chọn bộ dữ liệu. Không có kết nối hay ghi SQL. `--strict` trả mã 1 khi còn lỗi ánh xạ.
+- Đầu vào HSK 2.0 gồm 1.200 từ và 311 ngữ pháp. Khóa từ theo cấp, chữ Hán, pinyin chuẩn hóa và homograph. Có 7 cặp (14 bản ghi) trùng khóa, 16 từ có cờ cần kiểm tra nguồn. Không tự gộp các nghĩa. Tổng cộng 29 từ có ít nhất một vấn đề ánh xạ.
+- Cả 311 ngữ pháp thiếu trường pinyinTitle tương ứng; 87 mục có category vượt giới hạn 50 ký tự của entity. Cần rà soát và bổ sung trường trước khi lập kế hoạch import. Các ví dụ và nguồn được giữ trong bản xuất để đối chiếu.
+- Đầu ra đều là DRAFT và cần đối chiếu khóa/FK với DB đích. Chưa có import hoặc phê duyệt học thuật. Bản xuất không thay thế luồng ghi có DatabaseSafetyGuard.
+- `python -m unittest discover -s scripts/hsk20 -p test_prepare_hsk_import.py -v` đạt 5/5.
