@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, Award, BookOpen, BookText, Bookmark, BookmarkCheck,
@@ -18,6 +18,8 @@ import { useAuthContext } from '../../auth/context/AuthContext';
 import { useAITutor } from '../../ai-tutor/context/AITutorContext';
 import { Button } from '../../../design-system';
 import { pronunciationPlayback } from '../audio-playback';
+import { getPublishedCurriculum, type CurriculumTopicData } from '../../learning-path/services/published-curriculum.service';
+import { getPublishedLessonNeighbors } from '../services/published-lesson-navigation';
 import './student-lesson-studio.css';
 
 const playChineseTTS = (text: string, audioUrl?: string): Promise<void> => new Promise((resolve) =>
@@ -44,6 +46,22 @@ export const HskTextbookLessonPage: React.FC = () => {
   const { user } = useAuthContext();
   const activeLessonId = requestedId || learningState.currentLessonId || '';
   const [data, setData] = useState<HskTextbookData | null>(null);
+  const [navigation, setNavigation] = useState<{ level: number; topics: CurriculumTopicData[] } | null>(null);
+  const [navigationError, setNavigationError] = useState(false);
+  const [navigationRetry, setNavigationRetry] = useState(0);
+  const currentLevel = data?.hskLevel;
+  useEffect(() => {
+    if (!currentLevel) return;
+    const controller = new AbortController();
+    setNavigationError(false);
+    void getPublishedCurriculum(currentLevel, controller.signal).then((topics) => {
+      if (!controller.signal.aborted) setNavigation({ level: currentLevel, topics });
+    }).catch(() => { if (!controller.signal.aborted) setNavigationError(true); });
+    return () => controller.abort();
+  }, [currentLevel, navigationRetry]);
+  const neighbors = navigation && navigation.level === currentLevel && data
+    ? getPublishedLessonNeighbors(navigation.topics, data.sourceLessonId || activeLessonId)
+    : null;
   const [error, setError] = useState<{ lessonId: string; message: string } | null>(null);
   const errorMessage = error?.lessonId === activeLessonId ? error.message : null;
   const loading = Boolean(activeLessonId && data?.lessonId !== activeLessonId && !errorMessage);
@@ -59,6 +77,15 @@ export const HskTextbookLessonPage: React.FC = () => {
   const practiceTrigger = useRef<HTMLButtonElement>(null);
   const trackedSections = useRef(new Set<string>());
   const [behaviorRevision, setBehaviorRevision] = useState(0);
+  useLayoutEffect(() => {
+    const pane = document.querySelector<HTMLElement>('.student-main-scroll');
+    if (pane) pane.scrollTop = 0;
+    else window.scrollTo(0, 0);
+    pronunciationPlayback.stop();
+    setActiveSection('overview');
+    setReadingProgress(0);
+    setPracticeOpen(false);
+  }, [activeLessonId]);
   const learningBehavior = useMemo(() => {
     const behavior = learningEventService.generateBehaviorSummary(undefined, user?.id);
     return {
@@ -198,14 +225,12 @@ export const HskTextbookLessonPage: React.FC = () => {
     showToast('Đang phát hội thoại.');
   };
   const nextLesson = () => {
-    const nextId = hskTextbookService.getNextLessonId(activeLessonId);
+    const nextId = neighbors?.next;
     navigate(nextId ? `/lesson?id=${encodeURIComponent(nextId)}` : '/learning-path?mode=hsk');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const previousLesson = () => {
-    const previousId = hskTextbookService.getPrevLessonId(activeLessonId);
+    const previousId = neighbors?.previous;
     if (previousId) navigate(`/lesson?id=${encodeURIComponent(previousId)}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const finishPractice = (score: number, total: number, xp: number) => {
     if (!data) return;
@@ -297,10 +322,12 @@ export const HskTextbookLessonPage: React.FC = () => {
 
         <section id="complete" className="lesson-studio-next">
           <div><span>{isCompleted ? 'Bài học hoàn thành' : 'Khi bạn sẵn sàng'}</span><h2>{isCompleted ? 'Tiếp tục hành trình học' : 'Hoàn tất phần học của bạn'}</h2><p>{isCompleted ? `Chuỗi học hiện tại: ${streakDays} ngày.` : 'Hoàn thành hoạt động luyện tập để ghi nhận kết quả bài học.'}</p></div>
-          <div className="lesson-studio-next-actions"><Button variant="primary" onClick={nextLesson}>Bài tiếp theo <ArrowRight size={16} /></Button><Button variant="outline" onClick={() => scrollToSection('overview')}><RotateCcw size={15} />Ôn lại bài</Button></div>
+          <div className="lesson-studio-next-actions"><Button variant="primary" disabled={!neighbors?.found} onClick={nextLesson}>{neighbors?.found && !neighbors.next ? 'Danh sách bài học' : 'Bài tiếp theo'} <ArrowRight size={16} /></Button><Button variant="outline" onClick={() => scrollToSection('overview')}><RotateCcw size={15} />Ôn lại bài</Button></div>
           {data.xpReward > 0 && <small><Award size={15} />{data.xpReward} XP khi hoàn thành</small>}
         </section>
-        <nav className="lesson-studio-bottom-nav" aria-label="Điều hướng giáo trình"><button type="button" onClick={previousLesson} disabled={!hskTextbookService.getPrevLessonId(activeLessonId)}><ArrowLeft size={16} />Bài trước</button><Link to="/learning-path?mode=hsk">Danh sách bài học</Link><button type="button" onClick={nextLesson}>Bài tiếp theo<ArrowRight size={16} /></button></nav>
+        {navigationError && <p role="status">Không tải được danh sách bài đã phát hành. <button type="button" onClick={() => setNavigationRetry((n) => n + 1)}>Thử lại</button></p>}
+        {neighbors && !neighbors.found && <p role="status">Bài này chưa có trong danh sách giáo trình đã phát hành. <Link to="/learning-path?mode=hsk">Về danh sách bài học</Link></p>}
+        <nav className="lesson-studio-bottom-nav" aria-label="Điều hướng giáo trình"><button type="button" onClick={previousLesson} disabled={!neighbors?.previous}><ArrowLeft size={16} />Bài trước</button><Link to="/learning-path?mode=hsk">Danh sách bài học</Link><button type="button" onClick={nextLesson} disabled={!neighbors?.next}>Bài tiếp theo<ArrowRight size={16} /></button></nav>
       </main>
 
       <aside className="lesson-studio-outline"><div className="lesson-studio-outline-head"><span>TRONG BÀI NÀY</span><strong>{Math.round(readingProgress)}%</strong></div><div className="lesson-studio-outline-progress"><span style={{ width: `${readingProgress}%` }} /></div><nav aria-label="Các phần bài học">{sections.map((section, index) => <button type="button" key={section.id} className={activeSection === section.id ? 'is-active' : ''} aria-current={activeSection === section.id ? 'location' : undefined} onClick={() => scrollToSection(section.id)}><span>{String(index + 1).padStart(2, '0')}</span>{section.label}</button>)}</nav></aside>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { AITutorContext } from '../types';
 import { AITutorDrawer } from '../components/AITutorDrawer';
@@ -47,9 +47,9 @@ export const AITutorProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setIsOpen(false);
   };
 
-  const clearContext = () => {
+  const clearContext = useCallback(() => {
     setActiveContext(null);
-  };
+  }, []);
 
   const consumeInitialPrompt = () => {
     setInitialPrompt(undefined);

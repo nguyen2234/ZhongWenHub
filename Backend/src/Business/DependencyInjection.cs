@@ -238,6 +238,9 @@ public static class DependencyInjection
         services.AddScoped<ZhongWenHub.Business.AILearning.Services.LearningPath.ILearningPathService, ZhongWenHub.Business.AILearning.Services.LearningPath.LearningPathService>();
         services.AddScoped<SpeechProviderProfileResolver>();
         services.AddHttpClient<ISpeechRecognitionService, GeminiSpeechRecognitionService>();
+        services.AddHttpClient<IVideoSubtitleGenerationService, GeminiVideoSubtitleGenerationService>()
+            .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient<ITextToSpeechService, GeminiTextToSpeechService>();
         services.AddScoped<IAIPronunciationService, AIPronunciationService>();
         services.AddScoped<IAISpeakingService, AISpeakingService>();
