@@ -74,7 +74,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   const [hskLevel, setHskLevel] = useState<number>(2);
   const [skill, setSkill] = useState<SkillCategory>('grammar');
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
-  const [status, setStatus] = useState<ContentStatus>('PUBLISHED');
+  const [status, setStatus] = useState<ContentStatus>('DRAFT');
   const [promptHanzi, setPromptHanzi] = useState('');
   const [promptPinyin, setPromptPinyin] = useState('');
   const [promptVietnamese, setPromptVietnamese] = useState('');
@@ -98,7 +98,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
       setHskLevel(exercise.hskLevel);
       setSkill(exercise.skill);
       setDifficulty(exercise.difficulty);
-      setStatus(exercise.status);
+      setStatus(exercise.status === 'PUBLISHED' ? 'DRAFT' : exercise.status);
       setPromptHanzi(exercise.promptHanzi || '');
       setPromptPinyin(exercise.promptPinyin || '');
       setPromptVietnamese(exercise.promptVietnamese || '');
@@ -565,11 +565,11 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                     onChange={(e) => setStatus(e.target.value as ContentStatus)}
                     style={{ width: '100%', height: '36px' }}
                   >
-                    <option value="PUBLISHED">Đã xuất bản (PUBLISHED)</option>
                     <option value="PENDING_REVIEW">Chờ duyệt (PENDING_REVIEW)</option>
                     <option value="DRAFT">Bản nháp (DRAFT)</option>
                     <option value="ARCHIVED">Lưu trữ (ARCHIVED)</option>
                   </select>
+                  <small>Lưu thay đổi sẽ yêu cầu duyệt lại trước khi xuất bản.</small>
                 </div>
 
                 <div>

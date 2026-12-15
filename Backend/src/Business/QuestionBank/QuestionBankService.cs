@@ -201,6 +201,10 @@ public class QuestionBankService : IQuestionBankService
 
     public async Task<QuestionBankItemDto> CreateAsync(CreateQuestionBankItemDto dto, CancellationToken cancellationToken = default)
     {
+        var desiredStatus = QuestionValidationHelper.NormalizeStatus(dto.Status, "DRAFT");
+        if (desiredStatus == "PUBLISHED")
+            throw new ArgumentException("Hãy tạo bản nháp, sau đó duyệt và xuất bản câu hỏi.");
+
         var optionsJson = ResolveOptionsJson(dto.OptionsJson, dto.Options);
         var validation = QuestionValidationHelper.ValidateQuestion(
             dto.Type, dto.Skill, dto.HskLevel, dto.Difficulty,
@@ -217,9 +221,7 @@ public class QuestionBankService : IQuestionBankService
             throw new ArgumentException(string.Join(" ", validation.Errors));
         }
 
-        var desiredStatus = QuestionValidationHelper.NormalizeStatus(dto.Status, "DRAFT");
-        // Staff-authored creation allows DRAFT/PENDING_REVIEW/PUBLISHED, keeping review audit coherent
-        var reviewStatus = desiredStatus == "PUBLISHED" ? "APPROVED" : "DRAFT";
+        var reviewStatus = desiredStatus == "PENDING_REVIEW" ? "PENDING_REVIEW" : "DRAFT";
 
         var entity = new ExerciseEntity
         {
@@ -261,6 +263,10 @@ public class QuestionBankService : IQuestionBankService
     {
         var entity = await _dbContext.Exercises.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (entity == null) return null;
+
+        var requestedStatus = QuestionValidationHelper.NormalizeStatus(dto.Status, entity.Status);
+        if (requestedStatus == "PUBLISHED")
+            throw new ArgumentException("Hãy lưu bản nháp, sau đó duyệt và xuất bản câu hỏi.");
 
         var optionsJson = ResolveOptionsJson(dto.OptionsJson, dto.Options);
         var existingFormat = ReadFormatContent(entity.LessonPresentationJson);
@@ -310,18 +316,12 @@ public class QuestionBankService : IQuestionBankService
         entity.GrammarPointId = dto.GrammarPointId;
         entity.VocabularyId = dto.VocabularyId;
 
-        var requestedStatus = QuestionValidationHelper.NormalizeStatus(dto.Status, entity.Status);
-        if (requestedStatus == "PUBLISHED")
-        {
-            if (!QuestionValidationHelper.IsPublishQualified(validation, entity.Explanation, entity.CorrectAnswer, out var reason))
-            {
-                throw new ArgumentException(reason);
-            }
-            if (entity.ReviewStatus != "APPROVED")
-            {
-                entity.ReviewStatus = "APPROVED";
-            }
-        }
+        // Editing invalidates the previous review, including for published questions.
+        entity.ReviewStatus = "PENDING_REVIEW";
+        entity.HumanAcademicReviewStatus = "PENDING_HUMAN_REVIEW";
+        entity.ReviewedByUserId = null;
+        entity.ReviewedAt = null;
+        entity.ReviewNotes = null;
         entity.Status = requestedStatus;
         entity.UpdatedAt = DateTime.UtcNow;
 
@@ -897,6 +897,11 @@ public class QuestionBankService : IQuestionBankService
         if (!string.Equals(entity.ReviewStatus, "APPROVED", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Câu hỏi phải được duyệt (ReviewStatus = APPROVED) trước khi xuất bản (PUBLISHED).");
+        }
+
+        if (!string.Equals(entity.HumanAcademicReviewStatus, "APPROVED_BASELINE", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Câu hỏi cần được người biên tập duyệt chuyên môn trước khi xuất bản.");
         }
 
         var val = QuestionValidationHelper.ValidateQuestion(

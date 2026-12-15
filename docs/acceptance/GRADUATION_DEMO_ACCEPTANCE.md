@@ -517,3 +517,10 @@ Người dùng cần restart backend demo cũ theo cấu hình Testing và DB c�
 
 - Focused auth/admin unit tests passed 10/10. A guarded SQL integration test passed 1/1 for the four single-role logins, role-based endpoint access, and rejection of old access/refresh tokens after locking or changing a role. Password reset used a fake sender in unit tests.
 - `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/auth-session-revocation --filter 'FullyQualifiedName~AuthSessionRevocationIsolationTests' --verbosity quiet` passed with the MigrationVerify anchor and Mock provider configuration. The test created and removed its own database.
+
+### P02 question review follow-up
+
+- Creating or editing a question can no longer publish it directly. Editing clears the previous review and requires a fresh academic approval before publication. The editor saves an existing published question as a draft when edited.
+- `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/content-regression --filter 'FullyQualifiedName~CreateAndEdit_CannotPublishWithoutFreshReview|FullyQualifiedName~Phase2_PublishGate_AntiRepeat_Analytics_And_ReportQuestion_WorkEndToEnd' --nologo` passed 2/2 on a guarded disposable SQL database. The anti-repeat test now supplies 16 synthetic questions for two disjoint eight-question sessions.
+- The basic browser check covered management create, edit, review and publish. Student API responses omitted answers, CMS writes were denied and another student's session returned 404. The student exercise screen was not independently verified. The browser used the build before the final publish gate change, which was covered by the integration tests. The isolated database was removed and its absence verified by SQL read-back.
+- `bun run lint src/management/admin/content/components/AdminExerciseDetailDrawer.tsx` exited 0 with one existing React set-state-in-effect warning.

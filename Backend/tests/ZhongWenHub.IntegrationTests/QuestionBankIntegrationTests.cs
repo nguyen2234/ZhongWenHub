@@ -48,6 +48,63 @@ public class QuestionBankIntegrationTests : IClassFixture<CustomWebApplicationFa
         => LoginAsync("student@zhongwenhub.edu.vn", "StudentPassword123!");
 
     [Fact]
+    public async Task CreateAndEdit_CannotPublishWithoutFreshReview()
+    {
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await GetContentManagerTokenAsync());
+        var dto = new CreateQuestionBankItemDto
+        {
+            Type = "multiple-choice", Skill = "vocabulary", HskLevel = 1, Difficulty = "EASY",
+            Title = "QA review gate", Instruction = "Chọn nghĩa tiếng Việt.", PromptHanzi = "你好",
+            Options = ["Xin chào", "Cảm ơn"], CorrectOptionIndex = 0, CorrectAnswer = "Xin chào",
+            Explanation = "你好 là lời chào thông dụng, còn 谢谢 dùng để cảm ơn.", Status = "PUBLISHED"
+        };
+        var bypassCreate = await _client.PostAsJsonAsync("/api/v1/question-bank", dto);
+        Assert.Equal(HttpStatusCode.BadRequest, bypassCreate.StatusCode);
+        dto.Status = "DRAFT";
+        var create = await _client.PostAsJsonAsync("/api/v1/question-bank", dto);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var item = (await create.Content.ReadFromJsonAsync<QuestionBankItemDto>(_jsonOptions))!;
+        try
+        {
+            var review = await _client.PostAsJsonAsync($"/api/v1/question-bank/{item.Id}/review",
+                new ReviewQuestionRequestDto { Decision = "APPROVED", ReviewNotes = "QA review" });
+            Assert.Equal(HttpStatusCode.OK, review.StatusCode);
+            // Simulate a legacy administrative approval without a human academic sign-off.
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var legacy = await db.Exercises.SingleAsync(e => e.Id == item.Id);
+                legacy.HumanAcademicReviewStatus = "PENDING_HUMAN_REVIEW";
+                await db.SaveChangesAsync();
+            }
+            Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync($"/api/v1/question-bank/{item.Id}/publish", null)).StatusCode);
+            var edit = new UpdateQuestionBankItemDto
+            {
+                Type = dto.Type, Skill = dto.Skill, HskLevel = dto.HskLevel, Difficulty = dto.Difficulty,
+                Title = "QA review gate edited", Instruction = dto.Instruction, PromptHanzi = dto.PromptHanzi,
+                Options = dto.Options, CorrectOptionIndex = dto.CorrectOptionIndex, CorrectAnswer = dto.CorrectAnswer,
+                Explanation = dto.Explanation, Status = "PUBLISHED"
+            };
+            var bypassUpdate = await _client.PutAsJsonAsync($"/api/v1/question-bank/{item.Id}", edit);
+            Assert.Equal(HttpStatusCode.BadRequest, bypassUpdate.StatusCode);
+            edit.Status = "DRAFT";
+            var updated = await _client.PutAsJsonAsync($"/api/v1/question-bank/{item.Id}", edit);
+            Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+            var updatedItem = (await updated.Content.ReadFromJsonAsync<QuestionBankItemDto>(_jsonOptions))!;
+            Assert.Equal("PENDING_REVIEW", updatedItem.ReviewStatus);
+            Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync($"/api/v1/question-bank/{item.Id}/publish", null)).StatusCode);
+            var rereview = await _client.PostAsJsonAsync($"/api/v1/question-bank/{item.Id}/review",
+                new ReviewQuestionRequestDto { Decision = "APPROVED", ReviewNotes = "QA re-review" });
+            Assert.Equal(HttpStatusCode.OK, rereview.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await _client.PostAsync($"/api/v1/question-bank/{item.Id}/publish", null)).StatusCode);
+        }
+        finally
+        {
+            await _client.DeleteAsync($"/api/v1/question-bank/{item.Id}");
+        }
+    }
+
+    [Fact]
     public async Task Rbac_EnforcesAuthorizationAcrossCmsAndPracticeEndpoints()
     {
         var unauthCms = await _client.GetAsync("/api/v1/question-bank");
@@ -410,6 +467,7 @@ public class QuestionBankIntegrationTests : IClassFixture<CustomWebApplicationFa
         var studentToken = await GetStudentTokenAsync();
         Guid? tempQuestionId = null;
         var sessionIds = new List<Guid>();
+        var poolTag = $"qa-repeat-{Guid.NewGuid():N}";
 
         try
         {
@@ -470,6 +528,11 @@ public class QuestionBankIntegrationTests : IClassFixture<CustomWebApplicationFa
             });
             Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);
 
+            var rereview = await _client.PostAsJsonAsync($"/api/v1/question-bank/{tempQuestionId}/review", new ReviewQuestionRequestDto
+            {
+                Decision = "APPROVED", ReviewNotes = "Re-reviewed after editing"
+            });
+            Assert.Equal(HttpStatusCode.OK, rereview.StatusCode);
             var publishOk = await _client.PostAsync($"/api/v1/question-bank/{tempQuestionId}/publish", null);
             Assert.Equal(HttpStatusCode.OK, publishOk.StatusCode);
 
@@ -487,6 +550,21 @@ public class QuestionBankIntegrationTests : IClassFixture<CustomWebApplicationFa
             Assert.Equal("NEEDS_ACADEMIC_REVIEW", reportBody.ReviewStatus);
 
             // 3. Consecutive practice sessions avoid repeating questions back-to-back & recommendations return skill/HSK stats
+            // Supply enough synthetic published questions for two disjoint eight-question sessions.
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                db.Exercises.AddRange(Enumerable.Range(0, 16).Select(i => new ExerciseEntity
+                {
+                    Id = Guid.NewGuid(), Type = "multiple-choice", Skill = "vocabulary", HskLevel = 1,
+                    Difficulty = "EASY", Title = $"QA repeat {i}", Instruction = "Chọn đáp án.",
+                    PromptHanzi = $"测试{i}", OptionsJson = "[\"A\",\"B\"]", CorrectOptionIndex = 0,
+                    CorrectAnswer = "A", Explanation = "Dữ liệu tổng hợp để kiểm tra lựa chọn câu hỏi.",
+                    Status = "PUBLISHED", ReviewStatus = "APPROVED", HumanAcademicReviewStatus = "APPROVED_BASELINE",
+                    SourceId = poolTag, SourceLicense = "INTERNAL_QA", CreatedAt = DateTime.UtcNow
+                }));
+                await db.SaveChangesAsync();
+            }
             var sess1Res = await _client.PostAsJsonAsync("/api/v1/question-bank/practice-sessions", new CreatePracticeSessionRequestDto
             {
                 HskLevel = 1,
@@ -532,6 +610,7 @@ public class QuestionBankIntegrationTests : IClassFixture<CustomWebApplicationFa
                     .Where(e => e.Id == tempQuestionId.Value)
                     .ExecuteDeleteAsync();
             }
+            await db.Exercises.Where(e => e.SourceId == poolTag).ExecuteDeleteAsync();
         }
     }
 
