@@ -1,61 +1,80 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { notificationService, type UserNotificationDto } from '../services/notification.service';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { getSafeStudentNotificationPath } from '../utils/student-notification-link';
+import { getSafeManagementNotificationPath } from '../utils/management-notification-link';
 
 export const NotificationBell: React.FC<{ studentBrand?: boolean }> = ({ studentBrand = false }) => {
   const navigate = useNavigate();
-  const { isLoading: authLoading, isAuthenticated } = useAuthContext();
+  const { user, isLoading: authLoading, isAuthenticated } = useAuthContext();
+  const userId = isAuthenticated ? user?.id ?? null : null;
+  const currentUserId = useRef(userId);
+  currentUserId.current = userId;
+  const requestVersion = useRef(0);
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<UserNotificationDto[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [feedItems, setItems] = useState<UserNotificationDto[]>([]);
+  const [feedUnreadCount, setUnreadCount] = useState(0);
+  const items = userId && loadedFor === userId ? feedItems : [];
+  const unreadCount = userId && loadedFor === userId ? feedUnreadCount : 0;
   const [actionError, setActionError] = useState<string | null>(null);
 
   const loadNotifications = useCallback(async () => {
+    if (!userId) return;
+    const version = ++requestVersion.current;
     try {
       const feed = await notificationService.getMyNotifications(false, 15);
+      if (currentUserId.current !== userId || version !== requestVersion.current) return;
       setItems(feed.items || []);
       setUnreadCount(feed.unreadCount || 0);
+      setLoadedFor(userId);
     } catch {
-      // Ignore transient/unauthenticated errors in header bell
+      if (currentUserId.current !== userId || version !== requestVersion.current) return;
+      setLoadedFor(userId);
+      setActionError('Không thể tải thông báo. Vui lòng thử lại.');
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
-    if (authLoading || !isAuthenticated) return;
-    void loadNotifications();
-  }, [authLoading, isAuthenticated, loadNotifications]);
+    ++requestVersion.current;
+    setLoadedFor(null);
+    setItems([]);
+    setUnreadCount(0);
+    setOpen(false);
+    setActionError(null);
+    if (!authLoading && userId) void loadNotifications();
+    return () => { ++requestVersion.current; };
+  }, [authLoading, userId, loadNotifications]);
 
   const handleMarkRead = async (n: UserNotificationDto) => {
     if (!n.isRead) {
       try {
         await notificationService.markAsRead(n.id);
+        if (currentUserId.current !== userId) return;
         setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
         setUnreadCount((c) => Math.max(0, c - 1));
       } catch {
-        if (studentBrand) {
-          setActionError('Không thể cập nhật trạng thái đã đọc. Vui lòng thử lại.');
-          return;
-        }
+        if (currentUserId.current === userId) setActionError('Không thể cập nhật trạng thái đã đọc. Vui lòng thử lại.');
+        return;
       }
     }
-    setOpen(false);
     if (n.linkUrl) {
-      const target = studentBrand ? getSafeStudentNotificationPath(n.linkUrl) : n.linkUrl;
-      if (target) navigate(target);
+      const target = studentBrand ? getSafeStudentNotificationPath(n.linkUrl) : getSafeManagementNotificationPath(n.linkUrl);
+      if (target) { setOpen(false); navigate(target); }
       else setActionError('Liên kết trong thông báo không khả dụng.');
-    }
+    } else setOpen(false);
   };
 
   const handleMarkAll = async () => {
     try {
       await notificationService.markAllAsRead();
+      if (currentUserId.current !== userId) return;
       setItems((prev) => prev.map((x) => ({ ...x, isRead: true })));
       setUnreadCount(0);
     } catch {
-      if (studentBrand) setActionError('Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại.');
+      if (currentUserId.current === userId) setActionError('Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại.');
     }
   };
 
@@ -109,7 +128,7 @@ export const NotificationBell: React.FC<{ studentBrand?: boolean }> = ({ student
         )}
       </button>
 
-      {open && (
+      {open && userId && loadedFor === userId && (
         <div
           style={{
             position: 'absolute',

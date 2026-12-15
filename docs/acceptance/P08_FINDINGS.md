@@ -58,3 +58,15 @@ Run from `Fontend` with the isolated QA role credentials supplied via the local 
 - Real API assertions verified Student B cannot read Student A's ticket or download its attachment, while the owner can download it. Duplicate public `ClientMessageId` replies are idempotent; concurrent claims yield one success and one conflict; absent live AI configuration maps to `LIVE_AI_VERIFICATION_PENDING`.
 - The test host used `MissingConfigurationAIProvider`; no external AI request, email, or financial action occurred.
 - P08 remains **IN PROGRESS** for Content Manager intake/attachments, sandbox email retry evidence, broader notification privacy/deep links, and Admin metrics/settings.
+
+## Basic notification follow-up — 2026-12-15
+
+- Input: a persisted homework-submission notification for a synthetic Teacher account. Output: opening the bell and selecting it marked the notification read and navigated to the Teacher assignment workspace. Read-only SQL on the verified disposable Testing database confirmed `IsRead=1`, `ReadAt` set and `LinkUrl=/management/teacher/assignments`.
+- The bell now clears cached messages on account changes and ignores stale responses. Management notification links accept internal workspace paths and reject external or encoded paths.
+- `cd Fontend; bun test src/tests/management-notification-link.test.ts src/tests/student-notifications-center.behavior.test.ts src/tests/support-and-notifications.test.ts` passed 8/8; `bunx tsc --noEmit` passed.
+- P08 remains open for Content Manager intake/attachments, sandbox email retry and remaining Admin metrics/settings coverage. No real email was sent.
+
+## Local SMTP retry verification — 2026-12-15
+
+- A loopback-only SMTP sandbox returned a temporary 451 on the first message and accepted the retry. The service recorded FAILED without resolving the ticket, then SENT/RESOLVED on retry. A duplicate response was rejected. The sandbox received two attempts addressed to the synthetic recipient.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/support-sandbox --filter "FullyQualifiedName~AdminSupportSmtpSandboxTests|FullyQualifiedName~AdminSupportEmailFlowTests" --verbosity quiet` passed **2/2**. This verifies local SMTP and service state with an in-memory test store. No external email was delivered.
