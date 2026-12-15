@@ -172,6 +172,17 @@ public sealed class GeneratedPracticeContentSqlTests
             using (var publish = await Post(staff, $"/api/v1/question-bank/{id}/publish", new { }))
                 publish.EnsureSuccessStatusCode();
 
+            using (var recommendations = await Get(student, "/api/v1/question-bank/recommendations"))
+            {
+                recommendations.EnsureSuccessStatusCode();
+                var counts = (await recommendations.Content.ReadFromJsonAsync<AdaptiveRecommendationsResponseDto>())!;
+                using var countScope = factory.Services.CreateScope();
+                var countDb = countScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var expected = await countDb.Exercises.CountAsync(e => e.Status == "PUBLISHED" && e.Type == type && e.HskLevel == item.HskLevel);
+                Assert.True(expected > 0);
+                Assert.Equal(expected, counts.PublishedByTypeAndHsk[type][item.HskLevel]);
+            }
+
             using var create = await Post(student, "/api/v1/question-bank/practice-sessions",
                 new CreatePracticeSessionRequestDto { Type = type, HskLevel = item.HskLevel, QuestionCount = 1 });
             Assert.Equal(HttpStatusCode.Created, create.StatusCode);

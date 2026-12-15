@@ -61,9 +61,17 @@ public sealed class GeminiVideoSubtitleGenerationService(HttpClient client, Spee
         {
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!response.IsSuccessStatusCode)
-                throw new SubtitleGenerationException(response.StatusCode == HttpStatusCode.TooManyRequests
-                    ? "Gemini đang giới hạn lượt sử dụng. Vui lòng thử lại sau."
-                    : "Gemini không xử lý được video. Kiểm tra quyền truy cập video và cấu hình mô hình.", 502);
+            {
+                // Keep provider response bodies out of the UI and logs. They may contain sensitive details.
+                throw response.StatusCode switch
+                {
+                    HttpStatusCode.TooManyRequests => new SubtitleGenerationException("Gemini đang giới hạn lượt sử dụng. Vui lòng thử lại sau.", 429),
+                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new SubtitleGenerationException("Gemini từ chối quyền truy cập. Kiểm tra khóa API, quyền mô hình và chế độ công khai của video.", 502),
+                    HttpStatusCode.NotFound => new SubtitleGenerationException("Gemini không tìm thấy mô hình hoặc video. Kiểm tra cấu hình và liên kết YouTube.", 502),
+                    HttpStatusCode.BadRequest => new SubtitleGenerationException("Gemini không nhận yêu cầu video. Kiểm tra video công khai và mô hình hỗ trợ phân tích video.", 502),
+                    _ => new SubtitleGenerationException("Gemini không xử lý được video. Vui lòng thử lại sau.", 502)
+                };
+            }
             const int maxBytes = 2 * 1024 * 1024;
             if (response.Content.Headers.ContentLength > maxBytes)
                 throw InvalidResponse();

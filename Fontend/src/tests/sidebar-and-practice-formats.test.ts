@@ -110,7 +110,7 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
     expect(states[3].count).toBe(12);
     expect(states[4].count).toBe(8);
     expect(states[5].isAvailable).toBe(false);
-    expect(states[5].statusLabel).toBe('Chưa khả dụng');
+    expect(states[5].statusLabel).toBe('Chưa có câu hỏi nghe điền từ xuất bản cho lựa chọn này.');
     expect(states[6].isAvailable).toBe(false);
     expect(states[7].isAvailable).toBe(false);
   });

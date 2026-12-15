@@ -25,6 +25,8 @@ import type {
 } from '../../../../features/exercise-engine/types';
 import type { ContentStatus } from '../types/common-content.types';
 import { AudioAssetField } from './editor/AudioAssetField';
+import { ClozeBlankFields } from './editor/ClozeBlankFields';
+import { normalizeClozeBlanks, validateClozePassage } from '../../../../features/exercise-engine/utils/cloze-passage';
 
 export interface AdminExerciseDetailDrawerProps {
   isOpen: boolean;
@@ -67,6 +69,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   const [isEditing, setIsEditing] = useState(false);
   const [reviewNoteInput, setReviewNoteInput] = useState('');
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
 
   // Form states
   const [title, setTitle] = useState('');
@@ -115,6 +118,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
       setGrammarPointId(exercise.grammarPointId);
       setLessonId(exercise.lessonId);
       setIsEditing(false);
+      setEditorError(null);
     }
   }, [exercise]);
 
@@ -122,9 +126,24 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
 
   const handleSave = () => {
     if (['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(exercise.type) && (hskLevel < 1 || hskLevel > 4)) return;
+    if (['listen-fill-blank', 'reading-cloze'].includes(exercise.type)) {
+      const error = validateClozePassage(exercise.type === 'reading-cloze' ? readingPassage : promptHanzi, clozeBlanks);
+      if (error) { setEditorError(error); setActiveTab('EDITOR'); return; }
+    }
+    if (['listen-fill-blank', 'listen-order'].includes(exercise.type) && !audioUrl.trim()) {
+      setEditorError('Dạng nghe cần có audio.'); setActiveTab('EDITOR'); return;
+    }
+    if (exercise.type === 'listen-order' && (sentenceTokens.filter((token) => token.trim()).length < 2 || !correctSentence.trim())) {
+      setEditorError('Dạng nghe sắp xếp cần ít nhất 2 mảnh từ và câu chuẩn.'); setActiveTab('EDITOR'); return;
+    }
+    setEditorError(null);
     onSave(exercise.id, {
       title,
       instruction,
+      tags: exercise.tags,
+      sourceId: exercise.sourceId,
+      sourceLicense: exercise.sourceLicense,
+      vocabularyId: exercise.vocabularyId,
       hskLevel,
       skill,
       difficulty,
@@ -132,14 +151,14 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
       promptHanzi: promptHanzi.trim() || undefined,
       promptPinyin: promptPinyin.trim() || undefined,
       promptVietnamese: promptVietnamese.trim() || undefined,
-      options: options.filter((o) => o.trim().length > 0),
-      correctOptionIndex,
-      sentenceTokens: sentenceTokens.filter((t) => t.trim().length > 0),
-      correctSentence: correctSentence.trim() || undefined,
-      matchingPairs: matchingPairs.length > 0 ? matchingPairs : undefined,
+      options: ['matching', 'listen-fill-blank', 'listen-order', 'reading-cloze', 'sentence-order'].includes(exercise.type) ? undefined : options.filter((o) => o.trim().length > 0),
+      correctOptionIndex: ['matching', 'listen-fill-blank', 'listen-order', 'reading-cloze', 'sentence-order'].includes(exercise.type) ? undefined : correctOptionIndex,
+      sentenceTokens: ['sentence-order', 'listen-order'].includes(exercise.type) ? sentenceTokens.filter((t) => t.trim().length > 0) : undefined,
+      correctSentence: ['sentence-order', 'listen-order'].includes(exercise.type) ? correctSentence.trim() || undefined : undefined,
+      matchingPairs: exercise.type === 'matching' && matchingPairs.length > 0 ? matchingPairs : undefined,
       audioUrl: audioUrl.trim() || undefined,
-      readingPassage: readingPassage.trim() || undefined,
-      clozeBlanks: clozeBlanks.filter((blank) => (blank.answer ?? '').trim()).map((blank) => ({ ...blank, answer: (blank.answer ?? '').trim() })),
+      readingPassage: exercise.type === 'reading-cloze' ? readingPassage.trim() : undefined,
+      clozeBlanks: ['listen-fill-blank', 'reading-cloze'].includes(exercise.type) ? normalizeClozeBlanks(clozeBlanks) : undefined,
       explanation,
       xpReward,
       grammarPointId: grammarPointId?.trim() || undefined,
@@ -471,6 +490,8 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
           )}
 
           {activeTab === 'EDITOR' && (
+            <>
+            {editorError && <p role="alert" style={{ color: '#B91C1C' }}>{editorError}</p>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
               <div className="cs-form-grid">
                 <div>
@@ -728,8 +749,9 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
 
               {exercise.type === 'listen-fill-blank' && (
                 <div style={{ marginBottom: 'var(--space-3)' }}>
-                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Đáp án nghe điền chỗ trống</label>
-                  <input type="text" className="ds-input" value={correctSentence} onChange={(e) => setCorrectSentence(e.target.value)} placeholder="Đáp án đúng" style={{ width: '100%', height: 36 }} />
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Câu có chỗ trống (dùng ___)</label>
+                  <input type="text" className="ds-input" value={promptHanzi} onChange={(e) => setPromptHanzi(e.target.value)} placeholder="我___去学校。" style={{ width: '100%', height: 36, marginBottom: 8 }} />
+                  <ClozeBlankFields blanks={clozeBlanks} onChange={setClozeBlanks} inputClassName="ds-input" />
                 </div>
               )}
 
@@ -737,14 +759,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 <div style={{ marginBottom: 'var(--space-3)' }}>
                   <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Đoạn đọc (đánh dấu chỗ trống bằng ___)</label>
                   <textarea className="ds-input" rows={4} value={readingPassage} onChange={(e) => setReadingPassage(e.target.value)} style={{ width: '100%', padding: 8 }} />
-                  {clozeBlanks.map((blank, index) => (
-                    <div key={blank.id} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 6, marginTop: 6 }}>
-                      <input className="ds-input" value={blank.answer} onChange={(e) => setClozeBlanks(clozeBlanks.map((item, i) => i === index ? { ...item, answer: e.target.value } : item))} placeholder={`Đáp án ${index + 1}`} />
-                      <input className="ds-input" value={blank.options?.join(', ') || ''} onChange={(e) => setClozeBlanks(clozeBlanks.map((item, i) => i === index ? { ...item, options: e.target.value.split(',').map((value) => value.trim()).filter(Boolean) } : item))} placeholder="Lựa chọn cách nhau bằng dấu phẩy" />
-                      {clozeBlanks.length > 1 && <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={() => setClozeBlanks(clozeBlanks.filter((_, i) => i !== index))}>Xóa</button>}
-                    </div>
-                  ))}
-                  <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => setClozeBlanks([...clozeBlanks, { id: crypto.randomUUID(), answer: '', options: [] }])} style={{ marginTop: 8 }}>+ Thêm chỗ trống</button>
+                  <ClozeBlankFields blanks={clozeBlanks} onChange={setClozeBlanks} inputClassName="ds-input" />
                 </div>
               )}
 
@@ -786,8 +801,8 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 </button>
               </div>
             </div>
+            </>
           )}
-
           {activeTab === 'METADATA' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
               <div

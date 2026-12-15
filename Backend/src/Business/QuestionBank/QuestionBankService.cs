@@ -1151,6 +1151,7 @@ public class QuestionBankService : IQuestionBankService
             ["reading-cloze"] = 0
         };
         var hskByTypeSet = new Dictionary<string, SortedSet<int>>(StringComparer.OrdinalIgnoreCase);
+        var publishedByTypeAndHsk = new Dictionary<string, Dictionary<int, int>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var row in byTypeAndHskRows)
         {
@@ -1162,6 +1163,9 @@ public class QuestionBankService : IQuestionBankService
 
             if (row.HskLevel > 0)
             {
+                if (!publishedByTypeAndHsk.TryGetValue(canonicalType, out var counts))
+                    publishedByTypeAndHsk[canonicalType] = counts = new Dictionary<int, int>();
+                counts[row.HskLevel] = counts.GetValueOrDefault(row.HskLevel) + row.Count;
                 if (!hskByTypeSet.TryGetValue(canonicalType, out var set))
                 {
                     set = new SortedSet<int>();
@@ -1205,6 +1209,7 @@ public class QuestionBankService : IQuestionBankService
             PublishedBySkill = bySkill,
             PublishedByDifficulty = byDiff,
             PublishedByType = byType,
+            PublishedByTypeAndHsk = publishedByTypeAndHsk,
             AvailableHskLevels = availableHskLevels,
             AvailableHskLevelsByType = availableHskLevelsByType,
             MistakeReviewCount = mistakeCount,

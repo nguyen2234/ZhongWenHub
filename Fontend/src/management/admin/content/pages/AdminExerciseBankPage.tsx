@@ -57,6 +57,9 @@ const SKILLS: Array<{ id: SkillCategory; label: string }> = [
 ];
 
 const TYPES: Array<{ type: ExerciseType; label: string }> = [
+  { type: 'listen-fill-blank', label: 'Nghe và điền chỗ trống' },
+  { type: 'listen-order', label: 'Nghe và sắp xếp câu' },
+  { type: 'reading-cloze', label: 'Đọc và điền nhiều chỗ trống' },
   { type: 'multiple-choice', label: 'Trắc nghiệm' },
   { type: 'fill-blank', label: 'Điền khuyết' },
   { type: 'sentence-order', label: 'Sắp xếp câu' },

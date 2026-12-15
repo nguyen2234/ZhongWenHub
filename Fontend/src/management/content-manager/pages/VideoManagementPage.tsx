@@ -14,11 +14,13 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  Captions,
 } from 'lucide-react';
 import { videoManagementService } from '../services/video-management.service';
 import type { LearningVideoItem } from '../types/video.types';
 import { VideoPreviewModal } from '../components/VideoPreviewModal';
 import { VideoEditorModal } from '../components/VideoEditorModal';
+import { VideoSubtitleModal } from '../components/VideoSubtitleModal';
 
 const YoutubeIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
@@ -58,6 +60,7 @@ export const VideoManagementPage: React.FC = () => {
   // Modals & Actions
   const [previewVideo, setPreviewVideo] = useState<LearningVideoItem | null>(null);
   const [editingVideo, setEditingVideo] = useState<LearningVideoItem | null>(null);
+  const [subtitleVideo, setSubtitleVideo] = useState<LearningVideoItem | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState<boolean>(false);
   const [deleteConfirmVideo, setDeleteConfirmVideo] = useState<LearningVideoItem | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
@@ -474,7 +477,7 @@ export const VideoManagementPage: React.FC = () => {
                   <th style={{ padding: '12px 16px', width: '90px' }}>Cấp độ</th>
                   <th style={{ padding: '12px 16px', width: '220px' }}>Tài liệu PDF Transcript</th>
                   <th style={{ padding: '12px 16px', width: '130px' }}>Trạng thái</th>
-                  <th style={{ padding: '12px 16px', width: '120px', textAlign: 'right' }}>Thao tác</th>
+                  <th style={{ padding: '12px 16px', width: '205px', textAlign: 'right' }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -645,6 +648,10 @@ export const VideoManagementPage: React.FC = () => {
                       {/* Actions */}
                       <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <button type="button" onClick={() => setSubtitleVideo(v)} aria-label={`Quản lý phụ đề video ${v.title}`}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid #e8d5db', background: '#f7edf0', color: '#641c2b', padding: '6px 8px', borderRadius: 6, fontWeight: 650, cursor: 'pointer' }}>
+                            <Captions size={14} /> {v.sourceType?.toLowerCase() === 'youtube' ? 'Phụ đề AI' : 'Phụ đề'}
+                          </button>
                           <button
                             type="button"
                             onClick={() => setPreviewVideo(v)}
@@ -786,8 +793,11 @@ export const VideoManagementPage: React.FC = () => {
         onSaved={(saved) => {
           loadVideos();
           showToast(`Đã lưu video "${saved.title}" thành công.`, 'success');
+          if (!editingVideo) setSubtitleVideo(saved);
         }}
       />
+
+      {subtitleVideo && <VideoSubtitleModal video={subtitleVideo} onClose={() => setSubtitleVideo(null)} />}
 
       {/* Preview Modal */}
       <VideoPreviewModal video={previewVideo} onClose={() => setPreviewVideo(null)} />

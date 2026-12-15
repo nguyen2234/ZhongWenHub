@@ -33,6 +33,7 @@ export interface AdaptiveRecommendationsResponse {
   publishedBySkill: Record<string, number>;
   publishedByDifficulty: Record<string, number>;
   publishedByType?: Record<string, number>;
+  publishedByTypeAndHsk?: Record<string, Record<number, number>>;
   availableHskLevels?: number[];
   availableHskLevelsByType?: Record<string, number[]>;
   mistakeReviewCount: number;

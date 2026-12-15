@@ -41,4 +41,17 @@ describe('structured practice content', () => {
     expect(getFormatAvailability(format, meta as never, undefined, 1).isAvailable).toBe(true);
     expect(getFormatAvailability(format, meta as never, undefined, 2).isAvailable).toBe(false);
   });
+
+  test('counts only published questions for the selected HSK and explains missing content', () => {
+    const format = PRACTICE_FORMATS.find((item) => item.type === 'matching')!;
+    const meta = {
+      publishedByType: { matching: 12 },
+      publishedByTypeAndHsk: { matching: { 1: 5, 3: 7 } },
+      availableHskLevelsByType: { matching: [1, 3] },
+    };
+    expect(getFormatAvailability(format, meta as never, undefined, 1)).toMatchObject({ count: 5, isAvailable: true });
+    expect(getFormatAvailability(format, meta as never, undefined, 3)).toMatchObject({ count: 7, isAvailable: true });
+    expect(getFormatAvailability(format, meta as never, undefined, 2)).toMatchObject({ count: 0, isAvailable: false, statusLabel: 'Chưa có câu hỏi HSK 2' });
+    expect(getFormatAvailability(format, meta as never).count).toBe(12);
+  });
 });

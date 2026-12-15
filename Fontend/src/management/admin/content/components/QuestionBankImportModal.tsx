@@ -141,6 +141,11 @@ export const QuestionBankImportModal: React.FC<QuestionBankImportModalProps> = (
           </label>
         </div>
 
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
+          Bộ có sẵn gồm bài nối cặp, nghe điền từ, nghe sắp xếp và đọc điền cho HSK 1–4.
+          Sau khi nhập, lọc theo dạng bài để kiểm tra nội dung và audio, rồi duyệt và xuất bản.
+        </p>
+
         <textarea
           className="ds-input"
           rows={8}
@@ -187,6 +192,9 @@ export const QuestionBankImportModal: React.FC<QuestionBankImportModalProps> = (
               qua trùng: <strong>{previewResult.duplicateSkippedCount}</strong> • Từ chối:{' '}
               <strong>{previewResult.rejectedCount}</strong>
             </div>
+            {!previewResult.dryRun && previewResult.importedCount > 0 && (
+              <div>Đóng cửa sổ này để tìm câu hỏi mới, kiểm tra, duyệt và xuất bản.</div>
+            )}
             {previewResult.rejections.slice(0, 4).map((r) => (
               <div key={r.index} style={{ color: '#B91C1C' }}>
                 Dòng #{r.index + 1} ({r.title || 'Không tiêu đề'}): {r.reason}

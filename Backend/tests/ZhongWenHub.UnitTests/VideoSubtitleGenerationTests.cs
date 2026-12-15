@@ -125,4 +125,24 @@ public sealed class VideoSubtitleGenerationTests
         var error = await Assert.ThrowsAsync<SubtitleGenerationException>(() => service.GenerateAsync("kKmkCTy-x2w", 3, default));
         Assert.Equal(429, error.StatusCode);
     }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, 502, "quyền truy cập")]
+    [InlineData(HttpStatusCode.NotFound, 502, "không tìm thấy")]
+    [InlineData(HttpStatusCode.BadRequest, 502, "không nhận yêu cầu")]
+    [InlineData(HttpStatusCode.TooManyRequests, 429, "giới hạn")]
+    public async Task ReturnsActionableErrorsWithoutProviderResponseBody(HttpStatusCode status, int expectedStatus, string message)
+    {
+        var protection = new EphemeralDataProtectionProvider();
+        await using var db = await CreateDbAsync(protection);
+        using var client = new HttpClient(new StubHandler(_ => new HttpResponseMessage(status)
+        {
+            Content = new StringContent("sensitive provider response")
+        }));
+        var service = new GeminiVideoSubtitleGenerationService(client, new SpeechProviderProfileResolver(db, protection), db);
+        var error = await Assert.ThrowsAsync<SubtitleGenerationException>(() => service.GenerateAsync("kKmkCTy-x2w", 3, default));
+        Assert.Equal(expectedStatus, error.StatusCode);
+        Assert.Contains(message, error.Message);
+        Assert.DoesNotContain("sensitive provider response", error.Message);
+    }
 }

@@ -531,6 +531,7 @@ public class AdaptiveRecommendationsResponseDto
     public Dictionary<string, int> PublishedBySkill { get; set; } = new();
     public Dictionary<string, int> PublishedByDifficulty { get; set; } = new();
     public Dictionary<string, int> PublishedByType { get; set; } = new();
+    public Dictionary<string, Dictionary<int, int>> PublishedByTypeAndHsk { get; set; } = new();
     public List<int> AvailableHskLevels { get; set; } = [];
     public Dictionary<string, List<int>> AvailableHskLevelsByType { get; set; } = new();
     public int MistakeReviewCount { get; set; }

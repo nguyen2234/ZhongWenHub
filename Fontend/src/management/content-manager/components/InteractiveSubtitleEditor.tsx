@@ -48,6 +48,9 @@ export const InteractiveSubtitleEditor: React.FC<{ videoId: string; sourceType: 
     try {
       const response = await fetch(`${apiBase}/videos/manage/${encodeURIComponent(videoId)}/subtitles/generate`, { method: 'POST', headers: headers(), signal: request.signal });
       const data = await response.json().catch(() => null);
+      if (response.status === 401) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      if (response.status === 403) throw new Error('Bạn không có quyền tạo phụ đề video.');
+      if (response.status === 404 && !data?.message) throw new Error('Không tìm thấy API tạo phụ đề. Kiểm tra video và cập nhật, khởi động lại API.');
       if (!response.ok) throw new Error(data?.message || 'Không thể tạo phụ đề bằng AI.');
       if (!Array.isArray(data) || !data.length) throw new Error('AI không trả về phụ đề hợp lệ.');
       setSegments(data.map((s: Segment, order: number) => ({ ...s, order, vocabularyId: '' })));
