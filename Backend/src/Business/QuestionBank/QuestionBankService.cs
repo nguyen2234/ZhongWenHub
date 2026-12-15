@@ -2334,6 +2334,9 @@ public class QuestionBankService : IQuestionBankService
         }).ToList();
         Shuffle(matchingLeftItems);
         Shuffle(matchingRightItems);
+        var sentenceTokens = (format.SentenceTokens ?? QuestionValidationHelper.ParseBracketedTokens(e.PromptHanzi)).ToList();
+        if (QuestionValidationHelper.NormalizeType(e.Type) is "sentence-order" or "listen-order")
+            Shuffle(sentenceTokens);
         return new StudentPracticeQuestionDto
     {
         Id = e.Id,
@@ -2352,7 +2355,7 @@ public class QuestionBankService : IQuestionBankService
         MatchingPairs = QuestionValidationHelper.NormalizeType(e.Type) == "matching" ? [] : matchingPairs,
         MatchingLeftItems = matchingLeftItems,
         MatchingRightItems = matchingRightItems,
-        SentenceTokens = format.SentenceTokens ?? QuestionValidationHelper.ParseBracketedTokens(e.PromptHanzi),
+        SentenceTokens = sentenceTokens,
         ReadingPassage = format.ReadingPassage,
         ClozeBlanks = format.ClozeBlanks?.Select(b => new StudentClozeBlankDto { Id = b.Id, Options = b.Options }).ToList() ?? [],
         XpReward = e.XpReward,

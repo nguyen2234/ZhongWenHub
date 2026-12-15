@@ -3,6 +3,7 @@ import { Volume2, RotateCcw, AlertCircle, Bookmark } from 'lucide-react';
 import type { SharedExerciseItem, AIExplanationContext } from '../types';
 import { AnswerFeedback } from './AnswerFeedback';
 import { isExerciseTypeSupported } from '../utils/exercise-capability';
+import { splitClozePassage } from '../utils/cloze-passage';
 import { pronunciationPlayback } from '../../lesson/audio-playback';
 
 export type ExerciseRendererMode = 'practice' | 'exam';
@@ -128,6 +129,10 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
       </select>
     ) : <input key={blank.id} aria-label={`Khoảng trống ${blankIndex + 1}`} disabled={showCheckedFeedback} value={clozeAnswers[blankIndex] ?? ''} onChange={(event) => onClozeAnswerChange?.(blankIndex, event.target.value)} style={{ ...commonStyle, width: 120 }} />;
   };
+
+  const clozePassage = exercise.type === 'reading-cloze' ? exercise.readingPassage : exercise.promptHanzi;
+  const clozeParts = splitClozePassage(clozePassage ?? '');
+  const hasClozeMarkers = clozeParts.some((part) => 'blankIndex' in part);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', width: '100%' }}>
@@ -297,14 +302,9 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
 
       {(exercise.type === 'reading-cloze' || (exercise.type === 'listen-fill-blank' && exercise.clozeBlanks?.length)) && (
         <div style={{ padding: 'var(--space-4)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--border)', background: 'var(--background)', fontFamily: 'var(--font-hanzi)', fontSize: 'var(--text-lg)', lineHeight: 2.2 }}>
-          {exercise.type === 'reading-cloze' && exercise.readingPassage ? exercise.readingPassage.split(/(__{1,}|\{\{\d+\}\}|【\d+】)/g).map((part, index) => {
-            if (!/^_{2,}|\{\{\d+\}\}|【\d+】$/.test(part)) return <React.Fragment key={index}>{part}</React.Fragment>;
-            const marker = part.match(/\d+/);
-            const blankIndex = marker ? Math.max(0, Number(marker[0]) - 1) : Math.floor(index / 2);
-            const blank = exercise.clozeBlanks?.[blankIndex];
-            if (!blank) return <span key={index}>{part}</span>;
-            return renderClozeAnswer(blankIndex);
-          }) : <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>{exercise.clozeBlanks?.map((blank, index) => <label key={blank.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', fontFamily: 'inherit', fontSize: 'var(--text-sm)' }}><span>Chỗ trống {index + 1}</span>{renderClozeAnswer(index)}</label>)}</div>}
+          {hasClozeMarkers ? clozeParts.map((part, index) => <React.Fragment key={index}>
+            {'text' in part ? part.text : exercise.clozeBlanks?.[part.blankIndex] ? renderClozeAnswer(part.blankIndex) : '___'}
+          </React.Fragment>) : <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>{exercise.clozeBlanks?.map((blank, index) => <label key={blank.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', fontFamily: 'inherit', fontSize: 'var(--text-sm)' }}><span>Chỗ trống {index + 1}</span>{renderClozeAnswer(index)}</label>)}</div>}
         </div>
       )}
 

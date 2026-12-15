@@ -89,8 +89,8 @@ export const PRACTICE_FORMATS: PracticeFormatDefinition[] = [
     type: 'reading-cloze',
     title: 'Đọc và điền nhiều chỗ trống',
     description: 'Hoàn thiện nhiều chỗ trống trong một đoạn đọc.',
-    supportedInRenderer: false,
-    unavailableReason: 'Dạng nhiều chỗ trống chưa có renderer được hỗ trợ.',
+    supportedInRenderer: true,
+    unavailableReason: 'Chưa có câu hỏi đọc điền nhiều chỗ trống xuất bản cho lựa chọn này.',
   },
 ];
 

@@ -1,0 +1,13 @@
+{
+  "name": "zhongwenhub-practice-content",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "espeak-ng": "1.0.2"
+  },
+  "scripts": {
+    "generate": "node generate.mjs --write",
+    "check": "node generate.mjs --check",
+    "test": "node --test generate.test.mjs"
+  }
+}

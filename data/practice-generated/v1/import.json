@@ -1,0 +1,2446 @@
+{
+  "items": [
+    {
+      "type": "matching",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "vocabulary",
+      "title": "HSK 1 · Nối cặp tương ứng 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:matching:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "一",
+          "meaning": "một (số 1)"
+        },
+        {
+          "id": "2",
+          "hanzi": "下课",
+          "meaning": "tan học, hết giờ học"
+        },
+        {
+          "id": "3",
+          "hanzi": "书",
+          "meaning": "sách"
+        },
+        {
+          "id": "4",
+          "hanzi": "件",
+          "meaning": "chiếc, cái (lượng từ quần áo, sự việc)"
+        }
+      ],
+      "correctAnswer": "一=một (số 1); 下课=tan học, hết giờ học; 书=sách; 件=chiếc, cái (lượng từ quần áo, sự việc)",
+      "explanation": "Đối chiếu nghĩa của từng từ: 一 (yī): một (số 1); 下课 (xiàkè): tan học, hết giờ học; 书 (shū): sách; 件 (jiàn): chiếc, cái (lượng từ quần áo, sự việc)"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "vocabulary",
+      "title": "HSK 1 · Nối cặp tương ứng 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:matching:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "六",
+          "meaning": "sáu (số 6)"
+        },
+        {
+          "id": "2",
+          "hanzi": "千",
+          "meaning": "nghìn, ngàn (1.000)"
+        },
+        {
+          "id": "3",
+          "hanzi": "吗",
+          "meaning": "sao, ư, à, không (trợ từ nghi vấn)"
+        },
+        {
+          "id": "4",
+          "hanzi": "喜欢",
+          "meaning": "thích, yêu thích"
+        }
+      ],
+      "correctAnswer": "六=sáu (số 6); 千=nghìn, ngàn (1.000); 吗=sao, ư, à, không (trợ từ nghi vấn); 喜欢=thích, yêu thích",
+      "explanation": "Đối chiếu nghĩa của từng từ: 六 (liù): sáu (số 6); 千 (qiān): nghìn, ngàn (1.000); 吗 (ma): sao, ư, à, không (trợ từ nghi vấn); 喜欢 (xǐhuan): thích, yêu thích"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "vocabulary",
+      "title": "HSK 1 · Nối cặp tương ứng 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:matching:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "大家",
+          "meaning": "mọi người, cả nhà"
+        },
+        {
+          "id": "2",
+          "hanzi": "妈妈",
+          "meaning": "mẹ, má"
+        },
+        {
+          "id": "3",
+          "hanzi": "小",
+          "meaning": "nhỏ, bé, ít tuổi"
+        },
+        {
+          "id": "4",
+          "hanzi": "怎么",
+          "meaning": "sao, như thế nào, làm sao"
+        }
+      ],
+      "correctAnswer": "大家=mọi người, cả nhà; 妈妈=mẹ, má; 小=nhỏ, bé, ít tuổi; 怎么=sao, như thế nào, làm sao",
+      "explanation": "Đối chiếu nghĩa của từng từ: 大家 (dàjiā): mọi người, cả nhà; 妈妈 (māma): mẹ, má; 小 (xiǎo): nhỏ, bé, ít tuổi; 怎么 (zěnme): sao, như thế nào, làm sao"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "vocabulary",
+      "title": "HSK 1 · Nối cặp tương ứng 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:matching:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "时候",
+          "meaning": "lúc, khi, thời điểm"
+        },
+        {
+          "id": "2",
+          "hanzi": "有点儿",
+          "meaning": "hơi, hơi một chút"
+        },
+        {
+          "id": "3",
+          "hanzi": "没关系",
+          "meaning": "không sao, không hề gì"
+        },
+        {
+          "id": "4",
+          "hanzi": "电影院",
+          "meaning": "rạp chiếu phim"
+        }
+      ],
+      "correctAnswer": "时候=lúc, khi, thời điểm; 有点儿=hơi, hơi một chút; 没关系=không sao, không hề gì; 电影院=rạp chiếu phim",
+      "explanation": "Đối chiếu nghĩa của từng từ: 时候 (shíhou): lúc, khi, thời điểm; 有点儿 (yǒudiǎnr): hơi, hơi một chút; 没关系 (méi guānxi): không sao, không hề gì; 电影院 (diànyǐngyuàn): rạp chiếu phim"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "vocabulary",
+      "title": "HSK 1 · Nối cặp tương ứng 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:matching:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "睡觉",
+          "meaning": "đi ngủ, ngủ"
+        },
+        {
+          "id": "2",
+          "hanzi": "认识",
+          "meaning": "quen biết, nhận biết"
+        },
+        {
+          "id": "3",
+          "hanzi": "还",
+          "meaning": "vẫn, còn, vả lại"
+        },
+        {
+          "id": "4",
+          "hanzi": "钱",
+          "meaning": "tiền"
+        }
+      ],
+      "correctAnswer": "睡觉=đi ngủ, ngủ; 认识=quen biết, nhận biết; 还=vẫn, còn, vả lại; 钱=tiền",
+      "explanation": "Đối chiếu nghĩa của từng từ: 睡觉 (shuìjiào): đi ngủ, ngủ; 认识 (rènshi): quen biết, nhận biết; 还 (hái): vẫn, còn, vả lại; 钱 (qián): tiền"
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe điền từ 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-fill-blank:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "我们___了。",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-01.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "下课",
+          "options": []
+        }
+      ],
+      "correctAnswer": "我们下课了。",
+      "explanation": "Từ 下课 (xiàkè) có nghĩa là tan học, hết giờ học. Trong câu: 我们下课了。 Chúng tôi tan học rồi."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe sắp xếp câu 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-order:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-01.wav",
+      "sentenceTokens": [
+        "我们",
+        "下课",
+        "了"
+      ],
+      "correctAnswer": "我们下课了",
+      "explanation": "Thứ tự các từ tạo thành câu 我们下课了。 Chúng tôi tan học rồi."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe điền từ 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-fill-blank:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "我很___学中文。",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-02.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "喜欢",
+          "options": []
+        }
+      ],
+      "correctAnswer": "我很喜欢学中文。",
+      "explanation": "Từ 喜欢 (xǐhuan) có nghĩa là thích, yêu thích. Trong câu: 我很喜欢学中文。 Tôi rất thích học tiếng Trung."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe sắp xếp câu 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-order:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-02.wav",
+      "sentenceTokens": [
+        "我",
+        "很",
+        "喜欢",
+        "学",
+        "中文"
+      ],
+      "correctAnswer": "我很喜欢学中文",
+      "explanation": "Thứ tự các từ tạo thành câu 我很喜欢学中文。 Tôi rất thích học tiếng Trung."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe điền từ 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-fill-blank:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "我___是老师。",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-03.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "妈妈",
+          "options": []
+        }
+      ],
+      "correctAnswer": "我妈妈是老师。",
+      "explanation": "Từ 妈妈 (māma) có nghĩa là mẹ, má. Trong câu: 我妈妈是老师。 Mẹ tôi là giáo viên."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe sắp xếp câu 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-order:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-03.wav",
+      "sentenceTokens": [
+        "我",
+        "妈妈",
+        "是",
+        "老师"
+      ],
+      "correctAnswer": "我妈妈是老师",
+      "explanation": "Thứ tự các từ tạo thành câu 我妈妈是老师。 Mẹ tôi là giáo viên."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe điền từ 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-fill-blank:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "这个汉字___读？",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-04.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "怎么",
+          "options": []
+        }
+      ],
+      "correctAnswer": "这个汉字怎么读？",
+      "explanation": "Từ 怎么 (zěnme) có nghĩa là sao, như thế nào, làm sao. Trong câu: 这个汉字怎么读？ Chữ Hán này đọc như thế nào?"
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe sắp xếp câu 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-order:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-04.wav",
+      "sentenceTokens": [
+        "这个",
+        "汉字",
+        "怎么",
+        "读"
+      ],
+      "correctAnswer": "这个汉字怎么读",
+      "explanation": "Thứ tự các từ tạo thành câu 这个汉字怎么读？ Chữ Hán này đọc như thế nào?"
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe điền từ 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-fill-blank:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "你什么___来我家？",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-05.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "时候",
+          "options": []
+        }
+      ],
+      "correctAnswer": "你什么时候来我家？",
+      "explanation": "Từ 时候 (shíhou) có nghĩa là lúc, khi, thời điểm. Trong câu: 你什么时候来我家？ Khi nào bạn đến nhà tôi chơi?"
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "listening",
+      "title": "HSK 1 · Nghe sắp xếp câu 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:listen-order:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk1-05.wav",
+      "sentenceTokens": [
+        "你",
+        "什",
+        "么",
+        "时候",
+        "来",
+        "我",
+        "家"
+      ],
+      "correctAnswer": "你什么时候来我家",
+      "explanation": "Thứ tự các từ tạo thành câu 你什么时候来我家？ Khi nào bạn đến nhà tôi chơi?"
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "reading",
+      "title": "HSK 1 · Đọc điền nhiều chỗ trống 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:reading-cloze:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "___！我是大卫。这是我的中国___，他叫李明。我们天天在一起学习，我们明天见！",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "你好",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "朋友",
+          "options": []
+        }
+      ],
+      "correctAnswer": "你好！我是大卫。这是我的中国朋友，他叫李明。我们天天在一起学习，我们明天见！",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 你好 (xin chào), 朋友 (bạn bè, bạn)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "reading",
+      "title": "HSK 1 · Đọc điền nhiều chỗ trống 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:reading-cloze:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "他是王老师。他是___人，也是我们的___老师。他人很好，我们都很喜欢他。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "中国",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "汉语",
+          "options": []
+        }
+      ],
+      "correctAnswer": "他是王老师。他是中国人，也是我们的汉语老师。他人很好，我们都很喜欢他。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 中国 (Trung Quốc), 汉语 (tiếng Hán, tiếng Trung)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "reading",
+      "title": "HSK 1 · Đọc điền nhiều chỗ trống 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:reading-cloze:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "___星期天，我不去学校。中午我和妈妈在家吃___，下午我们喝中国茶，太好了！",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "今天",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "米饭",
+          "options": []
+        }
+      ],
+      "correctAnswer": "今天星期天，我不去学校。中午我和妈妈在家吃米饭，下午我们喝中国茶，太好了！",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 今天 (hôm nay), 米饭 (cơm trắng)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "reading",
+      "title": "HSK 1 · Đọc điền nhiều chỗ trống 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:reading-cloze:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "我___去北京看朋友。北京___不太冷。我和朋友想去商店买一点儿东西。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "星期一",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "天气",
+          "options": []
+        }
+      ],
+      "correctAnswer": "我星期一去北京看朋友。北京天气不太冷。我和朋友想去商店买一点儿东西。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 星期一, 天气 (thời tiết)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 1,
+      "difficulty": "EASY",
+      "skill": "reading",
+      "title": "HSK 1 · Đọc điền nhiều chỗ trống 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk1:reading-cloze:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "这是我们的大学。___前面有一家大超市，___是一家小饭馆。超市里有很多水果。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "学校",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "后面",
+          "options": []
+        }
+      ],
+      "correctAnswer": "这是我们的大学。学校前面有一家大超市，后面是一家小饭馆。超市里有很多水果。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 学校 (trường học), 后面."
+    },
+    {
+      "type": "matching",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 2 · Nối cặp tương ứng 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:matching:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "一会儿",
+          "meaning": "một lát, một lúc"
+        },
+        {
+          "id": "2",
+          "hanzi": "书包",
+          "meaning": "cặp sách, ba lô"
+        },
+        {
+          "id": "3",
+          "hanzi": "别",
+          "meaning": "đừng, chớ"
+        },
+        {
+          "id": "4",
+          "hanzi": "回来",
+          "meaning": "trở về, về đây"
+        }
+      ],
+      "correctAnswer": "一会儿=một lát, một lúc; 书包=cặp sách, ba lô; 别=đừng, chớ; 回来=trở về, về đây",
+      "explanation": "Đối chiếu nghĩa của từng từ: 一会儿 (yíhuìr): một lát, một lúc; 书包 (shūbāo): cặp sách, ba lô; 别 (bié): đừng, chớ; 回来 (huílái): trở về, về đây"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 2 · Nối cặp tương ứng 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:matching:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "小孩儿",
+          "meaning": "trẻ con, đứa bé"
+        },
+        {
+          "id": "2",
+          "hanzi": "快",
+          "meaning": "nhanh, sắp"
+        },
+        {
+          "id": "3",
+          "hanzi": "旁边",
+          "meaning": "bên cạnh, cạnh"
+        },
+        {
+          "id": "4",
+          "hanzi": "比",
+          "meaning": "so với, hơn"
+        }
+      ],
+      "correctAnswer": "小孩儿=trẻ con, đứa bé; 快=nhanh, sắp; 旁边=bên cạnh, cạnh; 比=so với, hơn",
+      "explanation": "Đối chiếu nghĩa của từng từ: 小孩儿 (xiǎoháir): trẻ con, đứa bé; 快 (kuài): nhanh, sắp; 旁边 (pángbiān): bên cạnh, cạnh; 比 (bǐ): so với, hơn"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 2 · Nối cặp tương ứng 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:matching:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "白色",
+          "meaning": "màu trắng"
+        },
+        {
+          "id": "2",
+          "hanzi": "绿茶",
+          "meaning": "trà xanh"
+        },
+        {
+          "id": "3",
+          "hanzi": "词",
+          "meaning": "từ, từ ngữ"
+        },
+        {
+          "id": "4",
+          "hanzi": "过",
+          "meaning": "qua, đón (sinh nhật, tết)"
+        }
+      ],
+      "correctAnswer": "白色=màu trắng; 绿茶=trà xanh; 词=từ, từ ngữ; 过=qua, đón (sinh nhật, tết)",
+      "explanation": "Đối chiếu nghĩa của từng từ: 白色 (báisè): màu trắng; 绿茶 (lǜchá): trà xanh; 词 (cí): từ, từ ngữ; 过 (guò): qua, đón (sinh nhật, tết)"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 2 · Nối cặp tương ứng 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:matching:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "那样",
+          "meaning": "như vậy, kiểu đó"
+        },
+        {
+          "id": "2",
+          "hanzi": "高",
+          "meaning": "cao"
+        },
+        {
+          "id": "3",
+          "hanzi": "一起",
+          "meaning": "cùng nhau"
+        },
+        {
+          "id": "4",
+          "hanzi": "事情",
+          "meaning": "sự việc, công việc"
+        }
+      ],
+      "correctAnswer": "那样=như vậy, kiểu đó; 高=cao; 一起=cùng nhau; 事情=sự việc, công việc",
+      "explanation": "Đối chiếu nghĩa của từng từ: 那样 (nàyàng): như vậy, kiểu đó; 高 (gāo): cao; 一起 (yìqǐ): cùng nhau; 事情 (shìqing): sự việc, công việc"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 2 · Nối cặp tương ứng 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:matching:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "前面",
+          "meaning": "phía trước, đằng trước"
+        },
+        {
+          "id": "2",
+          "hanzi": "因为",
+          "meaning": "bởi vì, do"
+        },
+        {
+          "id": "3",
+          "hanzi": "小时候",
+          "meaning": "khi còn nhỏ, hồi bé"
+        },
+        {
+          "id": "4",
+          "hanzi": "快乐",
+          "meaning": "vui vẻ, hạnh phúc"
+        }
+      ],
+      "correctAnswer": "前面=phía trước, đằng trước; 因为=bởi vì, do; 小时候=khi còn nhỏ, hồi bé; 快乐=vui vẻ, hạnh phúc",
+      "explanation": "Đối chiếu nghĩa của từng từ: 前面 (qiánmiàn): phía trước, đằng trước; 因为 (yīnwèi): bởi vì, do; 小时候 (xiǎoshíhou): khi còn nhỏ, hồi bé; 快乐 (kuàilè): vui vẻ, hạnh phúc"
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe điền từ 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-fill-blank:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "请等我___，我马上来。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-01.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "一会儿",
+          "options": []
+        }
+      ],
+      "correctAnswer": "请等我一会儿，我马上来。",
+      "explanation": "Từ 一会儿 (yíhuìr) có nghĩa là một lát, một lúc. Trong câu: 请等我一会儿，我马上来。 Xin đợi tôi một lát, tôi đến ngay."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe sắp xếp câu 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-order:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-01.wav",
+      "sentenceTokens": [
+        "请",
+        "等",
+        "我",
+        "一会儿",
+        "我",
+        "马上",
+        "来"
+      ],
+      "correctAnswer": "请等我一会儿我马上来",
+      "explanation": "Thứ tự các từ tạo thành câu 请等我一会儿，我马上来。 Xin đợi tôi một lát, tôi đến ngay."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe điền từ 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-fill-blank:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "我的新___是蓝色的。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-02.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "书包",
+          "options": []
+        }
+      ],
+      "correctAnswer": "我的新书包是蓝色的。",
+      "explanation": "Từ 书包 (shūbāo) có nghĩa là cặp sách, ba lô. Trong câu: 我的新书包是蓝色的。 Chiếc cặp sách mới của tôi màu xanh lam."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe sắp xếp câu 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-order:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-02.wav",
+      "sentenceTokens": [
+        "我",
+        "的",
+        "新",
+        "书包",
+        "是",
+        "蓝",
+        "色",
+        "的"
+      ],
+      "correctAnswer": "我的新书包是蓝色的",
+      "explanation": "Thứ tự các từ tạo thành câu 我的新书包是蓝色的。 Chiếc cặp sách mới của tôi màu xanh lam."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe điền từ 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-fill-blank:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "你什么时候___？",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-03.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "回来",
+          "options": []
+        }
+      ],
+      "correctAnswer": "你什么时候回来？",
+      "explanation": "Từ 回来 (huílái) có nghĩa là trở về, về đây. Trong câu: 你什么时候回来？ Khi nào bạn quay về?"
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe sắp xếp câu 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-order:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-03.wav",
+      "sentenceTokens": [
+        "你",
+        "什",
+        "么",
+        "时候",
+        "回来"
+      ],
+      "correctAnswer": "你什么时候回来",
+      "explanation": "Thứ tự các từ tạo thành câu 你什么时候回来？ Khi nào bạn quay về?"
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe điền từ 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-fill-blank:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "那个___真可爱。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-04.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "小孩儿",
+          "options": []
+        }
+      ],
+      "correctAnswer": "那个小孩儿真可爱。",
+      "explanation": "Từ 小孩儿 (xiǎoháir) có nghĩa là trẻ con, đứa bé. Trong câu: 那个小孩儿真可爱。 Đứa bé kia thật đáng yêu."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe sắp xếp câu 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-order:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-04.wav",
+      "sentenceTokens": [
+        "那个",
+        "小孩儿",
+        "真",
+        "可爱"
+      ],
+      "correctAnswer": "那个小孩儿真可爱",
+      "explanation": "Thứ tự các từ tạo thành câu 那个小孩儿真可爱。 Đứa bé kia thật đáng yêu."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe điền từ 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-fill-blank:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "学校___有一家书店。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-05.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "旁边",
+          "options": []
+        }
+      ],
+      "correctAnswer": "学校旁边有一家书店。",
+      "explanation": "Từ 旁边 (pángbiān) có nghĩa là bên cạnh, cạnh. Trong câu: 学校旁边有一家书店。 Bên cạnh trường học có một hiệu sách."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 2 · Nghe sắp xếp câu 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:listen-order:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk2-05.wav",
+      "sentenceTokens": [
+        "学校",
+        "旁边",
+        "有",
+        "一",
+        "家",
+        "书店"
+      ],
+      "correctAnswer": "学校旁边有一家书店",
+      "explanation": "Thứ tự các từ tạo thành câu 学校旁边有一家书店。 Bên cạnh trường học có một hiệu sách."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 2 · Đọc điền nhiều chỗ trống 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:reading-cloze:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "这是我的新房间。___有一张很大的床，___有一张桌子和一个红色的___。房间里面很干净，我很喜欢。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "左边",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "右边",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "书包",
+          "options": []
+        }
+      ],
+      "correctAnswer": "这是我的新房间。左边有一张很大的床，右边有一张桌子和一个红色的书包。房间里面很干净，我很喜欢。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 左边 (bên trái), 右边 (bên phải, phía bên phải), 书包 (cặp sách, ba lô)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 2 · Đọc điền nhiều chỗ trống 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:reading-cloze:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "今天中午，我和同学一起去学校旁边的中国___吃午饭。我们点了___、___和两碗热面条。大家吃得真开心！",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "饭馆",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "羊肉",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "鸡蛋",
+          "options": []
+        }
+      ],
+      "correctAnswer": "今天中午，我和同学一起去学校旁边的中国饭馆吃午饭。我们点了羊肉、鸡蛋和两碗热面条。大家吃得真开心！",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 饭馆 (nhà hàng, quán ăn), 羊肉, 鸡蛋."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 2 · Đọc điền nhiều chỗ trống 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:reading-cloze:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "大卫昨天___了，头有点儿疼。医生让他___吃药，多喝热水，少看电脑。今天他感觉好多了，下午想去公园跑___。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "生病",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "按时",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "跑步",
+          "options": []
+        }
+      ],
+      "correctAnswer": "大卫昨天生病了，头有点儿疼。医生让他按时吃药，多喝热水，少看电脑。今天他感觉好多了，下午想去公园跑跑步。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 生病, 按时, 跑步 (chạy bộ)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 2 · Đọc điền nhiều chỗ trống 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:reading-cloze:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "北京的___比上海冷得多，昨晚还下了一场大雪。下午我和姐姐去___买衣服，姐姐买了一件___的羽绒服，真漂亮。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "冬天",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "商场",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "白色",
+          "options": []
+        }
+      ],
+      "correctAnswer": "北京的冬天比上海冷得多，昨晚还下了一场大雪。下午我和姐姐去商场买衣服，姐姐买了一件白色的羽绒服，真漂亮。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 冬天, 商场 (trung tâm thương mại, cửa hàng), 白色 (màu trắng)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 2,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 2 · Đọc điền nhiều chỗ trống 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk2:reading-cloze:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "新年快要到了，我们班要开一个新年联欢会。大家都在___里忙着准备，有人___，有人___，每个人都很快乐。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "教室",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "唱歌",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "跳舞",
+          "options": []
+        }
+      ],
+      "correctAnswer": "新年快要到了，我们班要开一个新年联欢会。大家都在教室里忙着准备，有人唱歌，有人跳舞，每个人都很快乐。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 教室 (phòng học, lớp học), 唱歌, 跳舞 (nhảy múa, khiêu vũ)."
+    },
+    {
+      "type": "matching",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 3 · Nối cặp tương ứng 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:matching:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "一共",
+          "meaning": "tổng cộng"
+        },
+        {
+          "id": "2",
+          "hanzi": "中",
+          "meaning": "trong, ở giữa"
+        },
+        {
+          "id": "3",
+          "hanzi": "体育馆",
+          "meaning": "nhà thi đấu, phòng tập thể dục"
+        },
+        {
+          "id": "4",
+          "hanzi": "其实",
+          "meaning": "kỳ thực, thực ra"
+        }
+      ],
+      "correctAnswer": "一共=tổng cộng; 中=trong, ở giữa; 体育馆=nhà thi đấu, phòng tập thể dục; 其实=kỳ thực, thực ra",
+      "explanation": "Đối chiếu nghĩa của từng từ: 一共 (yígòng): tổng cộng; 中 (zhōng): trong, ở giữa; 体育馆 (tǐyùguǎn): nhà thi đấu, phòng tập thể dục; 其实 (qíshí): kỳ thực, thực ra"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 3 · Nối cặp tương ứng 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:matching:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "到处",
+          "meaning": "khắp nơi, mọi nơi"
+        },
+        {
+          "id": "2",
+          "hanzi": "历史",
+          "meaning": "lịch sử"
+        },
+        {
+          "id": "3",
+          "hanzi": "只能",
+          "meaning": "chỉ có thể"
+        },
+        {
+          "id": "4",
+          "hanzi": "哭",
+          "meaning": "khóc"
+        }
+      ],
+      "correctAnswer": "到处=khắp nơi, mọi nơi; 历史=lịch sử; 只能=chỉ có thể; 哭=khóc",
+      "explanation": "Đối chiếu nghĩa của từng từ: 到处 (dàochù): khắp nơi, mọi nơi; 历史 (lìshǐ): lịch sử; 只能 (zhǐ néng): chỉ có thể; 哭 (kū): khóc"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 3 · Nối cặp tương ứng 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:matching:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "外地",
+          "meaning": "nơi khác, ngoại tỉnh"
+        },
+        {
+          "id": "2",
+          "hanzi": "季",
+          "meaning": "mùa, quý"
+        },
+        {
+          "id": "3",
+          "hanzi": "差",
+          "meaning": "kém, thiếu"
+        },
+        {
+          "id": "4",
+          "hanzi": "当然",
+          "meaning": "đương nhiên, tất nhiên"
+        }
+      ],
+      "correctAnswer": "外地=nơi khác, ngoại tỉnh; 季=mùa, quý; 差=kém, thiếu; 当然=đương nhiên, tất nhiên",
+      "explanation": "Đối chiếu nghĩa của từng từ: 外地 (wàidì): nơi khác, ngoại tỉnh; 季 (jì): mùa, quý; 差 (chà): kém, thiếu; 当然 (dāngrán): đương nhiên, tất nhiên"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 3 · Nối cặp tương ứng 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:matching:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "成绩",
+          "meaning": "thành tích, điểm số"
+        },
+        {
+          "id": "2",
+          "hanzi": "收到",
+          "meaning": "nhận được"
+        },
+        {
+          "id": "3",
+          "hanzi": "晚点",
+          "meaning": "muộn giờ, chậm giờ, trễ tàu xe"
+        },
+        {
+          "id": "4",
+          "hanzi": "楼梯",
+          "meaning": "cầu thang bộ"
+        }
+      ],
+      "correctAnswer": "成绩=thành tích, điểm số; 收到=nhận được; 晚点=muộn giờ, chậm giờ, trễ tàu xe; 楼梯=cầu thang bộ",
+      "explanation": "Đối chiếu nghĩa của từng từ: 成绩 (chéngjì): thành tích, điểm số; 收到 (shōudào): nhận được; 晚点 (wǎndiǎn): muộn giờ, chậm giờ, trễ tàu xe; 楼梯 (lóutī): cầu thang bộ"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 3 · Nối cặp tương ứng 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:matching:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "灯",
+          "meaning": "đèn"
+        },
+        {
+          "id": "2",
+          "hanzi": "用",
+          "meaning": "dùng, sử dụng"
+        },
+        {
+          "id": "3",
+          "hanzi": "矮",
+          "meaning": "thấp, lùn"
+        },
+        {
+          "id": "4",
+          "hanzi": "练习",
+          "meaning": "luyện tập, bài tập"
+        }
+      ],
+      "correctAnswer": "灯=đèn; 用=dùng, sử dụng; 矮=thấp, lùn; 练习=luyện tập, bài tập",
+      "explanation": "Đối chiếu nghĩa của từng từ: 灯 (dēng): đèn; 用 (yòng): dùng, sử dụng; 矮 (ǎi): thấp, lùn; 练习 (liànxí): luyện tập, bài tập"
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe điền từ 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-fill-blank:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "这些水果___五十块钱。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-01.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "一共",
+          "options": []
+        }
+      ],
+      "correctAnswer": "这些水果一共五十块钱。",
+      "explanation": "Từ 一共 (yígòng) có nghĩa là tổng cộng. Trong câu: 这些水果一共五十块钱。 Số hoa quả này tổng cộng 50 tệ."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe sắp xếp câu 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-order:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-01.wav",
+      "sentenceTokens": [
+        "这些",
+        "水果",
+        "一共",
+        "五",
+        "十",
+        "块",
+        "钱"
+      ],
+      "correctAnswer": "这些水果一共五十块钱",
+      "explanation": "Thứ tự các từ tạo thành câu 这些水果一共五十块钱。 Số hoa quả này tổng cộng 50 tệ."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe điền từ 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-fill-blank:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "下午我们去学校___打羽毛球吧。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-02.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "体育馆",
+          "options": []
+        }
+      ],
+      "correctAnswer": "下午我们去学校体育馆打羽毛球吧。",
+      "explanation": "Từ 体育馆 (tǐyùguǎn) có nghĩa là nhà thi đấu, phòng tập thể dục. Trong câu: 下午我们去学校体育馆打羽毛球吧。 Buổi chiều chúng ta đến nhà thi đấu của trường đánh cầu lông nhé."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe sắp xếp câu 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-order:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-02.wav",
+      "sentenceTokens": [
+        "下午",
+        "我们",
+        "去",
+        "学校",
+        "体育馆",
+        "打",
+        "羽毛球",
+        "吧"
+      ],
+      "correctAnswer": "下午我们去学校体育馆打羽毛球吧",
+      "explanation": "Thứ tự các từ tạo thành câu 下午我们去学校体育馆打羽毛球吧。 Buổi chiều chúng ta đến nhà thi đấu của trường đánh cầu lông nhé."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe điền từ 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-fill-blank:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "___这个问题没有你想的那么复杂。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-03.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "其实",
+          "options": []
+        }
+      ],
+      "correctAnswer": "其实这个问题没有你想的那么复杂。",
+      "explanation": "Từ 其实 (qíshí) có nghĩa là kỳ thực, thực ra. Trong câu: 其实这个问题没有你想的那么复杂。 Thực ra vấn đề này không phức tạp như bạn nghĩ đâu."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe sắp xếp câu 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-order:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-03.wav",
+      "sentenceTokens": [
+        "其实",
+        "这个",
+        "问题",
+        "没有",
+        "你",
+        "想",
+        "的",
+        "那么",
+        "复杂"
+      ],
+      "correctAnswer": "其实这个问题没有你想的那么复杂",
+      "explanation": "Thứ tự các từ tạo thành câu 其实这个问题没有你想的那么复杂。 Thực ra vấn đề này không phức tạp như bạn nghĩ đâu."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe điền từ 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-fill-blank:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "春天来了，公园里___都是漂亮的花。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-04.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "到处",
+          "options": []
+        }
+      ],
+      "correctAnswer": "春天来了，公园里到处都是漂亮的花。",
+      "explanation": "Từ 到处 (dàochù) có nghĩa là khắp nơi, mọi nơi. Trong câu: 春天来了，公园里到处都是漂亮的花。 Mùa xuân đến rồi, trong công viên khắp nơi đều là hoa đẹp."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe sắp xếp câu 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-order:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-04.wav",
+      "sentenceTokens": [
+        "春天",
+        "来",
+        "了",
+        "公园",
+        "里",
+        "到处",
+        "都",
+        "是",
+        "漂亮",
+        "的",
+        "花"
+      ],
+      "correctAnswer": "春天来了公园里到处都是漂亮的花",
+      "explanation": "Thứ tự các từ tạo thành câu 春天来了，公园里到处都是漂亮的花。 Mùa xuân đến rồi, trong công viên khắp nơi đều là hoa đẹp."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe điền từ 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-fill-blank:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "中国是一个有着五千年___的国家。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-05.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "历史",
+          "options": []
+        }
+      ],
+      "correctAnswer": "中国是一个有着五千年历史的国家。",
+      "explanation": "Từ 历史 (lìshǐ) có nghĩa là lịch sử. Trong câu: 中国是一个有着五千年历史的国家。 Trung Quốc là một quốc gia có 5000 năm lịch sử."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 3 · Nghe sắp xếp câu 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:listen-order:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk3-05.wav",
+      "sentenceTokens": [
+        "中国",
+        "是",
+        "一",
+        "个",
+        "有着",
+        "五",
+        "千",
+        "年",
+        "历史",
+        "的",
+        "国家"
+      ],
+      "correctAnswer": "中国是一个有着五千年历史的国家",
+      "explanation": "Thứ tự các từ tạo thành câu 中国是一个有着五千年历史的国家。 Trung Quốc là một quốc gia có 5000 năm lịch sử."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 3 · Đọc điền nhiều chỗ trống 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:reading-cloze:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "这个周末李明打算去外地___。他打算和朋友一起去___、___，还要尝尝那里的特色水果。如果下大雨，他们就去参观当地的历史博物馆。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "旅游",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "爬山",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "照相",
+          "options": []
+        }
+      ],
+      "correctAnswer": "这个周末李明打算去外地旅游。他打算和朋友一起去爬山、照相，还要尝尝那里的特色水果。如果下大雨，他们就去参观当地的历史博物馆。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 旅游, 爬山, 照相 (chụp ảnh)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 3 · Đọc điền nhiều chỗ trống 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:reading-cloze:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "王老师每天都有很多好___。他不仅早起跑步___，而且平时很少喝冰饮料。他认为，多吃___蔬菜水果、多喝温水，身体就会越来越健康。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "习惯",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "锻炼",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "新鲜",
+          "options": []
+        }
+      ],
+      "correctAnswer": "王老师每天都有很多好习惯。他不仅早起跑步锻炼，而且平时很少喝冰饮料。他认为，多吃新鲜蔬菜水果、多喝温水，身体就会越来越健康。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 习惯 (thói quen; quen với), 锻炼 (rèn luyện, tập thể dục), 新鲜 (tươi, tươi mới)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 3 · Đọc điền nhiều chỗ trống 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:reading-cloze:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "张经理在___工作非常___。每天开始工作前，他都会把当天重要的会议和计划写在___上。他说，养成好习惯才能更快地完成工作。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "办公室",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "认真",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "笔记本",
+          "options": []
+        }
+      ],
+      "correctAnswer": "张经理在办公室工作非常认真。每天开始工作前，他都会把当天重要的会议和计划写在笔记本上。他说，养成好习惯才能更快地完成工作。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 办公室 (văn phòng làm việc), 认真 (chăm chỉ, nghiêm túc), 笔记本 (vở ghi chép; máy tính xách tay)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 3 · Đọc điền nhiều chỗ trống 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:reading-cloze:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "小刘过去身体比较瘦弱，后来他___每天到学校___跑步锻炼。几个月下来，他的身体越来越___，而且学习时也感觉精力充沛，心情非常愉快。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "坚持",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "球场",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "健康",
+          "options": []
+        }
+      ],
+      "correctAnswer": "小刘过去身体比较瘦弱，后来他坚持每天到学校球场跑步锻炼。几个月下来，他的身体越来越健康，而且学习时也感觉精力充沛，心情非常愉快。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 坚持 (kiên trì, bền bỉ), 球场 (sân bóng, sân thi đấu), 健康 (sức khỏe, khỏe mạnh)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 3,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 3 · Đọc điền nhiều chỗ trống 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk3:reading-cloze:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "经过一年的刻苦努力，安娜不仅通过了汉语水平考试，还交到了许多热情的中国朋友。她___了一个道理：只要坚持努力，就一定能___美好的___。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "明白",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "收获",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "未来",
+          "options": []
+        }
+      ],
+      "correctAnswer": "经过一年的刻苦努力，安娜不仅通过了汉语水平考试，还交到了许多热情的中国朋友。她明白了一个道理：只要坚持努力，就一定能收获美好的未来。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 明白 (hiểu rõ, thấu hiểu; rõ ràng), 收获, 未来."
+    },
+    {
+      "type": "matching",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 4 · Nối cặp tương ứng 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:matching:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "一切",
+          "meaning": "tất cả, mọi thứ"
+        },
+        {
+          "id": "2",
+          "hanzi": "东部",
+          "meaning": "miền đông, phần phía đông"
+        },
+        {
+          "id": "3",
+          "hanzi": "乘坐",
+          "meaning": "đi, ngồi (tàu xe, máy bay)"
+        },
+        {
+          "id": "4",
+          "hanzi": "仅",
+          "meaning": "chỉ, vỏn vẹn"
+        }
+      ],
+      "correctAnswer": "一切=tất cả, mọi thứ; 东部=miền đông, phần phía đông; 乘坐=đi, ngồi (tàu xe, máy bay); 仅=chỉ, vỏn vẹn",
+      "explanation": "Đối chiếu nghĩa của từng từ: 一切 (yíqiè): tất cả, mọi thứ; 东部 (dōngbù): miền đông, phần phía đông; 乘坐 (chéngzuò): đi, ngồi (tàu xe, máy bay); 仅 (jǐn): chỉ, vỏn vẹn"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 4 · Nối cặp tương ứng 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:matching:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "估计",
+          "meaning": "ước tính, dự đoán"
+        },
+        {
+          "id": "2",
+          "hanzi": "保护",
+          "meaning": "bảo vệ, giữ gìn"
+        },
+        {
+          "id": "3",
+          "hanzi": "健身",
+          "meaning": "tập thể dục, rèn luyện thể lực"
+        },
+        {
+          "id": "4",
+          "hanzi": "公里",
+          "meaning": "ki-lô-mét (km)"
+        }
+      ],
+      "correctAnswer": "估计=ước tính, dự đoán; 保护=bảo vệ, giữ gìn; 健身=tập thể dục, rèn luyện thể lực; 公里=ki-lô-mét (km)",
+      "explanation": "Đối chiếu nghĩa của từng từ: 估计 (gūjì): ước tính, dự đoán; 保护 (bǎohù): bảo vệ, giữ gìn; 健身 (jiànshēn): tập thể dục, rèn luyện thể lực; 公里 (gōnglǐ): ki-lô-mét (km)"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 4 · Nối cặp tương ứng 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:matching:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "减少",
+          "meaning": "giảm bớt, cắt giảm"
+        },
+        {
+          "id": "2",
+          "hanzi": "办公",
+          "meaning": "làm việc, giải quyết công vụ"
+        },
+        {
+          "id": "3",
+          "hanzi": "千克",
+          "meaning": "ki-lô-gam (kg)"
+        },
+        {
+          "id": "4",
+          "hanzi": "厨房",
+          "meaning": "nhà bếp, gian bếp"
+        }
+      ],
+      "correctAnswer": "减少=giảm bớt, cắt giảm; 办公=làm việc, giải quyết công vụ; 千克=ki-lô-gam (kg); 厨房=nhà bếp, gian bếp",
+      "explanation": "Đối chiếu nghĩa của từng từ: 减少 (jiǎnshǎo): giảm bớt, cắt giảm; 办公 (bàngōng): làm việc, giải quyết công vụ; 千克 (qiānkè): ki-lô-gam (kg); 厨房 (chúfáng): nhà bếp, gian bếp"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 4 · Nối cặp tương ứng 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:matching:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "可惜",
+          "meaning": "đáng tiếc, tiếc nuối"
+        },
+        {
+          "id": "2",
+          "hanzi": "味",
+          "meaning": "vị, mùi vị"
+        },
+        {
+          "id": "3",
+          "hanzi": "图",
+          "meaning": "hình vẽ, biểu đồ, bản đồ"
+        },
+        {
+          "id": "4",
+          "hanzi": "外套",
+          "meaning": "áo khoác ngoài"
+        }
+      ],
+      "correctAnswer": "可惜=đáng tiếc, tiếc nuối; 味=vị, mùi vị; 图=hình vẽ, biểu đồ, bản đồ; 外套=áo khoác ngoài",
+      "explanation": "Đối chiếu nghĩa của từng từ: 可惜 (kěxī): đáng tiếc, tiếc nuối; 味 (wèi): vị, mùi vị; 图 (tú): hình vẽ, biểu đồ, bản đồ; 外套 (wàitào): áo khoác ngoài"
+    },
+    {
+      "type": "matching",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "vocabulary",
+      "title": "HSK 4 · Nối cặp tương ứng 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:matching:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Nối mỗi từ tiếng Trung với nghĩa tiếng Việt tương ứng.",
+      "promptHanzi": "请将词语与意思配对。",
+      "matchingPairs": [
+        {
+          "id": "1",
+          "hanzi": "奖学金",
+          "meaning": "học bổng"
+        },
+        {
+          "id": "2",
+          "hanzi": "客气",
+          "meaning": "khách sáo, lịch sự"
+        },
+        {
+          "id": "3",
+          "hanzi": "小组",
+          "meaning": "nhóm, tổ công tác"
+        },
+        {
+          "id": "4",
+          "hanzi": "师傅",
+          "meaning": "thầy thợ, bác tài xế, chú"
+        }
+      ],
+      "correctAnswer": "奖学金=học bổng; 客气=khách sáo, lịch sự; 小组=nhóm, tổ công tác; 师傅=thầy thợ, bác tài xế, chú",
+      "explanation": "Đối chiếu nghĩa của từng từ: 奖学金 (jiǎngxuéjīn): học bổng; 客气 (kèqi): khách sáo, lịch sự; 小组 (xiǎozǔ): nhóm, tổ công tác; 师傅 (shīfu): thầy thợ, bác tài xế, chú"
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe điền từ 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-fill-blank:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "为了孩子健康成长，父母愿意付出___努力。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-01.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "一切",
+          "options": []
+        }
+      ],
+      "correctAnswer": "为了孩子健康成长，父母愿意付出一切努力。",
+      "explanation": "Từ 一切 (yíqiè) có nghĩa là tất cả, mọi thứ. Trong câu: 为了孩子健康成长，父母愿意付出一切努力。 Vì sự trưởng thành khỏe mạnh của con cái, cha mẹ sẵn sàng bỏ ra mọi nỗ lực."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe sắp xếp câu 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-order:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-01.wav",
+      "sentenceTokens": [
+        "为了",
+        "孩子",
+        "健康",
+        "成",
+        "长",
+        "父母",
+        "愿意",
+        "付",
+        "出",
+        "一切",
+        "努力"
+      ],
+      "correctAnswer": "为了孩子健康成长父母愿意付出一切努力",
+      "explanation": "Thứ tự các từ tạo thành câu 为了孩子健康成长，父母愿意付出一切努力。 Vì sự trưởng thành khỏe mạnh của con cái, cha mẹ sẵn sàng bỏ ra mọi nỗ lực."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe điền từ 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-fill-blank:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "中国___沿海地区的经济发展非常迅速。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-02.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "东部",
+          "options": []
+        }
+      ],
+      "correctAnswer": "中国东部沿海地区的经济发展非常迅速。",
+      "explanation": "Từ 东部 (dōngbù) có nghĩa là miền đông, phần phía đông. Trong câu: 中国东部沿海地区的经济发展非常迅速。 Khu vực ven biển miền đông Trung Quốc phát triển kinh tế vô cùng nhanh chóng."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe sắp xếp câu 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-order:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-02.wav",
+      "sentenceTokens": [
+        "中国",
+        "东部",
+        "沿",
+        "海",
+        "地",
+        "区",
+        "的",
+        "经济",
+        "发展",
+        "非常",
+        "迅",
+        "速"
+      ],
+      "correctAnswer": "中国东部沿海地区的经济发展非常迅速",
+      "explanation": "Thứ tự các từ tạo thành câu 中国东部沿海地区的经济发展非常迅速。 Khu vực ven biển miền đông Trung Quốc phát triển kinh tế vô cùng nhanh chóng."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe điền từ 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-fill-blank:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "___高铁从北京到上海只需要四个多小时。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-03.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "乘坐",
+          "options": []
+        }
+      ],
+      "correctAnswer": "乘坐高铁从北京到上海只需要四个多小时。",
+      "explanation": "Từ 乘坐 (chéngzuò) có nghĩa là đi, ngồi (tàu xe, máy bay). Trong câu: 乘坐高铁从北京到上海只需要四个多小时。 Đi tàu cao tốc từ Bắc Kinh đến Thượng Hải chỉ mất hơn bốn tiếng."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe sắp xếp câu 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-order:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-03.wav",
+      "sentenceTokens": [
+        "乘坐",
+        "高铁",
+        "从",
+        "北",
+        "京",
+        "到",
+        "上",
+        "海",
+        "只",
+        "需要",
+        "四",
+        "个",
+        "多",
+        "小时"
+      ],
+      "correctAnswer": "乘坐高铁从北京到上海只需要四个多小时",
+      "explanation": "Thứ tự các từ tạo thành câu 乘坐高铁从北京到上海只需要四个多小时。 Đi tàu cao tốc từ Bắc Kinh đến Thượng Hải chỉ mất hơn bốn tiếng."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe điền từ 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-fill-blank:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "按照现在的施工速度，我___下个月就能竣工。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-04.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "估计",
+          "options": []
+        }
+      ],
+      "correctAnswer": "按照现在的施工速度，我估计下个月就能竣工。",
+      "explanation": "Từ 估计 (gūjì) có nghĩa là ước tính, dự đoán. Trong câu: 按照现在的施工速度，我估计下个月就能竣工。 Theo tốc độ thi công hiện nay, tôi ước tính tháng sau là có thể hoàn thành."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe sắp xếp câu 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-order:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-04.wav",
+      "sentenceTokens": [
+        "按照",
+        "现在",
+        "的",
+        "施",
+        "工",
+        "速度",
+        "我",
+        "估计",
+        "下",
+        "个",
+        "月",
+        "就",
+        "能",
+        "竣",
+        "工"
+      ],
+      "correctAnswer": "按照现在的施工速度我估计下个月就能竣工",
+      "explanation": "Thứ tự các từ tạo thành câu 按照现在的施工速度，我估计下个月就能竣工。 Theo tốc độ thi công hiện nay, tôi ước tính tháng sau là có thể hoàn thành."
+    },
+    {
+      "type": "listen-fill-blank",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe điền từ 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-fill-blank:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe câu tiếng Trung và nhập từ còn thiếu.",
+      "promptHanzi": "___生态环境是每一个现代公民的共同责任。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-05.wav",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "保护",
+          "options": []
+        }
+      ],
+      "correctAnswer": "保护生态环境是每一个现代公民的共同责任。",
+      "explanation": "Từ 保护 (bǎohù) có nghĩa là bảo vệ, giữ gìn. Trong câu: 保护生态环境是每一个现代公民的共同责任。 Bảo vệ môi trường sinh thái là trách nhiệm chung của mỗi công dân hiện đại."
+    },
+    {
+      "type": "listen-order",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "listening",
+      "title": "HSK 4 · Nghe sắp xếp câu 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:listen-order:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,synthetic-mandarin,source-review-required",
+      "instruction": "Nghe và sắp xếp các từ thành câu hoàn chỉnh.",
+      "promptHanzi": "请听录音并排列词语。",
+      "audioUrl": "/audio/generated-practice/v1/hsk4-05.wav",
+      "sentenceTokens": [
+        "保护",
+        "生",
+        "态",
+        "环境",
+        "是",
+        "每",
+        "一",
+        "个",
+        "现",
+        "代",
+        "公",
+        "民",
+        "的",
+        "共同",
+        "责任"
+      ],
+      "correctAnswer": "保护生态环境是每一个现代公民的共同责任",
+      "explanation": "Thứ tự các từ tạo thành câu 保护生态环境是每一个现代公民的共同责任。 Bảo vệ môi trường sinh thái là trách nhiệm chung của mỗi công dân hiện đại."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 4 · Đọc điền nhiều chỗ trống 1",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:reading-cloze:01",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "在人生的漫长旅途中，每个人都会经历成功与失败。有时候，我们为了追求一个目标付出了巨大的努力，却依然未能如愿。其实，生活中的得失往往是暂时的。___遇到多么严重的挫折，我们都不应该轻易___。只要我们以积极乐观的___面对困难，在失败中不断总结经验教训，那么所有的付出就都是值得的，因为真正的成长恰恰隐藏在这些曲折的经历之中。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "无论",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "放弃",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "态度",
+          "options": []
+        }
+      ],
+      "correctAnswer": "在人生的漫长旅途中，每个人都会经历成功与失败。有时候，我们为了追求一个目标付出了巨大的努力，却依然未能如愿。其实，生活中的得失往往是暂时的。无论遇到多么严重的挫折，我们都不应该轻易放弃。只要我们以积极乐观的态度面对困难，在失败中不断总结经验教训，那么所有的付出就都是值得的，因为真正的成长恰恰隐藏在这些曲折的经历之中。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 无论 (bất luận, dù cho, cho dù), 放弃 (từ bỏ, buông xuôi), 态度 (thái độ)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 4 · Đọc điền nhiều chỗ trống 2",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:reading-cloze:02",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "许多年轻人常常羡慕那些在各行各业取得巨大成功的人，渴望知道成功的___到底是什么。实际上，真正的成功从来没有任何走捷径的方法。那些站在领奖台上的人，背后往往付出了成千上万个小时枯燥的训练与默默___。万丈高楼平地起，扎实的___是通向卓越的关键。只有耐得住寂寞、保持长久的专注，并且能够经受住反复失败的考验，一个人才能最终登上理想的顶峰。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "秘密",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "积累",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "基础",
+          "options": []
+        }
+      ],
+      "correctAnswer": "许多年轻人常常羡慕那些在各行各业取得巨大成功的人，渴望知道成功的秘密到底是什么。实际上，真正的成功从来没有任何走捷径的方法。那些站在领奖台上的人，背后往往付出了成千上万个小时枯燥的训练与默默积累。万丈高楼平地起，扎实的基础是通向卓越的关键。只有耐得住寂寞、保持长久的专注，并且能够经受住反复失败的考验，一个人才能最终登上理想的顶峰。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 秘密, 积累 (tích lũy), 基础 (nền tảng, cơ sở, căn bản)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 4 · Đọc điền nhiều chỗ trống 3",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:reading-cloze:03",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "生活中并不缺少美，而是缺少___美的眼睛。在现代快节奏的都市生活中，许多人每天行色匆匆，忽视了身边动人的风景。其实，早晨透过树叶洒在窗台上的第一缕温暖___，路边一朵悄然绽放的不知名野花，或是傍晚母亲厨房里飘出的一缕饭香，都是大自然与生活赋予我们的美好礼物。只要我们放慢脚步，用心灵去___生活细节，原本平淡的日子也会变得如诗如画、丰富多彩。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "发现",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "阳光",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "感受",
+          "options": []
+        }
+      ],
+      "correctAnswer": "生活中并不缺少美，而是缺少发现美的眼睛。在现代快节奏的都市生活中，许多人每天行色匆匆，忽视了身边动人的风景。其实，早晨透过树叶洒在窗台上的第一缕温暖阳光，路边一朵悄然绽放的不知名野花，或是傍晚母亲厨房里飘出的一缕饭香，都是大自然与生活赋予我们的美好礼物。只要我们放慢脚步，用心灵去感受生活细节，原本平淡的日子也会变得如诗如画、丰富多彩。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 发现, 阳光 (ánh nắng, ánh mặt trời; (tính cách) ấm áp, lạc quan), 感受 (cảm nhận, trải nghiệm cảm xúc)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 4 · Đọc điền nhiều chỗ trống 4",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:reading-cloze:04",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "语言不仅是___思想的沟通工具，更是连接不同国家文明互鉴的心灵___。随着经济全球化的深入推进，各国人民之间的跨文化往来越来越频繁。每一个民族都有自己独特悠久的历史风俗与艺术形式。在国际交往中，相互___与包容显得尤为关键。通过学习对方的语言文字、品尝传统美食、欣赏戏剧音乐，我们能够打破心理隔阂、消除误解偏见，在世界文化的大花园中共同谱写和谐友谊的华美篇章。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "交流",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "桥梁",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "尊重",
+          "options": []
+        }
+      ],
+      "correctAnswer": "语言不仅是交流思想的沟通工具，更是连接不同国家文明互鉴的心灵桥梁。随着经济全球化的深入推进，各国人民之间的跨文化往来越来越频繁。每一个民族都有自己独特悠久的历史风俗与艺术形式。在国际交往中，相互尊重与包容显得尤为关键。通过学习对方的语言文字、品尝传统美食、欣赏戏剧音乐，我们能够打破心理隔阂、消除误解偏见，在世界文化的大花园中共同谱写和谐友谊的华美篇章。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 交流 (giao lưu, trao đổi, giao tiếp), 桥梁, 尊重 (tôn trọng, kính trọng)."
+    },
+    {
+      "type": "reading-cloze",
+      "hskLevel": 4,
+      "difficulty": "MEDIUM",
+      "skill": "reading",
+      "title": "HSK 4 · Đọc điền nhiều chỗ trống 5",
+      "status": "DRAFT",
+      "xpReward": 10,
+      "sourceId": "practice-v1:hsk4:reading-cloze:05",
+      "sourceLicense": "PROJECT_STAGING_REVIEW_REQUIRED",
+      "tags": "practice-generated-v1,source-review-required",
+      "instruction": "Đọc đoạn văn và điền từ vào từng chỗ trống theo thứ tự.",
+      "promptHanzi": "请阅读并填写空缺。",
+      "readingPassage": "科技的发展日新月异，深刻重塑着人类___的方___面。从人工智能、超级计算机到新能源汽车和深空探测，人类正在以前所未有的___迈向未来的智能化世界。然而，在享受科技带来极大便利的同时，我们也必须清醒地认识到科技发展带来的伦理挑战与生态责任。科学技术是一把双刃剑，它既能造福人类，也能带来风险。未来的美好世界，不仅依赖于科学技术的创新突破，更取决于全人类是否拥有维护绿色地球与守护和平正义的共同智慧。",
+      "clozeBlanks": [
+        {
+          "id": "1",
+          "answer": "社会",
+          "options": []
+        },
+        {
+          "id": "2",
+          "answer": "方面",
+          "options": []
+        },
+        {
+          "id": "3",
+          "answer": "速度",
+          "options": []
+        }
+      ],
+      "correctAnswer": "科技的发展日新月异，深刻重塑着人类社会的方方面面。从人工智能、超级计算机到新能源汽车和深空探测，人类正在以前所未有的速度迈向未来的智能化世界。然而，在享受科技带来极大便利的同时，我们也必须清醒地认识到科技发展带来的伦理挑战与生态责任。科学技术是一把双刃剑，它既能造福人类，也能带来风险。未来的美好世界，不仅依赖于科学技术的创新突破，更取决于全人类是否拥有维护绿色地球与守护和平正义的共同智慧。",
+      "explanation": "Các chỗ trống theo thứ tự trong đoạn là 社会 (xã hội, cộng đồng), 方面 (phương diện, khía cạnh), 速度 (tốc độ, vận tốc)."
+    }
+  ],
+  "dryRun": true
+}

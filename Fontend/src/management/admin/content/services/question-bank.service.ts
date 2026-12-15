@@ -77,6 +77,10 @@ export interface QuestionImportItemPayload {
   options?: string[];
   correctOptionIndex?: number;
   correctAnswer?: string;
+  matchingPairs?: Array<{ id: string; hanzi: string; meaning: string }>;
+  sentenceTokens?: string[];
+  readingPassage?: string;
+  clozeBlanks?: Array<{ id: string; answer: string; options?: string[] }>;
   explanation?: string;
   tags?: string;
   sourceId?: string;
@@ -365,6 +369,10 @@ class QuestionBankService {
     excludeId?: string;
   }): Promise<CheckDuplicatesResponse> {
     return httpClient.post<CheckDuplicatesResponse>(`${this.baseEndpoint}/check-duplicates`, payload);
+  }
+
+  async getBundledPracticeContent(): Promise<{ items: QuestionImportItemPayload[] }> {
+    return httpClient.get<{ items: QuestionImportItemPayload[] }>(`${this.baseEndpoint}/bundled-practice-content`);
   }
 
   async importQuestions(

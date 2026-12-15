@@ -28,4 +28,8 @@
     <ProjectReference Include="..\Data\ZhongWenHub.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\data\practice-generated\v1\import.json" LogicalName="ZhongWenHub.PracticeContent.v1.json" />
+  </ItemGroup>
+
 </Project>
