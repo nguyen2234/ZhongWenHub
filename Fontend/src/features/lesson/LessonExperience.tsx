@@ -29,6 +29,7 @@ export interface LessonExperienceProps {
   onBackToLearningPath: () => void;
   onCloseModal?: () => void;
   onNextLesson?: () => void;
+  nextLessonNumber?: number | null;
   onStepChange?: (stepIndex: number, maxUnlocked: number) => void;
   onLessonComplete?: (quizScore: number, totalQuestions: number, xpEarned: number) => void;
   onRestartLesson?: () => void;
@@ -56,6 +57,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
   onBackToLearningPath,
   onCloseModal,
   onNextLesson,
+  nextLessonNumber,
   onStepChange,
   onLessonComplete,
   onRestartLesson,
@@ -407,6 +409,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
               onRestartLesson={handleRestart}
               onBackToLearningPath={onBackToLearningPath}
               onNextLesson={onNextLesson}
+              nextLessonNumber={nextLessonNumber}
             />
           ) : (
             <>

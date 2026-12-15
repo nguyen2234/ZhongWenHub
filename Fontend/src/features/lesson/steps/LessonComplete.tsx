@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Flame, BookOpen, RotateCcw, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Award, Flame, BookOpen } from 'lucide-react';
 import { type LessonData } from '../types';
 import { Button, StickerIllustration } from '../../../design-system';
 
@@ -10,6 +10,7 @@ interface LessonCompleteProps {
   onRestartLesson: () => void;
   onBackToLearningPath: () => void;
   onNextLesson?: () => void;
+  nextLessonNumber?: number | null;
 }
 
 export const LessonComplete: React.FC<LessonCompleteProps> = ({
@@ -19,8 +20,9 @@ export const LessonComplete: React.FC<LessonCompleteProps> = ({
   onRestartLesson,
   onBackToLearningPath,
   onNextLesson,
+  nextLessonNumber,
 }) => {
-  const accuracyPercent = Math.round((quizScore / totalQuizQuestions) * 100);
+  const accuracyPercent = totalQuizQuestions > 0 ? Math.round((quizScore / totalQuizQuestions) * 100) : 0;
 
   return (
     <div
@@ -161,10 +163,9 @@ export const LessonComplete: React.FC<LessonCompleteProps> = ({
       {/* Action CTA Buttons */}
       <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 'var(--space-2-5)', marginTop: 'var(--space-2)' }}>
         {/* Primary CTA */}
-        <Button
+        {onNextLesson && <Button
           variant="primary"
-          icon={<ArrowRight size={18} />}
-          onClick={onNextLesson || onBackToLearningPath}
+          onClick={onNextLesson}
           style={{
             width: '100%',
             minHeight: '48px',
@@ -173,14 +174,13 @@ export const LessonComplete: React.FC<LessonCompleteProps> = ({
             boxShadow: '0 4px 14px rgba(67, 56, 202, 0.3)',
           }}
         >
-          BÀI TIẾP THEO (BÀI 9) ➜
-        </Button>
+          {nextLessonNumber != null ? `BÀI TIẾP THEO (BÀI ${nextLessonNumber})` : 'BÀI TIẾP THEO'}
+        </Button>}
 
         {/* Secondary CTAs */}
         <div style={{ display: 'flex', gap: 'var(--space-2)', width: '100%' }}>
           <Button
             variant="outline"
-            icon={<RotateCcw size={15} />}
             onClick={onRestartLesson}
             style={{ flex: 1, minHeight: '42px', fontSize: 'var(--text-xs)', fontWeight: 600 }}
           >
@@ -189,7 +189,6 @@ export const LessonComplete: React.FC<LessonCompleteProps> = ({
 
           <Button
             variant="secondary"
-            icon={<ArrowLeft size={15} />}
             onClick={onBackToLearningPath}
             style={{ flex: 1, minHeight: '42px', fontSize: 'var(--text-xs)', fontWeight: 600 }}
           >

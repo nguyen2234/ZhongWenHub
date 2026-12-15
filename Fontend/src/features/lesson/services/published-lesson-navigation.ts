@@ -6,5 +6,11 @@ export function getPublishedLessonNeighbors(topics: CurriculumTopicData[], lesso
   const normalized = lessonId.toLowerCase();
   const index = lessons.findIndex((lesson) => (lesson.dbId || lesson.id).toLowerCase() === normalized || lesson.id.toLowerCase() === normalized);
   const idAt = (position: number) => lessons[position]?.dbId || lessons[position]?.id || null;
-  return { found: index >= 0, previous: index > 0 ? idAt(index - 1) : null, next: index >= 0 ? idAt(index + 1) : null };
+  const nextLesson = index >= 0 ? lessons[index + 1] : undefined;
+  return {
+    found: index >= 0,
+    previous: index > 0 ? idAt(index - 1) : null,
+    next: nextLesson ? idAt(index + 1) : null,
+    nextLessonNumber: nextLesson?.lessonNumber ?? null,
+  };
 }

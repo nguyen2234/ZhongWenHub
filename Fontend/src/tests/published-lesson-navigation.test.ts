@@ -9,11 +9,17 @@ const topics = [{ lessons: [
 
 describe('published lesson navigation', () => {
   it('uses server IDs and respects lesson order and case', () => {
-    expect(getPublishedLessonNeighbors(topics, 'db-second')).toEqual({ found: true, previous: 'DB-FIRST', next: 'DB-THIRD' });
-    expect(getPublishedLessonNeighbors(topics, 'first')).toEqual({ found: true, previous: null, next: 'DB-SECOND' });
-    expect(getPublishedLessonNeighbors(topics, 'DB-THIRD')).toEqual({ found: true, previous: 'DB-SECOND', next: null });
+    expect(getPublishedLessonNeighbors(topics, 'db-second')).toEqual({ found: true, previous: 'DB-FIRST', next: 'DB-THIRD', nextLessonNumber: 3 });
+    expect(getPublishedLessonNeighbors(topics, 'first')).toEqual({ found: true, previous: null, next: 'DB-SECOND', nextLessonNumber: 2 });
+    expect(getPublishedLessonNeighbors(topics, 'DB-THIRD')).toEqual({ found: true, previous: 'DB-SECOND', next: null, nextLessonNumber: null });
   });
   it('does not navigate to a missing or unpublished lesson', () => {
-    expect(getPublishedLessonNeighbors(topics, 'missing')).toEqual({ found: false, previous: null, next: null });
+    expect(getPublishedLessonNeighbors(topics, 'missing')).toEqual({ found: false, previous: null, next: null, nextLessonNumber: null });
+  });
+  it('uses the published number when lesson numbers have gaps', () => {
+    const sparse = [{ lessons: [
+      { id: 'second', lessonNumber: 2 }, { id: 'fifth', lessonNumber: 5 },
+    ] }] as CurriculumTopicData[];
+    expect(getPublishedLessonNeighbors(sparse, 'second').nextLessonNumber).toBe(5);
   });
 });

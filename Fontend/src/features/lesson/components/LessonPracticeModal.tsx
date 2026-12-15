@@ -16,6 +16,8 @@ export interface LessonPracticeModalProps {
   learningSummary?: UserLearningSummaryDTO;
   triggerRef?: React.RefObject<HTMLElement | null>;
   onNextLesson?: () => void;
+  nextLessonNumber?: number | null;
+  onBackToLearningPath?: () => void;
   onStepChange?: (stepIndex: number, maxUnlocked: number) => void;
   onLessonComplete?: (quizScore: number, totalQuestions: number, xpEarned: number) => void;
   onRestartLesson?: () => void;
@@ -32,6 +34,8 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
   learningSummary,
   triggerRef,
   onNextLesson,
+  nextLessonNumber,
+  onBackToLearningPath,
   onStepChange,
   onLessonComplete,
   onRestartLesson,
@@ -175,9 +179,10 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
           sourceLessonId={sourceLessonId}
           initialProgress={initialProgress}
           learningSummary={learningSummary}
-          onBackToLearningPath={onClose}
+          onBackToLearningPath={onBackToLearningPath ?? onClose}
           onCloseModal={onClose}
           onNextLesson={onNextLesson}
+          nextLessonNumber={nextLessonNumber}
           onStepChange={handleStepChange}
           onLessonComplete={handleLessonComplete}
           onRestartLesson={onRestartLesson}
