@@ -444,11 +444,6 @@ public class VietQrPaymentService : IVietQrPaymentService
             var plan = plans.FirstOrDefault(p => string.Equals(p.Code, order.TargetId, StringComparison.OrdinalIgnoreCase));
 
             var durationMonths = Math.Clamp(order.DurationMonths, 1, 24);
-            var activeSub = await _context.UserSubscriptions
-                .Where(s => s.UserId == order.UserId && s.Status == "Active")
-                .OrderByDescending(s => s.EndDate)
-                .FirstOrDefaultAsync(cancellationToken);
-
             // If a same-plan term was granted after this order was created, this order belongs
             // to an earlier open-order window (commonly a legacy duplicate). This temporal
             // check also catches terms that have since expired or been replaced. A fresh order
@@ -482,28 +477,7 @@ public class VietQrPaymentService : IVietQrPaymentService
                 return MapToDto(order);
             }
 
-            if (activeSub != null && activeSub.Plan == order.TargetId && activeSub.EndDate.HasValue && activeSub.EndDate.Value > now)
-            {
-                activeSub.EndDate = activeSub.EndDate.Value.AddMonths(durationMonths);
-                activeSub.UpdatedAt = now;
-            }
-            else
-            {
-                if (activeSub != null)
-                {
-                    activeSub.Status = "Replaced";
-                    activeSub.UpdatedAt = now;
-                }
-
-                _context.UserSubscriptions.Add(new UserSubscription
-                {
-                    UserId = order.UserId,
-                    Plan = order.TargetId,
-                    Status = "Active",
-                    StartDate = now,
-                    EndDate = now.AddMonths(durationMonths),
-                });
-            }
+            await PaidSubscriptionFulfillment.ApplyAsync(_context, order.UserId, order.TargetId, durationMonths, now, cancellationToken);
         }
         else if (order.TargetType == "TEACHING_PACKAGE" && Guid.TryParse(order.TargetId, out var packageId))
         {

@@ -90,48 +90,25 @@ public class SubscriptionController : BaseApiController
     }
 
     [HttpPost("upgrade")]
-    [ProducesResponseType(typeof(UserSubscriptionSummaryDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Upgrade([FromBody] UpgradeSubscriptionRequestDto request, CancellationToken cancellationToken)
+    [Authorize(Policy = PolicyConstants.StudentAccess)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public IActionResult Upgrade([FromBody] UpgradeSubscriptionRequestDto request)
     {
-        var userId = GetCurrentUserId();
-        if (!userId.HasValue)
-        {
-            return ProblemDetailsResult(StatusCodes.Status401Unauthorized, "Chưa xác thực", "Vui lòng đăng nhập để nâng cấp gói VIP.");
-        }
-
-        var result = await _subscriptionService.UpgradeAsync(userId.Value, request, cancellationToken);
-        if (!result.Success)
-        {
-            return ProblemDetailsResult(result.StatusCode, result.ErrorTitle ?? "Nâng cấp thất bại", result.ErrorDetail ?? "Không thể nâng cấp gói.");
-        }
-
-        return Ok(result.Subscription);
+        return ProblemDetailsResult(StatusCodes.Status410Gone, "Luồng thanh toán đã thay đổi",
+            "Vui lòng tạo đơn thanh toán VIP qua /api/v1/payments/vietqr/orders.");
     }
 
     [HttpPost("renew")]
-    [ProducesResponseType(typeof(UserSubscriptionSummaryDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Renew([FromBody] RenewSubscriptionRequestDto request, CancellationToken cancellationToken)
+    [Authorize(Policy = PolicyConstants.StudentAccess)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public IActionResult Renew([FromBody] RenewSubscriptionRequestDto request)
     {
-        var userId = GetCurrentUserId();
-        if (!userId.HasValue)
-        {
-            return ProblemDetailsResult(StatusCodes.Status401Unauthorized, "Chưa xác thực", "Vui lòng đăng nhập để gia hạn gói VIP.");
-        }
-
-        var result = await _subscriptionService.RenewAsync(userId.Value, request, cancellationToken);
-        if (!result.Success)
-        {
-            return ProblemDetailsResult(result.StatusCode, result.ErrorTitle ?? "Gia hạn thất bại", result.ErrorDetail ?? "Không thể gia hạn gói.");
-        }
-
-        return Ok(result.Subscription);
+        return ProblemDetailsResult(StatusCodes.Status410Gone, "Luồng thanh toán đã thay đổi",
+            "Vui lòng tạo đơn thanh toán VIP qua /api/v1/payments/vietqr/orders.");
     }
 
     [HttpPost("cancel")]
+    [Authorize(Policy = PolicyConstants.StudentAccess)]
     [ProducesResponseType(typeof(UserSubscriptionSummaryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

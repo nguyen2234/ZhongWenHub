@@ -326,9 +326,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             var plans = await subscriptions.GetPlansAsync(includeInactive: true, token);
             var plan = plans.FirstOrDefault(x => string.Equals(x.Code, order.TargetId, StringComparison.OrdinalIgnoreCase));
             if (plan is null || plan.MonthlyPriceVnd * order.DurationMonths != order.AmountVnd) { order.Status = "REFUND_REQUIRED"; order.AdminNote = "Plan/amount changed after order creation; manual refund review required."; return; }
-            var active = await db.UserSubscriptions.Where(x => x.UserId == order.UserId && x.Status == "Active").OrderByDescending(x => x.EndDate).FirstOrDefaultAsync(token);
-            if (active is not null && active.Plan.Equals(order.TargetId, StringComparison.OrdinalIgnoreCase) && active.EndDate > now) active.EndDate = active.EndDate.Value.AddMonths(order.DurationMonths);
-            else { if (active is not null) active.Status = "Replaced"; db.UserSubscriptions.Add(new UserSubscription { UserId = order.UserId, Plan = order.TargetId, Status = "Active", StartDate = now, EndDate = now.AddMonths(order.DurationMonths) }); }
+            await PaidSubscriptionFulfillment.ApplyAsync(db, order.UserId, order.TargetId, order.DurationMonths, now, token);
         }
         else if (order.TargetType == "TEACHING_PACKAGE" && Guid.TryParse(order.TargetId, out var packageId))
         {
