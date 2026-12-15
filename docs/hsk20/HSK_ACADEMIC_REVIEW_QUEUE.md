@@ -18,3 +18,9 @@
 4. **2 điểm Pinyin hội thoại cần xử lý trong DB:**
    - **HSK 3 — Bài 17 (`dialogue.lines[0]`):** sửa `Xǐao Lì` → `Xiǎo Lì`.
    - **HSK 4 — Bài 6 (`dialogue.lines[2]`):** xác nhận chuẩn ký hiệu thán từ `嗯` (`Ng` vs `Ńg`/`Ňg`/`Ǹg`).
+
+## Xuất câu đọc hiểu từ nguồn staging để duyệt — 2026-12-15
+
+- Bốn tệp `data/hsk30/staging/hsk{1,2,3,4}_reading_passages.json` chứa 36 câu hỏi, lần lượt 6/10/10/10. Có thể tách 144/144 phương án tiếng Trung và Pinyin từ văn bản sẵn có. Cả 36 câu thiếu mảng `optionsVi`. Đây là số liệu của staging, chưa đối chiếu toàn bộ 110 câu nêu trong báo cáo DB ở trên.
+- `python scripts/hsk30/export_reading_review.py` in số lượng. Thêm `--output <đường-dẫn-tệp-mới.json>` để xuất bản đề xuất có nguồn, câu gốc, đáp án và cờ cần duyệt. Công cụ không ghi đè tệp có sẵn, không cập nhật DB và luôn giữ `PENDING_HUMAN_REVIEW`. Bản dịch và độ chính xác học thuật cần được người duyệt xác nhận.
+- `python -m unittest discover -s scripts/hsk30 -p test_export_reading_review.py` đạt 3/3.
