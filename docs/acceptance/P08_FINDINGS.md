@@ -95,3 +95,10 @@ Run from `Fontend` with the isolated QA role credentials supplied via the local 
 - Admin support search now ignores stale responses and displays 10 requests per page. Search and status changes reset the page. Pagination has unit coverage; the browser fixture did not contain enough requests to exercise multiple pages.
 - Admin browser verification covered dashboard filters and a reversible system slogan save, reload and restoration on a separate Testing API. `AdminOperationsUnitTests` passed 9/9, new backend regressions 2/2, `bun test src/tests/admin-support-pagination.test.ts` 1/1, and TypeScript and API builds passed.
 - The guarded P05 desktop workflow verified assignment and grade notification creation, opening via the bell, and persisted read state. Student B could not see or mark Student A's notifications. Read-only SQL confirmed both `IsRead=1`, `ReadAt` set and `LinkUrl=/homework`. The targeted Playwright run passed 1/1 using Edge. Class/enrollment notification UI coverage remains open.
+
+## Free class enrollment notification — 2026-12-15
+
+- Automatically approved free enrollment now sends the student one idempotent notification linking to `/classes` when a linked class exists.
+- The guarded desktop test used synthetic class/package setup, Content Manager approval and Student UI enrollment. The student opened the notification and reached classes. A second student could not see or mark it. SQL confirmed APPROVED enrollment, ACTIVE membership, one notification and `IsRead=1` with `ReadAt` set.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/class-notify-tests --filter 'FullyQualifiedName~TeachingPackageServiceTests.StudentEnrollAndTeacherApprove_AddsStudentToLinkedClass' --verbosity quiet` passed 1/1.
+- `cd Fontend; bunx playwright test --config ../.tmp/playwright-edge.config.cjs --project=desktop-1440 --grep 'Free class enrollment notifies' --reporter=list` passed 1/1 using Edge and the guarded Testing database. Separate schedule-change notification UI was not tested in this run.

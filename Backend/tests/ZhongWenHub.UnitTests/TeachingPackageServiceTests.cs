@@ -182,7 +182,7 @@ public class TeachingPackageServiceTests
             new ZhongWenHub.Data.Entities.ApplicationUser { Id = teacherId, UserName = "teacher1", DisplayName = "Cô Lan" },
             new ZhongWenHub.Data.Entities.ApplicationUser { Id = studentId, UserName = "student1", DisplayName = "Minh", Email = "minh@example.com" });
 
-        var service = new TeachingPackageService(db);
+        var service = new TeachingPackageService(db, new ZhongWenHub.Business.Notifications.NotificationService(db));
         var pkg = await service.CreatePackageAsync(teacherId, new CreateTeachingPackageDto(
             "Gói HSK 3 1-1",
             "Kèm 1-1",
@@ -209,6 +209,13 @@ public class TeachingPackageServiceTests
         var member = await db.TeachingClassMembers.FirstOrDefaultAsync(m => m.ClassId == cls.Id && m.StudentId == studentId);
         Assert.NotNull(member);
         Assert.Equal("ACTIVE", member!.Status);
+        var notice = Assert.Single(await db.UserNotifications.Where(n => n.UserId == studentId).ToListAsync());
+        Assert.Equal($"pkg-enroll-approved:{enrollment.Id}", notice.EventKey);
+        Assert.Equal("/classes", notice.LinkUrl);
+        Assert.False(notice.IsRead);
+        Assert.Single(await db.UserNotifications.Where(n => n.UserId == teacherId).ToListAsync());
+        await service.ApproveEnrollmentAsync(enrollment.Id, teacherId, new ReviewPackageEnrollmentDto());
+        Assert.Equal(1, await db.UserNotifications.CountAsync(n => n.UserId == studentId));
     }
 
     [Fact]

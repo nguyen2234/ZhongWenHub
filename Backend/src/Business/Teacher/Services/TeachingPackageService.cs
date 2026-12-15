@@ -615,6 +615,18 @@ public sealed class TeachingPackageService : ITeachingPackageService
                 "INFO",
                 "/management/teacher/packages",
                 cancellationToken);
+
+            if (enrollment.Status == "APPROVED" && enrollment.TargetClassId.HasValue)
+            {
+                await _notificationService.CreateIdempotentNotificationAsync(
+                    studentId,
+                    $"pkg-enroll-approved:{enrollment.Id}",
+                    "Đăng ký gói học đã được xác nhận",
+                    $"Bạn đã được ghi danh vào lớp của gói \"{pkg.Title}\".",
+                    "SUCCESS",
+                    "/classes",
+                    cancellationToken);
+            }
         }
 
         return await GetEnrollmentDtoAsync(enrollment.Id, cancellationToken);
