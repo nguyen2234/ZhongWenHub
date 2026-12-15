@@ -166,13 +166,28 @@ export const AdminHskRepositoryPage: React.FC = () => {
   const handleSaveVocab = useCallback(async (id: string, dto: UpdateVocabularyDTO, andNext: boolean = false) => {
     try {
       let savedVocab: Vocabulary;
+      const publishRequested = dto.status === 'PUBLISHED';
+      const saveDto: UpdateVocabularyDTO = publishRequested ? { ...dto, status: 'PENDING_REVIEW' } : dto;
       if (id.startsWith('voc-new-')) {
         const createDto: CreateVocabularyDTO = {
-          ...dto,
+          ...saveDto,
         };
         savedVocab = await hskRepositoryService.createVocabularyAsync(createDto);
       } else {
-        savedVocab = await hskRepositoryService.updateVocabularyAsync(id, dto);
+        savedVocab = await hskRepositoryService.updateVocabularyAsync(id, saveDto);
+      }
+      if (publishRequested) {
+        try {
+          savedVocab = await hskRepositoryService.reviewVocabularyAsync(savedVocab.id, {
+            status: 'PUBLISHED',
+            reviewNotes: dto.reviewNotes,
+          });
+        } catch (error) {
+          // Keep the saved draft available if the review request fails.
+          setSelectedVocab(savedVocab);
+          setDataVersion((v) => v + 1);
+          throw error;
+        }
       }
       setDataVersion((v) => v + 1);
 

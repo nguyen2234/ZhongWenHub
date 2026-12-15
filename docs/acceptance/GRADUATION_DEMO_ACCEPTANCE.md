@@ -541,3 +541,9 @@ Người dùng cần restart backend demo cũ theo cấu hình Testing và DB c�
 - Repeated SRS completion previously awarded XP again. Each review session now sends a stable ID, with a new ID when starting again. The API requires `sessionId`, validates ratings and rejects invalid counts. Duplicate completion returns the existing state without adding XP or daily activity.
 - `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/p03-srs --filter 'FullyQualifiedName~SrsSessionIsolationTests'` passed 1/1 on guarded SQL, including six concurrent requests and separate students. SQL confirmed one reward per session.
 - `bun test src/tests/connected-learning.test.ts --test-name-pattern 'awards XP idempotently for SRS session completion'` passed 1/1, and `bunx tsc --noEmit -p tsconfig.app.json` passed. Browser smoke covered login, opening vocabulary, flipping and rating cards, completion and a new review session. The isolated database was removed and both test ports stopped.
+
+### SYS09 HSK publication follow-up
+
+- The vocabulary editor previously saved PUBLISHED through the update endpoint, leaving the review audit fields empty. It now saves the changes for review and calls the existing review endpoint when publication is requested.
+- `node .tmp/content-basic/hsk-browser.cjs` passed with synthetic content on an isolated guarded database. Content Manager created a draft and published another item. Student saw the published detail and could not access the draft. SQL confirmed the reviewer and review timestamp on the published item. The database and test services were removed.
+- `bun run lint src/management/admin/content/pages/AdminHskRepositoryPage.tsx` exited 0 with one existing set-state-in-effect warning. This verifies vocabulary publication, and the approved HSK corpus still needs academic review.
