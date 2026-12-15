@@ -245,6 +245,14 @@ public class SupportTicketsController : BaseApiController
             return Ok(await _supportTicketService.ClaimEscalatedTicketAsync(
                 id, RoleConstants.ContentManager, userId.Value, GetCurrentActorName(), cancellationToken));
         }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(404, "Không tìm thấy", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(409, "Xung đột", ex.Message);
+        }
         catch (UnauthorizedAccessException ex)
         {
             return ProblemDetailsResult(403, "Không có quyền", ex.Message);
@@ -271,6 +279,14 @@ public class SupportTicketsController : BaseApiController
                 dto.FeedbackToSupport ?? string.Empty,
                 cancellationToken));
         }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(404, "Không tìm thấy", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(409, "Xung đột", ex.Message);
+        }
         catch (UnauthorizedAccessException ex)
         {
             return ProblemDetailsResult(403, "Không có quyền", ex.Message);
@@ -295,6 +311,14 @@ public class SupportTicketsController : BaseApiController
             return Ok(await _supportTicketService.UpdateEscalatedTicketStatusAsync(
                 id, RoleConstants.ContentManager, userId.Value, GetCurrentActorName(), "REOPENED", dto?.Reason, cancellationToken));
         }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(404, "Không tìm thấy", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(409, "Xung đột", ex.Message);
+        }
         catch (UnauthorizedAccessException ex)
         {
             return ProblemDetailsResult(403, "Không có quyền", ex.Message);
@@ -311,6 +335,14 @@ public class SupportTicketsController : BaseApiController
         {
             return Ok(await _supportTicketService.UpdateEscalatedTicketStatusAsync(
                 id, RoleConstants.ContentManager, userId.Value, GetCurrentActorName(), "CLOSED", null, cancellationToken));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return ProblemDetailsResult(404, "Không tìm thấy", ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ProblemDetailsResult(409, "Xung đột", ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
