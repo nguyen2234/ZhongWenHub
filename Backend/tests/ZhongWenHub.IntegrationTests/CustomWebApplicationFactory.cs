@@ -21,10 +21,18 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
     private const string DefaultTestConnectionString =
         "Server=.\\SQLEXPRESS;Database=ZhongWenHub_Test;Trusted_Connection=True;TrustServerCertificate=True;";
 
-    public string TestConnectionString { get; } =
+    public string TestConnectionString { get; }
+
+    public CustomWebApplicationFactory() : this(
         Environment.GetEnvironmentVariable("ZHONGWENHUB_TEST_SQLSERVER_CS")
         ?? Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION_STRING")
-        ?? DefaultTestConnectionString;
+        ?? DefaultTestConnectionString) { }
+
+    internal CustomWebApplicationFactory(string connectionString)
+    {
+        DatabaseSafetyGuard.ValidateRuntimeConnection(connectionString, "Testing");
+        TestConnectionString = connectionString;
+    }
 
     private bool IsDisposableCleanDb
     {
