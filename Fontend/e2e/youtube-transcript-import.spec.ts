@@ -41,13 +41,14 @@ test('manager imports and reviews real YouTube captions for student learning', a
     await importButton.click();
     const response = await importResponse;
     expect(response.status()).toBe(200);
-    const draft = await response.json() as Array<{ startMs: number; endMs: number; chineseText: string }>;
+    const draft = await response.json() as Array<{ startMs: number; endMs: number; chineseText: string; vietnameseText: string }>;
     expect(draft.length).toBeGreaterThan(0);
     const first = draft[0];
     await expect(editor.getByLabel('Tiếng Trung 1', { exact: true })).toHaveValue(first.chineseText);
     await expect(editor.getByLabel('Bắt đầu 1', { exact: true })).toHaveValue(String(first.startMs));
     await expect(editor.getByLabel('Kết thúc 1', { exact: true })).toHaveValue(String(first.endMs));
-    await editor.getByLabel('Dịch nghĩa 1', { exact: true }).fill('Bản dịch kiểm thử');
+    expect(first.vietnameseText.trim().length).toBeGreaterThan(0);
+    await expect(editor.getByLabel('Dịch nghĩa 1', { exact: true })).toHaveValue(first.vietnameseText);
     await editor.getByRole('button', { name: 'Lưu phụ đề' }).click();
     await expect(editor.getByRole('status')).toContainText('Đã lưu phụ đề');
     await manager.getByRole('button', { name: 'Đóng quản lý phụ đề' }).click();
@@ -60,7 +61,7 @@ test('manager imports and reviews real YouTube captions for student learning', a
     await manager.getByRole('row').nth(reIndex + 1).getByRole('button', { name: `Quản lý phụ đề video ${title}` }).click();
     editor = manager.getByRole('region', { name: 'Quản lý phụ đề tương tác' });
     await expect(editor.getByLabel('Tiếng Trung 1', { exact: true })).toHaveValue(first.chineseText);
-    await expect(editor.getByLabel('Dịch nghĩa 1', { exact: true })).toHaveValue('Bản dịch kiểm thử');
+    await expect(editor.getByLabel('Dịch nghĩa 1', { exact: true })).toHaveValue(first.vietnameseText);
     const student = await studentContext.newPage();
     await login(student, 'student');
     await student.goto(`/ZhongWenHub/videos/${encodeURIComponent(videoId!)}`);
@@ -68,7 +69,7 @@ test('manager imports and reviews real YouTube captions for student learning', a
     const subtitles = student.getByRole('region', { name: 'Phụ đề tương tác' });
     const line = subtitles.locator('.student-video-subtitle-seek').first();
     await expect(line).toContainText(first.chineseText);
-    await expect(line).toContainText('Bản dịch kiểm thử');
+    await expect(line).toContainText(first.vietnameseText);
     expect(draft.length).toBeGreaterThan(1);
     const seekLine = subtitles.locator('.student-video-subtitle-seek').nth(1);
     await expect(seekLine).toBeEnabled({ timeout: 30_000 });

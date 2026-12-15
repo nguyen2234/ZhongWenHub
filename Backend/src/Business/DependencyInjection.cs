@@ -239,9 +239,6 @@ public static class DependencyInjection
         services.AddScoped<SpeechProviderProfileResolver>();
         services.AddSingleton<IYouTubeTranscriptImportService, YouTubeTranscriptImportService>();
         services.AddHttpClient<ISpeechRecognitionService, GeminiSpeechRecognitionService>();
-        services.AddHttpClient<IVideoSubtitleGenerationService, GeminiVideoSubtitleGenerationService>()
-            .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient<ITextToSpeechService, GeminiTextToSpeechService>();
         services.AddScoped<IAIPronunciationService, AIPronunciationService>();
         services.AddScoped<IAISpeakingService, AISpeakingService>();

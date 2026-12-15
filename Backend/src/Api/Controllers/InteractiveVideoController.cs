@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ZhongWenHub.Business.Authorization;
-using ZhongWenHub.Business.AITutor;
 using ZhongWenHub.Business.Content;
 using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Entities.Learning;
@@ -24,33 +23,7 @@ public sealed class InteractiveVideoController(ApplicationDbContext db) : BaseAp
         if (!string.Equals(video.SourceType, "YouTube", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(video.YouTubeVideoId))
             return BadRequest(new { message = "Chỉ hỗ trợ nhập phụ đề cho video YouTube đã lưu." });
         try { return Ok(await importer.ImportAsync(video.YouTubeVideoId, video.DurationSeconds, ct)); }
-        catch (SubtitleGenerationException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
-    }
-
-    [HttpPost("manage/{videoId:guid}/subtitles/generate"), Authorize(Policy = PolicyConstants.ContentManagementAccess)]
-    public async Task<IActionResult> GenerateSubtitles(Guid videoId, [FromServices] IVideoSubtitleGenerationService generator,
-        [FromServices] IAIUsageLogger usage, CancellationToken ct)
-    {
-        var video = await db.LearningVideos.AsNoTracking().Where(v => v.Id == videoId)
-            .Select(v => new { v.SourceType, v.YouTubeVideoId, v.DurationSeconds }).FirstOrDefaultAsync(ct);
-        if (video is null) return NotFound();
-        if (!string.Equals(video.SourceType, "YouTube", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(video.YouTubeVideoId))
-            return BadRequest(new { message = "Tạo phụ đề AI hiện hỗ trợ video YouTube công khai đã lưu." });
-        var userId = GetUserId();
-        try
-        {
-            await usage.EnsureWithinDailyBudgetAsync(userId, ct);
-            var draft = await generator.GenerateAsync(video.YouTubeVideoId, video.DurationSeconds, ct);
-            await usage.LogAsync(userId, "AI_VIDEO_SUBTITLES", draft.Usage, true, null, ct);
-            return Ok(draft.Segments);
-        }
-        catch (SubtitleGenerationException ex)
-        {
-            if (ex.StatusCode is 502 or 504)
-                await usage.LogAsync(userId, "AI_VIDEO_SUBTITLES", new AIProviderResponse { Provider = "Gemini", Model = "unknown" }, false, $"HTTP_{ex.StatusCode}", ct);
-            return StatusCode(ex.StatusCode, new { message = ex.Message });
-        }
-        catch (AITutorException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
+        catch (YouTubeTranscriptImportException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
     }
 
     [HttpGet("{videoId:guid}/learning-data"), Authorize(Policy = PolicyConstants.StudentAccess)]

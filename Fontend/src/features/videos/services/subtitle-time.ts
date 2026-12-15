@@ -27,7 +27,7 @@ export function parseYouTubeSubtitleDraft(data: unknown, durationSeconds: number
       || s.startMs < 0 || s.endMs <= s.startMs || (durationSeconds > 0 && s.endMs > durationSeconds * 1000)
       || typeof s.chineseText !== 'string' || !s.chineseText.trim() || s.chineseText.length > 1000
       || (s.pinyin != null && (typeof s.pinyin !== 'string' || s.pinyin.length > 1000))
-      || (s.vietnameseText != null && (typeof s.vietnameseText !== 'string' || s.vietnameseText.length > 1000))) {
+      || typeof s.vietnameseText !== 'string' || !s.vietnameseText.trim() || s.vietnameseText.length > 1000) {
       throw new Error(`Dòng phụ đề ${order + 1} không hợp lệ hoặc vượt thời lượng video.`);
     }
     return { order, startMs: s.startMs, endMs: s.endMs, chineseText: s.chineseText, pinyin: typeof s.pinyin === 'string' ? s.pinyin : '', vietnameseText: typeof s.vietnameseText === 'string' ? s.vietnameseText : '', vocabularyId: '' };

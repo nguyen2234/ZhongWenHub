@@ -553,6 +553,18 @@ describe('Video Learning Library Integration & Architecture Contract', () => {
       expect(source).not.toContain('DEMO_VIDEOS');
       expect(source).not.toContain('../data/demoVideos');
     });
+
+    it('places interactive subtitles beside the player and related videos below the layout', () => {
+      const pagePath = path.resolve(__dirname, '../features/videos/pages/VideoDetailPage.tsx');
+      const source = fs.readFileSync(pagePath, 'utf-8');
+      const layoutEnd = source.indexOf('{related.length > 0', source.indexOf('className="student-video-detail-layout"'));
+      expect(source).toContain('<aside className="student-video-subtitle-column">');
+      expect(source.indexOf('aria-label="Phụ đề tương tác"')).toBeGreaterThan(source.indexOf('student-video-subtitle-column'));
+      expect(layoutEnd).toBeGreaterThan(source.indexOf('aria-label="Phụ đề tương tác"'));
+      expect(source.slice(source.indexOf('aria-label="Phụ đề tương tác"'), layoutEnd)).toContain('</div>');
+      expect(source.slice(layoutEnd - 80, layoutEnd)).toContain('</div>');
+      expect(fs.readFileSync(path.resolve(__dirname, '../features/videos/student-videos-page.css'), 'utf-8')).toContain('grid-template-columns:minmax(0,1fr) minmax(320px,380px)');
+    });
   });
 });
 

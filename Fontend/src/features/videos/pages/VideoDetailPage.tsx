@@ -174,6 +174,13 @@ export const VideoDetailPage: React.FC = () => {
           <select aria-label="Tốc độ phát" value={playbackRate} onChange={e => setPlaybackRate(Number(e.target.value))}>
             <option value={0.75}>0,75x</option><option value={1}>1x</option><option value={1.25}>1,25x</option><option value={1.5}>1,5x</option><option value={2}>2x</option>
           </select></label></div>}
+        <div className="student-video-detail-copy">
+          {video.description && <p>{video.description}</p>}
+          {video.lessonTitle && video.lessonId && <Link className="student-video-related-lesson" to={`/lesson/${video.lessonId}`}><BookOpen size={16} /> Bài học liên quan: {video.lessonTitle}<ArrowUpRight size={15} /></Link>}
+          {transcript && <a className="student-video-transcript" href={transcript} target="_blank" rel="noopener noreferrer"><Download size={16} /><span><strong>{video.transcriptPdfName || 'Tài liệu bài học'}</strong><small>Mở tài liệu PDF</small></span><ArrowUpRight size={15} /></a>}
+        </div>
+      </article>
+      <aside className="student-video-subtitle-column">
         <section className="student-video-subtitles" aria-label="Phụ đề tương tác">
           <div className="student-video-subtitle-heading"><h2>Phụ đề học tập</h2>{subtitles.length > 0 && <div>
             <button type="button" aria-pressed={captionsVisible} onClick={() => setCaptionsVisible(v => !v)}>{captionsVisible ? 'Ẩn phụ đề' : 'Hiện phụ đề'}</button>
@@ -191,19 +198,14 @@ export const VideoDetailPage: React.FC = () => {
             return <div key={segment.id} className={active ? 'student-video-subtitle active' : 'student-video-subtitle'}><button type="button" className="student-video-subtitle-seek" disabled={youtubeSyncUnavailable} onClick={() => seekTo(startSeconds)}><strong>{segment.chineseText}</strong>{pinyinVisible && segment.pinyin && <span>{segment.pinyin}</span>}{translationVisible && segment.vietnameseText && <span>{segment.vietnameseText}</span>}<small>{startSeconds.toFixed(3)}s</small></button>{segment.vocabularyId && <Link className="student-video-vocabulary" to={`/vocabulary?wordId=${encodeURIComponent(segment.vocabularyId)}`}><strong>{segment.vocabularyHanzi ?? segment.chineseText}</strong>{segment.vocabularyPinyin && <span>{segment.vocabularyPinyin}</span>}{segment.vocabularyMeaningVi && <span>{segment.vocabularyMeaningVi}</span>}</Link>}</div>;
           })}</div>
         </section>
-        <div className="student-video-detail-copy">
-          {video.description && <p>{video.description}</p>}
-          {video.lessonTitle && video.lessonId && <Link className="student-video-related-lesson" to={`/lesson/${video.lessonId}`}><BookOpen size={16} /> Bài học liên quan: {video.lessonTitle}<ArrowUpRight size={15} /></Link>}
-          {transcript && <a className="student-video-transcript" href={transcript} target="_blank" rel="noopener noreferrer"><Download size={16} /><span><strong>{video.transcriptPdfName || 'Tài liệu bài học'}</strong><small>Mở tài liệu PDF</small></span><ArrowUpRight size={15} /></a>}
-        </div>
-      </article>
-      {related.length > 0 && <aside className="student-video-related"><h2>Video cùng chủ đề</h2>{related.map((item) => {
-        const image = resolveSafeMediaUrl(item.thumbnailUrl);
-        return <Link className="student-video-related-card" key={item.id} to={`/videos/${encodeURIComponent(item.id)}`}>
-          <span className="student-video-related-image">{image ? <img src={image} alt="" loading="lazy" /> : <Film size={20} />}</span>
-          <span><small>HSK {item.hskLevel} · {item.topic}</small><strong>{item.title}</strong><small>{item.durationFormatted}</small></span>
-        </Link>;
-      })}</aside>}
+      </aside>
     </div>
+    {related.length > 0 && <aside className="student-video-related student-video-related-below"><h2>Video cùng chủ đề</h2><div className="student-video-related-grid">{related.map((item) => {
+      const image = resolveSafeMediaUrl(item.thumbnailUrl);
+      return <Link className="student-video-related-card" key={item.id} to={`/videos/${encodeURIComponent(item.id)}`}>
+        <span className="student-video-related-image">{image ? <img src={image} alt="" loading="lazy" /> : <Film size={20} />}</span>
+        <span><small>HSK {item.hskLevel} · {item.topic}</small><strong>{item.title}</strong><small>{item.durationFormatted}</small></span>
+      </Link>;
+    })}</div></aside>}
   </div>;
 };

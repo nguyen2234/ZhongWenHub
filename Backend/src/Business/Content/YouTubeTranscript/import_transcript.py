@@ -1,7 +1,23 @@
-"""Fetch a Chinese caption draft for a validated YouTube ID. Output JSON only."""
+"""Fetch Chinese captions, pinyin and YouTube's Vietnamese-translated captions."""
 import json
 import re
 import sys
+
+
+def align_translations(snippets, translated):
+    vietnamese_by_source = [[] for _ in snippets]
+    for translated_snippet in translated:
+        translated_start = max(0, translated_snippet.start)
+        translated_end = translated_start + max(0, translated_snippet.duration)
+        overlaps = [max(0, min(translated_end, source.start + source.duration) -
+                         max(translated_start, source.start)) for source in snippets]
+        if not overlaps or max(overlaps) <= 0:
+            continue
+        best_source = max(range(len(overlaps)), key=overlaps.__getitem__)
+        text = " ".join(translated_snippet.text.split())
+        if text and len(text) <= 1000:
+            vietnamese_by_source[best_source].append(text)
+    return [" ".join(parts)[:1000] for parts in vietnamese_by_source]
 
 
 def main():
@@ -21,8 +37,15 @@ def main():
                       ('zh', 'zh-hans', 'zh-cn', 'zh-hant', 'zh-tw', 'zh-hk')), None)
         if track is None:
             return 5
+        if not track.is_translatable or not any(language.language_code == 'vi' for language in track.translation_languages):
+            return 7
         snippets = list(track.fetch())
+        translated = list(track.translate('vi').fetch())
+        if not translated:
+            return 7
+        vietnamese_by_source = align_translations(snippets, translated)
         result = []
+        missing_translation = False
         for i, snippet in enumerate(snippets):
             text = " ".join(snippet.text.split())
             start = max(0, round(snippet.start * 1000))
@@ -32,10 +55,16 @@ def main():
             if not text or len(text) > 1000 or end <= start:
                 continue
             pinyin = " ".join(lazy_pinyin(text, style=Style.TONE))[:1000]
+            vietnamese = vietnamese_by_source[i]
+            if not vietnamese:
+                missing_translation = True
+                continue
             result.append(dict(order=len(result), startMs=start, endMs=end,
-                               chineseText=text, pinyin=pinyin, vietnameseText=None))
+                               chineseText=text, pinyin=pinyin, vietnameseText=vietnamese))
             if len(result) >= 2000:
                 return 6
+        if missing_translation:
+            return 7
         if not result:
             return 5
         print(json.dumps(result, ensure_ascii=True))

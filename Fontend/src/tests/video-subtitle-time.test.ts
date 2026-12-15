@@ -15,9 +15,9 @@ describe('millisecond subtitle timing', () => {
     expect(() => parseSubtitleImport('[{"startMs":1.25,"endMs":2.375,"chineseText":"你好"}]')).toThrow();
   });
 
-  it('normalizes YouTube drafts without assuming translations or vocabulary links', () => {
-    expect(parseYouTubeSubtitleDraft([{ startMs: 1250, endMs: 2375, chineseText: '你好', pinyin: null }], 3)).toEqual([
-      { order: 0, startMs: 1250, endMs: 2375, chineseText: '你好', pinyin: '', vietnameseText: '', vocabularyId: '' },
+  it('normalizes YouTube drafts with automatic Vietnamese translation and no vocabulary link', () => {
+    expect(parseYouTubeSubtitleDraft([{ startMs: 1250, endMs: 2375, chineseText: '你好', pinyin: null, vietnameseText: 'Xin chào' }], 3)).toEqual([
+      { order: 0, startMs: 1250, endMs: 2375, chineseText: '你好', pinyin: '', vietnameseText: 'Xin chào', vocabularyId: '' },
     ]);
   });
 
@@ -25,5 +25,6 @@ describe('millisecond subtitle timing', () => {
     expect(() => parseYouTubeSubtitleDraft([], 3)).toThrow();
     expect(() => parseYouTubeSubtitleDraft([{ startMs: 0, endMs: 4000, chineseText: '你好' }], 3)).toThrow();
     expect(() => parseYouTubeSubtitleDraft([{ startMs: 0, endMs: 1000, chineseText: ' ' }], 3)).toThrow();
+    expect(() => parseYouTubeSubtitleDraft([{ startMs: 0, endMs: 1000, chineseText: '你好', vietnameseText: '' }], 3)).toThrow();
   });
 });
