@@ -7,6 +7,17 @@ namespace ZhongWenHub.UnitTests;
 public class QuestionValidationHelperTests
 {
     [Fact]
+    public void ValidateQuestion_SentenceOrderAcceptsExplicitTokensWithoutBracketedPrompt()
+    {
+        var result = QuestionValidationHelper.ValidateQuestion(
+            "sentence-order", "sentence", 1, "EASY", "Sắp xếp câu", "Sắp xếp các từ thành câu",
+            null, null, "Sắp xếp các từ thành câu.", null, null, null,
+            "我想喝茶", "Trật tự câu là chủ ngữ, động từ và tân ngữ.", null,
+            sentenceTokens: ["喝", "我", "茶", "想"]);
+        Assert.True(result.IsValid, string.Join("; ", result.Errors));
+    }
+
+    [Fact]
     public void NormalizeAnswerText_HandlesUnicodeNfkcPunctuationAndPinyin()
     {
         var raw = "  火车站。！？ ";

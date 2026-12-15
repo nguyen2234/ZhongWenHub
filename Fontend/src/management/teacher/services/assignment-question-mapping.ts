@@ -1,13 +1,53 @@
 import type { SharedExerciseItem } from '../../../features/exercise-engine/types';
 
+function canBuildSentence(tokens: string[], sentence: string): boolean {
+  const normalize = (value: string) => value.replace(/\s/g, '');
+  const parts = tokens.map(normalize);
+  const target = normalize(sentence);
+  if (parts.some(p => !p) || parts.reduce((n, p) => n + p.length, 0) !== target.length) return false;
+  const visited = new Set<string>();
+  const used = parts.map(() => false);
+  const visit = (offset: number, count: number): boolean => {
+    if (count === parts.length) return offset === target.length;
+    const key = used.map(v => v ? '1' : '0').join('');
+    if (visited.size >= 10000 || visited.has(key)) return false;
+    visited.add(key);
+    const tried = new Set<string>();
+    for (let i = 0; i < parts.length; i++) {
+      if (used[i] || tried.has(parts[i]) || !target.startsWith(parts[i], offset)) continue;
+      tried.add(parts[i]);
+      used[i] = true;
+      if (visit(offset + parts[i].length, count + 1)) return true;
+      used[i] = false;
+    }
+    return false;
+  };
+  return visit(0, 0);
+}
+
 /**
- * Homework currently submits a single option letter or a text answer.
- * Only import bank questions whose answer can be represented by that contract.
+ * Only import bank questions whose answer can be represented by the
+ * homework contract. Structured answers are validated again on the server.
  */
 export function mapBankQuestionToHomework(question: SharedExerciseItem):
-  { exerciseType: 'single-choice' | 'fill-blank' | 'true-false'; correctAnswer: string } | null {
+  { exerciseType: 'single-choice' | 'fill-blank' | 'true-false' | 'sentence-order' | 'matching'; correctAnswer: string; options?: string[] } | null {
   const type = String(question.type).trim().toLowerCase().replaceAll('_', '-');
   const answer = question.correctAnswer?.trim();
+  if (type === 'sentence-order') {
+    const tokens = question.sentenceTokens?.map(t => t.trim()).filter(Boolean) ?? [];
+    const sentence = question.correctSentence?.trim() || answer;
+    return sentence && tokens.length >= 2 && tokens.length <= 40 && new Set(tokens).size > 1
+      && canBuildSentence(tokens, sentence)
+      ? { exerciseType: 'sentence-order', correctAnswer: sentence, options: tokens } : null;
+  }
+  if (type === 'matching') {
+    const pairs = question.matchingPairs?.map(p => [p.hanzi.trim(), p.meaning.trim()] as const) ?? [];
+    const options = [...pairs.map(p => p[0]), ...pairs.map(p => p[1])];
+    const correctAnswer = JSON.stringify(Object.fromEntries(pairs));
+    return pairs.length >= 2 && pairs.length <= 40 && options.every(Boolean)
+      && new Set(options).size === options.length && correctAnswer.length <= 2000
+      ? { exerciseType: 'matching', correctAnswer, options } : null;
+  }
   if (type === 'true-false') {
     const booleanValue = (value?: string): boolean | undefined => {
       switch (value?.trim().toLowerCase()) {

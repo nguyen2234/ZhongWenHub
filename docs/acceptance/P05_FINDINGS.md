@@ -124,3 +124,12 @@ Existing unit coverage includes assignment lifecycle, teacher ownership, student
 - `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/exercise-types --no-restore --filter "FullyQualifiedName~AssignmentAnswerEvaluatorTests|FullyQualifiedName~QuestionValidationHelperTests|FullyQualifiedName~StudentHomeworkServiceTests" --verbosity quiet` passed 20/20.
 - `cd Fontend; bunx playwright test e2e/student-homework-navigation.spec.ts --project=desktop-1440 --reporter=list` passed 1/1 with the isolated API origin, Edge channel and synthetic student credentials supplied through environment variables. An initial run lacked the password environment variable and was rerun successfully.
 - P05 and Issue #52 remain open for criteria outside this focused check.
+
+## Structured homework follow-up — 2026-12-15
+
+- Added sentence-order and matching bank selection, student-safe presentation, draft restoration and server-side grading. Matching uses opaque, independently ordered IDs. Invalid or incomplete mappings fail closed. Structured inputs are checked against the existing 4,000-character options and 2,000-character answer limits.
+- Sentence validation uses whole tokens, including repetitions, with a bounded search. Fixed bank validation to accept the explicit sentence-token field when the prompt has no bracketed tokens.
+- Browser check using separate synthetic Content Manager, Teacher and Student accounts on the guarded disposable Testing database passed. Created and approved one question of each type, selected both in a published assignment, restored a saved matching draft after reload, completed both questions, submitted and viewed the result. Read-only SQL confirmed one GRADED attempt at 100/100 for the PUBLISHED assignment.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/structured-homework --no-restore --filter "FullyQualifiedName~AssignmentStructuredQuestionsTests|FullyQualifiedName~AssignmentAnswerEvaluatorTests|FullyQualifiedName~QuestionValidationHelperTests" --verbosity quiet` passed 18/18.
+- `cd Fontend; bun test src/tests/assignment-question-mapping.test.ts src/tests/student-homework-behavior.test.ts src/tests/homework-dates.test.ts` passed 15/15. `bunx tsc --noEmit` passed.
+- The browser check covers the basic successful path and one draft reload. Full P05 acceptance remains open.

@@ -307,7 +307,7 @@ export const AssignmentFormDrawer: React.FC<AssignmentFormDrawerProps> = ({
           promptHanzi: p.promptHanzi,
           promptPinyin: p.promptPinyin,
           promptVietnamese: p.promptVietnamese,
-          options: p.options,
+          options: mapped.options ?? p.options,
           correctAnswer: mapped.correctAnswer,
           explanation: p.explanation,
         });

@@ -54,8 +54,11 @@ public static class AssignmentAnswerEvaluator
         return false;
     }
 
-    public static bool IsCorrect(string? questionType, string? correctAnswer, string? optionsJson, string? submitted)
+    public static bool IsCorrect(string? questionType, string? correctAnswer, string? optionsJson, string? submitted, Guid questionId = default)
     {
+        if (string.Equals(questionType, "SENTENCE_ORDER", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(questionType, "MATCHING", StringComparison.OrdinalIgnoreCase))
+            return AssignmentStructuredQuestions.IsCorrect(questionType, correctAnswer, optionsJson, submitted, questionId);
         if (string.Equals(questionType, "TRUE_FALSE", StringComparison.OrdinalIgnoreCase))
         {
             if (!TryTrueFalseChoices(correctAnswer, optionsJson, out var choices, out var letter)) return false;

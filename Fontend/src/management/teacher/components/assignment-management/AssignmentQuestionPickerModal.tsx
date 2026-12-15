@@ -138,7 +138,7 @@ export const AssignmentQuestionPickerModal: React.FC<AssignmentQuestionPickerMod
               Ngân hàng câu hỏi (Shared Exercise Catalog)
             </h3>
             <p className="tp-drawer-subtitle">
-              Chọn câu trắc nghiệm một đáp án, đúng/sai hoặc điền khuyết có đáp án từ ngân hàng.
+              Chọn câu trắc nghiệm một đáp án, đúng/sai, điền khuyết, sắp xếp hoặc ghép nối từ ngân hàng.
             </p>
           </div>
           <button

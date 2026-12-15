@@ -124,6 +124,17 @@ export const RunnerQuestionHost: React.FC<RunnerQuestionHostProps> = ({
     onAnswerChange(val);
   };
 
+  const matchingAnswer = currentAnswer?.value && typeof currentAnswer.value === 'object'
+    && !Array.isArray(currentAnswer.value) ? currentAnswer.value as Record<string, string> : {};
+  const updateMatching = (leftId: string, rightId: string) => {
+    const updated = { ...matchingAnswer };
+    for (const [left, right] of Object.entries(updated)) {
+      if (right === rightId || left === leftId) delete updated[left];
+    }
+    if (rightId) updated[leftId] = rightId;
+    onAnswerChange(updated);
+  };
+
   // Handlers for Sentence Tokens
   const handleSelectToken = (tok: string, idx: number) => {
     const newOrdered = [...orderedTokens, tok];
@@ -264,7 +275,21 @@ export const RunnerQuestionHost: React.FC<RunnerQuestionHostProps> = ({
 
       {/* Embedded ExerciseRenderer in EXAM MODE */}
       <div style={{ minHeight: '260px' }}>
-        <ExerciseRenderer
+        {question.exerciseType === 'matching' && question.matchingData ? (
+          <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
+            <h3>{question.title}</h3>
+            {question.matchingData.leftItems.map((left) => (
+              <label key={left.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+                <span style={{ flex: 1 }}>{left.text}</span>
+                <select value={matchingAnswer[left.id] || ''} onChange={(event) => updateMatching(left.id, event.target.value)}
+                  style={{ flex: 1, padding: '8px', color: 'var(--foreground)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
+                  <option value="">Chọn đáp án</option>
+                  {question.matchingData!.rightItems.map(right => <option key={right.id} value={right.id}>{right.text}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        ) : <ExerciseRenderer
           mode="exam"
           exercise={sharedExercise}
           hasChecked={false}
@@ -282,7 +307,7 @@ export const RunnerQuestionHost: React.FC<RunnerQuestionHostProps> = ({
           selectedRight={selectedRight}
           onLeftClick={handleLeftClick}
           onRightClick={handleRightClick}
-        />
+        />}
       </div>
 
       {/* Navigation Footer */}

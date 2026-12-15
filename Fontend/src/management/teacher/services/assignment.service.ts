@@ -239,6 +239,9 @@ class AssignmentService {
           : qb.options || [],
         correctAnswer: qb.correctAnswer,
         correctOptionIndex: Number.isInteger(qb.correctOptionIndex) ? qb.correctOptionIndex : undefined,
+        matchingPairs: Array.isArray(qb.matchingPairs) ? qb.matchingPairs : undefined,
+        sentenceTokens: Array.isArray(qb.sentenceTokens) ? qb.sentenceTokens : undefined,
+        correctSentence: qb.correctAnswer || undefined,
         explanation: qb.explanation,
         hskLevel: qb.hskLevel || 1,
         difficulty: qb.difficulty || 'MEDIUM',
@@ -1110,7 +1113,12 @@ class AssignmentService {
           instruction: '',
           promptHanzi: q.prompt,
           options: q.options || [],
-          isSupported: mappedType.supported && (q.questionType !== 'TRUE_FALSE' || q.options?.length === 2),
+          sentenceTokens: q.sentenceTokens ?? undefined,
+          matchingData: q.matchingData ?? undefined,
+          isSupported: mappedType.supported && (q.questionType !== 'TRUE_FALSE' || q.options?.length === 2)
+            && (q.questionType !== 'SENTENCE_ORDER' || q.sentenceTokens?.length >= 2)
+            && (q.questionType !== 'MATCHING' || (q.matchingData?.leftItems?.length >= 2
+              && q.matchingData?.leftItems?.length === q.matchingData?.rightItems?.length)),
           unsupportedReason: q.questionType === 'TRUE_FALSE' && q.options?.length !== 2
             ? 'Câu đúng/sai chưa có đáp án chuẩn hợp lệ.' : mappedType.reason,
         };
@@ -1132,6 +1140,8 @@ class AssignmentService {
         timeLimitMinutes: json.timeLimitMinutes,
         maxAttempts: json.maxAttempts,
         totalPoints: json.totalPoints,
+        draftVersion: json.draftVersion,
+        draftAnswers: json.draftAnswers || [],
         questions,
       };
     }

@@ -148,6 +148,15 @@ public class TeacherAssignmentService : ITeacherAssignmentService
         return MapToDetailDto(assignment);
     }
 
+    private static void ValidateStructuredQuestion(CreateAssignmentQuestionDto question)
+    {
+        var type = question.QuestionType?.Trim().ToUpperInvariant();
+        if (type is not ("SENTENCE_ORDER" or "MATCHING")) return;
+        var optionsJson = JsonSerializer.Serialize(question.Options);
+        if (!AssignmentStructuredQuestions.IsValid(type, question.CorrectAnswer, optionsJson))
+            throw new ArgumentException("Câu sắp xếp hoặc ghép nối thiếu dữ liệu hoặc đáp án hợp lệ.");
+    }
+
     public async Task<AssignmentDetailDto> CreateAssignmentAsync(CreateAssignmentDto dto, CancellationToken cancellationToken = default)
     {
         var currentUserId = GetCurrentUserIdOrThrow();
@@ -198,6 +207,7 @@ public class TeacherAssignmentService : ITeacherAssignmentService
             int order = 0;
             foreach (var q in dto.Questions)
             {
+                ValidateStructuredQuestion(q);
                 assignment.Questions.Add(new AssignmentQuestion
                 {
                     QuestionBankItemId = q.QuestionBankItemId,
@@ -269,6 +279,7 @@ public class TeacherAssignmentService : ITeacherAssignmentService
             var order = 0;
             foreach (var q in dto.Questions ?? new List<CreateAssignmentQuestionDto>())
             {
+                ValidateStructuredQuestion(q);
                 var question = q.QuestionBankItemId.HasValue
                     ? unmatchedQuestions.FirstOrDefault(existing => existing.QuestionBankItemId == q.QuestionBankItemId)
                     : unmatchedQuestions.FirstOrDefault(existing => !existing.QuestionBankItemId.HasValue && existing.OrderIndex == order);

@@ -373,7 +373,7 @@ public static partial class QuestionValidationHelper
         }
         else if (normalizedType == "sentence-order")
         {
-            var tokens = ParseBracketedTokens(promptHanzi);
+            var tokens = sentenceTokens?.ToList() ?? ParseBracketedTokens(promptHanzi);
             if (tokens.Count < 2)
             {
                 errors.Add("Bài tập sắp xếp câu không có Options cần ít nhất 2 token [..].");

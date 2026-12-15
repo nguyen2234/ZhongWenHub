@@ -164,6 +164,8 @@ export interface StudentAssignmentRunnerDTO {
   totalPoints: number;
   passingPoints?: number;
   shuffleQuestions?: boolean;
+  draftVersion?: number;
+  draftAnswers?: Array<{ questionId: string; selectedOption?: string | null; textAnswer?: string | null }>;
   questions: StudentRunnerQuestionDTO[];
 }
 

@@ -8,6 +8,18 @@ const base: SharedExerciseItem = {
 };
 
 describe('Bank questions in homework', () => {
+  it('maps structured questions only when all answer data is present', () => {
+    expect(mapBankQuestionToHomework({ ...base, type: 'sentence-order', sentenceTokens: ['我', '喜欢', '中文'], correctAnswer: '我喜欢中文' }))
+      .toEqual({ exerciseType: 'sentence-order', correctAnswer: '我喜欢中文', options: ['我', '喜欢', '中文'] });
+    expect(mapBankQuestionToHomework({ ...base, type: 'sentence-order', sentenceTokens: ['我', '喜欢'], correctAnswer: '我喜欢中文' })).toBeNull();
+    expect(mapBankQuestionToHomework({ ...base, type: 'sentence-order', sentenceTokens: ['ab', 'cd'], correctAnswer: 'acbd' })).toBeNull();
+    expect(mapBankQuestionToHomework({ ...base, type: 'matching', matchingPairs: [
+      { id: '1', hanzi: '你', meaning: 'bạn' }, { id: '2', hanzi: '好', meaning: 'tốt' },
+    ] })).toEqual({ exerciseType: 'matching', options: ['你', '好', 'bạn', 'tốt'], correctAnswer: JSON.stringify({ 你: 'bạn', 好: 'tốt' }) });
+    expect(mapBankQuestionToHomework({ ...base, type: 'matching', matchingPairs: [
+      { id: '1', hanzi: '你', meaning: 'bạn' }, { id: '2', hanzi: '好', meaning: 'bạn' },
+    ] })).toBeNull();
+  });
   it('maps true/false only when the answer and choice order are unambiguous', () => {
     expect(mapBankQuestionToHomework({ ...base, type: 'true-false', options: ['Sai', 'Đúng'], correctOptionIndex: 1 }))
       .toEqual({ exerciseType: 'true-false', correctAnswer: 'B' });

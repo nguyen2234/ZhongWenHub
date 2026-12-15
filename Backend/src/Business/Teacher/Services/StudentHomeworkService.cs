@@ -454,7 +454,7 @@ public class StudentHomeworkService : IStudentHomeworkService
                 }
                 else
                 {
-                    if (AssignmentAnswerEvaluator.IsCorrect(q.QuestionType, q.CorrectAnswer, q.OptionsJson, studentAns))
+                    if (AssignmentAnswerEvaluator.IsCorrect(q.QuestionType, q.CorrectAnswer, q.OptionsJson, studentAns, q.Id))
                     {
                         totalEarned += q.Points;
                     }
@@ -580,7 +580,7 @@ public class StudentHomeworkService : IStudentHomeworkService
             {
                 answerMap.TryGetValue(q.Id, out var ans);
                 var studentAns = ans?.SelectedOption ?? ans?.TextAnswer;
-                var isCorrect = AssignmentAnswerEvaluator.IsCorrect(q.QuestionType, q.CorrectAnswer, q.OptionsJson, studentAns);
+                var isCorrect = AssignmentAnswerEvaluator.IsCorrect(q.QuestionType, q.CorrectAnswer, q.OptionsJson, studentAns, q.Id);
 
                 List<string>? opts = null;
                 if (!string.IsNullOrWhiteSpace(q.OptionsJson))
@@ -643,6 +643,12 @@ public class StudentHomeworkService : IStudentHomeworkService
             }
             if (q.QuestionType.Equals("TRUE_FALSE", StringComparison.OrdinalIgnoreCase))
                 opts = AssignmentAnswerEvaluator.TryTrueFalseChoices(q.CorrectAnswer, q.OptionsJson, out var choices, out _) ? choices : [];
+            var sentenceTokens = q.QuestionType.Equals("SENTENCE_ORDER", StringComparison.OrdinalIgnoreCase)
+                ? AssignmentStructuredQuestions.SentenceTokens(q.Id, q.CorrectAnswer, q.OptionsJson) : null;
+            var matchingData = q.QuestionType.Equals("MATCHING", StringComparison.OrdinalIgnoreCase)
+                ? AssignmentStructuredQuestions.MatchingData(q.Id, q.CorrectAnswer, q.OptionsJson) : null;
+            if (q.QuestionType.Equals("SENTENCE_ORDER", StringComparison.OrdinalIgnoreCase)
+                || q.QuestionType.Equals("MATCHING", StringComparison.OrdinalIgnoreCase)) opts = null;
 
             return new StudentTakingQuestionDto
             {
@@ -650,6 +656,8 @@ public class StudentHomeworkService : IStudentHomeworkService
                 Prompt = q.Prompt,
                 QuestionType = q.QuestionType,
                 Options = opts,
+                SentenceTokens = sentenceTokens,
+                MatchingData = matchingData,
                 Points = q.Points,
                 OrderIndex = q.OrderIndex,
             };
