@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { testCredentials } from './config/test-credentials.config';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
 import { apiBaseUrl, apiUrl } from './helpers/api-url';
+import { approveClass, authHeaders, classPeriod, configureWeeklySchedule, dateInput, enrollFreeClass, createApprovedClass } from './helpers/unified-class-fixture';
 
 const BASE = '/ZhongWenHub';
 let createdClassId: string;
@@ -28,75 +29,57 @@ test.describe('P04 classes, schedule and attendance (isolated Testing database)'
     expect(db.isTestDatabase).toBe(true);
   });
 
-  test('P04-01 create and edit class through teacher UI', async ({ page }) => {
-    await login(page, testCredentials.teacher);
+  test('P04-01 create and edit class through teacher UI', async ({ page, request }) => {
+    const teacherToken = await login(page, testCredentials.teacher);
     const initialClasses = page.waitForResponse((response) =>
       response.url().includes('/api/v1/teacher/classes') && response.request().method() === 'GET' && response.ok(),
       { timeout: 10000 },
     );
     await page.goto(`${BASE}/management/teacher/classes`);
     await initialClasses;
-    await expect(page.locator('.teacher-classes-page')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('Đang tải danh sách lớp học...')).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Lớp học', exact: true })).toBeVisible({ timeout: 15000 });
     const name = `P04 QA ${Date.now()}`;
     createdClassName = name;
-    await page.getByRole('button', { name: /Tạo Lớp Mới/i }).first().click();
-    const createDialog = page.getByRole('dialog', { name: /Tạo Lớp Học Mới/i });
-    await createDialog.getByRole('textbox').first().fill(name);
-    await page.locator('input[placeholder="CLS-HSK3-024"]').fill(`P04-${Date.now().toString().slice(-8)}`);
-    // Official dated sessions require a bounded course period. Set it through
-    // the same date controls a teacher uses; leaving the optional end date blank
-    // correctly makes the confirmation endpoint reject the request with 400.
+    await page.getByRole('button', { name: 'Tạo lớp', exact: true }).click();
+    await page.getByLabel('Tên lớp', { exact: true }).fill(name);
+    await page.getByLabel('Cấp độ HSK').selectOption('level-hsk-1');
+    await page.getByLabel('Học phí (VND)').fill('0');
+    await page.getByLabel('Số buổi').fill('10');
     const dateInputs = page.locator('input[type="date"]');
     await expect(dateInputs).toHaveCount(2);
-    const startDate = new Date();
-    const endDate = new Date(startDate);
-    endDate.setDate(endDate.getDate() + 35);
-    // The drawer's first schedule template defaults to Saturday. Select the
-    // first matching date within the class window for the attendance exercise.
-    const firstSaturday = new Date(startDate);
+    const period = classPeriod();
+    const firstSaturday = new Date(period.start);
     firstSaturday.setDate(firstSaturday.getDate() + ((6 - firstSaturday.getDay() + 7) % 7));
-    const toDateInput = (date: Date) => {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    };
-    await dateInputs.nth(0).fill(toDateInput(startDate));
-    await dateInputs.nth(1).fill(toDateInput(endDate));
-    await page.getByRole('button', { name: /Thêm buổi học/i }).click();
-    await page.getByRole('button', { name: /Tạo lớp học/i }).click();
-    await expect(createDialog).toBeHidden({ timeout: 15000 });
-    const filteredClasses = page.waitForResponse((response) =>
-      response.url().includes('/api/v1/teacher/classes') && response.request().method() === 'GET' && response.ok(),
-      { timeout: 10000 },
-    );
-    await page.getByPlaceholder(/Tìm theo tên hoặc mã lớp/i).fill(name);
-    await filteredClasses;
-    await expect(page.getByRole('link', { name }).first()).toBeVisible({ timeout: 15000 });
-    await page.getByRole('link', { name }).first().click();
-    await expect(page.getByRole('heading', { name }).first()).toBeVisible({ timeout: 15000 });
-    createdClassId = page.url().match(/\/classes\/([^/?#]+)/)?.[1] || '';
-    expect(createdClassId, 'capture actual browser-created ClassId').toBeTruthy();
-    await page.getByRole('button', { name: /Chỉnh sửa/i }).click();
-    const description = page.locator('textarea').first();
-    if (await description.count()) await description.fill('P04 QA edited');
-    await page.getByRole('button', { name: /Cập nhật/i }).click();
+    await dateInputs.nth(0).fill(period.startDate);
+    await dateInputs.nth(1).fill(period.endDate);
+    const created = page.waitForResponse(r => r.url().includes('/teacher/packages') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Tạo bản nháp' }).click();
+    const createdResponse = await created;
+    expect(createdResponse.status()).toBe(201);
+    const { id: packageId } = await createdResponse.json() as { id: string };
+    const card = page.locator('article.tpkg-package', { hasText: name });
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await card.getByRole('button', { name: /Chỉnh sửa/i }).click();
+    await page.getByLabel('Mô tả').fill('P04 QA edited');
+    await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
+    await expect(card.getByText('P04 QA edited')).toBeVisible();
+    createdClassId = await approveClass(request, packageId, teacherToken);
+    const studentToken = await enrollFreeClass(request, packageId);
+    await configureWeeklySchedule(request, createdClassId, teacherToken);
     await page.reload();
+    await card.getByRole('link', { name: 'Quản lý lớp' }).click();
     await expect(page.getByRole('heading', { name }).first()).toBeVisible({ timeout: 15000 });
+    expect(page.url()).toContain(`/classes/${createdClassId}`);
     await page.getByRole('tab', { name: /Học viên|Students/i }).click();
-    await page.getByRole('button', { name: /Thêm Học Viên/i }).click();
     const studentEmail = testCredentials.student.email;
-    await page.getByPlaceholder(/student@zhongwenhub/i).fill(studentEmail);
-    await page.getByRole('button', { name: /Xác nhận ghi danh/i }).click();
     await expect(page.getByRole('table').getByText(studentEmail).first()).toBeVisible({ timeout: 15000 });
     const enrollmentRows = page.getByRole('table').locator('tbody tr');
     const enrollmentCount = await enrollmentRows.count();
-    await page.getByRole('button', { name: /Thêm Học Viên/i }).click();
-    await page.getByPlaceholder(/student@zhongwenhub/i).fill(studentEmail);
-    await page.getByRole('button', { name: /Xác nhận ghi danh/i }).click();
+    const duplicate = await page.request.post(apiUrl(`/teaching-packages/${packageId}/enroll`), { headers: authHeaders(studentToken), data: {} });
+    expect([400, 409]).toContain(duplicate.status());
+    await page.reload();
+    await page.getByRole('tab', { name: /Học viên|Students/i }).click();
     await expect(enrollmentRows).toHaveCount(enrollmentCount);
-    await page.getByRole('button', { name: /Hủy bỏ/i }).click();
 
     // Continue the same browser-created class through official schedule confirmation.
     await page.getByRole('tab', { name: /Lịch Dạy/i }).click();
@@ -109,7 +92,7 @@ test.describe('P04 classes, schedule and attendance (isolated Testing database)'
     expect(confirmResponse.ok(), `schedule confirmation failed for ClassId ${createdClassId}: ${confirmResponse.status()} ${confirmBody}`).toBe(true);
     const generatedSessions = JSON.parse(confirmBody) as Array<{ id: string }>;
     expect(generatedSessions.length, 'official schedule should return generated session IDs').toBeGreaterThan(0);
-    const firstSessionDate = toDateInput(firstSaturday);
+    const firstSessionDate = dateInput(firstSaturday);
     await page.reload();
     await expect(page.getByText(/Thời Khóa Biểu|Lịch Dạy/i).first()).toBeVisible();
 
@@ -196,27 +179,19 @@ test.describe('P04 classes, schedule and attendance (isolated Testing database)'
     await expect(page.getByRole('heading', { name: createdClassName }).first()).toBeVisible({ timeout: 15000 });
   });
 
-  test('P04-03 eligible empty class archives through UI and stays archived after refresh', async ({ page }) => {
+  test('P04-03 eligible empty class archives through UI and stays archived after refresh', async ({ page, request }) => {
     const token = await login(page, testCredentials.teacher);
-    await page.goto(`${BASE}/management/teacher/classes`);
     const archiveName = `P04 Archive QA ${Date.now()}`;
-    await page.getByRole('button', { name: /Tạo Lớp Mới/i }).first().click();
-    const createDialog = page.getByRole('dialog', { name: /Tạo Lớp Học Mới/i });
-    await createDialog.getByRole('textbox').first().fill(archiveName);
-    await page.locator('input[placeholder="CLS-HSK3-024"]').fill(`P04A-${Date.now().toString().slice(-7)}`);
-    await page.getByRole('button', { name: /Tạo lớp học/i }).click();
-    await page.getByPlaceholder(/Tìm theo tên hoặc mã lớp/i).fill(archiveName);
-    await page.getByRole('link', { name: archiveName }).first().click();
+    const { classId: archiveId } = await createApprovedClass(request, token, archiveName);
+    await page.goto(`${BASE}/management/teacher/classes/${archiveId}`);
     await expect(page.getByRole('heading', { name: archiveName }).first()).toBeVisible({ timeout: 15000 });
-    const archiveId = page.url().match(/\/classes\/([^/?#]+)/)?.[1] || '';
-    expect(archiveId).toBeTruthy();
     await page.getByRole('button', { name: /Lưu trữ lớp/i }).click();
     const dialog = page.getByRole('dialog', { name: /Xác nhận lưu trữ lớp học/i });
     await dialog.getByRole('button', { name: 'Lưu trữ lớp', exact: true }).click();
     await expect(page).toHaveURL(new RegExp('/management/teacher/classes$'), { timeout: 15000 });
     await page.reload();
-    await page.getByPlaceholder(/Tìm theo tên hoặc mã lớp/i).fill(archiveName);
-    await expect(page.getByRole('link', { name: archiveName })).toHaveCount(0);
+    const archivedCard = page.locator('article.tpkg-package', { hasText: archiveName });
+    await expect(archivedCard.getByText('Đã lưu trữ')).toBeVisible({ timeout: 15000 });
     const archivedDetail = await page.request.get(`${apiBaseUrl()}/teacher/classes/${archiveId}`, { headers: { Authorization: `Bearer ${token}` } });
     expect(archivedDetail.ok(), await archivedDetail.text()).toBe(true);
     const archivedBody = await archivedDetail.json();
@@ -286,7 +261,7 @@ test.describe('P04 classes, schedule and attendance (isolated Testing database)'
     // The student sidebar uses navigation buttons rather than anchors. Enter the
     // registered student route directly; the subsequent class open/refresh is
     // exercised in the real authenticated browser context.
-    await studentPage.goto(`${BASE}/classes`);
+    await studentPage.goto(`${BASE}/classes?tab=mine`);
     await expect(studentPage).toHaveURL(/\/classes(?:[/?#]|$)/, { timeout: 10000 });
     await expect(studentPage.getByText(createdClassName, { exact: true }).first()).toBeVisible({ timeout: 15000 });
     await studentPage.getByText(createdClassName, { exact: true }).first().click();
@@ -295,7 +270,7 @@ test.describe('P04 classes, schedule and attendance (isolated Testing database)'
     const outsiderContext = await browser.newContext();
     const outsiderPage = await outsiderContext.newPage();
     const outsiderToken = await login(outsiderPage, testCredentials.studentB);
-    await outsiderPage.goto(`${BASE}/classes`);
+    await outsiderPage.goto(`${BASE}/classes?tab=mine`);
     await expect(outsiderPage.getByText(createdClassName, { exact: true })).toHaveCount(0);
     const denied = await outsiderPage.request.get(`${apiBaseUrl()}/teacher/my-enrolled-classes/${createdClassId}`, { headers: { Authorization: `Bearer ${outsiderToken}` } });
     expect([403, 404]).toContain(denied.status());

@@ -77,9 +77,17 @@ export function useLearningTracking() {
     learningEventService.trackQuizSubmitted(score, total, durationMs);
   }, []);
 
-  const getBehaviorSummary = useCallback((): LearningBehaviorSummary => {
-    return learningEventService.generateBehaviorSummary();
+  const getBehaviorSummary = useCallback((studentId?: string): LearningBehaviorSummary => {
+    return learningEventService.generateBehaviorSummary(undefined, studentId);
   }, []);
+
+  const trackTextbookSectionViewed = useCallback((sectionId: string, hskLevel: number) => {
+    learningEventService.trackTextbookSectionViewed(sectionId, hskLevel);
+  }, []);
+  const trackTextbookAudioPlayed = useCallback((hskLevel: number, sectionId?: string) => {
+    learningEventService.trackTextbookAudioPlayed(hskLevel, sectionId);
+  }, []);
+  const getEvents = useCallback((studentId?: string) => learningEventStore.getEvents({ studentId }), []);
 
   return {
     isConsentGranted,
@@ -97,5 +105,8 @@ export function useLearningTracking() {
     trackVocabularyReviewed,
     trackQuizSubmitted,
     getBehaviorSummary,
+    trackTextbookSectionViewed,
+    trackTextbookAudioPlayed,
+    getEvents,
   };
 }

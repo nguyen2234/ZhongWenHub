@@ -70,6 +70,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     const path = location.pathname;
     // Content Manager routes
     if (path.includes('/content-manager/dashboard')) return { group: 'Tổng quan', title: 'Dashboard Học liệu', link: '/management/content-manager/dashboard' };
+    if (path.includes('/content-manager/courses')) return { group: 'Tổng quan', title: 'Duyệt lớp học', link: '/management/content-manager/courses' };
     if (path.includes('/content-manager/hsk-repository')) return { group: 'Học liệu & Biên tập', title: 'Kho HSK', link: '/management/content-manager/hsk-repository' };
     if (path.includes('/content-manager/curriculum/lessons/') && path.includes('/edit')) return { group: 'Học liệu & Biên tập', title: 'Giáo trình / Biên tập bài học', link: path };
     if (path.includes('/content-manager/lesson-editor')) return { group: 'Học liệu & Biên tập', title: 'Giáo trình / Biên tập bài học', link: path };
@@ -87,7 +88,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
     if (path.includes('/teacher/calendar')) return { group: 'Tổng quan', title: 'Lịch giảng dạy', link: '/management/teacher/calendar' };
     if (path.includes('/teacher/classes')) return { group: 'Quản lý giảng dạy', title: 'Lớp học của tôi', link: '/management/teacher/classes' };
     if (path.includes('/teacher/students')) return { group: 'Quản lý giảng dạy', title: 'Học viên', link: '/management/teacher/students' };
-    if (path.includes('/teacher/packages')) return { group: 'Quản lý giảng dạy', title: 'Gói dạy học', link: '/management/teacher/packages' };
+    if (path.includes('/teacher/packages')) return { group: 'Quản lý giảng dạy', title: 'Lớp học', link: '/management/teacher/classes' };
     if (path.includes('/teacher/curricula')) return { group: 'Nghiệp vụ chuyên môn', title: 'Giáo trình', link: '/management/teacher/curricula' };
     if (path.includes('/teacher/lessons')) return { group: 'Nghiệp vụ chuyên môn', title: 'Giáo trình & soạn bài', link: '/management/teacher/lessons' };
     if (path.includes('/teacher/assignments')) return { group: 'Nghiệp vụ chuyên môn', title: 'Bài tập giao lớp', link: '/management/teacher/assignments' };
@@ -558,6 +559,21 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           }
         }
         @media (max-width: 640px) {
+          .management-header-root {
+            padding: 0 10px !important;
+            gap: 8px;
+          }
+          .management-header-leading {
+            flex: 1 1 auto;
+            gap: 6px !important;
+          }
+          .management-header-actions {
+            flex: 0 0 auto;
+            gap: 5px !important;
+          }
+          .management-breadcrumb .breadcrumb-current {
+            display: none;
+          }
           .env-indicator-pill {
             display: none !important;
           }

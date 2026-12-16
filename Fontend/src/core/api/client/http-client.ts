@@ -350,7 +350,16 @@ export class HttpClient {
         if (response.status === 401 && isTrusted && headers.has('authorization')) {
           authTokenService.clearTokens();
         }
-        throw ApiClientError.fromResponse(response.status, responseData);
+        const apiError = ApiClientError.fromResponse(response.status, responseData);
+        const problem = apiError.problemDetails;
+        const isPlanLimit = problem?.title === 'Đã hết lượt trong gói'
+          || (problem?.title === 'Tính năng chưa được mở khóa' && /gói hiện tại chưa mở khóa/i.test(problem.detail ?? ''));
+        if (isPlanLimit && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('zwh:vip-limit-reached', {
+            detail: { title: problem?.title, message: problem?.detail },
+          }));
+        }
+        throw apiError;
       }
 
       if (contentType.toLowerCase().includes('text/html')) {

@@ -32,3 +32,24 @@
 
 1. **Chuẩn hóa trường SourceId:** Cần xây dựng kịch bản chuyển đổi giá trị trong `vocabularies.SourceId` từ số thứ tự nội bộ sang mã định danh chuẩn `HSK-OFFICIAL-002:P<Page>`.
 2. **Kiểm tra từ vựng đa cấp:** Với 48 từ vựng xuất hiện ở nhiều cấp khác nhau, chuyên gia ngôn ngữ cần giữ nguyên nếu đó là từ đa nghĩa phát triển theo trình độ (ví dụ: từ "会" ở HSK 1 là "biết làm gì qua học tập", ở HSK 2/3 là "sẽ, có khả năng", ở HSK 4/5 là "hội nghị, cuộc họp"), tuyệt đối không xóa tự động máy móc.
+
+## 3. Đối chiếu tệp bài tập local ngày 15/12/2026
+
+Các số dưới đây lấy từ `data/hsk30/staging/hsk{1..4}_exercises.json`. Đây là số bản ghi trong tệp staging, chưa xác nhận số bản ghi đang được phục vụ từ cơ sở dữ liệu.
+
+| Cấp HSK 3.0 | Số bài tập | Dạng bài trong tệp | Trạng thái trong tệp |
+| --- | ---: | --- | --- |
+| 1 | 32 | 19 trắc nghiệm, 9 điền chỗ trống, 4 sắp xếp câu | DRAFT |
+| 2 | 60 | 60 trắc nghiệm | DRAFT |
+| 3 | 80 | 80 trắc nghiệm | DRAFT |
+| 4 | 80 | 80 trắc nghiệm | APPROVED |
+
+Tổng cộng 252 bản ghi. Manifest HSK 1 ghi `TECHNICALLY_READY_AWAITING_HUMAN_APPROVAL`; manifest bài tập HSK 2–4 ghi `PENDING_HUMAN_EXPERT_SIGN_OFF`. Trạng thái `APPROVED` của HSK 4 trong tệp chưa chứng minh đã được chuyên gia duyệt. Cần rà soát nội dung, đáp án và nguồn trước khi công bố. Dạng sắp xếp câu cần được kiểm tra riêng theo luồng sử dụng thực tế.
+
+Số liệu cơ sở dữ liệu ở phần 1 thuộc lần kiểm định tháng 11/2026. Lần đối chiếu tệp này không cập nhật kết quả kiểm định cơ sở dữ liệu đó.
+
+## Chuẩn bị bài tập offline — 15/12/2026
+
+- `python scripts/hsk20/prepare_hsk_import.py --dataset hsk30` đối chiếu 60 bài cấp 2 và 80 bài cấp 3. Kiểm tra ID, cấp, lựa chọn, chỉ số và nội dung đáp án; 140/140 qua kiểm tra cấu trúc này. `--json` xuất ánh xạ và tham chiếu bài học. Bản xuất giữ DRAFT và PENDING_HUMAN_REVIEW, chưa xác minh nội dung học thuật hay FK trong DB.
+- Các entrypoint cũ `scripts/hsk30/import_staging_to_test.py` và `import_hsk{2,3,4}_staging_to_test.py` đã bị chặn ở cả chế độ dry-run, commit và rollback vì chúng truy cập trực tiếp DB Test dùng chung. Dùng trình chuẩn bị offline để xem dữ liệu.
+- `python -m unittest discover -s scripts/hsk30 -p test_legacy_import_guard.py -v` đạt 2/2, gồm 12 tổ hợp CLI và gọi hàm trực tiếp. Chưa ghi cơ sở dữ liệu.

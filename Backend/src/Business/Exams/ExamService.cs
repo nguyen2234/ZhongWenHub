@@ -3,7 +3,9 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ZhongWenHub.Business.Common.DTOs;
+using ZhongWenHub.Business.AITutor;
 using ZhongWenHub.Business.Exams.DTOs;
+using ZhongWenHub.Business.Subscriptions;
 using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Entities.Learning;
 using ZhongWenHub.Data.Persistence;
@@ -28,10 +30,12 @@ public class ExamService : IExamService
     };
 
     private readonly ApplicationDbContext _dbContext;
+    private readonly ISubscriptionService? _subscriptionService;
 
-    public ExamService(ApplicationDbContext dbContext)
+    public ExamService(ApplicationDbContext dbContext, ISubscriptionService? subscriptionService = null)
     {
         _dbContext = dbContext;
+        _subscriptionService = subscriptionService;
     }
 
     public async Task<PagedResponse<ExamDto>> GetExamsAsync(
@@ -586,6 +590,20 @@ public class ExamService : IExamService
                 // Expired or stale content version -> finalize the old attempt before starting a new one
                 await FinalizeAttemptInternalAsync(active, exam, null, now > active.ExpiresAt ? active.ExpiresAt : now, isExpired: true, cancellationToken);
                 await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            if (string.Equals(exam.ExamType, "MOCK", StringComparison.OrdinalIgnoreCase) && _subscriptionService is not null)
+            {
+                var entitlements = await _subscriptionService.GetEntitlementsAsync(userId, cancellationToken);
+                if (entitlements.MockExamMonthlyLimit >= 0)
+                {
+                    var monthStartUtc = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                    var attemptsThisMonth = await _dbContext.StudentExamAttempts
+                        .AsNoTracking()
+                        .CountAsync(a => a.UserId == userId && a.StartedAt >= monthStartUtc && a.Exam != null && a.Exam.ExamType == "MOCK", cancellationToken);
+                    if (attemptsThisMonth >= entitlements.MockExamMonthlyLimit)
+                        throw AITutorException.PlanLimitExceeded();
+                }
             }
 
             var created = new StudentExamAttempt

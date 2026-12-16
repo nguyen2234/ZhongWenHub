@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using ZhongWenHub.Business.AITutor;
 using ZhongWenHub.Business.AITutor.DTOs;
 using ZhongWenHub.Business.Authorization;
@@ -11,7 +10,6 @@ namespace ZhongWenHub.Api.Controllers;
 [Authorize(Policy = PolicyConstants.StudentAccess)]
 [ApiController]
 [Route("api/v1/ai-tutor")]
-[EnableRateLimiting("AITutorRateLimit")]
 public class AITutorController : BaseApiController
 {
     private readonly IAITutorService _aiTutorService;

@@ -14,3 +14,9 @@ Date: 2026-12-13. Environment: `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b283
 - No transfer was claimed and no payment was confirmed. The sandbox order remains pending; this avoids fabricating a payment. Admin reconciliation after verified transfer therefore remains untested.
 - Full KH01–KH09 criteria, including the complete required browser matrix and any phase-specific regression, must be checked against Master Issue #39 and linked issues before final acceptance. Existing unit/build/lint regression passed as previously recorded, but this browser journey alone does not establish full acceptance.
 - Do not close KH issues or Master Issue #39 on this evidence alone.
+
+## Basic course acceptance — 2026-12-15
+
+- PASS on an isolated Testing database. Separate Teacher, Content Manager and Student browser sessions created a draft, submitted it, approved it and enrolled the student for free. Re-login displayed the approved enrollment. SQL read-back showed OPEN / APPROVED / ACTIVE for package, enrollment and membership.
+- Fixed missing linked-class enrollment, stale detail responses and payment retry keys. Paid course fulfillment and duplicate prevention are covered by focused payment unit tests. SQL integration for payment concurrency and teacher enrollment passed 8/8 using the command recorded in P07_FINDINGS.md.
+- Frontend `bun test src/tests/student-teaching-packages.behavior.test.ts` passed 4/4. The complete KH acceptance matrix and live payment settlement remain unverified, so the master and child issues remain open.

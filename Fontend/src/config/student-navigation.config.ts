@@ -173,18 +173,11 @@ export const HANBEEGO_STUDENT_NAV_GROUPS: StudentNavCollapsibleGroup[] = [
     defaultOpen: true,
     items: [
       {
-        id: 'teacher-packages',
-        path: '/packages',
-        label: 'Đăng ký lớp học',
-        icon: GraduationCap,
-        matchPrefixes: ['/packages'],
-      },
-      {
         id: 'my-classes',
         path: '/classes',
-        label: 'Lớp học của tôi',
+        label: 'Lớp học',
         icon: Users,
-        matchPrefixes: ['/classes'],
+        matchPrefixes: ['/classes', '/packages'],
       },
       {
         id: 'homework',
@@ -267,7 +260,7 @@ export const STUDENT_MAIN_NAV_ITEMS: StudentNavItem[] = [
       { id: 'mock-exams', path: '/mock-exams', label: 'Thi thử HSK', icon: Award, badge: 'HSK 1-6' },
       { id: 'games', path: '/games', label: 'Trò chơi học tập', icon: Gamepad2 },
       { id: 'homework', path: '/homework', label: 'Bài tập được giao', icon: ClipboardList, badge: '2 mới' },
-      { id: 'classes', path: '/classes', label: 'Lớp học của tôi', icon: Users },
+      { id: 'classes', path: '/classes', label: 'Lớp học', icon: Users },
     ],
   },
   {
@@ -330,16 +323,9 @@ export const ACCOUNT_MENU_ITEMS = [
   {
     id: 'classes',
     path: '/classes',
-    label: 'Lớp học của tôi',
+    label: 'Lớp học',
     icon: Users,
     description: 'Lớp học & giáo viên hướng dẫn',
-  },
-  {
-    id: 'packages',
-    path: '/packages',
-    label: 'Gói dạy học',
-    icon: BookOpen,
-    description: 'Đăng ký gói học kèm với giảng viên',
   },
   {
     id: 'subscription',

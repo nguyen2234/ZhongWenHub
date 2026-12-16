@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using ZhongWenHub.Data.Entities.Learning;
 using ZhongWenHub.Business.AILearning.DTOs;
 using ZhongWenHub.Data.Persistence;
 
@@ -46,31 +47,38 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
         // Exclude legacy or direct-text speaking attempts from StudentPracticeAttempts; speaking is strictly loaded from valid audio speaking attempts
         var practiceAttempts = await _dbContext.StudentPracticeAttempts
             .AsNoTracking()
-            .Where(a => a.UserId == userId && !a.ExerciseId.StartsWith("ai_") && a.Category != "speaking")
+            .Where(a => a.UserId == userId && !a.ExerciseId.StartsWith("ai_") &&
+                !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix) && a.Category != "speaking")
             .OrderByDescending(a => a.AttemptedAt)
             .Take(MaxAttemptsWindow)
             .Select(a => new AttemptRecord(
                 NormalizeSkill(a.Category),
                 string.IsNullOrWhiteSpace(a.TopicTitle) ? (a.KnowledgePointId ?? "Kiến thức tổng hợp") : a.TopicTitle,
+                NormalizeConceptKey(a.KnowledgePointId, NormalizeSkill(a.Category)),
                 a.HskLevel,
                 a.IsCorrect,
                 a.AttemptedAt))
             .ToListAsync(cancellationToken);
 
         // Fetch recent AI-generated exercise attempts with window cap
-        var aiAttempts = await _dbContext.AiExerciseAttempts
+        var aiAttemptEntities = await _dbContext.AiExerciseAttempts
             .AsNoTracking()
             .Include(a => a.AiExercise)
             .Where(a => a.UserId == userId)
             .OrderByDescending(a => a.AttemptedAt)
             .Take(MaxAttemptsWindow)
-            .Select(a => new AttemptRecord(
+            .ToListAsync(cancellationToken);
+        var aiAttempts = aiAttemptEntities.Select(a =>
+        {
+            var metadata = TryReadConceptMetadata(a.AiExercise?.MetadataJson);
+            return new AttemptRecord(
                 NormalizeSkill(a.SkillCategory),
-                a.AiExercise != null ? $"{a.AiExercise.SourceType} HSK {a.AiExercise.HskLevel}" : "Bài tập AI",
+                metadata.Title ?? (a.AiExercise != null ? $"{a.AiExercise.SourceType} HSK {a.AiExercise.HskLevel}" : "Bài tập AI"),
+                metadata.KnowledgePointId ?? $"ai:{a.AiExerciseId:N}",
                 a.AiExercise != null ? a.AiExercise.HskLevel : selectedHsk,
                 a.IsCorrect,
-                a.AttemptedAt))
-            .ToListAsync(cancellationToken);
+                a.AttemptedAt);
+        }).ToList();
 
         // Fetch valid authentic audio speaking attempts (exclude DirectText input)
         var validAudioSpeakingAttempts = await _dbContext.AiSpeakingAttempts
@@ -87,6 +95,7 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
             .Select(a => new AttemptRecord(
                 "speaking",
                 $"Luyện nói {a.PracticeType} HSK {a.HskLevel}",
+                $"speaking:{a.PracticeType}:hsk{a.HskLevel}",
                 a.HskLevel,
                 a.TranscriptAccuracyPercent >= 70.0,
                 a.AttemptedAt))
@@ -260,7 +269,7 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
         // Extract Top Weak Concepts with unique and stable ConceptCode
         var weakConcepts = allAttempts
             .Where(a => !string.IsNullOrWhiteSpace(a.TopicTitle) && !a.SkillCategory.StartsWith("unclassified"))
-            .GroupBy(a => new { a.TopicTitle, a.SkillCategory, a.HskLevel })
+            .GroupBy(a => new { a.ConceptKey, a.TopicTitle, a.SkillCategory, a.HskLevel })
             .Select(g =>
             {
                 var total = g.Count();
@@ -272,6 +281,7 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
                 return new
                 {
                     g.Key.TopicTitle,
+                    g.Key.ConceptKey,
                     g.Key.SkillCategory,
                     g.Key.HskLevel,
                     Total = total,
@@ -286,7 +296,9 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
             .Take(5)
             .Select(x => new WeakConceptDto
             {
-                ConceptCode = GenerateConceptCode(x.HskLevel, x.SkillCategory, x.TopicTitle),
+                ConceptCode = x.ConceptKey.StartsWith("grammar:", StringComparison.Ordinal) || x.ConceptKey.StartsWith("vocabulary:", StringComparison.Ordinal)
+                    ? $"CP-{x.HskLevel}-{x.SkillCategory.ToUpperInvariant()}-{x.ConceptKey[(x.ConceptKey.IndexOf(':') + 1)..]}"
+                    : GenerateConceptCode(x.HskLevel, x.SkillCategory, x.TopicTitle),
                 TitleVi = x.TopicTitle,
                 SkillCategory = x.SkillCategory,
                 HskLevel = x.HskLevel,
@@ -397,5 +409,29 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
         return clean;
     }
 
-    private sealed record AttemptRecord(string SkillCategory, string TopicTitle, int HskLevel, bool IsCorrect, DateTime AttemptedAt);
+    private static (string? KnowledgePointId, string? Title) TryReadConceptMetadata(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return (null, null);
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var id = root.TryGetProperty("knowledgePointId", out var idValue) && idValue.ValueKind == System.Text.Json.JsonValueKind.String ? idValue.GetString() : null;
+            var title = root.TryGetProperty("title", out var titleValue) && titleValue.ValueKind == System.Text.Json.JsonValueKind.String ? titleValue.GetString() : null;
+            return (id, title);
+        }
+        catch (System.Text.Json.JsonException) { return (null, null); }
+    }
+
+    private static string NormalizeConceptKey(string? knowledgePointId, string skillCategory)
+    {
+        if (string.IsNullOrWhiteSpace(knowledgePointId)) return string.Empty;
+        if (Guid.TryParse(knowledgePointId, out var id) && skillCategory is "grammar" or "vocabulary")
+        {
+            return $"{skillCategory}:{id:N}";
+        }
+        return knowledgePointId.Trim();
+    }
+
+    private sealed record AttemptRecord(string SkillCategory, string TopicTitle, string ConceptKey, int HskLevel, bool IsCorrect, DateTime AttemptedAt);
 }

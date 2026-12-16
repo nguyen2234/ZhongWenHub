@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Jpeg;
@@ -72,7 +71,6 @@ public class AuthController : BaseApiController
 
     [HttpPost("register")]
     [AllowAnonymous]
-    [EnableRateLimiting("LoginRateLimit")]
     [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -111,7 +109,6 @@ public class AuthController : BaseApiController
     [HttpPost("refresh")]
     [HttpPost("refresh-token")]
     [AllowAnonymous]
-    [EnableRateLimiting("LoginRateLimit")]
     [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -398,7 +395,6 @@ public class AuthController : BaseApiController
 
     [HttpPost("change-password")]
     [Authorize]
-    [EnableRateLimiting("auth-strict")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDto request, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return ProblemDetailsResult(400, "Dữ liệu không hợp lệ", "Vui lòng kiểm tra lại mật khẩu.");
@@ -410,7 +406,6 @@ public class AuthController : BaseApiController
 
     [HttpPost("forgot-password")]
     [AllowAnonymous]
-    [EnableRateLimiting("LoginRateLimit")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDto request, CancellationToken cancellationToken)
@@ -444,7 +439,6 @@ public class AuthController : BaseApiController
 
     [HttpPost("reset-password")]
     [AllowAnonymous]
-    [EnableRateLimiting("auth-strict")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto request, CancellationToken cancellationToken)

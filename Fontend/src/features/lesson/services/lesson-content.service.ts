@@ -186,6 +186,8 @@ class LessonContentService {
             points: presentation.points,
             exercise: {
               id: String(shared.id),
+              sourceType: typeof e.type === 'string' ? e.type : undefined,
+              sourceSkill: typeof e.skill === 'string' ? e.skill : undefined,
               type: shared.type,
               title: shared.title,
               instruction: shared.instruction,
@@ -194,7 +196,7 @@ class LessonContentService {
               promptVietnamese: shared.promptVietnamese,
               audioUrl: shared.audioUrl,
               options: shared.options || [],
-              correctOptionIndex: shared.correctOptionIndex ?? 0,
+              correctOptionIndex: shared.correctOptionIndex,
               matchingPairs: presentation.matchingPairs ?? shared.matchingPairs,
               sentenceTokens: presentation.sentenceTokens ?? shared.sentenceTokens,
               correctSentence: shared.correctSentence,

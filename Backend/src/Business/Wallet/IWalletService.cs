@@ -21,6 +21,12 @@ public interface IWalletService
         Guid transactionId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<WithdrawalRequestDto>> GetMyWithdrawalsAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<WithdrawalRequestDto> CreateWithdrawalAsync(Guid userId, CreateWithdrawalRequestDto dto, CancellationToken cancellationToken = default);
+    Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<WithdrawalRequestDto>> GetAdminWithdrawalsAsync(int page = 1, int pageSize = 50, string? status = null, CancellationToken cancellationToken = default);
+    Task<WithdrawalRequestDto> ReviewWithdrawalAsync(Guid adminId, Guid withdrawalId, bool approve, ReviewWithdrawalRequestDto dto, CancellationToken cancellationToken = default);
+    Task<WithdrawalRequestDto> CompleteWithdrawalAsync(Guid adminId, Guid withdrawalId, string payoutReference, CancellationToken cancellationToken = default);
+
     Task<StudentVipHistoryDto> GetMyVipHistoryAsync(
         Guid userId,
         CancellationToken cancellationToken = default);

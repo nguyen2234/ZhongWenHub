@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ZhongWenHub.Business.Authorization;
+using ZhongWenHub.Business.Content;
 using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Entities.Learning;
 using ZhongWenHub.Data.Persistence;
@@ -13,6 +14,18 @@ namespace ZhongWenHub.Api.Controllers;
 [Route("api/v1/videos")]
 public sealed class InteractiveVideoController(ApplicationDbContext db) : BaseApiController
 {
+    [HttpPost("manage/{videoId:guid}/subtitles/import-youtube"), Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    public async Task<IActionResult> ImportYouTubeSubtitles(Guid videoId, [FromServices] IYouTubeTranscriptImportService importer, CancellationToken ct)
+    {
+        var video = await db.LearningVideos.AsNoTracking().Where(v => v.Id == videoId)
+            .Select(v => new { v.SourceType, v.YouTubeVideoId, v.DurationSeconds }).FirstOrDefaultAsync(ct);
+        if (video is null) return NotFound();
+        if (!string.Equals(video.SourceType, "YouTube", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(video.YouTubeVideoId))
+            return BadRequest(new { message = "Chỉ hỗ trợ nhập phụ đề cho video YouTube đã lưu." });
+        try { return Ok(await importer.ImportAsync(video.YouTubeVideoId, video.DurationSeconds, ct)); }
+        catch (YouTubeTranscriptImportException ex) { return StatusCode(ex.StatusCode, new { message = ex.Message }); }
+    }
+
     [HttpGet("{videoId:guid}/learning-data"), Authorize(Policy = PolicyConstants.StudentAccess)]
     public async Task<IActionResult> GetLearningData(Guid videoId, CancellationToken ct)
     {

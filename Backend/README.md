@@ -47,6 +47,12 @@ Truy cập Swagger UI tại:
 dotnet test
 ```
 
+### Nhập phụ đề YouTube cho video tương tác
+
+Content Manager có thể nhập phụ đề tiếng Trung từ video YouTube đã lưu trong màn hình quản lý phụ đề. Hệ thống tạo Pinyin và trả về bản nháp để biên tập, bổ sung nghĩa tiếng Việt rồi lưu bằng luồng hiện có. Video cần có phụ đề tiếng Trung khả dụng và thời lượng tối đa 7200 giây.
+
+Máy chạy API cần Python 3 và các thư viện trong `YouTubeTranscript/requirements.txt` được sao chép vào thư mục output khi build/publish. Tạo môi trường ảo và cài bằng `python -m pip install -r <đường-dẫn>/YouTubeTranscript/requirements.txt`. Đặt `YouTubeTranscript__PythonExecutable` thành đường dẫn tuyệt đối tới Python trong môi trường ảo nếu Python mặc định không chứa thư viện. Nếu YouTube chặn IP mạng máy chủ, có thể cấu hình một proxy HTTP/HTTPS được phép truy cập YouTube qua `YouTubeTranscript__ProxyUrl` (nên cấp bằng environment variable hoặc secret store, không ghi thông tin xác thực vào Git). Không cấu hình proxy hoặc dùng proxy không được YouTube chấp nhận thì tính năng vẫn không thể tải phụ đề từ IP đang bị chặn. API cần truy cập mạng tới YouTube. YouTube có thể giới hạn truy cập hoặc thay đổi giao diện, vì vậy hãy kiểm tra quyền sử dụng nội dung và khả năng truy cập tại môi trường triển khai.
+
 ## 7. Tài Khoản Seed Mặc Định (Môi trường Dev/Test)
 * **Super Admin:** `superadmin@zhongwenhub.edu.vn` / `SuperAdmin123!` (Role: `SUPER_ADMIN`)
 * **Admin:** `admin@zhongwenhub.edu.vn` / `AdminPassword123!` (Role: `ADMIN`)

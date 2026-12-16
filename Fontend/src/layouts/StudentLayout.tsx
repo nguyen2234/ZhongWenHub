@@ -17,6 +17,7 @@ import { StudentBottomNav } from './components/StudentBottomNav';
 import { ACCOUNT_MENU_ITEMS } from '../config/student-navigation.config';
 import { useAuthContext } from '../features/auth/context/AuthContext';
 import { resolveSafeAvatarUrl } from '../features/auth/services/avatar-url';
+import { VipLimitNotice } from '../features/subscription/components/VipLimitNotice';
 import './student-shell.css';
 
 export const StudentLayout: React.FC = () => {
@@ -131,7 +132,7 @@ export const StudentLayout: React.FC = () => {
     if (pathname.startsWith('/grammar')) return 'Ngữ pháp tiếng Trung HSK';
     if (pathname.startsWith('/mock-exams')) return 'Thi thử HSK Chuẩn hóa';
     if (pathname.startsWith('/games')) return 'Trò chơi Học tiếng Trung';
-    if (pathname.startsWith('/classes')) return 'Lớp học của tôi';
+    if (pathname.startsWith('/classes')) return 'Lớp học';
     if (pathname.startsWith('/learning-results')) return 'Kết quả & Đánh giá Học tập';
     if (pathname.startsWith('/progress')) return 'Tiến độ & Thống kê Học tập';
     if (pathname.startsWith('/leaderboard')) return 'Bảng xếp hạng Học viên';
@@ -855,6 +856,7 @@ export const StudentLayout: React.FC = () => {
           }
         }
       `}</style>
+      <VipLimitNotice />
     </div>
   );
 };

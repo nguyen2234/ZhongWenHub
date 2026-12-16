@@ -340,9 +340,10 @@ public class AdminUserService : IAdminUserService
                 rangeStartUtc = now.Date.AddDays(-89);
                 break;
             case "custom":
-                rangeStartUtc = (filter.StartDate ?? now.Date.AddDays(-29)).ToUniversalTime().Date;
+                // Date inputs represent calendar dates. Treat their boundaries as UTC regardless of host timezone.
+                rangeStartUtc = DateTime.SpecifyKind((filter.StartDate ?? now.Date.AddDays(-29)).Date, DateTimeKind.Utc);
                 rangeEndUtc = filter.EndDate.HasValue
-                    ? filter.EndDate.Value.ToUniversalTime().Date.AddDays(1).AddTicks(-1)
+                    ? DateTime.SpecifyKind(filter.EndDate.Value.Date, DateTimeKind.Utc).AddDays(1).AddTicks(-1)
                     : now;
                 if (rangeEndUtc < rangeStartUtc) rangeEndUtc = rangeStartUtc.AddDays(1).AddTicks(-1);
                 if ((rangeEndUtc - rangeStartUtc).TotalDays > 365) rangeStartUtc = rangeEndUtc.Date.AddDays(-364);
@@ -512,8 +513,8 @@ public class AdminUserService : IAdminUserService
 
         // Support Tickets
         var ticketsAll = await _dbContext.SupportTickets.AsNoTracking().ToListAsync(cancellationToken);
-        var openTickets = ticketsAll.Count(t => t.Status == "NEW");
-        var inProgressTickets = ticketsAll.Count(t => t.Status == "IN_PROGRESS" || t.Status == "WAITING_STUDENT");
+        var openTickets = ticketsAll.Count(t => t.Status is "NEW" or "OPEN" or "REOPENED");
+        var inProgressTickets = ticketsAll.Count(t => t.Status is "IN_PROGRESS" or "WAITING_STUDENT" or "WAITING_CUSTOMER" or "ESCALATED");
         var resolvedTickets = ticketsAll.Count(t => t.Status == "RESOLVED" || t.Status == "CLOSED");
         var pendingSupportTickets = openTickets + inProgressTickets;
         var newSupportTicketsInRange = ticketsAll.Count(t => t.CreatedAt >= rangeStartUtc && t.CreatedAt <= rangeEndUtc);

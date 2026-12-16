@@ -3,6 +3,7 @@ import { studentHomeworkService } from './student-homework.service';
 import { authTokenService } from '../../../core/api/client/auth-token.service';
 import { defaultApiConfig } from '../../../core/api/client/api-config';
 import { authService } from '../../auth/services/authService';
+import { parseHomeworkUtcDate } from '../homework-dates';
 import type {
   StudentAssignmentAttempt,
   StudentQuestionAnswer,
@@ -21,7 +22,7 @@ function toServerAnswerEntries(answers?: Record<string, StudentQuestionAnswer>) 
         textAnswer = ans.value;
       }
     } else if (Array.isArray(ans.value)) {
-      textAnswer = ans.value.join(', ');
+      textAnswer = ans.exerciseType === 'sentence-order' ? JSON.stringify(ans.value) : ans.value.join(', ');
     } else if (ans.value && typeof ans.value === 'object') {
       textAnswer = JSON.stringify(ans.value);
     }
@@ -112,12 +113,13 @@ class StudentAttemptService {
     }
   }
 
-  rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number; timeSpentSeconds?: number; draftVersion?: number; draftAnswers?: Array<{ questionId: string; selectedOption?: string | null; textAnswer?: string | null }> }, studentId: string): StudentAssignmentAttempt {
+  rememberServerAttempt(taking: { submissionId: string; assignmentId: string; startedAt?: string; timeLimitMinutes?: number; attemptNumber?: number; timeSpentSeconds?: number; draftVersion?: number; questionTypes?: Record<string, string>; draftAnswers?: Array<{ questionId: string; selectedOption?: string | null; textAnswer?: string | null }> }, studentId: string): StudentAssignmentAttempt {
     this.hydrateFromStorage(studentId);
     const existing = this.attemptsStore.find((attempt) => attempt.id === taking.submissionId && attempt.studentId === studentId);
-    const startedAt = taking.startedAt || existing?.startedAt || new Date().toISOString();
+    const startedAtMs = parseHomeworkUtcDate(taking.startedAt || existing?.startedAt || new Date().toISOString());
+    const startedAt = new Date(startedAtMs).toISOString();
     const expiresAt = taking.timeLimitMinutes && taking.timeLimitMinutes > 0
-      ? new Date(Date.parse(startedAt) + taking.timeLimitMinutes * 60_000).toISOString()
+      ? new Date(startedAtMs + taking.timeLimitMinutes * 60_000).toISOString()
       : undefined;
     const serverAnswers: Record<string, StudentQuestionAnswer> = {};
     if (Array.isArray(taking.draftAnswers)) {
@@ -125,10 +127,20 @@ class StudentAttemptService {
         if (!item?.questionId) continue;
         const text = item.textAnswer ?? undefined;
         const selectedOption = item.selectedOption ?? undefined;
+        const type = taking.questionTypes?.[item.questionId];
+        let value: StudentQuestionAnswer['value'] = text ?? selectedOption ?? '';
+        if (text && (type === 'sentence-order' || type === 'matching')) {
+          try {
+            const parsed = JSON.parse(text);
+            if (type === 'sentence-order' && Array.isArray(parsed) && parsed.every(x => typeof x === 'string')) value = parsed;
+            if (type === 'matching' && parsed && !Array.isArray(parsed) && typeof parsed === 'object'
+              && Object.values(parsed).every(x => typeof x === 'string')) value = parsed;
+          } catch { /* Keep the original answer if a draft is malformed. */ }
+        }
         serverAnswers[item.questionId] = {
           questionId: item.questionId,
-          exerciseType: selectedOption ? 'multiple-choice' : 'fill-blank',
-          value: text ?? selectedOption ?? '',
+          exerciseType: (type || (selectedOption ? 'multiple-choice' : 'fill-blank')) as StudentQuestionAnswer['exerciseType'],
+          value,
           answeredAt: new Date().toISOString(),
         };
       }

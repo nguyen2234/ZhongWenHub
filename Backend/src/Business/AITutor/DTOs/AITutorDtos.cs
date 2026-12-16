@@ -32,6 +32,18 @@ public sealed class AITutorContextDto
     public List<string>? Weaknesses { get; set; }
     public string? LearningGoal { get; set; }
     public string? LanguagePreference { get; set; }
+    public AITutorLearningBehaviorDto? LearningBehavior { get; set; }
+}
+
+public sealed class AITutorLearningBehaviorDto
+{
+    public int? TotalAttempts { get; set; }
+    public int? AccuracyPercent { get; set; }
+    public int? HintUsageCount { get; set; }
+    public int? ActiveLearningMinutes { get; set; }
+    public int? TextbookSectionViews { get; set; }
+    public int? TextbookAudioPlays { get; set; }
+    public int? VocabularySaves { get; set; }
 }
 
 public sealed class AITutorVocabularyWordDto

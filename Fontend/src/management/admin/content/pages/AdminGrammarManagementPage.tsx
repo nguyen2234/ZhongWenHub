@@ -6,7 +6,6 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   Plus,
-  RotateCcw,
   Eye,
   Edit3,
   BookOpen,
@@ -18,12 +17,12 @@ import {
 } from 'lucide-react';
 import {
   Pagination,
-  ConfirmDialog,
 } from '../../../shared/components';
 import { ContentStatusBadge } from '../components/ContentStatusBadge';
 import { AdminGrammarDetailDrawer } from '../components/AdminGrammarDetailDrawer';
 import { AdminCreateGrammarModal } from '../components/AdminCreateGrammarModal';
 import { adminGrammarService } from '../services/admin-grammar.service';
+import { curriculumService } from '../services/curriculum.service';
 import type {
   AdminGrammarPoint,
   AdminGrammarFilters,
@@ -64,7 +63,6 @@ export const AdminGrammarManagementPage: React.FC = () => {
   const [selectedGrammar, setSelectedGrammar] = useState<AdminGrammarPoint | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
 
@@ -81,6 +79,30 @@ export const AdminGrammarManagementPage: React.FC = () => {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [lessonLabels, setLessonLabels] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let isActive = true;
+    curriculumService
+      .syncFromApi()
+      .then(() => {
+        if (!isActive) return;
+        const labels = Object.fromEntries(
+          curriculumService.getLessons().map((lesson) => [
+            lesson.id,
+            `Bài ${lesson.lessonNumber}: ${lesson.titleVi || lesson.titleZh}`,
+          ])
+        );
+        setLessonLabels(labels);
+      })
+      .catch((error) => {
+        console.warn('[AdminGrammarPage] Could not load lesson names for links:', error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -182,16 +204,6 @@ export const AdminGrammarManagementPage: React.FC = () => {
       alert(err?.message || 'Không thể tạo điểm ngữ pháp trên máy chủ.');
     }
   }, []);
-
-  const handleResetData = useCallback(async () => {
-    try {
-      await adminGrammarService.resetToDefault();
-      setVersion((v) => v + 1);
-    } finally {
-      setIsResetConfirmOpen(false);
-      handleCloseDrawer();
-    }
-  }, [handleCloseDrawer]);
 
   const location = useLocation();
   const isContentManager = location.pathname.includes('/content-manager');
@@ -383,16 +395,6 @@ export const AdminGrammarManagementPage: React.FC = () => {
         }
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <button
-              type="button"
-              className="ds-btn ds-btn-secondary"
-              onClick={() => setIsResetConfirmOpen(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '36px' }}
-              title="Khôi phục dữ liệu ban đầu nếu bị thay đổi"
-            >
-              <RotateCcw size={14} />
-              <span>Reset demo</span>
-            </button>
             <button
               type="button"
               className="ds-btn ds-btn-primary"
@@ -645,6 +647,11 @@ export const AdminGrammarManagementPage: React.FC = () => {
         onDelete={handleDeleteGrammar}
         onNavigateToExercises={handleNavigateToExercises}
         onNavigateToLesson={handleNavigateToLesson}
+        linkedLessonLabel={
+          selectedGrammar?.linkedLessonIds[0]
+            ? lessonLabels[selectedGrammar.linkedLessonIds[0]]
+            : undefined
+        }
       />
 
       {/* Create Modal */}
@@ -654,16 +661,6 @@ export const AdminGrammarManagementPage: React.FC = () => {
         onSubmit={handleCreateGrammar}
       />
 
-      {/* Reset Confirmation Dialog */}
-      <ConfirmDialog
-        isOpen={isResetConfirmOpen}
-        title="Khôi phục dữ liệu Ngữ pháp gốc"
-        message="Hành động này sẽ thiết lập lại toàn bộ danh mục các điểm ngữ pháp chuẩn HSK 1 - 6 và xóa bỏ các thay đổi cục bộ trong phiên làm việc. Bạn có chắc chắn muốn thực hiện?"
-        confirmLabel="Đồng ý khôi phục"
-        cancelLabel="Hủy bỏ"
-        onConfirm={handleResetData}
-        onCancel={() => setIsResetConfirmOpen(false)}
-      />
     </div>
   );
 };

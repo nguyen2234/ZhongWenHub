@@ -10,7 +10,7 @@ const asEditable = (settings: SystemSettings): EditableSettings => ({
   defaultLanguage: settings.defaultLanguage ?? 'vi-VN', timezone: settings.timezone ?? 'Asia/Ho_Chi_Minh', systemNotice: settings.systemNotice ?? '',
 });
 const formatUpdated = (value?: string) => {
-  if (!value || Number.isNaN(Date.parse(value))) return 'Chưa có thông tin cập nhật';
+  if (!value || Number.isNaN(Date.parse(value)) || Date.parse(value) <= 0) return 'Chưa có thông tin cập nhật';
   return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 };
 

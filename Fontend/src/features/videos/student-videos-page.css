@@ -62,8 +62,9 @@
 .student-video-skeleton > span:last-child { width:55%; margin-top:9px; }
 .student-video-back { display:inline-flex; align-items:center; gap:7px; min-height:38px; margin-bottom:16px; color:var(--video-muted); font-size:13px; font-weight:650; text-decoration:none; }
 .student-video-back:hover { color:var(--video-accent); }
-.student-video-detail-layout { display:grid; grid-template-columns:minmax(0,1fr) 310px; align-items:start; gap:28px; }
+.student-video-detail-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,380px); align-items:start; gap:24px; }
 .student-video-main { min-width:0; }
+.student-video-subtitle-column { min-width:0; }
 .student-video-player { display:grid; width:100%; aspect-ratio:16/9; overflow:hidden; place-items:center; border-radius:var(--radius-xl,16px); background:#111; }
 .student-video-player iframe, .student-video-player video { display:block; width:100%; height:100%; border:0; object-fit:contain; }
 .student-video-player-tools { display:flex; justify-content:flex-end; margin-top:9px; }
@@ -81,6 +82,9 @@
 .student-video-transcript span { display:flex; flex-direction:column; gap:3px; }
 .student-video-transcript small { color:var(--video-muted); font-size:11px; }
 .student-video-related { display:flex; flex-direction:column; gap:12px; padding-top:3px; }
+.student-video-related-below { margin-top:26px; padding-top:20px; border-top:1px solid var(--video-border); }
+.student-video-related-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.student-video-related-grid .student-video-related-card { grid-template-columns:130px minmax(0,1fr); }
 .student-video-related h2 { margin:0 0 3px; font-size:16px; }
 .student-video-related-card { display:grid; grid-template-columns:112px minmax(0,1fr); gap:11px; color:inherit; text-decoration:none; }
 .student-video-related-card:hover strong { color:var(--video-accent); }
@@ -90,9 +94,34 @@
 .student-video-related-card strong { display:-webkit-box; overflow:hidden; font-size:13px; line-height:1.4; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
 .student-video-detail-skeleton { display:grid; aspect-ratio:16/9; max-width:920px; place-items:center; overflow:hidden; border-radius:var(--radius-xl,16px); background:var(--secondary,#f1f5f9); }
 .student-video-detail-skeleton > div { width:38px; height:38px; border:3px solid var(--video-border); border-top-color:var(--video-accent); border-radius:50%; animation:video-spin .8s linear infinite; }
+
+.student-video-main { min-width:0; }
+.student-video-detail-heading { margin-bottom:18px; }
+.student-video-detail-heading h1 { margin:9px 0 0; font-size:clamp(23px,2.8vw,32px); line-height:1.25; letter-spacing:-.03em; }
+.student-video-player { position:relative; }
+.student-youtube-player, .student-youtube-player iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.student-youtube-player:empty::before { content:"Đang tải trình phát…"; display:grid; height:100%; place-items:center; color:#fff; font-size:14px; }
+.student-video-caption-overlay { position:absolute; z-index:1; bottom:12%; left:50%; transform:translateX(-50%); width:max-content; max-width:92%; padding:7px 13px; border-radius:8px; background:rgba(0,0,0,.78); color:#fff; text-align:center; pointer-events:none; line-height:1.4; }
+.student-video-caption-overlay strong, .student-video-caption-overlay span { display:block; }
+.student-video-caption-overlay strong { font-size:clamp(16px,2vw,24px); }
+.student-video-caption-overlay span { font-size:clamp(11px,1.3vw,16px); }
+.student-video-subtitles { padding:16px; border:1px solid var(--video-border); border-radius:14px; background:var(--video-surface); }
+.student-video-subtitle-heading, .student-video-subtitle-heading > div { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.student-video-subtitle-heading { justify-content:space-between; gap:12px; }
+.student-video-subtitle-heading h2 { margin:0; font-size:18px; }
+.student-video-subtitles button:not(.student-video-subtitle-seek) { min-height:34px; padding:6px 10px; border:1px solid var(--video-border); border-radius:8px; background:var(--video-surface); color:var(--video-ink); cursor:pointer; font-size:12px; }
+.student-video-subtitles button[aria-pressed="true"] { background:var(--primary-light); color:var(--video-accent); border-color:var(--primary-border); }
+.student-video-subtitles > p { color:var(--video-muted); font-size:13px; }
+.student-video-transcript-list { display:grid; gap:7px; max-height:min(58vh,620px); overflow:auto; }
+.student-video-subtitle { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--video-border); border-radius:9px; }
+.student-video-subtitle.active { border-color:var(--primary-border); background:var(--primary-light); }
+.student-video-subtitle-seek { display:grid; flex:1; gap:3px; padding:3px; border:0; background:transparent; color:var(--video-ink); text-align:left; cursor:pointer; }
+.student-video-subtitle-seek span, .student-video-subtitle-seek small, .student-video-vocabulary { color:var(--video-muted); font-size:12px; }
+.student-video-vocabulary { display:grid; gap:3px; text-decoration:none; }
 @keyframes video-spin { to { transform:rotate(360deg); } }
 @keyframes video-shimmer { to { background-position:-200% 0; } }
-@media (max-width: 960px) { .student-video-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .student-video-detail-layout { grid-template-columns:minmax(0,1fr) 250px; gap:20px; } .student-video-related-card { grid-template-columns:90px minmax(0,1fr); } }
+@media (max-width: 960px) { .student-video-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .student-video-detail-layout { grid-template-columns:minmax(0,1fr) minmax(290px,340px); gap:18px; } .student-video-related-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .student-video-related-card { grid-template-columns:90px minmax(0,1fr); } }
+@media (max-width: 800px) { .student-video-detail-layout { grid-template-columns:1fr; gap:20px; } .student-video-related-grid { grid-template-columns:1fr; } .student-video-transcript-list { max-height:420px; } }
 @media (max-width: 680px) {
   .student-video-page { width:min(100% - 32px,1280px); padding:24px 0 88px; }
   .student-video-heading { align-items:flex-start; margin-bottom:18px; }
@@ -121,6 +150,8 @@
   .student-video-pagination { gap:10px; }
   .student-video-pagination button { padding:0 10px; }
   .student-video-detail-layout { grid-template-columns:1fr; gap:24px; }
+  .student-video-related-grid { grid-template-columns:1fr; }
+  .student-video-transcript-list { max-height:420px; }
   .student-video-back { margin-bottom:12px; }
   .student-video-player { border-radius:var(--radius-lg,12px); }
   .student-video-detail-copy { padding-top:16px; }

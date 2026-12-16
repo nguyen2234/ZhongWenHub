@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLearningState } from '../../learning/context/LearningStateContext';
 import '../student-games-page.css';
+import { VocabularyChallenge } from '../components/VocabularyChallenge';
 import {
   Gamepad2,
   Trophy,
@@ -204,6 +205,8 @@ export const LearningGamesPage: React.FC = () => {
         </div>
       </div>
 
+      <VocabularyChallenge />
+      <p className="vocab-challenge-casual-note">Ghép thẻ tự luyện bên dưới sử dụng điểm trò chơi và XP. Kết quả từng câu chưa được tính vào hồ sơ kỹ năng.</p>
       {/* Game Section */}
       <div
         style={{

@@ -124,6 +124,9 @@ export type ExerciseTypeDTO =
   | 'sentence-order'
   | 'matching'
   | 'listen-choice'
+  | 'listen-fill-blank'
+  | 'listen-order'
+  | 'reading-cloze'
   | 'chinese-to-vietnamese'
   | 'vietnamese-to-chinese'
   | 'pronunciation'
@@ -142,6 +145,8 @@ export interface ExerciseMatchingPairDTO {
  */
 export interface ExerciseDTO {
   id: string;
+  sourceType?: string;
+  sourceSkill?: string;
   type: ExerciseTypeDTO;
   title: string;
   instruction: string;

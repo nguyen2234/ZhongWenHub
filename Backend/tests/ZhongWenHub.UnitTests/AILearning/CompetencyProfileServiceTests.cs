@@ -112,6 +112,36 @@ public class CompetencyProfileServiceTests
     }
 
     [Fact]
+    public async Task GetCompetencyProfileAsync_GroupsAiAttemptsByStableKnowledgePointInsteadOfPrompt()
+    {
+        using var context = CreateContext();
+        var userId = Guid.NewGuid();
+        var grammarId = Guid.NewGuid();
+        var metadata = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            knowledgePointId = $"grammar:{grammarId:N}",
+            title = "Câu chữ 把",
+            skill = "grammar",
+            sourceId = grammarId.ToString("D")
+        });
+        var exerciseA = new AiGeneratedExercise { UserId = userId, HskLevel = 3, SourceType = "GRAMMAR", PromptZh = "Câu A", MetadataJson = metadata };
+        var exerciseB = new AiGeneratedExercise { UserId = userId, HskLevel = 3, SourceType = "GRAMMAR", PromptZh = "Câu B", MetadataJson = metadata };
+        context.AiGeneratedExercises.AddRange(exerciseA, exerciseB);
+        context.AiExerciseAttempts.AddRange(
+            new AiExerciseAttempt { UserId = userId, AiExercise = exerciseA, IsCorrect = false, SkillCategory = "grammar", AttemptedAt = DateTime.UtcNow.AddMinutes(-2) },
+            new AiExerciseAttempt { UserId = userId, AiExercise = exerciseB, IsCorrect = false, SkillCategory = "grammar", AttemptedAt = DateTime.UtcNow.AddMinutes(-1) });
+        await context.SaveChangesAsync();
+
+        var profile = await new CompetencyProfileService(context).GetCompetencyProfileAsync(userId);
+
+        var weakPoint = Assert.Single(profile.TopWeakConcepts);
+        Assert.Equal("Câu chữ 把", weakPoint.TitleVi);
+        Assert.Equal(2, weakPoint.TotalAttempts);
+        Assert.Equal(2, weakPoint.IncorrectAttempts);
+        Assert.StartsWith($"CP-3-GRAMMAR-{grammarId:N}", weakPoint.ConceptCode);
+    }
+
+    [Fact]
     public async Task GetCompetencyProfileAsync_WithSkewedSingleSkillData_DoesNotAssumeOverallHsk()
     {
         using var context = CreateContext();

@@ -99,9 +99,9 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
       headers: { Authorization: `Bearer ${teacherToken}` },
     });
     expect(classesResponse.ok(), await classesResponse.text()).toBe(true);
-    const classesBody = await classesResponse.json() as { items?: Array<{ id: string; name: string }> };
+    const classesBody = await classesResponse.json() as { items?: Array<{ id: string; name: string; code: string }> };
     const classes = classesBody.items ?? [];
-    let targetClass: { id: string; name: string } | undefined;
+    let targetClass: { id: string; name: string; code: string } | undefined;
     for (const cls of classes) {
       const membersResponse = await page.request.get(`${api}/teacher/classes/${cls.id}/members`, {
         headers: { Authorization: `Bearer ${teacherToken}` },
@@ -159,7 +159,7 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
     await questionChoice.click();
     await picker.getByRole('button', { name: /Thêm 1 câu vào bài tập/i }).click();
     await dialog.getByRole('button', { name: /Giao cho lớp \(0\)/i }).click();
-    const classCard = dialog.locator('.tp-target-class-card').filter({ hasText: targetClass!.name });
+    const classCard = dialog.locator('.tp-target-class-card').filter({ has: page.getByText(targetClass!.code, { exact: true }) });
     await expect(classCard).toBeVisible();
     await classCard.locator('input[type="checkbox"]').check();
     const dueDate = new Date();
@@ -362,6 +362,55 @@ test.describe('P05 real Teacher workflows (disposable Testing database)', () => 
         await expect(resultLink).toBeVisible({ timeout: 10000 });
         await resultLink.click({ force: true, timeout: 10000 });
         await expect(reloginPage.getByText('P05 UI and SQL acceptance feedback')).toBeVisible({ timeout: 15000 });
+
+        // The two notifications must be generated for this actual assignment,
+        // open the workspace through the UI, and persist their read state.
+        const feedResponse = await reloginPage.request.get(apiUrl('/notifications?limit=100'), {
+          headers: { Authorization: `Bearer ${reloginToken}` },
+        });
+        expect(feedResponse.ok()).toBe(true);
+        const feed = await feedResponse.json() as { items: Array<{ id: string; title: string; message: string; linkUrl: string; isRead: boolean }> };
+        const assignmentNotice = feed.items.find((item) => item.title === 'Bài tập mới được giao' && item.message.includes(assignmentTitle));
+        const gradeNotice = feed.items.find((item) => item.title === 'Bài tập đã được chấm điểm' && item.message.includes(assignmentTitle));
+        expect(assignmentNotice, 'published assignment notification').toBeTruthy();
+        expect(gradeNotice, 'published grade notification').toBeTruthy();
+        for (const notice of [assignmentNotice!, gradeNotice!]) {
+          expect(notice.linkUrl).toBe('/homework');
+          expect(notice.isRead).toBe(false);
+          await reloginPage.getByRole('button', { name: 'Thông báo', exact: true }).click();
+          const item = reloginPage.getByRole('button').filter({ hasText: notice.title }).filter({ hasText: assignmentTitle });
+          await expect(item).toBeVisible();
+          const marked = reloginPage.waitForResponse((response) =>
+            response.url().includes(`/notifications/${notice.id}/read`) && response.request().method() === 'POST');
+          await item.click();
+          expect((await marked).ok()).toBe(true);
+          await expect.poll(() => new URL(reloginPage.url()).pathname).toBe(`${BASE}/homework`);
+        }
+        const readFeed = await reloginPage.request.get(apiUrl('/notifications?limit=100'), {
+          headers: { Authorization: `Bearer ${reloginToken}` },
+        });
+        expect(readFeed.ok()).toBe(true);
+        const readItems = (await readFeed.json() as { items: Array<{ id: string; isRead: boolean; readAt?: string }> }).items;
+        for (const notice of [assignmentNotice!, gradeNotice!]) {
+          expect(readItems.find((item) => item.id === notice.id)?.isRead).toBe(true);
+          expect(readItems.find((item) => item.id === notice.id)?.readAt).toBeTruthy();
+        }
+        const otherContext = await browser.newContext();
+        try {
+          const otherPage = await otherContext.newPage();
+          const otherToken = await login(otherPage, testCredentials.studentB);
+          const headers = { Authorization: `Bearer ${otherToken}` };
+          const otherFeed = await otherPage.request.get(apiUrl('/notifications?limit=100'), { headers });
+          expect(otherFeed.ok()).toBe(true);
+          const otherItems = (await otherFeed.json() as { items: Array<{ id: string }> }).items;
+          for (const notice of [assignmentNotice!, gradeNotice!]) {
+            expect(otherItems.some((item) => item.id === notice.id)).toBe(false);
+            const denied = await otherPage.request.post(apiUrl(`/notifications/${notice.id}/read`), { headers });
+            expect(denied.status()).toBe(404);
+          }
+        } finally {
+          await otherContext.close();
+        }
       } finally {
         await reloginContext.close({ timeout: 5000 }).catch(() => undefined);
       }

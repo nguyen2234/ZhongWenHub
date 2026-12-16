@@ -14,6 +14,7 @@ public class TeachingClassDto
     public Guid? CourseId { get; set; }
     public string? CourseName { get; set; }
     public string Status { get; set; } = "UPCOMING";
+    public bool IsScheduleConfirmed { get; set; }
     public int Capacity { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime? EndDate { get; set; }

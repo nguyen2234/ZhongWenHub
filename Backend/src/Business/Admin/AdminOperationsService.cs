@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.Admin.DTOs;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities;
+using ZhongWenHub.Data.Entities.Learning;
 using ZhongWenHub.Data.Persistence;
 using ZhongWenHub.Business.Support;
 
@@ -57,8 +58,15 @@ public class AdminOperationsService : IAdminOperationsService
     public async Task<IReadOnlyList<AdminSupportRequestDto>> GetAdminSupportRequestsAsync(string? status, string? search, CancellationToken cancellationToken = default)
     {
         var query = _dbContext.SupportTickets.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("ALL", StringComparison.OrdinalIgnoreCase)) query = query.Where(t => t.Status == status);
-        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(t => t.TicketCode.Contains(search) || t.Subject.Contains(search) || t.StudentEmail.Contains(search) || t.StudentName.Contains(search));
+        if (string.Equals(status, "NEW", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(t => t.Status != "RESOLVED" && t.Status != "CLOSED");
+        else if (!string.IsNullOrWhiteSpace(status) && !status.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(t => t.Status == status);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(t => t.TicketCode.Contains(term) || t.Subject.Contains(term) || t.StudentEmail.Contains(term) || t.StudentName.Contains(term) || t.Description.Contains(term));
+        }
         return await query.OrderByDescending(t => t.CreatedAt).Select(t => new AdminSupportRequestDto(t.Id, t.TicketCode, t.StudentName, t.StudentEmail, t.Subject, t.Description, t.Category, t.Priority, t.Status, t.CreatedAt, t.AdminResponse, t.AdminResponseSentAt, t.AdminResponderName, t.ResponseDeliveryStatus)).ToListAsync(cancellationToken);
     }
 
@@ -331,7 +339,8 @@ public class AdminOperationsService : IAdminOperationsService
         var practiceAttempts = await (
             from pa in _dbContext.StudentPracticeAttempts.AsNoTracking()
             join ur in _dbContext.UserRoles.AsNoTracking() on pa.UserId equals ur.UserId
-            where ur.RoleId == studentRoleId && pa.AttemptedAt >= cutoffDate
+            where ur.RoleId == studentRoleId && pa.AttemptedAt >= cutoffDate &&
+                  !pa.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix)
             group pa by pa.Category.ToLower() into g
             select new
             {
@@ -477,15 +486,12 @@ public class AdminOperationsService : IAdminOperationsService
                 if (settings != null) return settings;
             }
 
-            var defaultSettings = new AdminSystemSettingsDto();
-            var jsonText = JsonSerializer.Serialize(defaultSettings, new JsonSerializerOptions { WriteIndented = true });
-            await File.WriteAllTextAsync(SettingsFilePath, jsonText, cancellationToken);
-            return defaultSettings;
+            return new AdminSystemSettingsDto { LastUpdatedAt = default };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error reading system settings from {Path}", SettingsFilePath);
-            return new AdminSystemSettingsDto();
+            throw;
         }
         finally
         {
@@ -1475,22 +1481,44 @@ public class AdminOperationsService : IAdminOperationsService
 
     public async Task<AdminTeachingPackageOversightDto?> ApproveTeachingPackageAsync(Guid packageId, Guid adminId, CancellationToken cancellationToken = default)
     {
-        var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
-        if (pkg == null) return null;
-
-        if (!string.Equals(pkg.Status, "PENDING_APPROVAL", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+        async Task<bool> ApproveAsync()
         {
-            throw new ArgumentException("Chỉ có thể duyệt gói giảng dạy đang ở trạng thái chờ duyệt (PENDING_APPROVAL).");
+            await using var transaction = _dbContext.Database.IsRelational()
+                ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+                : null;
+            try
+            {
+                var pkg = await _dbContext.TeachingPackages.FirstOrDefaultAsync(p => p.Id == packageId, cancellationToken);
+                if (pkg == null) return false;
+
+                if (!string.Equals(pkg.Status, "PENDING_APPROVAL", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(pkg.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException("Chỉ có thể duyệt gói giảng dạy đang ở trạng thái chờ duyệt (PENDING_APPROVAL).");
+                }
+
+                await EnsurePackageCohortAsync(pkg, cancellationToken);
+                pkg.Status = "OPEN";
+                pkg.ReviewedByAdminId = adminId;
+                pkg.ReviewedAt = DateTime.UtcNow;
+                pkg.RejectionReason = null;
+                pkg.UpdatedAt = DateTime.UtcNow;
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return true;
+            }
+            catch
+            {
+                if (transaction != null) _dbContext.ChangeTracker.Clear();
+                throw;
+            }
         }
 
-        await EnsurePackageCohortAsync(pkg, cancellationToken);
-        pkg.Status = "OPEN";
-        pkg.ReviewedByAdminId = adminId;
-        pkg.ReviewedAt = DateTime.UtcNow;
-        pkg.RejectionReason = null;
-        pkg.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        // Serialize approval with cohort creation so concurrent reviews cannot create two classes.
+        var approved = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.CreateExecutionStrategy().ExecuteAsync(ApproveAsync)
+            : await ApproveAsync();
+        if (!approved) return null;
 
         var all = await GetAdminTeachingPackagesAsync(cancellationToken);
         return all.FirstOrDefault(x => x.Id == packageId);
@@ -1500,17 +1528,22 @@ public class AdminOperationsService : IAdminOperationsService
     {
         if (pkg.LinkedClassId.HasValue)
         {
+            if (await _dbContext.TeachingPackages.AnyAsync(p => p.Id != pkg.Id && p.LinkedClassId == pkg.LinkedClassId, cancellationToken))
+                throw new InvalidOperationException("Lớp học đã liên kết với một khóa học khác.");
             var linked = await _dbContext.TeachingClasses.FirstOrDefaultAsync(
                 c => c.Id == pkg.LinkedClassId.Value && c.TeacherId == pkg.TeacherId, cancellationToken);
             if (linked == null)
                 throw new InvalidOperationException("Lớp học liên kết không tồn tại hoặc không thuộc giảng viên phụ trách.");
+            if (linked.IsArchived || linked.Status == "ARCHIVED")
+                throw new InvalidOperationException("Không thể mở lớp học đã lưu trữ.");
             linked.Name = pkg.Title;
             linked.Description = pkg.Description;
             linked.HskLevelId = pkg.HskLevelId;
             linked.CourseId = pkg.CourseId;
             linked.Capacity = pkg.Capacity;
-            linked.StartDate = (pkg.StartDate ?? DateTime.UtcNow.Date).Date;
+            linked.StartDate = (pkg.StartDate ?? linked.StartDate).Date;
             linked.EndDate = pkg.EndDate?.Date;
+            if (linked.Status == "DRAFT") linked.Status = "UPCOMING";
             linked.UpdatedAt = DateTime.UtcNow;
             return;
         }
@@ -1531,7 +1564,7 @@ public class AdminOperationsService : IAdminOperationsService
             EndDate = pkg.EndDate?.Date,
             LocationType = "ONLINE",
             IsArchived = false,
-            IsScheduleConfirmed = true,
+            IsScheduleConfirmed = false,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };

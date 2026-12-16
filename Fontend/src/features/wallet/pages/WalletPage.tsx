@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, Clock3, CreditCard, RefreshCw, Wallet as WalletIcon, X } from 'lucide-react';
-import { walletService, type WalletSummary, type WalletTransaction, type WalletTransactionDetail, type WalletVipHistory } from '../services/wallet.service';
+import { walletService, type WalletSummary, type WalletTransaction, type WalletTransactionDetail, type WalletVipHistory, type WalletWithdrawal } from '../services/wallet.service';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import { vietQrPaymentService, type VietQrOrder } from '../../payments/vietqr/vietqr-payment.service';
 import './wallet-page.css';
 
 export function formatWalletCurrency(amount: number, currency = 'VND'): string {
@@ -19,8 +20,8 @@ const dateTime = (value?: string | null) => {
   return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(date);
 };
 
-const typeLabel = (type: string) => ({ DEPOSIT: 'Nạp tiền', TOP_UP: 'Nạp tiền', ADMIN_ADJUST: 'Điều chỉnh ví', SUBSCRIPTION_PURCHASE: 'Thanh toán gói VIP', VIP_UPGRADE: 'Nâng cấp VIP', SUBSCRIPTION: 'Đăng ký' }[type] || type);
-const statusLabel = (status: string) => ({ PENDING: 'Đang chờ', COMPLETED: 'Hoàn tất', FAILED: 'Thất bại', EXPIRED: 'Hết hạn', CANCELLED: 'Đã hủy' }[status.toUpperCase()] || status);
+const typeLabel = (type: string) => ({ DEPOSIT: 'Nạp tiền', TOP_UP: 'Nạp tiền', ADMIN_ADJUST: 'Điều chỉnh ví', SUBSCRIPTION_PURCHASE: 'Thanh toán gói VIP', VIP_UPGRADE: 'Nâng cấp VIP', SUBSCRIPTION: 'Đăng ký', WITHDRAWAL_HOLD: 'Giữ tiền rút', WITHDRAWAL_RELEASE: 'Hoàn tiền rút', WITHDRAWAL_PAID: 'Rút tiền hoàn tất', VIETQR_TOPUP: 'Nạp ví qua QR', VIETQR_VIP_PAYMENT: 'Mua VIP', VIETQR_PACKAGE_PAYMENT: 'Mua khóa học' }[type] || type);
+const statusLabel = (status: string) => ({ PENDING: 'Đang chờ', AWAITING_VERIFICATION: 'Đang xác minh', APPROVED: 'Đã duyệt · đang chuyển', REJECTED: 'Bị từ chối', COMPLETED: 'Hoàn tất', CONFIRMED: 'Đã xác nhận', REFUND_REQUIRED: 'Chờ đối soát', FAILED: 'Thất bại', EXPIRED: 'Hết hạn', CANCELLED: 'Đã hủy' }[status.toUpperCase()] || status);
 const statusClass = (status: string) => `wallet-status wallet-status--${status.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`;
 const dateFilter = (value: string, end = false) => {
   const parsed = new Date(`${value}T${end ? '23:59:59.999' : '00:00:00'}+07:00`);
@@ -29,12 +30,20 @@ const dateFilter = (value: string, end = false) => {
 
 export function WalletPage() {
   const { user } = useAuthContext();
+  const location = useLocation();
+  const navigate = useNavigate();
   const summaryRequest = useRef(0);
   const historyRequest = useRef(0);
   const detailRequest = useRef(0);
+  const withdrawalIdempotencyKey = useRef(crypto.randomUUID());
+  const topupIdempotency = useRef({ key: crypto.randomUUID(), targetId: crypto.randomUUID() });
   const [summary, setSummary] = useState<WalletSummary | null>(null);
+  const [walletAction, setWalletAction] = useState<'deposit' | 'withdraw' | null>(null);
+  const [vipTopupContext, setVipTopupContext] = useState<{ shortfall: number; planName: string } | null>(null);
   const [rows, setRows] = useState<WalletTransaction[]>([]);
   const [vipHistory, setVipHistory] = useState<WalletVipHistory | null>(null);
+  const [topupAmount,setTopupAmount]=useState(''); const [topupBusy,setTopupBusy]=useState(false); const [topupError,setTopupError]=useState(''); const [bankReady,setBankReady]=useState(false); const [activeTopup,setActiveTopup]=useState<VietQrOrder|null>(null);
+  const [withdrawals,setWithdrawals]=useState<WalletWithdrawal[]>([]); const [withdrawAmount,setWithdrawAmount]=useState(''); const [withdrawBank,setWithdrawBank]=useState(''); const [withdrawBankName,setWithdrawBankName]=useState(''); const [withdrawAccount,setWithdrawAccount]=useState(''); const [withdrawHolder,setWithdrawHolder]=useState(''); const [withdrawOwn,setWithdrawOwn]=useState(false); const [withdrawBusy,setWithdrawBusy]=useState(false); const [withdrawError,setWithdrawError]=useState('');
   const [detail, setDetail] = useState<WalletTransactionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -47,9 +56,20 @@ export function WalletPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
 
+  useEffect(() => {
+    const state = location.state as { walletAction?: string; topupAmount?: string; requestedShortfall?: number; vipPlanName?: string } | null;
+    if (state?.walletAction !== 'deposit') return;
+    setWalletAction('deposit');
+    setTopupAmount(state.topupAmount || '');
+    setTopupError('');
+    setActiveTopup(null);
+    setVipTopupContext(typeof state.requestedShortfall === 'number' ? { shortfall: state.requestedShortfall, planName: state.vipPlanName || 'gói VIP' } : null);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
+
   const loadSummary = useCallback(async () => {
     const requestId = ++summaryRequest.current;
-    setLoading(true); setError(null); setSummary(null);
+    setLoading(true); setError(null);
     if (!user?.id) { setLoading(false); return; }
     try { const result = await walletService.getMyWallet(); if (requestId === summaryRequest.current) setSummary(result); }
     catch (cause) { if (requestId === summaryRequest.current) setError(cause instanceof Error ? cause.message : 'Không thể tải số dư ví.'); }
@@ -72,6 +92,8 @@ export function WalletPage() {
 
   useEffect(() => { void loadSummary(); }, [loadSummary]);
   useEffect(() => { void loadHistory(); }, [loadHistory]);
+  const loadWithdrawals=useCallback(async()=>{try{setWithdrawals(await walletService.getMyWithdrawals());}catch{}},[]);
+  useEffect(()=>{void loadWithdrawals();},[loadWithdrawals]);
 
   const openDetail = async (row: WalletTransaction) => {
     const requestId = ++detailRequest.current;
@@ -80,8 +102,20 @@ export function WalletPage() {
     catch (cause) { if (requestId === detailRequest.current) setHistoryError(cause instanceof Error ? cause.message : 'Không thể tải chi tiết giao dịch.'); }
   };
 
-  useEffect(() => { setDetail(null); detailRequest.current++; }, [user?.id]);
+  useEffect(() => { setDetail(null); detailRequest.current++; void vietQrPaymentService.getPublicBankConfig().then(c=>setBankReady(c.isConfigured)).catch(()=>setBankReady(false)); }, [user?.id]);
+  useEffect(()=>{ if(!activeTopup || !['PENDING','AWAITING_VERIFICATION','REFUND_REQUIRED'].includes(activeTopup.status))return; const timer=window.setInterval(async()=>{try{const order=await vietQrPaymentService.getMyOrder(activeTopup.id);setActiveTopup(order);if(order.status==='CONFIRMED'){await Promise.all([loadSummary(),loadHistory()]);}}catch{}},5000);return()=>window.clearInterval(timer);},[activeTopup?.id,activeTopup?.status]);
+  const createTopup=async()=>{const amount=Number(topupAmount);if(!Number.isInteger(amount)||amount<10000||amount>100000000){setTopupError('Nhập số tiền nguyên từ 10.000 đến 100.000.000 VND.');return;}setTopupBusy(true);setTopupError('');try{const order=await vietQrPaymentService.createOrder({targetType:'WALLET_TOPUP',targetId:topupIdempotency.current.targetId,amountVnd:amount,idempotencyKey:topupIdempotency.current.key});setActiveTopup(order);topupIdempotency.current={key:crypto.randomUUID(),targetId:crypto.randomUUID()};}catch(e){setTopupError(e instanceof Error?e.message:'Không thể tạo yêu cầu nạp.');}finally{setTopupBusy(false);}};
+  const createWithdrawal=async()=>{const amount=Number(withdrawAmount);if(!Number.isInteger(amount)||amount<50000){setWithdrawError('Số tiền rút tối thiểu 50.000 VND.');return;}setWithdrawBusy(true);setWithdrawError('');try{await walletService.createWithdrawal({amountVnd:amount,bankCode:withdrawBank,bankName:withdrawBankName,accountNumber:withdrawAccount,accountHolder:withdrawHolder,isOwnAccount:withdrawOwn,idempotencyKey:`withdraw-${withdrawalIdempotencyKey.current}`});withdrawalIdempotencyKey.current=crypto.randomUUID();setWithdrawAmount('');await Promise.all([loadWithdrawals(),loadSummary(),loadHistory()]);}catch(e){setWithdrawError(e instanceof Error?e.message:'Không tạo được yêu cầu rút.');}finally{setWithdrawBusy(false);}};
+  const closeWalletAction = () => { setWalletAction(null); setVipTopupContext(null); };
+  useEffect(() => {
+    if (!walletAction) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !withdrawBusy && !topupBusy) closeWalletAction(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [walletAction, withdrawBusy, topupBusy]);
   const money = (amount: number) => formatWalletCurrency(amount, summary?.currency || 'VND');
+  const withdrawalAmountValue = Number(withdrawAmount);
+  const canRequestWithdrawal = Number.isInteger(withdrawalAmountValue) && withdrawalAmountValue >= 50000 && withdrawalAmountValue <= 50000000 && withdrawalAmountValue <= (summary?.balanceVnd ?? 0) && Boolean(withdrawBank.trim() && withdrawBankName.trim() && withdrawAccount.trim() && withdrawHolder.trim() && withdrawOwn);
   const pageCount = Math.max(1, Math.ceil(total / 10));
   const vipTransactions = vipHistory?.paymentTransactions.filter(item => ['VIP_UPGRADE', 'SUBSCRIPTION', 'SUBSCRIPTION_PURCHASE'].includes(item.transactionType)) ?? [];
 
@@ -92,10 +126,10 @@ export function WalletPage() {
   return <main className="student-content-container wallet-page">
     <header className="wallet-heading"><div><p className="wallet-kicker">TÀI KHOẢN</p><h1>Ví của tôi</h1><p>Số liệu được tải từ sổ giao dịch của tài khoản đang đăng nhập.</p></div><Link className="wallet-account-link" to="/profile">Quản lý tài khoản <ArrowRight size={16} /></Link></header>
     <section className="wallet-overview" aria-label="Tổng quan ví">
-      <div className="wallet-balance-panel"><div className="wallet-balance-top"><span className="wallet-icon-tile"><WalletIcon size={19} /></span><span>SỐ DƯ KHẢ DỤNG</span></div><strong>{money(summary.balanceVnd)}</strong><p>Đơn vị tiền tệ: {summary.currency}</p><div className="wallet-balance-actions"><button type="button" disabled title="Chưa có payment provider xác thực trả về QR hoặc payment URL"><ArrowDownLeft size={16} />Nạp tiền</button><Link to="/subscription"><CreditCard size={16} />Gói VIP</Link></div></div>
+      <div className="wallet-balance-panel"><div className="wallet-balance-top"><span className="wallet-icon-tile"><WalletIcon size={19} /></span><span>SỐ DƯ KHẢ DỤNG</span></div><strong>{money(summary.balanceVnd)}</strong><p>Đang giữ: {money(summary.reservedBalanceVnd || 0)} · {summary.currency}</p><div className="wallet-balance-actions"><button className="wallet-action-primary" type="button" onClick={()=>{setTopupError('');setWalletAction('deposit');}}><ArrowDownLeft size={16} />Nạp tiền</button><button type="button" disabled={summary.balanceVnd < 50000} title={summary.balanceVnd < 50000?'Cần tối thiểu 50.000 ₫ số dư khả dụng':''} onClick={()=>{setWithdrawError('');setWalletAction('withdraw');}}><ArrowUpRight size={16} />Rút tiền</button><Link to="/subscription"><CreditCard size={16} />Gói VIP</Link></div></div>
       <div className="wallet-summary-column">
         <article className="wallet-summary-row"><span className="wallet-summary-icon"><ArrowDownLeft size={17} /></span><div><span>Tổng tiền đã nạp</span><strong>{summary.totalDepositedVnd != null ? money(summary.totalDepositedVnd) : '—'}</strong><small>Hoàn tiền: {summary.totalRefundedVnd != null ? money(summary.totalRefundedVnd) : '—'} · Điều chỉnh tăng: {summary.totalAdjustedUpVnd != null ? money(summary.totalAdjustedUpVnd) : '—'}</small></div></article>
-        <article className="wallet-summary-row"><span className="wallet-summary-icon wallet-summary-icon--out"><ArrowUpRight size={17} /></span><div><span>Chi tiêu mua dịch vụ</span><strong>{summary.totalSpentVnd != null ? money(summary.totalSpentVnd) : '—'}</strong><small>Điều chỉnh giảm: {summary.totalAdjustedDownVnd != null ? money(summary.totalAdjustedDownVnd) : '—'}</small></div></article>
+        <article className="wallet-summary-row"><span className="wallet-summary-icon wallet-summary-icon--out"><ArrowUpRight size={17} /></span><div><span>Chi tiêu và rút tiền</span><strong>{summary.totalSpentVnd != null ? money(summary.totalSpentVnd) : '—'}</strong><small>Điều chỉnh giảm: {summary.totalAdjustedDownVnd != null ? money(summary.totalAdjustedDownVnd) : '—'}</small></div></article>
         <article className="wallet-summary-row"><span className="wallet-summary-icon"><Clock3 size={17} /></span><div><span>Yêu cầu nạp đang chờ</span><strong>{summary.pendingDepositsCount ?? '—'}</strong><small>Thất bại: {summary.failedDepositsCount ?? '—'} · Hết hạn: {summary.expiredDepositsCount ?? '—'} · Cổng nạp: {summary.hasConfiguredPaymentProvider ? (summary.configuredPaymentProvider || 'Sẵn sàng') : 'Chưa cấu hình'}</small></div></article>
       </div>
     </section>
@@ -103,7 +137,7 @@ export function WalletPage() {
       <article className="wallet-panel wallet-ledger-panel">
         <div className="wallet-panel-heading"><div><p className="wallet-kicker">SỔ TÀI KHOẢN</p><h2>Lịch sử giao dịch</h2></div><span className="wallet-unavailable-tag">{total} giao dịch</span></div>
         <div className="wallet-filters" aria-label="Lọc giao dịch">
-          <label>Loại<select value={type} onChange={e => { setType(e.target.value); setPage(1); }}><option value="">Tất cả</option><option value="DEPOSIT">Nạp tiền</option><option value="ADMIN_ADJUST">Điều chỉnh ví</option><option value="SUBSCRIPTION_PURCHASE">Gói VIP</option></select></label>
+          <label>Loại<select value={type} onChange={e => { setType(e.target.value); setPage(1); }}><option value="">Tất cả</option><option value="DEPOSIT">Nạp tiền</option><option value="VIETQR_TOPUP">Nạp tiền QR</option><option value="WITHDRAWAL_HOLD">Giữ tiền rút</option><option value="WITHDRAWAL_RELEASE">Hoàn tiền rút</option><option value="WITHDRAWAL_PAID">Rút tiền</option><option value="ADMIN_ADJUST">Điều chỉnh ví</option><option value="SUBSCRIPTION_PURCHASE">Gói VIP</option></select></label>
           <label>Trạng thái<select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="">Tất cả</option><option value="PENDING">Đang chờ</option><option value="COMPLETED">Hoàn tất</option><option value="FAILED">Thất bại</option><option value="EXPIRED">Hết hạn</option><option value="CANCELLED">Đã hủy</option></select></label>
           <label>Từ ngày<input type="date" value={from} max={to || undefined} onChange={e => { setFrom(e.target.value); setPage(1); }} /></label>
           <label>Đến ngày<input type="date" value={to} min={from || undefined} onChange={e => { setTo(e.target.value); setPage(1); }} /></label>
@@ -115,11 +149,17 @@ export function WalletPage() {
         </>}
       </article>
       <aside className="wallet-side-panels">
-        <article className="wallet-panel wallet-topup-panel"><div className="wallet-panel-heading"><div><p className="wallet-kicker">NẠP SỐ DƯ</p><h2>Thanh toán</h2></div><CreditCard size={19} /></div><div className="wallet-topup-unavailable"><strong>Thanh toán trực tuyến đang tạm khóa</strong><p>Máy chủ chưa trả về hướng dẫn thanh toán, QR hoặc payment URL có thể xác minh. Tên provider trong cấu hình chưa đủ để xác nhận cổng thanh toán đã sẵn sàng.</p><p>Không tạo yêu cầu nạp mới cho đến khi Backend xác nhận luồng thanh toán thực tế.</p></div><button className="wallet-disabled-action" type="button" disabled>Nạp tiền</button></article>
         <article className="wallet-panel wallet-vip-panel"><div className="wallet-panel-heading"><div><p className="wallet-kicker">GÓI DỊCH VỤ</p><h2>Lịch sử VIP</h2></div><Link to="/subscription" aria-label="Quản lý gói VIP"><ArrowRight size={16} /></Link></div>{vipHistory ? <><div className="wallet-current-plan"><span>Gói hiện tại</span><strong>{vipHistory.currentPlan}</strong><small>{vipHistory.currentStatus}{vipHistory.endDate ? ` · đến ${dateTime(vipHistory.endDate)}` : ''}</small></div>{vipTransactions.length ? <div className="wallet-vip-list">{vipTransactions.slice(0, 5).map(item => <div key={item.id}><span><strong>{typeLabel(item.transactionType)}</strong><small>{dateTime(item.createdAt)}</small></span><span className={statusClass(item.status)}>{statusLabel(item.status)}</span></div>)}</div> : <p className="wallet-vip-empty">Chưa có giao dịch VIP được ghi trong lịch sử.</p>}</> : <p className="wallet-vip-empty">{historyError || 'Chưa tải được lịch sử gói.'}</p>}</article>
-        <article className="wallet-panel wallet-links-panel"><p className="wallet-kicker">SỬ DỤNG VÍ</p><Link to="/subscription"><span><strong>Gói học VIP</strong><small>Nâng cấp hoặc gia hạn bằng số dư ví hiện có</small></span><ArrowRight size={16} /></Link><Link to="/packages"><span><strong>Gói học cùng giáo viên</strong><small>Xem các gói và gửi yêu cầu đăng ký</small></span><ArrowRight size={16} /></Link></article>
+        <article className="wallet-panel wallet-links-panel"><p className="wallet-kicker">SỬ DỤNG VÍ</p><Link to="/subscription"><span><strong>Gói học VIP</strong><small>Nâng cấp hoặc gia hạn bằng ví hoặc QR</small></span><ArrowRight size={16} /></Link><Link to="/classes"><span><strong>Lớp học cùng giáo viên</strong><small>Xem các lớp và thanh toán bằng ví hoặc QR</small></span><ArrowRight size={16} /></Link></article>
       </aside>
     </section>
+    {walletAction && <div className="wallet-action-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !withdrawBusy && !topupBusy) closeWalletAction(); }}><section className="wallet-action-dialog" role="dialog" aria-modal="true" aria-labelledby="wallet-action-title"><header className="wallet-action-heading"><span className="wallet-action-heading-icon">{walletAction === 'deposit' ? <ArrowDownLeft size={20}/> : <ArrowUpRight size={20}/>}</span><div><p className="wallet-kicker">VÍ ZHONGWENHUB</p><h2 id="wallet-action-title">{walletAction === 'deposit' ? 'Nạp tiền vào ví' : 'Rút tiền về ngân hàng'}</h2><p>{walletAction === 'deposit' ? 'Tạo mã QR và chuyển khoản. Số dư sẽ tự cập nhật khi SePay xác nhận.' : 'Số dư được giữ trong lúc yêu cầu chờ duyệt.'}</p></div><button className="wallet-action-close" type="button" aria-label="Đóng" onClick={closeWalletAction} disabled={withdrawBusy || topupBusy}><X size={19}/></button></header>
+      {walletAction === 'deposit' ? <div className="wallet-action-body">
+        {!activeTopup ? <><div className="wallet-action-balance"><span>Số dư khả dụng</span><strong>{money(summary.balanceVnd)}</strong></div>{vipTopupContext && <div className="wallet-action-vip-shortfall" role="status">Bạn cần nạp thêm <strong>{money(vipTopupContext.shortfall)}</strong> để thanh toán {vipTopupContext.planName}.{vipTopupContext.shortfall < 10000 && <span>Số tiền nạp tối thiểu là 10.000 ₫; số tiền này đã được điền sẵn.</span>}</div>}{!bankReady && <div className="wallet-action-alert"><strong>SePay chưa được cấu hình</strong><span>Quản trị viên cần cấu hình tài khoản nhận và bật polling trước khi tạo QR.</span></div>}<label className="wallet-form-field">Số tiền muốn nạp<input autoFocus={Boolean(vipTopupContext)} inputMode="numeric" type="number" min={10000} max={100000000} step={1} value={topupAmount} onChange={event=>{setTopupAmount(event.target.value);setTopupError('');}} placeholder="Tối thiểu 10.000 ₫"/><small>10.000 – 100.000.000 ₫</small></label><div className="wallet-quick-amounts">{[50000,100000,200000,500000].map(amount=><button key={amount} type="button" onClick={()=>setTopupAmount(String(amount))}>{money(amount)}</button>)}</div>{topupError && <p className="wallet-action-error" role="alert">{topupError}</p>}<footer className="wallet-action-footer"><button className="wallet-button-secondary" type="button" onClick={closeWalletAction}>Để sau</button><button className="wallet-button-primary" type="button" disabled={!bankReady||topupBusy} onClick={()=>void createTopup()}>{topupBusy?'Đang tạo QR…':'Tạo mã QR nạp tiền'}</button></footer></> : <div className="wallet-qr-checkout"><div className="wallet-qr-summary"><span className={`wallet-status wallet-status--${activeTopup.status.toLowerCase()}`}>{statusLabel(activeTopup.status)}</span><strong>{money(activeTopup.amountVnd)}</strong><small>Mã đơn {activeTopup.orderCode}</small></div>{activeTopup.status === 'PENDING' ? <><div className="wallet-qr-code">{activeTopup.qrImageUrl && <img src={activeTopup.qrImageUrl} alt="Mã QR chuyển khoản nạp ví"/>}</div><div className="wallet-qr-instructions"><strong>Quét mã bằng ứng dụng ngân hàng</strong><span>Chuyển đúng số tiền và giữ nguyên nội dung để hệ thống tự nhận diện.</span><div><small>Ngân hàng nhận</small><b>{activeTopup.bankName} ({activeTopup.bankCode})</b></div><div><small>Số tài khoản</small><b>{activeTopup.accountNumber}</b></div><div><small>Chủ tài khoản</small><b>{activeTopup.accountHolder}</b></div><div><small>Nội dung chuyển khoản</small><b>{activeTopup.transferContent}</b></div><div><small>Hết hạn</small><b>{dateTime(activeTopup.expiresAt)}</b></div></div><p className="wallet-qr-auto-note"><Clock3 size={15}/> Đang tự kiểm tra thanh toán. Bạn không cần báo đã chuyển khoản.</p><footer className="wallet-action-footer"><button className="wallet-button-secondary" type="button" onClick={()=>void vietQrPaymentService.cancelOrder(activeTopup.id).then(setActiveTopup)}>Hủy mã QR</button><button className="wallet-button-primary" type="button" onClick={closeWalletAction}>Đóng, tiếp tục chờ</button></footer></> : <><div className="wallet-qr-result">{activeTopup.status==='CONFIRMED' ? 'Đã nhận thanh toán. Số dư và lịch sử ví đã được cập nhật.' : activeTopup.status==='AWAITING_VERIFICATION' ? 'Đã phát hiện giao dịch. Hệ thống đang cập nhật kết quả.' : activeTopup.adminNote || 'Đơn thanh toán đã kết thúc.'}</div><footer className="wallet-action-footer"><button className="wallet-button-secondary" type="button" onClick={closeWalletAction}>Đóng</button><button className="wallet-button-primary" type="button" onClick={()=>{setActiveTopup(null);setTopupError('');}}>Nạp khoản khác</button></footer></>}</div>}
+      </div> : <div className="wallet-action-body">
+        <div className="wallet-action-balance"><span>Số dư khả dụng</span><strong>{money(summary.balanceVnd)}</strong></div><div className="wallet-withdrawal-hold-note"><WalletIcon size={17}/><span>Khoản rút sẽ được giữ ngay. Nếu bị từ chối, tiền được hoàn lại số dư khả dụng.</span></div><div className="wallet-withdrawal-form"><label className="wallet-form-field">Số tiền muốn rút<input inputMode="numeric" type="number" min={50000} max={50000000} step={1} value={withdrawAmount} onChange={event=>{setWithdrawAmount(event.target.value);setWithdrawError('');}} placeholder="Tối thiểu 50.000 ₫"/><small>Tối đa 50.000.000 ₫ mỗi yêu cầu</small></label><div className="wallet-form-row"><label className="wallet-form-field">Mã ngân hàng<input autoComplete="off" value={withdrawBank} onChange={event=>{setWithdrawBank(event.target.value);setWithdrawError('');}} placeholder="Ví dụ: VCB"/></label><label className="wallet-form-field">Tên ngân hàng<input autoComplete="off" value={withdrawBankName} onChange={event=>{setWithdrawBankName(event.target.value);setWithdrawError('');}} placeholder="Ví dụ: Vietcombank"/></label></div><label className="wallet-form-field">Số tài khoản chính chủ<input autoComplete="off" value={withdrawAccount} onChange={event=>{setWithdrawAccount(event.target.value);setWithdrawError('');}} placeholder="Nhập số tài khoản nhận tiền"/></label><label className="wallet-form-field">Tên chủ tài khoản<input autoComplete="name" value={withdrawHolder} onChange={event=>{setWithdrawHolder(event.target.value);setWithdrawError('');}} placeholder="Như đăng ký tại ngân hàng"/></label><label className="wallet-own-account"><input type="checkbox" checked={withdrawOwn} onChange={event=>{setWithdrawOwn(event.target.checked);setWithdrawError('');}}/><span>Tôi xác nhận đây là tài khoản ngân hàng chính chủ của mình.</span></label></div>{withdrawError && <p className="wallet-action-error" role="alert">{withdrawError}</p>}<footer className="wallet-action-footer"><button className="wallet-button-secondary" type="button" onClick={closeWalletAction} disabled={withdrawBusy}>Hủy</button><button className="wallet-button-primary" type="button" disabled={withdrawBusy||!canRequestWithdrawal} onClick={()=>void createWithdrawal()}>{withdrawBusy?'Đang gửi yêu cầu…':'Gửi yêu cầu rút'}</button></footer>{withdrawals.length > 0 && <div className="wallet-modal-history"><h3>Lịch sử rút tiền</h3>{withdrawals.slice(0,6).map(item=><article key={item.id}><div><strong>{money(item.amountVnd)}</strong><small>{item.bankName} · {item.accountNumber}</small><small>Tạo {dateTime(item.createdAt)}{item.reviewedAt?` · Duyệt ${dateTime(item.reviewedAt)}`:''}{item.paidAt?` · Hoàn tất ${dateTime(item.paidAt)}`:''}</small>{item.adminNote && <small className={item.status==='REJECTED'?'wallet-withdrawal-reason':''}>{item.adminNote}</small>}{item.payoutTransactionReference && <small>Mã chuyển khoản: {item.payoutTransactionReference}</small>}</div><span className={`wallet-status wallet-status--${item.status.toLowerCase()}`}>{statusLabel(item.status)}</span></article>)}</div>}
+      </div>}
+    </section></div>}
     {detail && <div className="wallet-detail-overlay" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setDetail(null); }}><section className="wallet-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="wallet-detail-title"><header><div><p className="wallet-kicker">CHI TIẾT GIAO DỊCH</p><h2 id="wallet-detail-title">{typeLabel(detail.transactionType)}</h2></div><button type="button" aria-label="Đóng chi tiết" onClick={() => setDetail(null)}><X size={19} /></button></header><dl><div><dt>Mã giao dịch</dt><dd>{detail.id}</dd></div><div><dt>Mã tham chiếu</dt><dd>{detail.referenceCode || '—'}</dd></div><div><dt>Trạng thái</dt><dd><span className={statusClass(detail.status)}>{statusLabel(detail.status)}</span></dd></div><div><dt>Số tiền</dt><dd>{money(detail.amount)}</dd></div><div><dt>Số dư trước</dt><dd>{money(detail.balanceBefore)}</dd></div><div><dt>Số dư sau</dt><dd>{money(detail.balanceAfter)}</dd></div><div><dt>Thời gian tạo</dt><dd>{dateTime(detail.createdAt)}</dd></div><div><dt>Hoàn tất</dt><dd>{dateTime(detail.completedAt)}</dd></div><div><dt>Hết hạn</dt><dd>{dateTime(detail.expiresAt)}</dd></div><div><dt>Lý do</dt><dd>{detail.reason || '—'}</dd></div></dl><footer><button type="button" onClick={() => setDetail(null)}>Đóng</button></footer></section></div>}
   </main>;
 }

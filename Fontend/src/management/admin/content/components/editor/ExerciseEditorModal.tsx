@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { X, Save, Plus, Trash2 } from 'lucide-react';
 import type { LessonExerciseItem } from '../../types';
-import type { ExerciseType, SharedExerciseItem, MatchingPair } from '../../../../../features/exercise-engine/types';
+import type { ExerciseType, SharedExerciseItem, MatchingPair, ClozeBlank } from '../../../../../features/exercise-engine/types';
+import { AudioAssetField } from './AudioAssetField';
 
 interface ExerciseEditorModalProps {
   isOpen: boolean;
@@ -9,6 +10,7 @@ interface ExerciseEditorModalProps {
   section: 'PRACTICE' | 'QUIZ';
   initialItem?: LessonExerciseItem | null;
   lessonId: string;
+  hskLevel: number;
   nextOrder: number;
   onSave: (item: LessonExerciseItem) => void;
 }
@@ -20,12 +22,16 @@ const SUPPORTED_TYPES: Array<{ type: ExerciseType; label: string }> = [
   { type: 'matching', label: 'Nối từ tương ứng (Matching)' },
   { type: 'chinese-to-vietnamese', label: 'Dịch Hán sang Việt (ZH → VI)' },
   { type: 'vietnamese-to-chinese', label: 'Dịch Việt sang Hán (VI → ZH)' },
+  { type: 'listen-fill-blank', label: 'Nghe và điền chỗ trống (HSK 1–4)' },
+  { type: 'listen-order', label: 'Nghe và sắp xếp câu (HSK 1–4)' },
+  { type: 'reading-cloze', label: 'Đọc và điền nhiều chỗ trống (HSK 1–4)' },
 ];
 
 interface DialogContentProps {
   section: 'PRACTICE' | 'QUIZ';
   initialItem?: LessonExerciseItem | null;
   lessonId: string;
+  hskLevel: number;
   nextOrder: number;
   onClose: () => void;
   onSave: (item: LessonExerciseItem) => void;
@@ -35,6 +41,7 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
   section,
   initialItem,
   lessonId,
+  hskLevel,
   nextOrder,
   onClose,
   onSave,
@@ -57,6 +64,7 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
     ex?.sentenceTokens && ex.sentenceTokens.length > 0 ? ex.sentenceTokens : ['', '', '', '']
   );
   const [correctSentence, setCorrectSentence] = useState(ex?.correctSentence || '');
+  const [audioUrl, setAudioUrl] = useState(ex?.audioUrl || '');
   const [matchingPairs, setMatchingPairs] = useState<MatchingPair[]>(
     ex?.matchingPairs && ex.matchingPairs.length > 0
       ? ex.matchingPairs
@@ -65,10 +73,24 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
           { id: '2', hanzi: '', meaning: '' },
         ]
   );
+  const [readingPassage, setReadingPassage] = useState(ex?.readingPassage || '');
+  const [clozeBlanks, setClozeBlanks] = useState<ClozeBlank[]>(ex?.clozeBlanks?.length ? ex.clozeBlanks : [{ id: '1', answer: '', options: [] }]);
   const [explanation, setExplanation] = useState(ex?.explanation || '');
   const [points, setPoints] = useState<number>(initialItem?.points ?? 10);
 
   const handleSave = () => {
+    if (['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(exerciseType) && (hskLevel < 1 || hskLevel > 4)) {
+      window.alert('Các dạng bài mới chỉ hỗ trợ HSK 1–4.');
+      return;
+    }
+    if (['listen-fill-blank', 'listen-order'].includes(exerciseType) && !audioUrl.trim()) {
+      window.alert('Vui lòng nhập URL audio cho dạng bài nghe.');
+      return;
+    }
+    if (exerciseType === 'reading-cloze' && !readingPassage.trim()) {
+      window.alert('Vui lòng nhập đoạn đọc cho dạng điền nhiều chỗ trống.');
+      return;
+    }
     const exercisePayload: SharedExerciseItem = {
       id: initialItem?.exercise?.id ?? crypto.randomUUID(),
       type: exerciseType,
@@ -78,7 +100,9 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
       promptPinyin: promptPinyin.trim() || undefined,
       promptVietnamese: promptVietnamese.trim() || undefined,
       explanation: explanation.trim() || 'Hoàn thành chính xác.',
-      audioUrl: ex?.audioUrl,
+      audioUrl: audioUrl.trim() || undefined,
+      readingPassage: readingPassage.trim() || undefined,
+      clozeBlanks: clozeBlanks.filter((blank) => (blank.answer ?? '').trim()).map((blank) => ({ ...blank, answer: (blank.answer ?? '').trim() })),
       skill: ex?.skill,
       xpReward: ex?.xpReward,
     };
@@ -93,11 +117,13 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
       if (options[correctOptionIndex]?.trim()) {
         exercisePayload.correctOptionIndex = options.slice(0, correctOptionIndex).filter((o) => o.trim()).length;
       }
-    } else if (exerciseType === 'sentence-order') {
+    } else if (exerciseType === 'sentence-order' || exerciseType === 'listen-order') {
       exercisePayload.sentenceTokens = sentenceTokens.filter((t) => t.trim().length > 0);
       exercisePayload.correctSentence = correctSentence.trim();
+    } else if (exerciseType === 'listen-fill-blank') {
+      exercisePayload.correctSentence = correctSentence.trim();
     } else if (exerciseType === 'matching') {
-      exercisePayload.matchingPairs = matchingPairs.filter((p) => p.hanzi.trim().length > 0);
+      exercisePayload.matchingPairs = matchingPairs.filter((p) => p.hanzi.trim().length > 0 && p.meaning.trim().length > 0);
     }
 
     const lessonExerciseItem: LessonExerciseItem = {
@@ -174,7 +200,7 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
               value={exerciseType}
               onChange={(e) => setExerciseType(e.target.value as ExerciseType)}
             >
-              {SUPPORTED_TYPES.map((t) => (
+              {SUPPORTED_TYPES.filter((t) => hskLevel >= 1 && hskLevel <= 4 || !['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(t.type)).map((t) => (
                 <option key={t.type} value={t.type}>
                   {t.label}
                 </option>
@@ -252,6 +278,13 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
           />
         </div>
 
+        {['listen-fill-blank', 'listen-order'].includes(exerciseType) && (
+          <div className="lcm-form-group">
+            <label className="lcm-form-label">Audio câu hỏi (HSK {hskLevel})</label>
+            <AudioAssetField value={audioUrl} hskLevel={hskLevel} kind="listening" onChange={setAudioUrl} />
+          </div>
+        )}
+
         {/* Type-specific Fields */}
         {(exerciseType === 'multiple-choice' ||
           exerciseType === 'fill-blank' ||
@@ -328,7 +361,7 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
           </div>
         )}
 
-        {exerciseType === 'sentence-order' && (
+        {(exerciseType === 'sentence-order' || exerciseType === 'listen-order') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             <div className="lcm-form-group">
               <label className="lcm-form-label">Câu hoàn chỉnh đúng (Correct Sentence)</label>
@@ -384,6 +417,33 @@ const ExerciseEditorDialogContent: React.FC<DialogContentProps> = ({
                 ))}
               </div>
             </div>
+          </div>
+        )}
+
+        {exerciseType === 'listen-fill-blank' && (
+          <div className="lcm-form-group">
+            <label className="lcm-form-label">Câu có chỗ trống (đánh dấu ___)</label>
+            <input className="lcm-form-input" value={promptHanzi} onChange={(e) => setPromptHanzi(e.target.value)} placeholder="我___去学校。" />
+            <label className="lcm-form-label" style={{ marginTop: 8 }}>Đáp án đúng</label>
+            <input className="lcm-form-input" value={correctSentence} onChange={(e) => setCorrectSentence(e.target.value)} placeholder="明天" />
+          </div>
+        )}
+
+        {exerciseType === 'reading-cloze' && (
+          <div className="lcm-form-group">
+            <label className="lcm-form-label">Đoạn văn (đánh dấu chỗ trống bằng ___)</label>
+            <textarea className="lcm-form-textarea" rows={4} value={readingPassage} onChange={(e) => setReadingPassage(e.target.value)} placeholder="小明每天早上___去学校。" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+              <label className="lcm-form-label" style={{ margin: 0 }}>Đáp án theo thứ tự chỗ trống</label>
+              <button type="button" className="ds-btn ds-btn-ghost ds-btn-xs" onClick={() => setClozeBlanks([...clozeBlanks, { id: String(Date.now()), answer: '', options: [] }])}><Plus size={13} /> Thêm chỗ trống</button>
+            </div>
+            {clozeBlanks.map((blank, index) => (
+              <div key={blank.id} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 6, marginTop: 6 }}>
+                <input className="lcm-form-input" value={blank.answer} onChange={(e) => setClozeBlanks(clozeBlanks.map((item, i) => i === index ? { ...item, answer: e.target.value } : item))} placeholder={`Đáp án ${index + 1}`} />
+                <input className="lcm-form-input" value={blank.options?.join(', ') || ''} onChange={(e) => setClozeBlanks(clozeBlanks.map((item, i) => i === index ? { ...item, options: e.target.value.split(',').map((value) => value.trim()).filter(Boolean) } : item))} placeholder="Lựa chọn, ngăn cách bằng dấu phẩy (tùy chọn)" />
+                {clozeBlanks.length > 1 && <button type="button" className="ds-btn ds-btn-ghost ds-btn-xs" onClick={() => setClozeBlanks(clozeBlanks.filter((_, i) => i !== index))}><Trash2 size={13} /></button>}
+              </div>
+            ))}
           </div>
         )}
 
@@ -491,6 +551,7 @@ export const ExerciseEditorModal: React.FC<ExerciseEditorModalProps> = ({
   section,
   initialItem,
   lessonId,
+  hskLevel,
   nextOrder,
   onSave,
 }) => {
@@ -515,6 +576,7 @@ export const ExerciseEditorModal: React.FC<ExerciseEditorModalProps> = ({
         section={section}
         initialItem={initialItem}
         lessonId={lessonId}
+        hskLevel={hskLevel}
         nextOrder={nextOrder}
         onClose={onClose}
         onSave={onSave}

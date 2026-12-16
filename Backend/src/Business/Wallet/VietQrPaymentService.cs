@@ -6,45 +6,39 @@ using ZhongWenHub.Business.Subscriptions;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Entities.Teacher;
 using ZhongWenHub.Data.Persistence;
+using ZhongWenHub.Business.Wallet.SePay;
 
 namespace ZhongWenHub.Business.Wallet;
 
+internal sealed class DisabledSePayPollingService : ISePayPollingService
+{
+    public Task PollOnceAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task ImportWebhookAsync(SePayBankTransaction transaction, CancellationToken cancellationToken = default) => Task.FromException(new InvalidOperationException("SePay connector is unavailable."));
+    public Task<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>> GetAdminTransactionsAsync(int page = 1, int pageSize = 50, string? matchStatus = null, string? search = null, CancellationToken cancellationToken = default) => Task.FromException<ZhongWenHub.Business.Common.DTOs.PagedResponse<ZhongWenHub.Business.Wallet.SePay.SePayTransactionAdminDto>>(new InvalidOperationException("SePay connector is unavailable."));
+    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> GetAdminConfigAsync(CancellationToken cancellationToken = default) => Task.FromResult(new ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto { BaseUrl = "https://my.sepay.vn", PollIntervalSeconds = 30, PageSize = 100, IsReady = true });
+    public Task<IReadOnlyList<SePayBankAccountOptionDto>> ValidateApiTokenAsync(string apiToken, CancellationToken cancellationToken = default) => Task.FromException<IReadOnlyList<SePayBankAccountOptionDto>>(new InvalidOperationException("SePay connector is unavailable."));
+    public Task<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto> UpdateAdminConfigAsync(Guid adminId, ZhongWenHub.Business.Wallet.SePay.UpdateSePayAdminConfigDto dto, CancellationToken cancellationToken = default) => Task.FromException<ZhongWenHub.Business.Wallet.SePay.SePayAdminConfigDto>(new InvalidOperationException("SePay connector is unavailable."));
+}
+
 public class VietQrPaymentService : IVietQrPaymentService
 {
-    private const string BankConfigSettingKey = "vietqr_bank_config";
     private readonly ApplicationDbContext _context;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly ISePayPollingService _sePay;
 
-    public VietQrPaymentService(ApplicationDbContext context, ISubscriptionService subscriptionService)
+    public VietQrPaymentService(ApplicationDbContext context, ISubscriptionService subscriptionService, ISePayPollingService? sePay = null)
     {
         _context = context;
         _subscriptionService = subscriptionService;
+        _sePay = sePay ?? new DisabledSePayPollingService();
     }
 
     public async Task<VietQrBankConfigDto> GetBankConfigAsync(CancellationToken cancellationToken = default)
     {
-        var setting = await _context.SystemSettings
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Key == BankConfigSettingKey, cancellationToken);
-
-        if (setting == null || string.IsNullOrWhiteSpace(setting.Value))
-        {
-            return new VietQrBankConfigDto { IsConfigured = false };
-        }
-
-        try
-        {
-            var cfg = JsonSerializer.Deserialize<VietQrBankConfigDto>(setting.Value) ?? new VietQrBankConfigDto();
-            cfg.IsConfigured = !string.IsNullOrWhiteSpace(cfg.BankCode)
-                && !string.IsNullOrWhiteSpace(cfg.AccountNumber)
-                && !string.IsNullOrWhiteSpace(cfg.AccountHolder);
-            if (string.IsNullOrWhiteSpace(cfg.QrTemplate)) cfg.QrTemplate = "compact2";
-            return cfg;
-        }
-        catch
-        {
-            return new VietQrBankConfigDto { IsConfigured = false };
-        }
+        var sepay = await _sePay.GetAdminConfigAsync(cancellationToken);
+        if (sepay.IsReady)
+            return new VietQrBankConfigDto { BankCode = sepay.BankCode ?? string.Empty, BankName = sepay.BankName ?? string.Empty, AccountNumber = sepay.AccountNumber ?? string.Empty, AccountHolder = sepay.AccountHolder ?? string.Empty, QrTemplate = sepay.QrTemplate, IsConfigured = true };
+        return new VietQrBankConfigDto { IsConfigured = false };
     }
 
     public async Task<VietQrBankConfigDto> UpdateBankConfigAsync(
@@ -52,44 +46,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         UpdateVietQrBankConfigDto dto,
         CancellationToken cancellationToken = default)
     {
-        var config = new VietQrBankConfigDto
-        {
-            BankCode = dto.BankCode.Trim().ToUpperInvariant(),
-            BankName = dto.BankName.Trim(),
-            AccountNumber = dto.AccountNumber.Trim(),
-            AccountHolder = dto.AccountHolder.Trim(),
-            QrTemplate = string.IsNullOrWhiteSpace(dto.QrTemplate) ? "compact2" : dto.QrTemplate.Trim(),
-            IsConfigured = true,
-        };
-
-        var json = JsonSerializer.Serialize(config);
-        var setting = await _context.SystemSettings
-            .FirstOrDefaultAsync(s => s.Key == BankConfigSettingKey, cancellationToken);
-
-        if (setting == null)
-        {
-            _context.SystemSettings.Add(new SystemSetting
-            {
-                Key = BankConfigSettingKey,
-                Value = json,
-                Description = "Cấu hình tài khoản ngân hàng nhận thanh toán VietQR",
-            });
-        }
-        else
-        {
-            setting.Value = json;
-            setting.UpdatedAt = DateTime.UtcNow;
-        }
-
-        _context.AuthAuditRecords.Add(new AuthAuditRecord
-        {
-            UserId = adminId,
-            Action = "VIETQR_BANK_CONFIG_UPDATED",
-            Details = JsonSerializer.Serialize(new { ActorId = adminId, config.BankCode, config.AccountNumber, config.AccountHolder }),
-        });
-
-        await _context.SaveChangesAsync(cancellationToken);
-        return config;
+        throw new InvalidOperationException("Thông tin tài khoản nhận được lấy tự động từ SePay. Hãy cấu hình bằng API Token SePay.");
     }
 
     public async Task<VietQrOrderDto> CreateOrderAsync(
@@ -118,9 +75,13 @@ public class VietQrPaymentService : IVietQrPaymentService
         CancellationToken cancellationToken)
     {
         var bank = await GetBankConfigAsync(cancellationToken);
-        if (!bank.IsConfigured)
+        var paymentMethod = string.Equals(dto.PaymentMethod, "WALLET", StringComparison.OrdinalIgnoreCase) ? "WALLET" : "QR";
+        var sepayState = await _sePay.GetAdminConfigAsync(cancellationToken);
+        if (paymentMethod == "QR" && !sepayState.IsReady && sepayState.HasApiToken)
+            throw new InvalidOperationException("SePay chưa sẵn sàng. Bật polling và hoàn thiện tài khoản nhận trước khi tạo đơn.");
+        if (paymentMethod == "QR" && !bank.IsConfigured)
         {
-            throw new InvalidOperationException("Hệ thống chưa cấu hình tài khoản ngân hàng VietQR.");
+            throw new InvalidOperationException("SePay chưa được cấu hình đầy đủ hoặc polling đang tắt.");
         }
 
         var targetType = dto.TargetType.Trim().ToUpperInvariant();
@@ -133,8 +94,8 @@ public class VietQrPaymentService : IVietQrPaymentService
         {
             if (!Guid.TryParse(targetId, out var requestId) || requestId == Guid.Empty)
                 throw new ArgumentException("Mã yêu cầu nạp ví không hợp lệ.");
-            if (!dto.AmountVnd.HasValue || dto.AmountVnd < 10000 || dto.AmountVnd > 100000000 || decimal.Truncate(dto.AmountVnd.Value) != dto.AmountVnd.Value)
-                throw new ArgumentException("Số tiền nạp phải là số nguyên từ 10.000 đến 100.000.000 đồng.");
+            if (!dto.AmountVnd.HasValue || dto.AmountVnd < 1 || dto.AmountVnd > 100000000 || decimal.Truncate(dto.AmountVnd.Value) != dto.AmountVnd.Value)
+                throw new ArgumentException("Số tiền nạp phải là số nguyên từ 1 đến 100.000.000 đồng.");
             targetId = requestId.ToString();
             amountVnd = dto.AmountVnd.Value;
             targetTitle = "Nạp tiền vào ví";
@@ -147,6 +108,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         }
         else if (targetType == "VIP_PLAN")
         {
+            if (dto.DurationMonths is < 1 or > 24) throw new ArgumentException("Thời hạn VIP phải từ 1 đến 24 tháng.");
             var plans = await _subscriptionService.GetPlansAsync(includeInactive: false, cancellationToken);
             var plan = plans.FirstOrDefault(p => string.Equals(p.Code, targetId, StringComparison.OrdinalIgnoreCase) && p.IsActive);
 
@@ -155,7 +117,7 @@ public class VietQrPaymentService : IVietQrPaymentService
                 throw new InvalidOperationException("Gói VIP không tồn tại hoặc không hợp lệ để thanh toán.");
             }
 
-            amountVnd = plan.MonthlyPriceVnd;
+            amountVnd = plan.MonthlyPriceVnd * dto.DurationMonths;
             targetTitle = plan.Name;
             targetId = plan.Code;
         }
@@ -180,28 +142,43 @@ public class VietQrPaymentService : IVietQrPaymentService
             teacherId = pkg.TeacherId;
             targetId = pkg.Id.ToString();
 
-            var hasActiveEnrollment = await _context.TeachingPackageEnrollments
-                .AsNoTracking()
-                .AnyAsync(e => e.PackageId == packageGuid && e.StudentId == studentId, cancellationToken);
-            if (hasActiveEnrollment)
-            {
-                throw new InvalidOperationException("Bạn đã có yêu cầu đăng ký đang chờ duyệt hoặc đã được duyệt cho gói giảng dạy này.");
-            }
-
-            var hasConfirmedOrder = await _context.VietQrPaymentOrders
-                .AsNoTracking()
-                .AnyAsync(o => o.UserId == studentId && o.TargetType == "TEACHING_PACKAGE" && o.TargetId == targetId && o.Status == "CONFIRMED", cancellationToken);
-            if (hasConfirmedOrder)
-            {
-                throw new InvalidOperationException("Bạn đã thanh toán cho gói giảng dạy này.");
-            }
         }
         else
         {
             throw new ArgumentException("Loại thanh toán không hợp lệ.");
         }
 
-        // Reuse existing open order (PENDING or AWAITING_VERIFICATION) for same student & target
+        var idempotencyKey = string.IsNullOrWhiteSpace(dto.IdempotencyKey) ? null : dto.IdempotencyKey.Trim();
+        if (idempotencyKey is { Length: > 128 }) throw new ArgumentException("IdempotencyKey tối đa 128 ký tự.");
+        if (idempotencyKey is not null)
+        {
+            var priorRequest = await _context.VietQrPaymentOrders.FirstOrDefaultAsync(x => x.UserId == studentId && x.IdempotencyKey == idempotencyKey, cancellationToken);
+            if (priorRequest is not null)
+            {
+                if (priorRequest.TargetType != targetType || priorRequest.TargetId != targetId || priorRequest.AmountVnd != amountVnd || priorRequest.PaymentMethod != paymentMethod || priorRequest.DurationMonths != (targetType == "VIP_PLAN" ? dto.DurationMonths : 1))
+                    throw new InvalidOperationException("IdempotencyKey đã được dùng cho đơn thanh toán khác.");
+                return await MapOrderAsync(priorRequest, cancellationToken);
+            }
+        }
+
+        if (targetType == "TEACHING_PACKAGE")
+        {
+            var packageId = Guid.Parse(targetId);
+            if (await _context.TeachingPackageEnrollments.AsNoTracking().AnyAsync(e =>
+                e.PackageId == packageId && e.StudentId == studentId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken)
+                || await _context.VietQrPaymentOrders.AsNoTracking().AnyAsync(o =>
+                    o.UserId == studentId && o.TargetType == "TEACHING_PACKAGE" && o.TargetId == targetId && o.Status == "CONFIRMED", cancellationToken))
+                throw new InvalidOperationException("Bạn đã đăng ký hoặc thanh toán cho khóa học này.");
+
+            var package = await _context.TeachingPackages.AsNoTracking().SingleAsync(p => p.Id == packageId, cancellationToken);
+            if (!package.LinkedClassId.HasValue || package.StartDate.HasValue && package.StartDate.Value.Date < DateTime.UtcNow.Date
+                || package.EndDate.HasValue && package.EndDate.Value.Date < DateTime.UtcNow.Date
+                || package.Capacity > 0 && await _context.TeachingPackageEnrollments.CountAsync(e =>
+                    e.PackageId == packageId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken) >= package.Capacity)
+                throw new InvalidOperationException("Khóa học chưa sẵn sàng hoặc đã đóng đăng ký.");
+        }
+
+        // Reuse a same-method open QR order; wallet checkout supersedes the pending QR order atomically.
         var existingOpenOrder = await _context.VietQrPaymentOrders
             .FirstOrDefaultAsync(o =>
                 o.UserId == studentId &&
@@ -213,19 +190,32 @@ public class VietQrPaymentService : IVietQrPaymentService
         {
             if (existingOpenOrder.Status == "PENDING" && existingOpenOrder.ExpiresAt is { } openExpiry && openExpiry <= DateTime.UtcNow)
             {
-                existingOpenOrder.Status = "CANCELLED";
-                existingOpenOrder.AdminNote = "Đơn tự hết hạn trước khi người học chuyển khoản.";
+                existingOpenOrder.Status = "EXPIRED";
+                existingOpenOrder.AdminNote = "Đơn tự hết hạn sau 30 phút.";
                 existingOpenOrder.UpdatedAt = DateTime.UtcNow;
                 await _context.SaveChangesAsync(cancellationToken);
             }
-            else
+            else if (existingOpenOrder.PaymentMethod == paymentMethod && existingOpenOrder.AmountVnd == amountVnd && existingOpenOrder.DurationMonths == (targetType == "VIP_PLAN" ? dto.DurationMonths : 1))
             {
                 return await MapOrderAsync(existingOpenOrder, cancellationToken);
             }
+            else if (existingOpenOrder.Status == "PENDING")
+            {
+                existingOpenOrder.Status = existingOpenOrder.ExpiresAt is { } currentExpiry && currentExpiry <= DateTime.UtcNow ? "EXPIRED" : "CANCELLED";
+                existingOpenOrder.AdminNote = paymentMethod == "WALLET" ? "Người học chuyển sang thanh toán bằng ví." : "Người học thay đổi thời hạn hoặc phương thức thanh toán.";
+                existingOpenOrder.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            else return await MapOrderAsync(existingOpenOrder, cancellationToken);
         }
 
         var orderCode = $"ZWHQR{DateTime.UtcNow:yyyyMMdd}{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
-        var transferContent = orderCode;
+        // SePay requires this prefix to receive VietinBank personal account
+        // balance notifications. Keep the order code separate for matching.
+        var isVietinBank = bank.BankCode.Equals("ICB", StringComparison.OrdinalIgnoreCase)
+            || bank.BankCode.Equals("VietinBank", StringComparison.OrdinalIgnoreCase)
+            || bank.BankCode == "970415";
+        var transferContent = isVietinBank ? $"SEVQR {orderCode}" : orderCode;
         var qrImageUrl =
             $"https://img.vietqr.io/image/{Uri.EscapeDataString(bank.BankCode)}-{Uri.EscapeDataString(bank.AccountNumber)}-{Uri.EscapeDataString(bank.QrTemplate)}.png" +
             $"?amount={(long)Math.Round(amountVnd, MidpointRounding.AwayFromZero)}&addInfo={Uri.EscapeDataString(transferContent)}&accountName={Uri.EscapeDataString(bank.AccountHolder)}";
@@ -233,6 +223,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         var order = new VietQrPaymentOrder
         {
             OrderCode = orderCode,
+            IdempotencyKey = idempotencyKey,
             UserId = studentId,
             TargetType = targetType,
             TargetId = targetId,
@@ -240,6 +231,8 @@ public class VietQrPaymentService : IVietQrPaymentService
             TeacherId = teacherId,
             AmountVnd = amountVnd,
             Status = "PENDING",
+            PaymentMethod = paymentMethod,
+            DurationMonths = targetType == "VIP_PLAN" ? dto.DurationMonths : 1,
             BankCode = bank.BankCode,
             BankName = bank.BankName,
             AccountNumber = bank.AccountNumber,
@@ -253,55 +246,18 @@ public class VietQrPaymentService : IVietQrPaymentService
         _context.VietQrPaymentOrders.Add(order);
         await _context.SaveChangesAsync(cancellationToken);
 
+        if (paymentMethod == "WALLET")
+        {
+            var walletRef = $"WALLET-{order.OrderCode}";
+            return await ConfirmOrderCoreAsync(Guid.Empty, order.Id, walletRef, "Paid from wallet", amountVnd, cancellationToken);
+        }
+
         return await MapOrderAsync(order, cancellationToken);
     }
 
-    public async Task<VietQrOrderDto> MarkTransferredAsync(
-        Guid studentId,
-        Guid orderId,
-        SubmitVietQrTransferProofDto dto,
-        CancellationToken cancellationToken = default)
+    public async Task<VietQrOrderDto> MarkTransferredAsync(Guid studentId, Guid orderId, SubmitVietQrTransferProofDto dto, CancellationToken cancellationToken = default)
     {
-        async Task<VietQrOrderDto> MarkTransferredCoreAsync()
-        {
-            await using var tx = _context.Database.IsRelational()
-                ? await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
-                : null;
-            var order = await _context.VietQrPaymentOrders
-                .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == studentId, cancellationToken)
-                ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
-
-            if (order.Status != "PENDING")
-            {
-                throw new InvalidOperationException($"Đơn thanh toán đang ở trạng thái {order.Status}, không thể gửi xác minh.");
-            }
-
-            if (order.ExpiresAt is { } expiresAt && expiresAt <= DateTime.UtcNow)
-            {
-                order.Status = "CANCELLED";
-                order.AdminNote = "Đơn tự hết hạn trước khi người học gửi xác minh.";
-                order.UpdatedAt = DateTime.UtcNow;
-                await _context.SaveChangesAsync(cancellationToken);
-                if (tx != null) await tx.CommitAsync(cancellationToken);
-                return await MapOrderAsync(order, cancellationToken);
-            }
-
-            order.Status = "AWAITING_VERIFICATION";
-            order.StudentTransferredAt = DateTime.UtcNow;
-            if (!string.IsNullOrWhiteSpace(dto.StudentNote))
-            {
-                order.StudentNote = dto.StudentNote.Trim();
-            }
-            order.UpdatedAt = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync(cancellationToken);
-            if (tx != null) await tx.CommitAsync(cancellationToken);
-            return await MapOrderAsync(order, cancellationToken);
-        }
-
-        if (!_context.Database.IsRelational()) return await MarkTransferredCoreAsync();
-        var strategy = _context.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(MarkTransferredCoreAsync);
+        throw new InvalidOperationException("Báo đã chuyển khoản không còn là bước xác minh. SePay sẽ tự động đối chiếu giao dịch.");
     }
 
     public async Task<VietQrOrderDto> CancelOrderAsync(Guid studentId, Guid orderId, CancellationToken cancellationToken = default)
@@ -314,10 +270,10 @@ public class VietQrPaymentService : IVietQrPaymentService
                 : null;
             var order = await _context.VietQrPaymentOrders.FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == studentId, cancellationToken)
                 ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
-            if (order.Status == "CANCELLED") return await MapOrderAsync(order, cancellationToken);
+            if (order.Status is "CANCELLED" or "EXPIRED") return await MapOrderAsync(order, cancellationToken);
             if (order.Status != "PENDING") throw new InvalidOperationException($"Đơn thanh toán đang ở trạng thái {order.Status}, không thể hủy.");
-            order.Status = "CANCELLED";
-            order.AdminNote = "Người học đã hủy đơn trước khi gửi xác minh.";
+            order.Status = order.ExpiresAt is { } expires && expires <= DateTime.UtcNow ? "EXPIRED" : "CANCELLED";
+            order.AdminNote = order.Status == "EXPIRED" ? "Đơn tự hết hạn sau 30 phút." : "Người học đã hủy đơn trước khi chuyển khoản.";
             order.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync(cancellationToken);
             if (tx != null) await tx.CommitAsync(cancellationToken);
@@ -449,7 +405,7 @@ public class VietQrPaymentService : IVietQrPaymentService
             .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
             ?? throw new KeyNotFoundException("Không tìm thấy đơn thanh toán.");
 
-        if (order.Status == "PENDING" && order.ExpiresAt is { } expiresAt && expiresAt <= DateTime.UtcNow)
+        if (order.Status == "PENDING" && order.ExpiresAt is { } expiresAt && expiresAt <= DateTime.UtcNow && order.PaymentMethod == "QR")
         {
             order.Status = "CANCELLED";
             order.AdminNote = "Đơn tự hết hạn trước khi xác minh.";
@@ -476,8 +432,8 @@ public class VietQrPaymentService : IVietQrPaymentService
         var now = DateTime.UtcNow;
         order.Status = "CONFIRMED";
         order.BankTransactionReference = bankRef;
-        order.ReviewedByAdminId = adminId;
-        order.ReviewedAt = now;
+        order.ReviewedByAdminId = adminId == Guid.Empty ? null : adminId;
+        order.ReviewedAt = adminId == Guid.Empty ? null : now;
         order.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? null : adminNote.Trim();
         order.UpdatedAt = now;
 
@@ -487,12 +443,7 @@ public class VietQrPaymentService : IVietQrPaymentService
             var plans = await _subscriptionService.GetPlansAsync(includeInactive: true, cancellationToken);
             var plan = plans.FirstOrDefault(p => string.Equals(p.Code, order.TargetId, StringComparison.OrdinalIgnoreCase));
 
-            var durationDays = (plan?.DefaultDurationMonths > 0 ? plan.DefaultDurationMonths : 1) * 30;
-            var activeSub = await _context.UserSubscriptions
-                .Where(s => s.UserId == order.UserId && s.Status == "Active")
-                .OrderByDescending(s => s.EndDate)
-                .FirstOrDefaultAsync(cancellationToken);
-
+            var durationMonths = Math.Clamp(order.DurationMonths, 1, 24);
             // If a same-plan term was granted after this order was created, this order belongs
             // to an earlier open-order window (commonly a legacy duplicate). This temporal
             // check also catches terms that have since expired or been replaced. A fresh order
@@ -526,28 +477,7 @@ public class VietQrPaymentService : IVietQrPaymentService
                 return MapToDto(order);
             }
 
-            if (activeSub != null && activeSub.Plan == order.TargetId && activeSub.EndDate.HasValue && activeSub.EndDate.Value > now)
-            {
-                activeSub.EndDate = activeSub.EndDate.Value.AddDays(durationDays);
-                activeSub.UpdatedAt = now;
-            }
-            else
-            {
-                if (activeSub != null)
-                {
-                    activeSub.Status = "Replaced";
-                    activeSub.UpdatedAt = now;
-                }
-
-                _context.UserSubscriptions.Add(new UserSubscription
-                {
-                    UserId = order.UserId,
-                    Plan = order.TargetId,
-                    Status = "Active",
-                    StartDate = now,
-                    EndDate = now.AddDays(durationDays),
-                });
-            }
+            await PaidSubscriptionFulfillment.ApplyAsync(_context, order.UserId, order.TargetId, durationMonths, now, cancellationToken);
         }
         else if (order.TargetType == "TEACHING_PACKAGE" && Guid.TryParse(order.TargetId, out var packageId))
         {
@@ -573,8 +503,8 @@ public class VietQrPaymentService : IVietQrPaymentService
 
             var activeEnrollmentCount = await _context.TeachingPackageEnrollments
                 .AsNoTracking()
-                .CountAsync(e => e.PackageId == packageId && e.Status == "APPROVED", cancellationToken);
-            if (activeEnrollmentCount >= package.Capacity)
+                .CountAsync(e => e.PackageId == packageId && (e.Status == "PENDING" || e.Status == "APPROVED"), cancellationToken);
+            if (package.Capacity > 0 && activeEnrollmentCount >= package.Capacity)
             {
                 await MarkTeachingPackageRefundRequiredAsync(order, adminId, bankRef, adminNote,
                     "Khóa học đã đủ sĩ số khi xác minh thanh toán; cần hoàn tiền thủ công.", cancellationToken);
@@ -648,16 +578,21 @@ public class VietQrPaymentService : IVietQrPaymentService
 
         var balanceBefore = wallet.Balance;
         if (order.TargetType == "WALLET_TOPUP") wallet.Balance += order.AmountVnd;
+        else if (order.PaymentMethod == "WALLET")
+        {
+            if (wallet.Balance < order.AmountVnd) throw new InvalidOperationException("Số dư ví không đủ để thanh toán đơn hàng.");
+            wallet.Balance -= order.AmountVnd;
+        }
         var ledgerTx = new WalletTransaction
         {
             WalletId = wallet.Id,
             UserId = order.UserId,
-            Amount = order.TargetType == "WALLET_TOPUP" ? order.AmountVnd : 0m,
+            Amount = order.TargetType == "WALLET_TOPUP" ? order.AmountVnd : order.PaymentMethod == "WALLET" ? -order.AmountVnd : 0m,
             BalanceBefore = balanceBefore,
             BalanceAfter = wallet.Balance,
             TransactionType = order.TargetType == "WALLET_TOPUP" ? "VIETQR_TOPUP" : order.TargetType == "VIP_PLAN" ? "VIETQR_VIP_PAYMENT" : "VIETQR_PACKAGE_PAYMENT",
             Status = "COMPLETED",
-            PaymentProvider = "VIETQR",
+            PaymentProvider = order.PaymentMethod == "WALLET" ? "WALLET" : "VIETQR",
             ReferenceCode = order.OrderCode,
             CompletedAt = now,
             PerformedByAdminId = adminId,
@@ -667,7 +602,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         _context.WalletTransactions.Add(ledgerTx);
         order.WalletTransactionId = ledgerTx.Id;
 
-        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        if (adminId != Guid.Empty) _context.AuthAuditRecords.Add(new AuthAuditRecord
         {
             UserId = order.UserId,
             Action = "VIETQR_PAYMENT_CONFIRMED",
@@ -704,7 +639,7 @@ public class VietQrPaymentService : IVietQrPaymentService
         order.ReviewedAt = DateTime.UtcNow;
         order.AdminNote = string.IsNullOrWhiteSpace(adminNote) ? reason : $"{adminNote.Trim()} — {reason}";
         order.UpdatedAt = DateTime.UtcNow;
-        _context.AuthAuditRecords.Add(new AuthAuditRecord
+        if (adminId != Guid.Empty) _context.AuthAuditRecords.Add(new AuthAuditRecord
         {
             UserId = order.UserId,
             Action = "VIETQR_PACKAGE_INELIGIBLE_TO_REFUND_REQUIRED",
@@ -1000,6 +935,10 @@ public class VietQrPaymentService : IVietQrPaymentService
         };
     }
 
+    // SQL Server does not preserve DateTime.Kind for UTC datetime2 columns.
+    private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+    private static DateTime? AsUtc(DateTime? value) => value.HasValue ? AsUtc(value.Value) : null;
+
     private static VietQrOrderDto MapToDto(VietQrPaymentOrder o) => new()
     {
         Id = o.Id,
@@ -1013,6 +952,8 @@ public class VietQrPaymentService : IVietQrPaymentService
         TeacherId = o.TeacherId,
         EnrollmentId = o.EnrollmentId,
         AmountVnd = o.AmountVnd,
+        PaymentMethod = o.PaymentMethod,
+        DurationMonths = o.DurationMonths,
         Status = o.Status,
         BankCode = o.BankCode,
         BankName = o.BankName,
@@ -1020,19 +961,19 @@ public class VietQrPaymentService : IVietQrPaymentService
         AccountHolder = o.AccountHolder,
         TransferContent = o.TransferContent,
         QrImageUrl = o.QrImageUrl,
-        StudentTransferredAt = o.StudentTransferredAt,
-        ExpiresAt = o.ExpiresAt,
+        StudentTransferredAt = AsUtc(o.StudentTransferredAt),
+        ExpiresAt = AsUtc(o.ExpiresAt),
         StudentNote = o.StudentNote,
         ReviewedByAdminId = o.ReviewedByAdminId,
-        ReviewedAt = o.ReviewedAt,
+        ReviewedAt = AsUtc(o.ReviewedAt),
         AdminNote = o.AdminNote,
         BankTransactionReference = o.BankTransactionReference,
         RefundReference = o.RefundReference,
         RefundedByAdminId = o.RefundedByAdminId,
-        RefundedAt = o.RefundedAt,
+        RefundedAt = AsUtc(o.RefundedAt),
         RefundNote = o.RefundNote,
         WalletTransactionId = o.WalletTransactionId,
-        CreatedAt = o.CreatedAt,
-        UpdatedAt = o.UpdatedAt,
+        CreatedAt = AsUtc(o.CreatedAt),
+        UpdatedAt = AsUtc(o.UpdatedAt),
     };
 }

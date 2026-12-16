@@ -6,7 +6,7 @@ using ZhongWenHub.Data.Persistence;
 
 namespace ZhongWenHub.Business.AILearning.Services.Speech;
 
-public sealed record SpeechProviderProfile(string Provider, string Model, string ApiKey, string BaseUrl, int TimeoutSeconds);
+public sealed record SpeechProviderProfile(string Provider, string Model, string ApiKey, string BaseUrl, int TimeoutSeconds, int DailyLimit = 0);
 
 /// <summary>Resolves the administrator's enabled AI_CONVERSATION profile for speech capabilities.</summary>
 public sealed class SpeechProviderProfileResolver(ApplicationDbContext db, IDataProtectionProvider protection)
@@ -26,7 +26,7 @@ public sealed class SpeechProviderProfileResolver(ApplicationDbContext db, IData
                     if (string.Equals(route.Name, "AI_CONVERSATION", StringComparison.OrdinalIgnoreCase)) { profileId = route.Value.GetString(); break; }
             // The Admin UI explicitly documents an empty feature route as "use default provider".
             // Keep speech resolution consistent with that contract when AI_CONVERSATION is unset.
-            profileId ??= "default";
+            if (string.IsNullOrWhiteSpace(profileId)) profileId = "default";
             if (string.IsNullOrWhiteSpace(profileId) || !root.TryGetProperty("providers", out var providers) || providers.ValueKind != JsonValueKind.Array) return null;
             foreach (var profile in providers.EnumerateArray())
             {
@@ -36,7 +36,8 @@ public sealed class SpeechProviderProfileResolver(ApplicationDbContext db, IData
                 var key = AiApiKeyProtector.Unprotect(Read("apiKey"), protection);
                 var timeout = profile.TryGetProperty("timeoutSeconds", out var seconds) && seconds.TryGetInt32(out var parsed) ? Math.Clamp(parsed, 5, 120) : 30;
                 var baseUrl = Read("baseUrl");
-                return new SpeechProviderProfile(Read("provider"), Read("model"), key, string.IsNullOrEmpty(baseUrl) ? "https://generativelanguage.googleapis.com/v1beta" : baseUrl.TrimEnd('/'), timeout);
+                var dailyLimit = profile.TryGetProperty("dailyLimit", out var limit) && limit.TryGetInt32(out var count) ? Math.Max(0, count) : 0;
+                return new SpeechProviderProfile(Read("provider"), Read("model"), key, string.IsNullOrEmpty(baseUrl) ? "https://generativelanguage.googleapis.com/v1beta" : baseUrl.TrimEnd('/'), timeout, dailyLimit);
             }
         }
         catch (JsonException) { }

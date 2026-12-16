@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ZhongWenHub.Business.QuestionBank.DTOs;
 using ZhongWenHub.Data.Entities.Content;
 
 namespace ZhongWenHub.Business.QuestionBank.Helpers;
@@ -36,6 +37,10 @@ public static partial class QuestionValidationHelper
         @"\[([^\]]+)\]",
         RegexOptions.Compiled);
 
+    private static readonly Regex ClozeMarkerRegex = new(
+        @"_{2,}|\{\{(\d+)\}\}|【(\d+)】",
+        RegexOptions.Compiled);
+
     private static readonly string[] PlaceholderMarkers =
     [
         "lorem ipsum",
@@ -68,9 +73,12 @@ public static partial class QuestionValidationHelper
             "fill-in-the-blank" or "fill_blank" or "fill_in_blank" or "fill-blank" => "fill-blank",
             "sentence-ordering" or "sentence_order" or "sentence-order" => "sentence-order",
             "listening" or "listen-choice" => "listen-choice",
+            "listen_fill_blank" or "listen-fillblank" => "listen-fill-blank",
+            "listen_order" or "listen-sentence-order" or "listen-sentence-ordering" => "listen-order",
+            "reading_cloze" or "cloze" or "reading-fill-blank" => "reading-cloze",
             "listening_true_false" => "listening_true_false",
             "reading_comprehension" or "choice" => "multiple-choice",
-            "multiple-choice" or "matching" or "chinese-to-vietnamese" or "vietnamese-to-chinese"
+            "multiple-choice" or "matching" or "listen-fill-blank" or "listen-order" or "reading-cloze" or "chinese-to-vietnamese" or "vietnamese-to-chinese"
                 or "pronunciation" or "speaking" or "hanzi-writing" => t,
             _ => "multiple-choice"
         };
@@ -231,7 +239,11 @@ public static partial class QuestionValidationHelper
         int? correctOptionIndex,
         string? correctAnswer,
         string? explanation,
-        string? tags)
+        string? tags,
+        IReadOnlyCollection<string>? sentenceTokens = null,
+        IReadOnlyCollection<(string Id, string Hanzi, string Meaning)>? matchingPairs = null,
+        string? readingPassage = null,
+        IReadOnlyCollection<(string Answer, IReadOnlyCollection<string>? Options)>? clozeBlanks = null)
     {
         var errors = new List<string>();
         var warnings = new List<string>();
@@ -243,6 +255,11 @@ public static partial class QuestionValidationHelper
         if (hskLevel < 1 || hskLevel > 6)
         {
             errors.Add("HskLevel phải nằm trong khoảng 1..6.");
+        }
+
+        if ((normalizedType is "listen-fill-blank" or "listen-order" or "reading-cloze") && (hskLevel is < 1 or > 4))
+        {
+            errors.Add($"Bài tập {normalizedType} chỉ hỗ trợ HSK 1–4.");
         }
 
         if (string.IsNullOrWhiteSpace(title))
@@ -282,6 +299,10 @@ public static partial class QuestionValidationHelper
         var options = ParseOptions(optionsJson);
         int? resolvedCorrectIdx = correctOptionIndex;
         var resolvedCorrectAns = correctAnswer?.Trim();
+
+        // Structured questions use their own pairs, tokens or per-blank options.
+        if (normalizedType is "matching" or "listen-order" or "listen-fill-blank" or "reading-cloze" && options.Count > 0)
+            errors.Add("Dạng bài có cấu trúc không sử dụng Options cấp câu hỏi.");
 
         if (options.Count > 0)
         {
@@ -331,14 +352,57 @@ public static partial class QuestionValidationHelper
         }
         else if (normalizedType == "matching")
         {
-            if (string.IsNullOrWhiteSpace(resolvedCorrectAns))
+            if ((matchingPairs?.Count ?? 0) < 2)
             {
-                errors.Add("Bài tập nối cặp (matching) cần dữ liệu cặp hoặc CorrectAnswer.");
+                errors.Add("Bài tập nối cặp cần ít nhất 2 cặp.");
             }
+            if (matchingPairs is { Count: > 0 } &&
+                (matchingPairs.Any(p => string.IsNullOrWhiteSpace(p.Id) || string.IsNullOrWhiteSpace(p.Hanzi) || string.IsNullOrWhiteSpace(p.Meaning)) ||
+                 matchingPairs.Select(p => p.Id.Trim()).Distinct(StringComparer.Ordinal).Count() != matchingPairs.Count ||
+                 matchingPairs.Select(p => NormalizeAnswerText(p.Hanzi)).Distinct().Count() != matchingPairs.Count ||
+                 matchingPairs.Select(p => NormalizeAnswerText(p.Meaning)).Distinct().Count() != matchingPairs.Count))
+            {
+                errors.Add("Mỗi cặp nối cần ID, chữ Hán, nghĩa và các giá trị không được trùng.");
+            }
+        }
+        else if (normalizedType == "listen-order")
+        {
+            if (string.IsNullOrWhiteSpace(audioUrl)) errors.Add("Bài nghe sắp xếp cần AudioUrl.");
+            var tokens = sentenceTokens?.ToList() ?? ParseBracketedTokens(promptHanzi);
+            if (tokens.Count < 2 || tokens.Any(string.IsNullOrWhiteSpace))
+                errors.Add("Bài nghe sắp xếp cần ít nhất 2 sentenceTokens.");
+            if (string.IsNullOrWhiteSpace(resolvedCorrectAns)) errors.Add("Bài nghe sắp xếp thiếu CorrectAnswer.");
+            else if (NormalizeAnswerText(string.Concat(tokens)) != NormalizeAnswerText(resolvedCorrectAns))
+                errors.Add("Các sentenceTokens phải ghép thành CorrectAnswer.");
+        }
+        else if (normalizedType is "listen-fill-blank" or "reading-cloze")
+        {
+            if (normalizedType == "listen-fill-blank" && string.IsNullOrWhiteSpace(audioUrl))
+                errors.Add("Bài nghe điền khuyết cần AudioUrl.");
+            if (normalizedType == "reading-cloze" && string.IsNullOrWhiteSpace(readingPassage))
+                errors.Add("Bài đọc điền khuyết cần ReadingPassage.");
+            if ((clozeBlanks?.Count ?? 0) < 1 || clozeBlanks!.Any(b => NormalizeAnswerText(b.Answer).Length == 0))
+                errors.Add("Bài điền khuyết cần ít nhất một clozeBlank có đáp án.");
+            if (normalizedType == "reading-cloze" && (clozeBlanks?.Count ?? 0) < 2)
+                errors.Add("Bài đọc nhiều chỗ trống cần ít nhất 2 clozeBlanks.");
+            var passage = normalizedType == "reading-cloze" ? readingPassage : promptHanzi;
+            var markers = ClozeMarkerRegex.Matches(passage ?? string.Empty).Cast<Match>().ToList();
+            if (markers.Count != (clozeBlanks?.Count ?? 0))
+                errors.Add("Số chỗ trống trong văn bản phải bằng số clozeBlanks.");
+            var numbered = markers.Where(m => m.Groups[1].Success || m.Groups[2].Success)
+                .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).ToList();
+            if (numbered.Count > 0 && (numbered.Count != markers.Count ||
+                !numbered.SequenceEqual(Enumerable.Range(1, markers.Count).Select(i => i.ToString()))))
+                errors.Add("Chỗ trống đánh số phải theo thứ tự từ 1.");
+            if (clozeBlanks?.Any(b => b.Options is { Count: > 0 } &&
+                (b.Options.Count < 2 || b.Options.Any(string.IsNullOrWhiteSpace) ||
+                 b.Options.Select(NormalizeAnswerText).Distinct().Count() != b.Options.Count ||
+                 !b.Options.Any(o => NormalizeAnswerText(o) == NormalizeAnswerText(b.Answer)))) == true)
+                errors.Add("Phương án mỗi chỗ trống cần ít nhất 2 giá trị khác nhau và chứa đáp án đúng.");
         }
         else if (normalizedType == "sentence-order")
         {
-            var tokens = ParseBracketedTokens(promptHanzi);
+            var tokens = sentenceTokens?.ToList() ?? ParseBracketedTokens(promptHanzi);
             if (tokens.Count < 2)
             {
                 errors.Add("Bài tập sắp xếp câu không có Options cần ít nhất 2 token [..].");
@@ -402,32 +466,82 @@ public static partial class QuestionValidationHelper
         int? selectedOption,
         List<string>? orderedTokens,
         List<string>? matchedPairs,
-        string? textAnswer)
+        string? textAnswer,
+        List<string>? clozeAnswers = null,
+        IReadOnlyCollection<string>? expectedClozeAnswers = null,
+        IReadOnlyCollection<string>? expectedSentenceTokens = null,
+        IReadOnlyCollection<string>? expectedMatchingIds = null,
+        IReadOnlyCollection<MatchingSelectionDto>? matchingSelections = null,
+        IReadOnlyCollection<(string LeftId, string RightId)>? expectedMatchingSelections = null)
     {
         var normalizedType = NormalizeType(exercise.Type);
         var options = ParseOptions(exercise.OptionsJson);
-        var sentenceTokens = ParseBracketedTokens(exercise.PromptHanzi);
+        var sentenceTokens = expectedSentenceTokens?.ToList() ?? ParseBracketedTokens(exercise.PromptHanzi);
 
-        var hasTokenBuilder = normalizedType == "sentence-order"
+        if (normalizedType is "matching" or "listen-order" or "listen-fill-blank" or "reading-cloze" && options.Count > 0)
+            return (false, string.Empty);
+
+        var hasTokenBuilder = normalizedType is "sentence-order" or "listen-order"
             && sentenceTokens.Count > 0
             && options.Count == 0;
 
         if (hasTokenBuilder)
         {
-            var assembled = string.Join(string.Empty, orderedTokens ?? []);
+            var submitted = orderedTokens ?? [];
+            var expectedTokens = sentenceTokens.GroupBy(t => t.Trim(), StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+            var submittedTokens = submitted.GroupBy(t => t.Trim(), StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+            var sameTokens = expectedTokens.Count == submittedTokens.Count &&
+                expectedTokens.All(p => submittedTokens.TryGetValue(p.Key, out var count) && count == p.Value);
+            var assembled = string.Join(string.Empty, submitted);
             var normUser = NormalizeAnswerText(assembled);
             var targetRaw = NormalizeAnswerText(exercise.CorrectAnswer);
             var targetStripped = NormalizeAnswerText(StripParentheticalNote(exercise.CorrectAnswer));
-            var isCorrect = normUser.Length > 0 && (normUser == targetRaw || normUser == targetStripped);
+            var isCorrect = sameTokens && normUser.Length > 0 && (normUser == targetRaw || normUser == targetStripped);
             return (isCorrect, assembled);
         }
 
-        if (normalizedType == "matching" && options.Count == 0 && (matchedPairs?.Count ?? 0) > 0)
+        if (normalizedType == "listen-order") return (false, string.Empty);
+
+        if (normalizedType == "matching" && options.Count == 0 && (expectedMatchingSelections?.Count ?? 0) > 0)
         {
-            var expectedCount = sentenceTokens.Count > 0 ? sentenceTokens.Count : Math.Max(1, matchedPairs!.Count);
-            var isCorrect = matchedPairs!.Count >= expectedCount;
-            return (isCorrect, isCorrect ? "matched pairs" : $"{matchedPairs.Count}/{expectedCount}");
+            var expected = expectedMatchingSelections!.Select(x => $"{x.LeftId}\u001f{x.RightId}").ToHashSet(StringComparer.Ordinal);
+            var submitted = matchingSelections ?? [];
+            var submittedKeys = submitted.Select(x => $"{x.LeftId}\u001f{x.RightId}").ToList();
+            var isCorrect = submittedKeys.Count == expected.Count
+                && submittedKeys.Distinct(StringComparer.Ordinal).Count() == expected.Count
+                && submittedKeys.All(expected.Contains)
+                && submitted.Select(x => x.LeftId).Distinct(StringComparer.Ordinal).Count() == expected.Count
+                && submitted.Select(x => x.RightId).Distinct(StringComparer.Ordinal).Count() == expected.Count;
+            return (isCorrect, $"{submitted.Count}/{expected.Count} pairings");
         }
+
+        if (normalizedType == "matching" && options.Count == 0 && (expectedMatchingIds?.Count ?? 0) > 0)
+        {
+            var expectedIds = expectedMatchingIds!.ToHashSet(StringComparer.Ordinal);
+            var submittedIds = matchedPairs ?? [];
+            var isCorrect = submittedIds.Count == expectedIds.Count
+                && submittedIds.Distinct(StringComparer.Ordinal).Count() == expectedIds.Count
+                && submittedIds.All(expectedIds.Contains);
+            return (isCorrect, $"{submittedIds.Count}/{expectedIds.Count}");
+        }
+
+        // Missing matching keys cannot establish correctness.
+        if (normalizedType == "matching" && options.Count == 0)
+            return (false, string.Empty);
+
+        if ((normalizedType is "reading-cloze" or "listen-fill-blank") && (expectedClozeAnswers?.Count ?? 0) > 0)
+        {
+            var expected = expectedClozeAnswers!.ToList();
+            var given = clozeAnswers ?? [];
+            var isCorrect = given.Count == expected.Count && given.Zip(expected)
+                .All(pair => NormalizeAnswerText(pair.Second).Length > 0 &&
+                    NormalizeAnswerText(pair.First) == NormalizeAnswerText(pair.Second));
+            return (isCorrect, string.Join("|", given));
+        }
+
+        if (normalizedType is "reading-cloze" or "listen-fill-blank") return (false, string.Empty);
 
         if (options.Count > 0)
         {

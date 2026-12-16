@@ -34,7 +34,7 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
       'Học qua video',
     ]);
     expect(practiceZone).toEqual(['Làm bài tập', 'Thi thử HSK', 'Hội thoại AI', 'Luyện nói với AI']);
-    expect(learnWithTeacher).toEqual(['Đăng ký lớp học', 'Lớp học của tôi', 'Bài tập được giao']);
+    expect(learnWithTeacher).toEqual(['Lớp học', 'Bài tập được giao']);
     expect(HANBEEGO_STUDENT_NAV_GROUPS[4].items.map((i) => i.label)).toEqual(['Tiến độ học tập', 'Kết quả học tập']);
   });
 
@@ -110,7 +110,7 @@ describe('Student Sidebar & Practice Formats Architecture', () => {
     expect(states[3].count).toBe(12);
     expect(states[4].count).toBe(8);
     expect(states[5].isAvailable).toBe(false);
-    expect(states[5].statusLabel).toBe('Chưa khả dụng');
+    expect(states[5].statusLabel).toBe('Chưa có câu hỏi nghe điền từ xuất bản cho lựa chọn này.');
     expect(states[6].isAvailable).toBe(false);
     expect(states[7].isAvailable).toBe(false);
   });

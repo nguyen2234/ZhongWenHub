@@ -1,3 +1,34 @@
 .student-games-page { min-height: 100%; }
 .student-games-page button:focus-visible { outline: 3px solid var(--ring-focus); outline-offset: 3px; }
 @media (max-width: 640px) { .student-games-page { padding-bottom: 88px; } .student-games-page h1 { font-size: 24px !important; } }
+
+.vocab-challenge {
+  margin: 0 0 16px;
+  padding: 22px;
+  border: 1px solid var(--border, #e2d9dc);
+  border-radius: 18px;
+  background: var(--surface, #fff);
+  color: var(--foreground, #29242a);
+}
+.vocab-challenge-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.vocab-challenge-heading p { margin: 0 0 3px; color: #863447; font-size: 11px; font-weight: 700; letter-spacing: .07em; }
+.vocab-challenge-heading h2 { margin: 0; font-size: 21px; }
+.vocab-challenge-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #f7edf0; color: #641c2b; }
+.vocab-challenge button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 16px; border: 1px solid #641c2b; border-radius: 10px; background: #641c2b; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.vocab-challenge button:disabled { opacity: .55; cursor: not-allowed; }
+.vocab-challenge button:focus-visible { outline: 3px solid var(--ring-focus, #863447); outline-offset: 2px; }
+.vocab-challenge-intro p, .vocab-challenge-casual-note { color: var(--muted, #6d6670); line-height: 1.5; }
+.vocab-challenge-level { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 14px; }
+.vocab-challenge-level select { padding: 7px 10px; border: 1px solid var(--border, #e2d9dc); border-radius: 8px; background: var(--surface, #fff); color: inherit; font: inherit; }
+.vocab-challenge-question { max-width: 680px; }
+.vocab-challenge-progress { color: #863447; font-size: 13px; font-weight: 600; }
+.vocab-challenge-prompt { font-size: 23px; font-weight: 700; }
+.vocab-challenge-options { display: grid; gap: 8px; margin: 16px 0; }
+.vocab-challenge-options button { justify-content: flex-start; background: transparent; color: inherit; border-color: var(--border, #e2d9dc); text-align: left; }
+.vocab-challenge-options button[aria-pressed="true"] { border-color: #641c2b; background: #f7edf0; color: #48121e; }
+.vocab-challenge-result { display: grid; gap: 8px; justify-items: start; }
+.vocab-challenge-result ul { margin: 0; padding: 0; list-style: none; }
+.vocab-challenge-result li { display: flex; gap: 6px; align-items: center; padding: 4px 0; }
+.vocab-challenge-error { color: #a32236; }
+.vocab-challenge-casual-note { margin: 0 0 12px; font-size: 13px; }
+@media (max-width: 640px) { .vocab-challenge { padding: 16px; } }

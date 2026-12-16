@@ -129,6 +129,8 @@ public sealed class ConfigurableAIProvider : IAIProvider
                                     break;
                                 }
                             }
+                            // An explicit route must never fall back to a different, potentially paid provider.
+                            if (matchedProfile is null) throw AITutorException.ProviderUnavailable();
                         }
                         else
                         {
@@ -149,6 +151,8 @@ public sealed class ConfigurableAIProvider : IAIProvider
 
                         if (matchedProfile is { } mp)
                         {
+                            // Credentials belong to the selected profile's endpoint only.
+                            apiKey = string.Empty;
                             if (mp.TryGetProperty("provider", out var pp) && !string.IsNullOrWhiteSpace(pp.GetString()))
                                 providerName = pp.GetString()!.Trim();
                             if (mp.TryGetProperty("baseUrl", out var pb))
@@ -157,16 +161,27 @@ public sealed class ConfigurableAIProvider : IAIProvider
                                 model = pm.GetString()!.Trim();
                             if (mp.TryGetProperty("apiKey", out var pk) && !string.IsNullOrWhiteSpace(pk.GetString()))
                                 apiKey = AiApiKeyProtector.Unprotect(pk.GetString(), _dataProtectionProvider);
+                            if (string.IsNullOrWhiteSpace(apiKey) && !string.Equals(providerName, "Mock", StringComparison.OrdinalIgnoreCase))
+                                throw AITutorException.MissingConfiguration();
                             if (mp.TryGetProperty("timeoutSeconds", out var pt) && pt.TryGetInt32(out var ts))
                                 timeoutSeconds = Math.Clamp(ts, 5, 120);
                             if (mp.TryGetProperty("dailyLimit", out var pdl) && pdl.TryGetInt32(out var dl))
                                 dailyLimit = Math.Max(0, dl);
                         }
                     }
+                    else if (!string.IsNullOrWhiteSpace(routedProfileId))
+                    {
+                        throw AITutorException.ProviderUnavailable();
+                    }
                 }
-                catch
+                catch (AITutorException)
                 {
-                    // Ignore malformed settings JSON and use appsettings options
+                    throw;
+                }
+                catch (Exception)
+                {
+                    // A broken stored configuration must not silently bypass routing or limits.
+                    throw AITutorException.ProviderUnavailable();
                 }
             }
         }

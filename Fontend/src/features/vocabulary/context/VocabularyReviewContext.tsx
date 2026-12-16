@@ -68,9 +68,9 @@ export const VocabularyReviewProvider: React.FC<{ children: React.ReactNode }> =
 
   const exitReviewSession = useCallback(() => navigate('/vocabulary'), [navigate]);
   const onRateWord = useCallback((vocabId: string, rating: SRSRating) => recordSrsReview(vocabId, rating), [recordSrsReview]);
-  const onFinishSession = useCallback((stats?: { count?: number; xp?: number }) => {
-    completeSrsSession(stats?.xp ?? 30, stats?.count ?? reviewQueue.length);
-  }, [completeSrsSession, reviewQueue.length]);
+  const onFinishSession = useCallback((stats: { sessionId: string; count: number }) => {
+    completeSrsSession(stats.sessionId, 30, stats.count);
+  }, [completeSrsSession]);
 
   const value = useMemo(() => ({ reviewQueue, isPreparingReview, reviewError, startReviewSession, reviewSingleWord, exitReviewSession, setReviewQueue, onRateWord, onFinishSession }), [reviewQueue, isPreparingReview, reviewError, startReviewSession, reviewSingleWord, exitReviewSession, onRateWord, onFinishSession]);
   return <VocabularyReviewContext.Provider value={value}>{children}</VocabularyReviewContext.Provider>;

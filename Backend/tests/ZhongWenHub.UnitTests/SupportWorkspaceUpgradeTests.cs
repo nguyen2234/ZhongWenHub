@@ -46,6 +46,107 @@ public class SupportWorkspaceUpgradeTests
         }
     }
 
+    [Fact]
+    public async Task ContentManagerEscalation_ClaimsOnce_AndPreventsOtherManagerResolution()
+    {
+        await using var db = CreateInMemoryDb();
+        var ticketId = Guid.NewGuid();
+        var previousAssignee = Guid.NewGuid();
+        var managerA = Guid.NewGuid();
+        var managerB = Guid.NewGuid();
+        db.SupportTickets.Add(new SupportTicket
+        {
+            Id = ticketId, TicketCode = "CM-TEST", StudentId = Guid.NewGuid(),
+            Subject = "Incorrect pinyin", Description = "Review the lesson",
+            Status = "IN_PROGRESS", AssigneeId = previousAssignee, AssigneeName = "Support",
+            CreatedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        var service = new SupportTicketService(db, new NotificationService(db));
+
+        await service.EscalateTicketAsync(ticketId, previousAssignee, "Support",
+            new EscalateTicketDto(RoleConstants.ContentManager, "Review pinyin", "lesson-1"));
+        var escalated = await db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == ticketId);
+        Assert.Equal(RoleConstants.ContentManager, escalated.EscalatedToRole);
+        Assert.Null(escalated.AssigneeId);
+
+        var claimed = await service.ClaimEscalatedTicketAsync(ticketId, RoleConstants.ContentManager, managerA, "Manager A");
+        Assert.Equal("IN_PROGRESS", claimed.Status);
+        Assert.Equal(managerA, claimed.AssigneeId);
+        var firstHistory = (await db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == ticketId)).HistoryJson;
+        await service.ClaimEscalatedTicketAsync(ticketId, RoleConstants.ContentManager, managerA, "Manager A");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ClaimEscalatedTicketAsync(ticketId, RoleConstants.ContentManager, managerB, "Manager B"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ResolveEscalatedTicketAsync(ticketId, RoleConstants.ContentManager, managerB, "Manager B", "Fix", "Feedback"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateEscalatedTicketStatusAsync(ticketId, RoleConstants.ContentManager, managerB, "Manager B", "CLOSED"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateEscalatedTicketStatusAsync(ticketId, RoleConstants.ContentManager, managerA, "Manager A", "CLOSED"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.ClaimEscalatedTicketAsync(ticketId, RoleConstants.Teacher, managerB, "Teacher"));
+        Assert.Equal(firstHistory, (await db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == ticketId)).HistoryJson);
+
+        var resolved = await service.ResolveEscalatedTicketAsync(
+            ticketId, RoleConstants.ContentManager, managerA, "Manager A", "Fix", "Feedback");
+        Assert.Equal("RESOLVED", resolved.Status);
+        var resolvedHistory = (await db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == ticketId)).HistoryJson;
+        await service.ResolveEscalatedTicketAsync(
+            ticketId, RoleConstants.ContentManager, managerA, "Manager A", "Fix", "Feedback");
+        Assert.Equal(resolvedHistory, (await db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == ticketId)).HistoryJson);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ClaimEscalatedTicketAsync(ticketId, RoleConstants.ContentManager, managerA, "Manager A"));
+        var closed = await service.UpdateEscalatedTicketStatusAsync(ticketId, RoleConstants.ContentManager, managerA, "Manager A", "CLOSED");
+        Assert.Equal("CLOSED", closed.Status);
+        var reopened = await service.UpdateEscalatedTicketStatusAsync(ticketId, RoleConstants.ContentManager, managerA, "Manager A", "REOPENED");
+        Assert.Equal("REOPENED", reopened.Status);
+    }
+
+    [Fact]
+    public async Task ContentManagerEscalation_ConcurrentClaimAndResolve_DoNotOverwriteEachOther()
+    {
+        var dbName = $"ContentClaimResolve_{Guid.NewGuid()}";
+        var ticketId = Guid.NewGuid();
+        var managerA = Guid.NewGuid();
+        var managerB = Guid.NewGuid();
+        await using (var setup = CreateInMemoryDb(dbName))
+        {
+            setup.SupportTickets.Add(new SupportTicket
+            {
+                Id = ticketId, TicketCode = "CM-RACE", StudentId = Guid.NewGuid(),
+                Subject = "Review", Description = "Review content",
+                Status = "ESCALATED", EscalatedToRole = RoleConstants.ContentManager
+            });
+            await setup.SaveChangesAsync();
+        }
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<bool> RunAsync(bool resolve)
+        {
+            await start.Task;
+            await using var db = CreateInMemoryDb(dbName);
+            var service = new SupportTicketService(db, new NotificationService(db));
+            try
+            {
+                if (resolve)
+                    await service.ResolveEscalatedTicketAsync(ticketId, RoleConstants.ContentManager, managerA, "A", "Fix", "Feedback");
+                else
+                    await service.ClaimEscalatedTicketAsync(ticketId, RoleConstants.ContentManager, managerB, "B");
+                return true;
+            }
+            catch (InvalidOperationException) { return false; }
+        }
+        var resolveTask = RunAsync(true);
+        var claimTask = RunAsync(false);
+        start.SetResult();
+        var outcomes = await Task.WhenAll(resolveTask, claimTask);
+        Assert.Single(outcomes, success => success);
+        await using var verify = CreateInMemoryDb(dbName);
+        var ticket = await verify.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == ticketId);
+        Assert.Equal(outcomes[0] ? managerA : managerB, ticket.AssigneeId);
+        Assert.Equal(outcomes[0] ? "RESOLVED" : "IN_PROGRESS", ticket.Status);
+        Assert.Equal(outcomes[0] ? 1 : 0, await verify.SupportAuditLogs.CountAsync());
+    }
+
     [Theory]
     [InlineData(RoleConstants.Teacher, "/management/teacher/support")]
     [InlineData(RoleConstants.Student, "/support")]
@@ -185,6 +286,23 @@ public class SupportWorkspaceUpgradeTests
 
         var downloaded = await svc.GetAttachmentAsync(ticket.Id, attId, staffId, "Support A", isSupportStaff: true);
         Assert.Equal("screen.png", downloaded.FileName);
+
+        var managerId = Guid.NewGuid();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.GetAttachmentAsync(ticket.Id, attId, managerId, "Manager", false, actorRole: RoleConstants.ContentManager));
+
+        var entity = await db.SupportTickets.SingleAsync(t => t.Id == ticket.Id);
+        entity.EscalatedToRole = RoleConstants.ContentManager;
+        entity.AssigneeId = managerId;
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.GetAttachmentAsync(ticket.Id, attId, Guid.NewGuid(), "Other manager", false, actorRole: RoleConstants.ContentManager));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.GetAttachmentAsync(ticket.Id, attId, managerId, "Wrong role", false, actorRole: RoleConstants.Teacher));
+        var managerDownload = await svc.GetAttachmentAsync(ticket.Id, attId, managerId, "Manager", false, actorRole: RoleConstants.ContentManager);
+        Assert.Equal("screen.png", managerDownload.FileName);
+        Assert.Equal(new byte[] { 137, 80, 78, 71 }, managerDownload.Content);
     }
 
     [Fact]

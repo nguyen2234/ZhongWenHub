@@ -3,6 +3,7 @@ namespace ZhongWenHub.Business.Wallet;
 public sealed record StudentWalletSummaryDto(
     Guid WalletId,
     decimal BalanceVnd,
+    decimal ReservedBalanceVnd,
     string Currency,
     decimal TotalDepositedVnd,
     decimal TotalSpentVnd,
@@ -41,6 +42,8 @@ public sealed record WalletTransactionDetailDto(
     decimal Amount,
     decimal BalanceBefore,
     decimal BalanceAfter,
+    decimal ReservedBalanceBefore,
+    decimal ReservedBalanceAfter,
     string? ReferenceCode,
     string? IdempotencyKey,
     string? PaymentProvider,
@@ -58,6 +61,11 @@ public sealed record CreateDepositRequestDto(
     string? IdempotencyKey = null,
     string? Note = null
 );
+
+public sealed record CreateWithdrawalRequestDto(decimal AmountVnd, string BankCode, string BankName, string AccountNumber, string AccountHolder, bool IsOwnAccount, string? IdempotencyKey = null);
+public sealed record ReviewWithdrawalRequestDto(string? Reason = null, string? PayoutTransactionReference = null);
+public sealed record WithdrawalRequestDto(Guid Id, decimal AmountVnd, string Status, string BankCode, string BankName, string AccountNumber, string AccountHolder, string? AdminNote, Guid? ReviewedByAdminId, DateTime? ReviewedAt, string? PayoutTransactionReference, DateTime? PaidAt, DateTime CreatedAt);
+public sealed record WithdrawalTransactionDetailDto(Guid Id, Guid WalletId, Guid UserId, string TransactionType, string Status, decimal Amount, decimal BalanceBefore, decimal BalanceAfter, decimal ReservedBalanceBefore, decimal ReservedBalanceAfter, string? ReferenceCode, string? IdempotencyKey, string? PaymentProvider, string? ProviderTransactionId, string Reason, Guid? PerformedByAdminId, string? MetadataJson, DateTime CreatedAt, DateTime? ExpiresAt, DateTime? CompletedAt);
 
 public sealed record DepositRequestResultDto(
     Guid TransactionId,
@@ -140,6 +148,9 @@ public sealed record WalletReconciliationItemDto(
     decimal WalletBalance,
     decimal LedgerCompletedSum,
     decimal Discrepancy,
+    decimal ReservedBalance,
+    decimal LedgerReservedBalance,
+    decimal ReservedDiscrepancy,
     bool IsBalanced
 );
 

@@ -33,6 +33,7 @@ const HSK2_AMBIGUOUS_WORDS: Record<string, string> = {
   '对': 'Tính từ "đúng" hoặc giới từ "đối với" trong HSK 2.',
 };
 import { ContentStatusBadge } from './ContentStatusBadge';
+import { AudioAssetField } from './editor/AudioAssetField';
 import {
   getHsk1DictionarySuggestion,
   type SuggestionMatchResult,
@@ -204,6 +205,7 @@ export const VocabularyDetailDrawer: React.FC<VocabularyDetailDrawerProps> = ({
   };
 
   const currentLevel = levels.find((l) => l.id === hskLevelId);
+  const audioHskLevel = Number(currentLevel?.levelCode.match(/^HSK([1-4])$/)?.[1]);
 
   return (
     <div className="lcm-drawer-overlay" onClick={onClose}>
@@ -591,6 +593,37 @@ export const VocabularyDetailDrawer: React.FC<VocabularyDetailDrawerProps> = ({
               )}
             </div>
           </div>
+
+          {/* Audio pronunciation is managed on the canonical vocabulary record. */}
+          {audioHskLevel >= 1 && audioHskLevel <= 4 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              <h4
+                style={{
+                  fontSize: 'var(--text-xs)',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  color: 'var(--muted)',
+                  margin: 0,
+                }}
+              >
+                Audio phát âm · HSK {audioHskLevel}
+              </h4>
+              {isEditing ? (
+                <AudioAssetField
+                  value={audioUrl}
+                  hskLevel={audioHskLevel}
+                  kind="vocabulary"
+                  onChange={setAudioUrl}
+                />
+              ) : audioUrl ? (
+                <audio className="lcm-audio-preview" controls preload="none" src={audioUrl}>
+                  Trình duyệt không hỗ trợ phát audio.
+                </audio>
+              ) : (
+                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--muted)' }}>Chưa gắn audio phát âm.</span>
+              )}
+            </div>
+          )}
 
           {/* Section: Cấp độ HSK & Trạng thái */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>

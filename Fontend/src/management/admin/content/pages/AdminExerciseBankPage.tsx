@@ -38,7 +38,6 @@ import type { TableColumn } from '../../../shared/types';
 import type {
   AdminExerciseFilters,
   AdminExerciseItem,
-  AdministrativeApprovalStatus,
   CreateAdminExerciseDTO,
   QuestionReviewStatus,
   UpdateAdminExerciseDTO,
@@ -57,6 +56,9 @@ const SKILLS: Array<{ id: SkillCategory; label: string }> = [
 ];
 
 const TYPES: Array<{ type: ExerciseType; label: string }> = [
+  { type: 'listen-fill-blank', label: 'Nghe và điền chỗ trống' },
+  { type: 'listen-order', label: 'Nghe và sắp xếp câu' },
+  { type: 'reading-cloze', label: 'Đọc và điền nhiều chỗ trống' },
   { type: 'multiple-choice', label: 'Trắc nghiệm' },
   { type: 'fill-blank', label: 'Điền khuyết' },
   { type: 'sentence-order', label: 'Sắp xếp câu' },
@@ -69,7 +71,6 @@ const TYPES: Array<{ type: ExerciseType; label: string }> = [
 const REVIEW_BADGE_STYLE: Record<string, { label: string; bg: string; fg: string }> = {
   APPROVED: { label: 'Đã duyệt', bg: '#DCFCE7', fg: '#166534' },
   VALIDATED: { label: 'Đã chuẩn hóa', bg: '#E0F2FE', fg: '#0369A1' },
-  NEEDS_ACADEMIC_REVIEW: { label: 'Chờ chuyên môn', bg: '#FFEDD5', fg: '#9A3412' },
   PENDING_REVIEW: { label: 'Chờ kiểm duyệt', bg: '#FEF9C3', fg: '#854D0E' },
   REJECTED: { label: 'Từ chối', bg: '#FEE2E2', fg: '#991B1B' },
   DRAFT: { label: 'Nháp', bg: '#F1F5F9', fg: '#475569' },
@@ -96,7 +97,6 @@ export const AdminExerciseBankPage: React.FC = () => {
     difficulty: 'ALL',
     status: 'ALL',
     reviewStatus: 'ALL',
-    administrativeApprovalStatus: 'ALL',
     tag: '',
     grammarPointId: initialGrammarId,
     lessonId: initialLessonId,
@@ -114,7 +114,6 @@ export const AdminExerciseBankPage: React.FC = () => {
     draft: 0,
     pendingReview: 0,
     validatedReview: 0,
-    needsAcademicReview: 0,
     approvedReview: 0,
     rejectedReview: 0,
     archived: 0,
@@ -515,9 +514,6 @@ export const AdminExerciseBankPage: React.FC = () => {
       width: '150px',
       render: (item) => {
         const rev = REVIEW_BADGE_STYLE[item.reviewStatus || 'DRAFT'] || REVIEW_BADGE_STYLE.DRAFT;
-        const isAdminApproved = item.administrativeApprovalStatus === 'APPROVED';
-        const isHumanApproved =
-          item.reviewStatus === 'APPROVED' || item.humanAcademicReviewStatus === 'APPROVED_BASELINE';
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <ContentStatusBadge status={item.status} />
@@ -534,22 +530,6 @@ export const AdminExerciseBankPage: React.FC = () => {
             >
               {rev.label}
             </span>
-            {isAdminApproved && (
-              <span
-                title={item.administrativeApprovalNotes || 'Phê duyệt quản trị (chưa giảng viên duyệt)'}
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 600,
-                  padding: '1px 6px',
-                  borderRadius: '4px',
-                  backgroundColor: '#E0F2FE',
-                  color: '#0369A1',
-                  width: 'fit-content',
-                }}
-              >
-                {isHumanApproved ? 'Quản trị + GV duyệt' : 'Duyệt QT · Chưa GV duyệt'}
-              </span>
-            )}
           </div>
         );
       },
@@ -715,18 +695,6 @@ export const AdminExerciseBankPage: React.FC = () => {
               </span>
             );
           })}
-          <span
-            style={{
-              fontSize: '11px',
-              padding: '3px 8px',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: '#E0F2FE',
-              color: '#0369A1',
-              border: '1px solid #BAE6FD',
-            }}
-          >
-            Duyệt quản trị: <strong>{stats.adminApprovedCount ?? 0}</strong> · Duyệt GV: <strong>{stats.humanApprovedCount ?? stats.approvedReview}</strong>
-          </span>
           <span
             style={{
               fontSize: '11px',
@@ -935,7 +903,7 @@ export const AdminExerciseBankPage: React.FC = () => {
           }}
           searchPlaceholder="Tìm tiêu đề, chữ Hán, nguồn, tags..."
           filterActions={
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div className="lcm-question-bank-filter-grid">
               <select
                 className="ds-input"
                 aria-label="Lọc cấp độ HSK"
@@ -1026,7 +994,6 @@ export const AdminExerciseBankPage: React.FC = () => {
                 <option value="ALL">Kiểm duyệt: Tất cả</option>
                 <option value="PENDING_REVIEW">Chờ kiểm duyệt ({stats.pendingReview})</option>
                 <option value="VALIDATED">Đã chuẩn hóa ({stats.validatedReview})</option>
-                <option value="NEEDS_ACADEMIC_REVIEW">Chờ chuyên môn ({stats.needsAcademicReview})</option>
                 <option value="APPROVED">Đã duyệt ({stats.approvedReview})</option>
                 <option value="REJECTED">Từ chối ({stats.rejectedReview})</option>
                 <option value="DRAFT">Nháp</option>
@@ -1048,25 +1015,6 @@ export const AdminExerciseBankPage: React.FC = () => {
                 <option value="ARCHIVED">Lưu trữ ({stats.archived})</option>
               </select>
 
-              <select
-                className="ds-input"
-                aria-label="Lọc phê duyệt quản trị"
-                value={filters.administrativeApprovalStatus || 'ALL'}
-                onChange={(e) => {
-                  setFilters((prev) => ({
-                    ...prev,
-                    administrativeApprovalStatus: e.target.value as AdministrativeApprovalStatus | 'ALL',
-                  }));
-                  setCurrentPage(1);
-                }}
-                style={{ height: '36px', fontSize: 'var(--text-xs)' }}
-              >
-                <option value="ALL">Quản trị: Tất cả</option>
-                <option value="APPROVED">Đã duyệt quản trị ({stats.adminApprovedCount ?? 0})</option>
-                <option value="NONE">Chưa duyệt quản trị ({stats.adminUnapprovedCount ?? 0})</option>
-                <option value="REVOKED">Đã thu hồi duyệt QT</option>
-              </select>
-
               <button
                 type="button"
                 className="ds-btn ds-btn-ghost"
@@ -1079,7 +1027,6 @@ export const AdminExerciseBankPage: React.FC = () => {
                     difficulty: 'ALL',
                     status: 'ALL',
                     reviewStatus: 'ALL',
-                    administrativeApprovalStatus: 'ALL',
                     tag: '',
                     grammarPointId: undefined,
                     lessonId: undefined,

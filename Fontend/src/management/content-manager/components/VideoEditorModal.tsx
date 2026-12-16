@@ -40,6 +40,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
 
   // Field 2: HSK Level (1-6)
   const [hskLevel, setHskLevel] = useState<number>(1);
+  const [durationSeconds, setDurationSeconds] = useState(180);
 
   // Field 3: PDF Transcript
   const [selectedPdfFile, setSelectedPdfFile] = useState<File | null>(null);
@@ -64,6 +65,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
       setExtractedYoutubeId(ytId);
       setYoutubeUrl(ytId ? `https://www.youtube.com/watch?v=${ytId}` : '');
       setHskLevel(video.hskLevel || 1);
+      setDurationSeconds(video.durationSeconds || 0);
       setExistingPdfName(video.transcriptPdfName || (video.transcriptPdfPath ? video.transcriptPdfPath.split('/').pop() || null : null));
       setExistingPdfSize(video.transcriptPdfSizeBytes || null);
       setSelectedPdfFile(null);
@@ -74,6 +76,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
       setYoutubeUrl('');
       setExtractedYoutubeId(null);
       setHskLevel(1);
+      setDurationSeconds(180);
       setSelectedPdfFile(null);
       setExistingPdfName(null);
       setExistingPdfSize(null);
@@ -152,6 +155,10 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
       setErrorMessage('Vui lòng chọn cấp độ HSK từ 1 đến 6.');
       return;
     }
+    if (!Number.isInteger(durationSeconds) || durationSeconds <= 0) {
+      setErrorMessage('Vui lòng nhập thời lượng video bằng giây.');
+      return;
+    }
 
     setIsSubmitting(true);
     setUploadProgress(0);
@@ -196,6 +203,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
           storagePath: video.storagePath ?? undefined,
           thumbnailUrl: sourceType === 'YouTube' ? videoManagementService.getYouTubeHqThumbnail(parsedYtId!) : video.thumbnailUrl,
           hskLevel,
+          durationSeconds,
           topic: video.topic || 'Luyện nghe HSK',
           status: (video.status as any) || 'Published',
           transcriptPdfPath: uploadedPdfStoragePath !== undefined ? uploadedPdfStoragePath : (video.transcriptPdfPath ?? undefined),
@@ -219,7 +227,7 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
           hskLevel,
           topic: 'Luyện nghe HSK',
           status: 'Published',
-          durationSeconds: 180,
+          durationSeconds,
           transcriptPdfPath: uploadedPdfStoragePath,
           transcriptPdfName: pdfFileName,
           transcriptPdfSizeBytes: pdfFileSize,
@@ -313,7 +321,8 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
         </div>
 
         {/* Modal Body Form */}
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div style={{ overflowY: 'auto', minHeight: 0 }}>
+        <form onSubmit={handleSubmit} style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Error Banner */}
           {errorMessage && (
             <div
@@ -421,6 +430,11 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
             ) : null}
           </div>}
 
+          <label style={{ fontSize: 13, fontWeight: 700 }}>Thời lượng video (giây)
+            <input type="number" min="1" step="1" value={durationSeconds || ''} onChange={(e) => setDurationSeconds(Number(e.target.value))}
+              style={{ display: 'block', width: '100%', marginTop: 6, padding: 10, border: '1px solid #e8e2e4', borderRadius: 8 }} />
+            <small style={{ display: 'block', marginTop: 4, fontWeight: 400, color: '#64748b' }}>Nhập đúng thời lượng để kiểm tra mốc phụ đề.</small>
+          </label>
           {/* TRƯỜNG 2: CẤP ĐỘ HSK (1 - 6) */}
           <div>
             <label
@@ -726,7 +740,8 @@ export const VideoEditorModal: React.FC<VideoEditorModalProps> = ({
             </button>
           </div>
         </form>
-        {video && <InteractiveSubtitleEditor videoId={video.id} />}
+        {video && <InteractiveSubtitleEditor key={video.id} videoId={video.id} sourceType={video.sourceType} durationSeconds={video.durationSeconds} />}
+        </div>
       </div>
     </div>
   );

@@ -32,7 +32,7 @@ export const AITutorFloatingButton: React.FC<AITutorFloatingButtonProps> = ({
         fontWeight: 700,
         cursor: 'pointer',
         boxShadow: 'none',
-        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+        transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.transform = 'translateY(-2px)';

@@ -54,7 +54,7 @@ describe('Phase 4 AI Personalized Learning Path Frontend Contracts', () => {
   });
 
   it('enforces approved destination routes for daily learning tasks', () => {
-    const approvedPrefixes = ['/lesson/focus?id=', '/srs-review', '/practice', '/ai-exercises'];
+    const approvedPrefixes = ['/lesson?id=', '/srs-review', '/practice', '/ai-exercises'];
 
     const tasks: DailyLearningTask[] = [
       {
@@ -90,7 +90,7 @@ describe('Phase 4 AI Personalized Learning Path Frontend Contracts', () => {
         priority: 2,
         targetSkill: 'reading',
         targetHskLevel: 2,
-        destinationRoute: '/lesson/focus?id=lesson-3-uuid',
+        destinationRoute: '/lesson?id=lesson-3-uuid',
         completionStatus: 'PENDING',
       },
       {

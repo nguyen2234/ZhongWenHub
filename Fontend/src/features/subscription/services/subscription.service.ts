@@ -14,6 +14,7 @@ export interface SubscriptionPlanDto {
   defaultDurationMonths?: number;
   isActive?: boolean;
   featureEntitlements?: Record<string, boolean>;
+  featureDailyLimits?: Record<string, number>;
 }
 
 export interface UpdateAdminSubscriptionPlanPayload {
@@ -29,6 +30,7 @@ export interface UpdateAdminSubscriptionPlanPayload {
   isAdFree: boolean;
   features?: string[];
   featureEntitlements?: Record<string, boolean>;
+  featureDailyLimits?: Record<string, number>;
 }
 
 export interface AdminSubscriberItemDto {
@@ -50,6 +52,10 @@ export interface SubscriptionEntitlementsDto {
   hasPriorityAiGrading: boolean;
   isAdFree: boolean;
   featureEntitlements?: Record<string, boolean>;
+  aiTutorRequestsUsedToday?: number;
+  featureDailyLimits?: Record<string, number>;
+  featureRequestsUsedToday?: Record<string, number>;
+  mockExamAttemptsUsedThisMonth?: number;
 }
 
 export interface UserSubscriptionSummaryDto {

@@ -21,8 +21,12 @@ import type {
 import type {
   SkillCategory,
   MatchingPair,
+  ClozeBlank,
 } from '../../../../features/exercise-engine/types';
 import type { ContentStatus } from '../types/common-content.types';
+import { AudioAssetField } from './editor/AudioAssetField';
+import { ClozeBlankFields } from './editor/ClozeBlankFields';
+import { normalizeClozeBlanks, validateClozePassage } from '../../../../features/exercise-engine/utils/cloze-passage';
 
 export interface AdminExerciseDetailDrawerProps {
   isOpen: boolean;
@@ -65,6 +69,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   const [isEditing, setIsEditing] = useState(false);
   const [reviewNoteInput, setReviewNoteInput] = useState('');
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
 
   // Form states
   const [title, setTitle] = useState('');
@@ -72,7 +77,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   const [hskLevel, setHskLevel] = useState<number>(2);
   const [skill, setSkill] = useState<SkillCategory>('grammar');
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
-  const [status, setStatus] = useState<ContentStatus>('PUBLISHED');
+  const [status, setStatus] = useState<ContentStatus>('DRAFT');
   const [promptHanzi, setPromptHanzi] = useState('');
   const [promptPinyin, setPromptPinyin] = useState('');
   const [promptVietnamese, setPromptVietnamese] = useState('');
@@ -81,6 +86,9 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
   const [sentenceTokens, setSentenceTokens] = useState<string[]>([]);
   const [correctSentence, setCorrectSentence] = useState('');
   const [matchingPairs, setMatchingPairs] = useState<MatchingPair[]>([]);
+  const [audioUrl, setAudioUrl] = useState('');
+  const [readingPassage, setReadingPassage] = useState('');
+  const [clozeBlanks, setClozeBlanks] = useState<ClozeBlank[]>([]);
   const [explanation, setExplanation] = useState('');
   const [xpReward, setXpReward] = useState<number>(3);
   const [grammarPointId, setGrammarPointId] = useState<string | undefined>(undefined);
@@ -93,7 +101,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
       setHskLevel(exercise.hskLevel);
       setSkill(exercise.skill);
       setDifficulty(exercise.difficulty);
-      setStatus(exercise.status);
+      setStatus(exercise.status === 'PUBLISHED' ? 'DRAFT' : exercise.status);
       setPromptHanzi(exercise.promptHanzi || '');
       setPromptPinyin(exercise.promptPinyin || '');
       setPromptVietnamese(exercise.promptVietnamese || '');
@@ -102,20 +110,40 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
       setSentenceTokens(exercise.sentenceTokens ? [...exercise.sentenceTokens] : []);
       setCorrectSentence(exercise.correctSentence || '');
       setMatchingPairs(exercise.matchingPairs ? exercise.matchingPairs.map((m) => ({ ...m })) : []);
+      setAudioUrl(exercise.audioUrl || '');
+      setReadingPassage(exercise.readingPassage || '');
+      setClozeBlanks(exercise.clozeBlanks ? exercise.clozeBlanks.map((blank) => ({ ...blank })) : []);
       setExplanation(exercise.explanation);
       setXpReward(exercise.xpReward);
       setGrammarPointId(exercise.grammarPointId);
       setLessonId(exercise.lessonId);
       setIsEditing(false);
+      setEditorError(null);
     }
   }, [exercise]);
 
   if (!isOpen || !exercise) return null;
 
   const handleSave = () => {
+    if (['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(exercise.type) && (hskLevel < 1 || hskLevel > 4)) return;
+    if (['listen-fill-blank', 'reading-cloze'].includes(exercise.type)) {
+      const error = validateClozePassage(exercise.type === 'reading-cloze' ? readingPassage : promptHanzi, clozeBlanks);
+      if (error) { setEditorError(error); setActiveTab('EDITOR'); return; }
+    }
+    if (['listen-fill-blank', 'listen-order'].includes(exercise.type) && !audioUrl.trim()) {
+      setEditorError('Dạng nghe cần có audio.'); setActiveTab('EDITOR'); return;
+    }
+    if (exercise.type === 'listen-order' && (sentenceTokens.filter((token) => token.trim()).length < 2 || !correctSentence.trim())) {
+      setEditorError('Dạng nghe sắp xếp cần ít nhất 2 mảnh từ và câu chuẩn.'); setActiveTab('EDITOR'); return;
+    }
+    setEditorError(null);
     onSave(exercise.id, {
       title,
       instruction,
+      tags: exercise.tags,
+      sourceId: exercise.sourceId,
+      sourceLicense: exercise.sourceLicense,
+      vocabularyId: exercise.vocabularyId,
       hskLevel,
       skill,
       difficulty,
@@ -123,11 +151,14 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
       promptHanzi: promptHanzi.trim() || undefined,
       promptPinyin: promptPinyin.trim() || undefined,
       promptVietnamese: promptVietnamese.trim() || undefined,
-      options: options.filter((o) => o.trim().length > 0),
-      correctOptionIndex,
-      sentenceTokens: sentenceTokens.filter((t) => t.trim().length > 0),
-      correctSentence: correctSentence.trim() || undefined,
-      matchingPairs: matchingPairs.length > 0 ? matchingPairs : undefined,
+      options: ['matching', 'listen-fill-blank', 'listen-order', 'reading-cloze', 'sentence-order'].includes(exercise.type) ? undefined : options.filter((o) => o.trim().length > 0),
+      correctOptionIndex: ['matching', 'listen-fill-blank', 'listen-order', 'reading-cloze', 'sentence-order'].includes(exercise.type) ? undefined : correctOptionIndex,
+      sentenceTokens: ['sentence-order', 'listen-order'].includes(exercise.type) ? sentenceTokens.filter((t) => t.trim().length > 0) : undefined,
+      correctSentence: ['sentence-order', 'listen-order'].includes(exercise.type) ? correctSentence.trim() || undefined : undefined,
+      matchingPairs: exercise.type === 'matching' && matchingPairs.length > 0 ? matchingPairs : undefined,
+      audioUrl: audioUrl.trim() || undefined,
+      readingPassage: exercise.type === 'reading-cloze' ? readingPassage.trim() : undefined,
+      clozeBlanks: ['listen-fill-blank', 'reading-cloze'].includes(exercise.type) ? normalizeClozeBlanks(clozeBlanks) : undefined,
       explanation,
       xpReward,
       grammarPointId: grammarPointId?.trim() || undefined,
@@ -354,40 +385,11 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: 700 }}>
-                    <span>Kiểm duyệt học thuật ({exercise.reviewStatus || 'DRAFT'})</span>
+                    <span>Duyệt nội dung ({exercise.reviewStatus || 'DRAFT'})</span>
                     {exercise.reviewNotes && (
                       <span style={{ fontWeight: 500, color: 'var(--muted)' }}>
                         Ghi chú hiện tại: {exercise.reviewNotes}
                       </span>
-                    )}
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: '6px',
-                      fontSize: '11px',
-                      padding: '6px 8px',
-                      borderRadius: 'var(--radius-sm)',
-                      backgroundColor: '#FFFFFF',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    <span>
-                      Phê duyệt quản trị:{' '}
-                      <strong style={{ color: exercise.administrativeApprovalStatus === 'APPROVED' ? '#0369A1' : '#64748B' }}>
-                        {exercise.administrativeApprovalStatus || 'NONE'}
-                      </strong>
-                    </span>
-                    <span>·</span>
-                    <span>
-                      Kiểm duyệt giảng viên:{' '}
-                      <strong style={{ color: exercise.humanAcademicReviewStatus === 'APPROVED_BASELINE' ? '#15803D' : '#B45309' }}>
-                        {exercise.humanAcademicReviewStatus || 'NOT_REVIEWED'}
-                      </strong>
-                    </span>
-                    {exercise.administrativeApprovalScope && (
-                      <span style={{ color: 'var(--muted)' }}>({exercise.administrativeApprovalScope})</span>
                     )}
                   </div>
                   <input
@@ -414,14 +416,6 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                           onClick={() => void onReviewAction(exercise.id, 'APPROVED', reviewNoteInput.trim() || undefined, false)}
                         >
                           Duyệt (APPROVED)
-                        </button>
-                        <button
-                          type="button"
-                          className="ds-btn ds-btn-secondary"
-                          style={{ height: '30px', fontSize: '11px', padding: '0 10px' }}
-                          onClick={() => void onReviewAction(exercise.id, 'NEEDS_ACADEMIC_REVIEW', reviewNoteInput.trim() || 'Chuyển giảng viên rà soát chuyên môn')}
-                        >
-                          Cần chuyên môn duyệt
                         </button>
                         <button
                           type="button"
@@ -459,6 +453,8 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
           )}
 
           {activeTab === 'EDITOR' && (
+            <>
+            {editorError && <p role="alert" style={{ color: '#B91C1C' }}>{editorError}</p>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
               <div className="cs-form-grid">
                 <div>
@@ -499,7 +495,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                     onChange={(e) => setHskLevel(Number(e.target.value))}
                     style={{ width: '100%', height: '36px' }}
                   >
-                    {[1, 2, 3, 4, 5, 6].map((l) => (
+                    {(['listen-fill-blank', 'listen-order', 'reading-cloze'].includes(exercise.type) ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map((l) => (
                       <option key={l} value={l}>
                         HSK {l}
                       </option>
@@ -553,11 +549,11 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                     onChange={(e) => setStatus(e.target.value as ContentStatus)}
                     style={{ width: '100%', height: '36px' }}
                   >
-                    <option value="PUBLISHED">Đã xuất bản (PUBLISHED)</option>
                     <option value="PENDING_REVIEW">Chờ duyệt (PENDING_REVIEW)</option>
                     <option value="DRAFT">Bản nháp (DRAFT)</option>
                     <option value="ARCHIVED">Lưu trữ (ARCHIVED)</option>
                   </select>
+                  <small>Lưu thay đổi sẽ yêu cầu duyệt lại trước khi xuất bản.</small>
                 </div>
 
                 <div>
@@ -670,7 +666,7 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
               )}
 
               {/* Sentence Order Tokens */}
-              {exercise.type === 'sentence-order' && (
+              {(exercise.type === 'sentence-order' || exercise.type === 'listen-order') && (
                 <div
                   style={{
                     padding: 'var(--space-3)',
@@ -707,6 +703,43 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 </div>
               )}
 
+              {['listen-fill-blank', 'listen-order'].includes(exercise.type) && (
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Audio URL</label>
+                  <AudioAssetField value={audioUrl} hskLevel={hskLevel} kind="listening" onChange={setAudioUrl} />
+                </div>
+              )}
+
+              {exercise.type === 'listen-fill-blank' && (
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Câu có chỗ trống (dùng ___)</label>
+                  <input type="text" className="ds-input" value={promptHanzi} onChange={(e) => setPromptHanzi(e.target.value)} placeholder="我___去学校。" style={{ width: '100%', height: 36, marginBottom: 8 }} />
+                  <ClozeBlankFields blanks={clozeBlanks} onChange={setClozeBlanks} inputClassName="ds-input" />
+                </div>
+              )}
+
+              {exercise.type === 'reading-cloze' && (
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Đoạn đọc (đánh dấu chỗ trống bằng ___)</label>
+                  <textarea className="ds-input" rows={4} value={readingPassage} onChange={(e) => setReadingPassage(e.target.value)} style={{ width: '100%', padding: 8 }} />
+                  <ClozeBlankFields blanks={clozeBlanks} onChange={setClozeBlanks} inputClassName="ds-input" />
+                </div>
+              )}
+
+              {exercise.type === 'matching' && (
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: 6 }}>Các cặp nối Hán tự và nghĩa</label>
+                  {matchingPairs.map((pair, index) => (
+                    <div key={pair.id} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6, marginTop: 6 }}>
+                      <input className="ds-input" value={pair.hanzi} onChange={(e) => setMatchingPairs(matchingPairs.map((item, i) => i === index ? { ...item, hanzi: e.target.value } : item))} placeholder={`Hán tự ${index + 1}`} />
+                      <input className="ds-input" value={pair.meaning} onChange={(e) => setMatchingPairs(matchingPairs.map((item, i) => i === index ? { ...item, meaning: e.target.value } : item))} placeholder={`Nghĩa ${index + 1}`} />
+                      {matchingPairs.length > 2 && <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={() => setMatchingPairs(matchingPairs.filter((_, i) => i !== index))}>Xóa</button>}
+                    </div>
+                  ))}
+                  <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={() => setMatchingPairs([...matchingPairs, { id: crypto.randomUUID(), hanzi: '', meaning: '' }])} style={{ marginTop: 8 }}>+ Thêm cặp</button>
+                </div>
+              )}
+
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                   Lời giải thích chi tiết
@@ -731,8 +764,8 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                 </button>
               </div>
             </div>
+            </>
           )}
-
           {activeTab === 'METADATA' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
               <div

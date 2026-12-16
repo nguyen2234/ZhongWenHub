@@ -130,3 +130,10 @@ The backend endpoint exists, but static FE search did not identify a direct serv
 - Browser suite: **9/9 PASS** using `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5181/ZhongWenHub/`; global preflight verified `Testing` + `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143` before writes. Coverage includes create/edit, enrollment/duplicate handling, schedule, attendance create/edit/reopen, archive rules, Teacher B ownership denial and Student/outsider access.
 - Removed the stale test assumption that this login fixture persists auth across a hard reload; student class detail and schedule are still opened in an authenticated browser session, with separate outsider denial and own-class API authorization checks.
 - This refresh supersedes prior P04 run references to `ZhongWenHub_Test` for the current browser execution. No application code, schema or Dev/production data changed.
+
+## Canonical course membership guard — 2026-12-15
+
+- Found that direct teacher class-member additions could activate a student in a paid course cohort without a package enrollment or payment. Direct removal could also erase the cohort membership while leaving the enrollment and payment history intact.
+- Class-member add/remove now reject course-linked cohorts after ownership validation. The course enrollment/payment flow remains responsible for membership. Standalone legacy classes retain their existing behavior.
+- Input/output regression: a teacher attempts to add an outsider or remove an existing member of a paid linked cohort. Both operations reject, the existing member remains active, and no enrollment is created. Another teacher is denied by ownership checks.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/role-membership --filter "FullyQualifiedName~TeacherClassServiceTests" --verbosity quiet` passed **28/28** using in-memory fixtures. No shared database writes or payment calls were made.

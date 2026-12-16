@@ -19,7 +19,6 @@ import {
   Film,
   Loader2,
   AlertCircle,
-  Package,
   MessageSquare,
 } from 'lucide-react';
 import { defaultApiConfig } from '../../core/api/client/api-config';
@@ -51,8 +50,7 @@ const QUICK_NAV_ITEMS: SearchItem[] = [
   { id: 'nav-practice', title: 'Làm bài tập', category: 'Luyện tập', path: '/practice', icon: Dumbbell },
   { id: 'nav-mock', title: 'Thi thử HSK', category: 'Luyện tập', path: '/mock-exams', icon: GraduationCap },
   { id: 'nav-videos', title: 'Học qua Video song ngữ', category: 'Học tập', path: '/videos', icon: Film },
-  { id: 'nav-classes', title: 'Lớp học của tôi', category: 'Học cùng giáo viên', path: '/classes', icon: Users },
-  { id: 'nav-packages', title: 'Đăng ký lớp học & Gói dạy học', category: 'Học cùng giáo viên', path: '/packages', icon: Package },
+  { id: 'nav-classes', title: 'Lớp học', category: 'Học cùng giáo viên', path: '/classes', icon: Users },
   { id: 'nav-homework', title: 'Bài tập được giao', category: 'Học cùng giáo viên', path: '/homework', icon: ClipboardList },
   { id: 'nav-results', title: 'Kết quả học tập', category: 'Kết quả học tập', path: '/learning-results', icon: CheckCircle2 },
   { id: 'nav-progress', title: 'Tiến độ học tập', category: 'Kết quả học tập', path: '/progress', icon: CheckCircle2 },
@@ -154,9 +152,9 @@ export const StudentSearchModal: React.FC<StudentSearchModalProps> = ({ isOpen, 
             id: `pkg-${p.id}`,
             title: p.title,
             subtitle: `Giảng viên: ${p.teacherName || 'Trung tâm'}`,
-            category: 'Gói dạy học',
-            path: '/packages',
-            icon: Package,
+            category: 'Lớp học',
+            path: '/classes',
+            icon: Users,
             badge: 'Lớp học',
           });
         }

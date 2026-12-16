@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ZhongWenHub.Business.AITutor;
 using ZhongWenHub.Business.Authorization;
 using ZhongWenHub.Business.Common.DTOs;
 using ZhongWenHub.Business.Exams;
@@ -221,6 +222,10 @@ public class ExamsController : BaseApiController
         {
             var attempt = await _examService.StartOrResumeAttemptAsync(id, userId.Value, cancellationToken);
             return Ok(attempt);
+        }
+        catch (AITutorException ex)
+        {
+            return ProblemDetailsResult(ex.StatusCode, ex.Title, ex.Message);
         }
         catch (KeyNotFoundException ex)
         {

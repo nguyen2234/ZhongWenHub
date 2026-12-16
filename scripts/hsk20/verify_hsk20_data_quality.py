@@ -112,8 +112,8 @@ def run_positive_suite():
     print("--- [TEST 1.7] Database Mutation Lock & Gated Execution ---")
     import_cmd = [sys.executable, os.path.join(BASE_DIR, "scripts", "hsk20", "import_hsk20_vocab_grammar.py"), "--execute"]
     res = subprocess.run(import_cmd, capture_output=True, text=True)
-    gate_locked = res.returncode != 0 and "Approval Gate is LOCKED" in res.stdout
-    print(f"  Importer --execute without token blocked: {gate_locked}")
+    gate_locked = res.returncode != 0 and "Write blocked: this legacy importer" in res.stderr
+    print(f"  Legacy importer --execute blocked: {gate_locked}")
     print(f"  STATUS: {'PASS' if gate_locked else 'FAIL'}\n")
     results.append({"id": "POS-1.7", "name": "Database Safety Gate Lockout", "status": "PASS" if gate_locked else "FAIL"})
 

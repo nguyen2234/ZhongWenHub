@@ -205,30 +205,43 @@ class AssignmentService {
   async getQuestionCatalog(): Promise<SharedExerciseItem[]> {
     const token = authTokenService.getAccessToken();
     if (token) {
-      const res = await fetch(getApiUrl('/question-bank?reviewStatus=Approved&pageSize=100'), {
-        headers: getAuthHeaders(),
-      });
-      if (!res.ok) {
-        const detail = await extractErrorDetail(res, 'Không thể tải danh sách câu hỏi từ ngân hàng đề.');
-        throw new Error(detail);
+      const items: any[] = [];
+      let page = 1;
+      let hasNextPage = true;
+      while (hasNextPage) {
+        const res = await fetch(getApiUrl(`/question-bank?reviewStatus=Approved&pageSize=100&page=${page}`), {
+          headers: getAuthHeaders(),
+        });
+        if (!res.ok) {
+          const detail = await extractErrorDetail(res, 'Không thể tải danh sách câu hỏi từ ngân hàng đề.');
+          throw new Error(detail);
+        }
+        const json = await res.json();
+        const batch = Array.isArray(json.items) ? json.items : [];
+        items.push(...batch);
+        hasNextPage = batch.length > 0 && json.hasNextPage === true;
+        page++;
       }
-      const json = await res.json();
-      const items = json.items || [];
       return items.map((qb: any) => ({
         id: qb.id,
         type: (qb.type || 'multiple-choice').toLowerCase().replace('_', '-'),
         exerciseType: (qb.type || 'multiple-choice').toLowerCase().replace('_', '-'),
         points: qb.points || 10,
-        title: qb.title || qb.prompt,
-        promptHanzi: qb.prompt,
-        promptPinyin: qb.pinyin || '',
-        promptVietnamese: qb.explanation || qb.title || '',
+        title: qb.title || qb.promptHanzi || '',
+        instruction: qb.instruction || '',
+        promptHanzi: qb.promptHanzi || undefined,
+        promptPinyin: qb.promptPinyin || '',
+        promptVietnamese: qb.promptVietnamese || '',
         options: qb.optionsJson
           ? typeof qb.optionsJson === 'string'
             ? JSON.parse(qb.optionsJson)
             : qb.optionsJson
           : qb.options || [],
         correctAnswer: qb.correctAnswer,
+        correctOptionIndex: Number.isInteger(qb.correctOptionIndex) ? qb.correctOptionIndex : undefined,
+        matchingPairs: Array.isArray(qb.matchingPairs) ? qb.matchingPairs : undefined,
+        sentenceTokens: Array.isArray(qb.sentenceTokens) ? qb.sentenceTokens : undefined,
+        correctSentence: qb.correctAnswer || undefined,
         explanation: qb.explanation,
         hskLevel: qb.hskLevel || 1,
         difficulty: qb.difficulty || 'MEDIUM',
@@ -1100,8 +1113,14 @@ class AssignmentService {
           instruction: '',
           promptHanzi: q.prompt,
           options: q.options || [],
-          isSupported: mappedType.supported,
-          unsupportedReason: mappedType.reason,
+          sentenceTokens: q.sentenceTokens ?? undefined,
+          matchingData: q.matchingData ?? undefined,
+          isSupported: mappedType.supported && (q.questionType !== 'TRUE_FALSE' || q.options?.length === 2)
+            && (q.questionType !== 'SENTENCE_ORDER' || q.sentenceTokens?.length >= 2)
+            && (q.questionType !== 'MATCHING' || (q.matchingData?.leftItems?.length >= 2
+              && q.matchingData?.leftItems?.length === q.matchingData?.rightItems?.length)),
+          unsupportedReason: q.questionType === 'TRUE_FALSE' && q.options?.length !== 2
+            ? 'Câu đúng/sai chưa có đáp án chuẩn hợp lệ.' : mappedType.reason,
         };
       });
 
@@ -1121,6 +1140,8 @@ class AssignmentService {
         timeLimitMinutes: json.timeLimitMinutes,
         maxAttempts: json.maxAttempts,
         totalPoints: json.totalPoints,
+        draftVersion: json.draftVersion,
+        draftAnswers: json.draftAnswers || [],
         questions,
       };
     }

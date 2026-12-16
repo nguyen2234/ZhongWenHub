@@ -534,6 +534,7 @@ export const AdminLessonEditorPage: React.FC = () => {
             {activeSection === 'dialogue' && (
               <DialogueSectionEditor
                 dialogue={draftLesson.dialogue}
+                hskLevel={draftLesson.hskLevel ?? 1}
                 onChange={(updatedDialogue) =>
                   setDraftLesson((prev) => (prev ? { ...prev, dialogue: updatedDialogue } : null))
                 }
@@ -543,6 +544,7 @@ export const AdminLessonEditorPage: React.FC = () => {
             {activeSection === 'listening' && (
               <ListeningSectionEditor
                 lessonId={draftLesson.lessonId}
+                hskLevel={draftLesson.hskLevel ?? 1}
                 listenings={draftLesson.listenings}
                 onChange={(updatedListenings) =>
                   setDraftLesson((prev) => (prev ? { ...prev, listenings: updatedListenings } : null))
@@ -559,6 +561,7 @@ export const AdminLessonEditorPage: React.FC = () => {
             {activeSection === 'practice' && (
               <PracticeSectionEditor
                 lessonId={draftLesson.lessonId}
+                hskLevel={draftLesson.hskLevel ?? 1}
                 exercises={draftLesson.exercises}
                 onChange={(updatedExercises) =>
                   setDraftLesson((prev) => (prev ? { ...prev, exercises: updatedExercises } : null))
@@ -569,6 +572,7 @@ export const AdminLessonEditorPage: React.FC = () => {
             {activeSection === 'quiz' && (
               <QuizSectionEditor
                 lessonId={draftLesson.lessonId}
+                hskLevel={draftLesson.hskLevel ?? 1}
                 exercises={draftLesson.exercises}
                 onChange={(updatedExercises) =>
                   setDraftLesson((prev) => (prev ? { ...prev, exercises: updatedExercises } : null))

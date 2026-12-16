@@ -121,7 +121,7 @@ export const AdminCreateGrammarModal: React.FC<AdminCreateGrammarModalProps> = (
         </div>
 
         <form onSubmit={handleSubmit} className="cs-editor-form">
-          <div className="cs-form-intro"><strong>Hồ sơ điểm ngữ pháp</strong><span>Điền thông tin học thuật và ví dụ trước khi gửi vào bản nháp.</span></div>
+          <div className="cs-form-intro"><strong>Hồ sơ điểm ngữ pháp</strong><span>Điền nội dung, giải thích và ví dụ trước khi gửi vào bản nháp.</span></div>
           {errorMsg && (
             <div role="alert" className="cs-validation-error"
               style={{

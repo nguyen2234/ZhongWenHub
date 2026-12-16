@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -78,8 +78,21 @@ export const AdminDashboardPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [chartMetric, setChartMetric] = useState<ChartMetricKey>('userRegistrations');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const requestId = useRef(0);
+  const customRangeError = useMemo(() => {
+    if (filter.range !== 'custom') return null;
+    if (!filter.startDate || !filter.endDate) return 'Vui lòng chọn đủ ngày bắt đầu và kết thúc.';
+    const days = (Date.parse(filter.endDate) - Date.parse(filter.startDate)) / 86400000;
+    if (!Number.isFinite(days) || days < 0 || days > 364) return 'Khoảng thời gian phải từ 1 đến 365 ngày.';
+    return null;
+  }, [filter.range, filter.startDate, filter.endDate]);
 
   const loadData = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    if (customRangeError) {
+      setStats(null); setRecentUsers([]); setIsLoading(false); setErrorMessage(null);
+      return;
+    }
     setIsLoading(true);
     setErrorMessage(null);
     try {
@@ -87,18 +100,21 @@ export const AdminDashboardPage: React.FC = () => {
         adminDashboardService.fetchDashboardStats(filter),
         adminDashboardService.fetchRecentUsers(5).catch(() => [] as RecentUser[]),
       ]);
+      if (currentRequest !== requestId.current) return;
       setStats(statsRes);
       setRecentUsers(usersRes);
     } catch (err) {
+      if (currentRequest !== requestId.current) return;
       setStats(null);
       setErrorMessage(err instanceof Error ? err.message : 'Không thể kết nối máy chủ thống kê.');
     } finally {
-      setIsLoading(false);
+      if (currentRequest === requestId.current) setIsLoading(false);
     }
-  }, [filter]);
+  }, [filter, customRangeError]);
 
   useEffect(() => {
     void loadData();
+    return () => { requestId.current++; };
   }, [loadData]);
 
   const handleResetFilters = () => {
@@ -228,11 +244,17 @@ export const AdminDashboardPage: React.FC = () => {
       <section className="a01-filters" aria-label="Bộ lọc thống kê Dashboard">
         <div className="a01-filter-top">
           <div className="a01-range" role="group" aria-label="Khoảng thời gian">
-            {RANGE_OPTIONS.map(option => <button key={option.value} type="button" aria-pressed={filter.range === option.value} className={filter.range === option.value ? 'selected' : ''} onClick={() => setFilter(previous => ({ ...previous, range: option.value }))}>{option.label}</button>)}
+            {RANGE_OPTIONS.map(option => <button key={option.value} type="button" aria-pressed={filter.range === option.value} className={filter.range === option.value ? 'selected' : ''} onClick={() => setFilter(previous => {
+              if (option.value !== 'custom') return { ...previous, range: option.value };
+              const today = new Date();
+              const start = new Date(today.getTime() - 29 * 86400000);
+              return { ...previous, range: option.value, startDate: previous.startDate || start.toISOString().slice(0, 10), endDate: previous.endDate || today.toISOString().slice(0, 10) };
+            })}>{option.label}</button>)}
           </div>
           <button type="button" className="a01-reset" onClick={handleResetFilters}><RotateCcw size={15} /> Đặt lại bộ lọc</button>
         </div>
         {filter.range === 'custom' && <div className="a01-dates"><label>Từ ngày<input type="date" value={filter.startDate || ''} onChange={event => setFilter(previous => ({ ...previous, startDate: event.target.value }))} /></label><label>Đến ngày<input type="date" value={filter.endDate || ''} onChange={event => setFilter(previous => ({ ...previous, endDate: event.target.value }))} /></label></div>}
+        {customRangeError && <p role="alert">{customRangeError}</p>}
         <div className="a01-selects">
           <label>Nhóm chỉ số<select value={filter.category || 'all'} onChange={event => setFilter(previous => ({ ...previous, category: event.target.value as DashboardMetricGroup }))}>{METRIC_GROUP_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           <label>Vai trò<select value={filter.role || 'ALL'} onChange={event => setFilter(previous => ({ ...previous, role: event.target.value }))}><option value="ALL">Tất cả vai trò</option><option value="STUDENT">Học viên</option><option value="TEACHER">Giáo viên</option><option value="SUPPORT">Nhân viên hỗ trợ</option><option value="CONTENT_MANAGER">Quản lý nội dung</option><option value="ADMIN">Quản trị viên</option></select></label>

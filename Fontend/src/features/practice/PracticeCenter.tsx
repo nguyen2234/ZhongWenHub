@@ -234,7 +234,7 @@ export const PracticeCenter: React.FC = () => {
             const Icon = FORMAT_ICONS[format.type] ?? BookOpen;
             const active = format.type === selectedType;
             return <article key={format.type} className={`practice-format-row ${availability.isAvailable ? '' : 'is-unavailable'} ${active ? 'is-selected' : ''}`} data-format-type={format.type} data-available={availability.isAvailable}>
-              <span className="practice-format-icon"><Icon size={18} /></span><div className="practice-format-copy"><h3>{format.title}</h3><p>{format.description}</p></div><div className="practice-format-availability"><strong>{availability.count}</strong><span>{availability.isAvailable ? `câu · HSK ${availability.availableHskLevels.join(', ')}` : availability.statusLabel}</span></div>
+              <span className="practice-format-icon"><Icon size={18} /></span><div className="practice-format-copy"><h3>{format.title}</h3><p>{format.description}</p></div><div className="practice-format-availability"><strong>{availability.count}</strong><span>{availability.isAvailable ? `câu · HSK ${hskFilter ?? availability.availableHskLevels.join(', ')}` : availability.statusLabel}</span></div>
               <button type="button" aria-label={availability.isAvailable ? `Bắt đầu: ${format.title}` : `${format.title}: ${availability.statusLabel}`} disabled={!availability.isAvailable || isStarting} onClick={() => startFormat(format, availability.isAvailable)}>{availability.isAvailable ? <><span>Bắt đầu</span><ArrowRight size={15} /></> : <span>Chưa khả dụng</span>}</button>
             </article>;
           })}</div>

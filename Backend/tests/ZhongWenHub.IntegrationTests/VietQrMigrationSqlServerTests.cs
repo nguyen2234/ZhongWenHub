@@ -58,6 +58,8 @@ public class VietQrMigrationSqlServerTests
             using (var db = new ApplicationDbContext(options))
             {
                 var migrator = db.GetService<IMigrator>();
+                // Build the schema only up to the migration under test. Seed duplicate
+                // legacy orders before the unique index migration is applied.
                 await migrator.MigrateAsync("20261204150304_AddVietQrBankAndRefundReferences");
 
                 var studentId = Guid.NewGuid();
@@ -96,21 +98,18 @@ public class VietQrMigrationSqlServerTests
                     RecordedByTeacherId = teacherId,
                     Notes = "Preserve across upgrade",
                 });
-                var wallet = new UserWallet { UserId = studentId, Balance = 123456m, Currency = "VND" };
-                db.UserWallets.Add(wallet);
-                db.WalletTransactions.Add(new WalletTransaction
-                {
-                    Wallet = wallet,
-                    UserId = studentId,
-                    Amount = 23456m,
-                    BalanceBefore = 100000m,
-                    BalanceAfter = 123456m,
-                    TransactionType = "ADMIN_ADJUST",
-                    Status = "COMPLETED",
-                    Reason = "VietQR migration invariant test",
-                    ReferenceCode = "VQR-MIGRATION-LEDGER",
-                });
                 await db.SaveChangesAsync();
+                // Seed the legacy wallet schema with SQL because the current EF model
+                // includes reservation/ledger columns introduced by later migrations.
+                var walletId = Guid.NewGuid();
+                var ledgerId = Guid.NewGuid();
+                var seededAt = DateTime.UtcNow;
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO [user_wallets] ([Id],[UserId],[Balance],[Currency],[CreatedAt],[UpdatedAt])
+                    VALUES ({walletId},{studentId},{123456m},{"VND"},{seededAt},{null});
+                    INSERT INTO [wallet_transactions] ([Id],[WalletId],[UserId],[Amount],[BalanceBefore],[BalanceAfter],[TransactionType],[Reason],[PerformedByAdminId],[CreatedAt],[UpdatedAt])
+                    VALUES ({ledgerId},{walletId},{studentId},{23456m},{100000m},{123456m},{"ADMIN_ADJUST"},{"VietQR migration invariant test"},{null},{seededAt},{null});
+                    """);
 
                 var classId = teachingClass.Id;
                 var attendanceId = await db.TeachingClassAttendances.AsNoTracking()
@@ -189,8 +188,8 @@ public class VietQrMigrationSqlServerTests
                         """);
                 }
 
-                // Advance through the legacy reconciliation migration, then introduce
-                // a remaining legacy PENDING order before applying the expiry migration.
+                // Apply the duplicate reconciliation migration before adding a new
+                // legacy PENDING order, then run the remaining migrations.
                 await migrator.MigrateAsync("20261205020938_ReconcileDuplicatePendingOrders");
                 var legacyPendingId = Guid.NewGuid();
                 var legacyPendingCreatedAt = now.AddMinutes(-45);
@@ -201,7 +200,8 @@ public class VietQrMigrationSqlServerTests
                         ({legacyPendingId},{legacyPendingCreatedAt},{null},{"ZWHQRMIG05"},{studentId},{"VIP_PLAN"},{"Gold"},{"Gold"},{null},{null},{199000m},{"PENDING"},{"MB"},{"MB Bank"},{"0123456789"},{"ZHONGWENHUB"},{"ZWHQRMIG05"},{"https://img.vietqr.io/5.png"},{null},{null},{null},{null},{null},{null},{null},{null},{null},{null},{null})
                     """);
 
-                // Apply expiry and all final migrations without manually changing order data.
+                // Apply the VietQR index migration and subsequent SePay/withdrawal
+                // schema changes after seeding legacy data.
                 await migrator.MigrateAsync();
 
                 var allOrders = await db.VietQrPaymentOrders
@@ -243,7 +243,7 @@ public class VietQrMigrationSqlServerTests
                 db.ChangeTracker.Clear();
 
                 // Verify rollback and reapply
-                await migrator.MigrateAsync("20261204150304_AddVietQrBankAndRefundReferences");
+                await migrator.MigrateAsync("20261204140622_AddSimpleVietQrPayment");
                 await AssertWalletAndLedgerUnchangedAsync(db, studentId, balanceBefore, ledgerBefore);
                 await db.Database.ExecuteSqlRawAsync(@"
 UPDATE vietqr_payment_orders

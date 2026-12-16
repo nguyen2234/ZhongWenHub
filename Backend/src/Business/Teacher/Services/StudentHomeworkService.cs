@@ -454,8 +454,7 @@ public class StudentHomeworkService : IStudentHomeworkService
                 }
                 else
                 {
-                    if (!string.IsNullOrWhiteSpace(studentAns) &&
-                        string.Equals(studentAns.Trim(), q.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase))
+                    if (AssignmentAnswerEvaluator.IsCorrect(q.QuestionType, q.CorrectAnswer, q.OptionsJson, studentAns, q.Id))
                     {
                         totalEarned += q.Points;
                     }
@@ -581,13 +580,19 @@ public class StudentHomeworkService : IStudentHomeworkService
             {
                 answerMap.TryGetValue(q.Id, out var ans);
                 var studentAns = ans?.SelectedOption ?? ans?.TextAnswer;
-                var isCorrect = !string.IsNullOrWhiteSpace(studentAns) &&
-                    string.Equals(studentAns.Trim(), q.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase);
+                var isCorrect = AssignmentAnswerEvaluator.IsCorrect(q.QuestionType, q.CorrectAnswer, q.OptionsJson, studentAns, q.Id);
 
                 List<string>? opts = null;
                 if (!string.IsNullOrWhiteSpace(q.OptionsJson))
                 {
                     try { opts = JsonSerializer.Deserialize<List<string>>(q.OptionsJson); } catch { }
+                }
+                var reviewCorrectAnswer = q.CorrectAnswer;
+                if (q.QuestionType.Equals("TRUE_FALSE", StringComparison.OrdinalIgnoreCase))
+                {
+                    var valid = AssignmentAnswerEvaluator.TryTrueFalseChoices(q.CorrectAnswer, q.OptionsJson, out var choices, out var letter);
+                    opts = valid ? choices : [];
+                    if (valid) reviewCorrectAnswer = letter;
                 }
 
                 var pointsEarned = savedQuestionGrades.TryGetValue(q.Id, out var savedPts)
@@ -601,7 +606,7 @@ public class StudentHomeworkService : IStudentHomeworkService
                     QuestionType = q.QuestionType,
                     Options = opts,
                     StudentAnswer = studentAns,
-                    CorrectAnswer = q.CorrectAnswer,
+                    CorrectAnswer = reviewCorrectAnswer,
                     Explanation = q.Explanation,
                     PointsEarned = pointsEarned,
                     MaxPoints = q.Points,
@@ -636,6 +641,14 @@ public class StudentHomeworkService : IStudentHomeworkService
             {
                 try { opts = JsonSerializer.Deserialize<List<string>>(q.OptionsJson); } catch { }
             }
+            if (q.QuestionType.Equals("TRUE_FALSE", StringComparison.OrdinalIgnoreCase))
+                opts = AssignmentAnswerEvaluator.TryTrueFalseChoices(q.CorrectAnswer, q.OptionsJson, out var choices, out _) ? choices : [];
+            var sentenceTokens = q.QuestionType.Equals("SENTENCE_ORDER", StringComparison.OrdinalIgnoreCase)
+                ? AssignmentStructuredQuestions.SentenceTokens(q.Id, q.CorrectAnswer, q.OptionsJson) : null;
+            var matchingData = q.QuestionType.Equals("MATCHING", StringComparison.OrdinalIgnoreCase)
+                ? AssignmentStructuredQuestions.MatchingData(q.Id, q.CorrectAnswer, q.OptionsJson) : null;
+            if (q.QuestionType.Equals("SENTENCE_ORDER", StringComparison.OrdinalIgnoreCase)
+                || q.QuestionType.Equals("MATCHING", StringComparison.OrdinalIgnoreCase)) opts = null;
 
             return new StudentTakingQuestionDto
             {
@@ -643,6 +656,8 @@ public class StudentHomeworkService : IStudentHomeworkService
                 Prompt = q.Prompt,
                 QuestionType = q.QuestionType,
                 Options = opts,
+                SentenceTokens = sentenceTokens,
+                MatchingData = matchingData,
                 Points = q.Points,
                 OrderIndex = q.OrderIndex,
             };
@@ -673,7 +688,7 @@ public class StudentHomeworkService : IStudentHomeworkService
             TimeLimitMinutes = assignment.TimeLimitMinutes,
             MaxAttempts = assignment.MaxAttempts,
             AttemptNumber = submission.AttemptNumber,
-            StartedAt = submission.StartedAt,
+            StartedAt = DateTime.SpecifyKind(submission.StartedAt, DateTimeKind.Utc),
             TotalPoints = assignment.Questions.Sum(q => q.Points),
             DraftVersion = submission.DraftVersion,
             TimeSpentSeconds = submission.TimeSpentSeconds,

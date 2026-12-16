@@ -182,7 +182,7 @@ public class TeachingPackageServiceTests
             new ZhongWenHub.Data.Entities.ApplicationUser { Id = teacherId, UserName = "teacher1", DisplayName = "Cô Lan" },
             new ZhongWenHub.Data.Entities.ApplicationUser { Id = studentId, UserName = "student1", DisplayName = "Minh", Email = "minh@example.com" });
 
-        var service = new TeachingPackageService(db);
+        var service = new TeachingPackageService(db, new ZhongWenHub.Business.Notifications.NotificationService(db));
         var pkg = await service.CreatePackageAsync(teacherId, new CreateTeachingPackageDto(
             "Gói HSK 3 1-1",
             "Kèm 1-1",
@@ -209,10 +209,17 @@ public class TeachingPackageServiceTests
         var member = await db.TeachingClassMembers.FirstOrDefaultAsync(m => m.ClassId == cls.Id && m.StudentId == studentId);
         Assert.NotNull(member);
         Assert.Equal("ACTIVE", member!.Status);
+        var notice = Assert.Single(await db.UserNotifications.Where(n => n.UserId == studentId).ToListAsync());
+        Assert.Equal($"pkg-enroll-approved:{enrollment.Id}", notice.EventKey);
+        Assert.Equal("/classes", notice.LinkUrl);
+        Assert.False(notice.IsRead);
+        Assert.Single(await db.UserNotifications.Where(n => n.UserId == teacherId).ToListAsync());
+        await service.ApproveEnrollmentAsync(enrollment.Id, teacherId, new ReviewPackageEnrollmentDto());
+        Assert.Equal(1, await db.UserNotifications.CountAsync(n => n.UserId == studentId));
     }
 
     [Fact]
-    public async Task FreeEnrollment_EnforcesCanonicalCapacityWithoutLinkedClass()
+    public async Task FreeEnrollment_EnforcesCanonicalCapacity()
     {
         await using var db = CreateInMemoryDb();
         var teacherId = Guid.NewGuid();
@@ -226,13 +233,43 @@ public class TeachingPackageServiceTests
             "Khóa giới hạn một chỗ", "Mô tả", "level-hsk-1", null, [], Capacity: 1));
         var package = await db.TeachingPackages.SingleAsync(p => p.Id == created.Id);
         package.Status = "OPEN";
+        var cohort = new TeachingClass
+        {
+            TeacherId = teacherId, Name = package.Title, Code = "CAPACITY-001",
+            HskLevelId = package.HskLevelId, Status = "UPCOMING",
+            StartDate = DateTime.UtcNow.Date, Capacity = 1
+        };
+        db.TeachingClasses.Add(cohort);
+        package.LinkedClassId = cohort.Id;
         await db.SaveChangesAsync();
 
         var enrollment = await service.EnrollAsync(created.Id, firstStudentId, new EnrollPackageRequestDto());
         Assert.Equal("APPROVED", enrollment.Status);
-        Assert.Null(enrollment.TargetClassId);
+        Assert.Equal(cohort.Id, enrollment.TargetClassId);
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.EnrollAsync(created.Id, secondStudentId, new EnrollPackageRequestDto()));
         Assert.Equal(1, await db.TeachingPackageEnrollments.CountAsync(e => e.PackageId == created.Id));
+    }
+
+    [Fact]
+    public async Task FreeEnrollment_RejectsCourseWithoutLinkedClass()
+    {
+        await using var db = CreateInMemoryDb();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ZhongWenHub.Data.Entities.ApplicationUser
+        {
+            Id = studentId, UserName = "student-no-class", Email = "student-no-class@example.com"
+        });
+        var service = new TeachingPackageService(db);
+        var created = await service.CreatePackageAsync(teacherId, new CreateTeachingPackageDto(
+            "Khóa chưa liên kết", "Mô tả", "level-hsk-1", null, []));
+        var package = await db.TeachingPackages.SingleAsync(p => p.Id == created.Id);
+        package.Status = "OPEN";
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.EnrollAsync(created.Id, studentId, new EnrollPackageRequestDto()));
+        Assert.False(await db.TeachingPackageEnrollments.AnyAsync(e => e.PackageId == created.Id));
     }
 }

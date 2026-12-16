@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using ZhongWenHub.Business.Common.DTOs;
+using ZhongWenHub.Business.Notifications;
 using ZhongWenHub.Business.Teacher.DTOs;
 using ZhongWenHub.Business.Teacher.Exceptions;
 using ZhongWenHub.Business.Users;
@@ -24,16 +25,19 @@ public class TeacherClassService : ITeacherClassService
     private readonly ApplicationDbContext _dbContext;
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<TeacherClassService> _logger;
+    private readonly INotificationService? _notifications;
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, SemaphoreSlim> _classEnrollmentLocks = new();
 
     public TeacherClassService(
         ApplicationDbContext dbContext,
         ICurrentUserService currentUserService,
-        ILogger<TeacherClassService> logger)
+        ILogger<TeacherClassService> logger,
+        INotificationService? notifications = null)
     {
         _dbContext = dbContext;
         _currentUserService = currentUserService;
         _logger = logger;
+        _notifications = notifications;
     }
 
     private (Guid UserId, bool IsAdmin) GetCurrentUserInfo()
@@ -193,13 +197,22 @@ public class TeacherClassService : ITeacherClassService
     {
         var (userId, _) = GetCurrentUserInfo();
 
-        var normalizedCode = dto.Code.Trim();
-        var codeExists = await _dbContext.TeachingClasses
-            .AnyAsync(c => c.Code.ToLower() == normalizedCode.ToLower(), cancellationToken);
-
-        if (codeExists)
+        var normalizedCode = dto.Code?.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedCode))
         {
-            throw new InvalidOperationException($"Mã lớp học '{dto.Code}' đã tồn tại trong hệ thống.");
+            var hskNumber = new string(dto.HskLevelId.Where(char.IsDigit).ToArray());
+            var hskSegment = string.IsNullOrEmpty(hskNumber) ? "X" : hskNumber;
+            do
+            {
+                normalizedCode = $"CLS-HSK{hskSegment}-{Guid.NewGuid():N}"[..17].ToUpperInvariant();
+            }
+            while (await _dbContext.TeachingClasses.AnyAsync(
+                c => c.Code.ToLower() == normalizedCode.ToLower(), cancellationToken));
+        }
+        else if (await _dbContext.TeachingClasses.AnyAsync(
+            c => c.Code.ToLower() == normalizedCode.ToLower(), cancellationToken))
+        {
+            throw new InvalidOperationException($"Mã lớp học '{normalizedCode}' đã tồn tại trong hệ thống.");
         }
 
         ValidateCourseDuration(dto.StartDate, dto.EndDate);
@@ -282,6 +295,18 @@ public class TeacherClassService : ITeacherClassService
             throw new UnauthorizedAccessException("Bạn không có quyền chỉnh sửa thông tin lớp học này.");
         }
 
+        var isLinked = await _dbContext.TeachingPackages.AnyAsync(p => p.LinkedClassId == classId, cancellationToken);
+        if (isLinked && (dto.Name.Trim() != classEntity.Name ||
+            (dto.Description?.Trim() ?? string.Empty) != classEntity.Description ||
+            dto.HskLevelId.Trim() != classEntity.HskLevelId || dto.CourseId != classEntity.CourseId ||
+            dto.Capacity != classEntity.Capacity || dto.StartDate.Date != classEntity.StartDate.Date ||
+            dto.EndDate?.Date != classEntity.EndDate?.Date))
+        {
+            throw new InvalidOperationException("Thông tin lớp liên kết được chỉnh sửa tại mục Lớp học và gửi duyệt lại.");
+        }
+        if (isLinked && string.Equals(dto.Status, "ARCHIVED", StringComparison.OrdinalIgnoreCase) && classEntity.Status != "ARCHIVED")
+            throw new InvalidOperationException("Vui lòng lưu trữ lớp tại mục Lớp học.");
+
         ValidateCourseDuration(dto.StartDate, dto.EndDate);
 
         var activeEnrollmentCount = await _dbContext.TeachingClassMembers
@@ -292,7 +317,9 @@ public class TeacherClassService : ITeacherClassService
         }
         var hasAnyMembers = await _dbContext.TeachingClassMembers
             .AnyAsync(m => m.ClassId == classId, cancellationToken);
-        var isScheduleLocked = classEntity.IsScheduleConfirmed || hasAnyMembers;
+        var canConfigureLinkedSchedule = isLinked && !classEntity.Schedules.Any(s => s.SessionDate.HasValue) &&
+            (!classEntity.IsScheduleConfirmed || classEntity.Schedules.Count == 0);
+        var isScheduleLocked = !canConfigureLinkedSchedule && (classEntity.IsScheduleConfirmed || hasAnyMembers);
 
         classEntity.Name = dto.Name.Trim();
         classEntity.Description = dto.Description?.Trim() ?? string.Empty;
@@ -325,6 +352,11 @@ public class TeacherClassService : ITeacherClassService
             }
 
             ValidateSchedules(dto.Schedules);
+            if (canConfigureLinkedSchedule && dto.Schedules.Count > 0)
+            {
+                classEntity.IsScheduleConfirmed = false;
+                classEntity.ScheduleConfirmedAt = null;
+            }
 
             // Preserve dated calendar sessions & their attendance links; only replace null-date weekly templates
             var legacyTemplates = classEntity.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
@@ -397,6 +429,9 @@ public class TeacherClassService : ITeacherClassService
             {
                 throw new UnauthorizedAccessException("Bạn không có quyền lưu trữ lớp học này.");
             }
+
+            if (await _dbContext.TeachingPackages.AnyAsync(p => p.LinkedClassId == classId, cancellationToken))
+                throw new InvalidOperationException("Vui lòng lưu trữ lớp tại mục Lớp học.");
 
             // PAUSED/SUSPENDED members remain enrolled; only terminal statuses end membership.
             var hasCurrentMembers = await _dbContext.TeachingClassMembers
@@ -525,6 +560,8 @@ public class TeacherClassService : ITeacherClassService
                 {
                     throw new InvalidOperationException("Không thể ghi danh vào lớp học đã kết thúc hoặc đã lưu trữ.");
                 }
+
+                await EnsureStandaloneClassMembershipAsync(classId, cancellationToken);
 
                 // Capacity check inside serialized critical section
                 var activeCount = await _dbContext.TeachingClassMembers
@@ -669,6 +706,8 @@ public class TeacherClassService : ITeacherClassService
             throw new UnauthorizedAccessException("Bạn không có quyền quản lý thành viên lớp học này.");
         }
 
+        await EnsureStandaloneClassMembershipAsync(classId, cancellationToken);
+
         var member = await _dbContext.TeachingClassMembers
             .FirstOrDefaultAsync(m => m.ClassId == classId && m.StudentId == studentId, cancellationToken);
 
@@ -682,6 +721,13 @@ public class TeacherClassService : ITeacherClassService
 
         _logger.LogInformation("Đã xóa học viên {StudentId} khỏi lớp {ClassId}", studentId, classId);
         return true;
+    }
+
+    // Linked cohorts are populated by the canonical course enrollment/payment flow.
+    private async Task EnsureStandaloneClassMembershipAsync(Guid classId, CancellationToken cancellationToken)
+    {
+        if (await _dbContext.TeachingPackages.AnyAsync(p => p.LinkedClassId == classId, cancellationToken))
+            throw new InvalidOperationException("Lớp thuộc khóa học. Vui lòng quản lý ghi danh qua khóa học.");
     }
 
     public async Task<IReadOnlyList<ClassScheduleDto>> GetClassSchedulesAsync(Guid classId, CancellationToken cancellationToken = default)
@@ -724,19 +770,27 @@ public class TeacherClassService : ITeacherClassService
             throw new UnauthorizedAccessException("Bạn không có quyền cập nhật lịch học lớp này.");
         }
 
-        if (classEntity.IsScheduleConfirmed)
+        var isLinked = await _dbContext.TeachingPackages.AnyAsync(p => p.LinkedClassId == classId, cancellationToken);
+        var canConfigureLinkedSchedule = isLinked && !classEntity.Schedules.Any(s => s.SessionDate.HasValue) &&
+            (!classEntity.IsScheduleConfirmed || classEntity.Schedules.Count == 0);
+        if (classEntity.IsScheduleConfirmed && !canConfigureLinkedSchedule)
         {
             throw new ScheduleConflictException("Lịch giảng dạy chính thức đã được xác lập và không thể thay đổi.", "OFFICIAL_SCHEDULE_IMMUTABLE");
         }
 
         var hasAnyMembers = await _dbContext.TeachingClassMembers
             .AnyAsync(m => m.ClassId == classId, cancellationToken);
-        if (hasAnyMembers)
+        if (hasAnyMembers && !canConfigureLinkedSchedule)
         {
             throw new ScheduleConflictException("Lớp đã có học viên chính thức tham gia, không thể chỉnh sửa cấu hình lịch.", "OFFICIAL_SCHEDULE_IMMUTABLE");
         }
 
         ValidateSchedules(schedules);
+        if (canConfigureLinkedSchedule && schedules.Count > 0)
+        {
+            classEntity.IsScheduleConfirmed = false;
+            classEntity.ScheduleConfirmedAt = null;
+        }
 
         // Preserve dated calendar sessions & their attendance links; only replace null-date weekly templates
         var legacyTemplates = classEntity.Schedules.Where(s => !s.SessionDate.HasValue).ToList();
@@ -800,6 +854,7 @@ public class TeacherClassService : ITeacherClassService
 
         if (classEntity.IsScheduleConfirmed)
         {
+            await NotifyScheduleConfirmedAsync(classEntity, cancellationToken);
             return classEntity.Schedules
                 .Where(s => s.SessionDate.HasValue)
                 .OrderBy(s => s.SessionDate)
@@ -907,6 +962,7 @@ public class TeacherClassService : ITeacherClassService
 
             if (concurrentResult.Count > 0)
             {
+                await NotifyScheduleConfirmedAsync(classEntity, cancellationToken);
                 return concurrentResult;
             }
         }
@@ -915,6 +971,7 @@ public class TeacherClassService : ITeacherClassService
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        await NotifyScheduleConfirmedAsync(classEntity, cancellationToken);
         _logger.LogInformation("Đã xác lập lịch giảng dạy chính thức cho lớp {ClassId}", classId);
         return classEntity.Schedules
             .Where(s => s.SessionDate.HasValue)
@@ -922,6 +979,21 @@ public class TeacherClassService : ITeacherClassService
             .ThenBy(s => s.StartTime)
             .Select(MapToScheduleDto)
             .ToList();
+    }
+
+    private async Task NotifyScheduleConfirmedAsync(TeachingClass cls, CancellationToken cancellationToken)
+    {
+        if (_notifications == null) return;
+        var studentIds = await _dbContext.TeachingClassMembers.AsNoTracking()
+            .Where(m => m.ClassId == cls.Id && m.Status == "ACTIVE")
+            .Select(m => m.StudentId).Distinct().ToListAsync(cancellationToken);
+        foreach (var studentId in studentIds)
+        {
+            await _notifications.CreateIdempotentNotificationAsync(
+                studentId, $"class-schedule-confirmed:{cls.Id}", "Lịch học đã được xác nhận",
+                $"Lịch học chính thức của lớp {cls.Name} đã được xác nhận.",
+                "INFO", "/classes", cancellationToken);
+        }
     }
 
     public async Task<TeacherDashboardDto> GetDashboardAsync(TeacherDashboardFilterDto? filter = null, CancellationToken cancellationToken = default)
@@ -2197,6 +2269,7 @@ public class TeacherClassService : ITeacherClassService
             CourseId = c.CourseId,
             CourseName = c.Course?.Title,
             Status = c.Status,
+            IsScheduleConfirmed = c.IsScheduleConfirmed,
             Capacity = c.Capacity,
             StartDate = c.StartDate,
             EndDate = c.EndDate,

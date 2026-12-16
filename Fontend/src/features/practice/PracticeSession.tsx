@@ -48,9 +48,11 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   const [orderedTokens, setOrderedTokens] = useState<string[]>([]);
   const [availableTokens, setAvailableTokens] = useState<string[]>([]);
   const [matchedPairs, setMatchedPairs] = useState<string[]>([]);
+  const [matchingSelections, setMatchingSelections] = useState<Array<{ leftId: string; rightId: string }>>([]);
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [selectedRight, setSelectedRight] = useState<string | null>(null);
   const [textAnswer, setTextAnswer] = useState<string>('');
+  const [clozeAnswers, setClozeAnswers] = useState<string[]>([]);
 
   // Store answers across questions when backend-graded session is active (zero answer leak before submit)
   const [collectedAnswers, setCollectedAnswers] = useState<Record<string, SubmitPracticeAnswerPayload>>({});
@@ -75,7 +77,9 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
     const saved = collectedAnswers[String(currentExercise.id)];
     setSelectedOption(saved?.selectedOption ?? null);
     setTextAnswer(saved?.textAnswer ?? '');
+    setClozeAnswers(saved?.clozeAnswers ?? []);
     setMatchedPairs(saved?.matchedPairs ?? []);
+    setMatchingSelections(saved?.matchingSelections ?? []);
     setSelectedLeft(null);
     setSelectedRight(null);
     setHasChecked(false);
@@ -83,7 +87,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
     setSubmitError(null);
 
     const usesTokens =
-      currentExercise.type === 'sentence-order' &&
+      (currentExercise.type === 'sentence-order' || currentExercise.type === 'listen-order') &&
       Array.isArray(currentExercise.sentenceTokens) &&
       currentExercise.sentenceTokens.length > 0 &&
       (!currentExercise.options || currentExercise.options.length === 0);
@@ -131,18 +135,25 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   };
 
   const handleLeftClick = (id: string) => {
-    if (hasChecked || matchedPairs.includes(id)) return;
+    if (hasChecked || matchedPairs.includes(id) || matchingSelections.some((selection) => selection.leftId === id)) return;
     setSelectedLeft(id);
     if (selectedRight) checkMatchingPair(id, selectedRight);
   };
 
   const handleRightClick = (id: string) => {
-    if (hasChecked || matchedPairs.includes(id)) return;
+    if (hasChecked || matchedPairs.includes(id) || matchingSelections.some((selection) => selection.rightId === id)) return;
     setSelectedRight(id);
     if (selectedLeft) checkMatchingPair(selectedLeft, id);
   };
 
   const checkMatchingPair = (leftId: string, rightId: string) => {
+    if (currentExercise.matchingLeftItems && currentExercise.matchingRightItems) {
+      const updated = [...matchingSelections, { leftId, rightId }];
+      setMatchingSelections(updated);
+      setSelectedLeft(null);
+      setSelectedRight(null);
+      return;
+    }
     if (leftId === rightId) {
       const updated = [...matchedPairs, leftId];
       setMatchedPairs(updated);
@@ -182,6 +193,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
       orderedTokens,
       matchedPairs,
       textAnswer,
+      clozeAnswers,
     });
 
     setIsCurrentCorrect(right);
@@ -216,7 +228,9 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
         selectedOption,
         orderedTokens,
         matchedPairs,
+        matchingSelections: currentExercise.matchingLeftItems ? matchingSelections : undefined,
         textAnswer,
+        clozeAnswers,
       },
     };
     setCollectedAnswers(updated);
@@ -294,7 +308,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   };
 
   const usesTokenBuilder =
-    currentExercise?.type === 'sentence-order' &&
+    (currentExercise?.type === 'sentence-order' || currentExercise?.type === 'listen-order') &&
     Array.isArray(currentExercise.sentenceTokens) &&
     currentExercise.sentenceTokens.length > 0 &&
     (!currentExercise.options || currentExercise.options.length === 0);
@@ -303,8 +317,14 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
 
   const canProceed = usesTokenBuilder
     ? orderedTokens.length > 0 && availableTokens.length === 0
+    : (currentExercise?.type === 'reading-cloze' || (currentExercise?.type === 'listen-fill-blank' && currentExercise.clozeBlanks?.length))
+    ? (currentExercise.type !== 'reading-cloze' || Boolean(currentExercise.readingPassage)) &&
+      (currentExercise.clozeBlanks?.length || 0) > 0 &&
+      currentExercise.clozeBlanks!.every((_, index) => Boolean(clozeAnswers[index]?.trim()))
     : currentExercise?.type === 'matching' && (!hasOptions)
-    ? matchedPairs.length === (currentExercise.matchingPairs?.length || 0)
+    ? currentExercise.matchingLeftItems
+      ? matchingSelections.length === currentExercise.matchingLeftItems.length && currentExercise.matchingLeftItems.length === (currentExercise.matchingRightItems?.length || 0)
+      : matchedPairs.length === (currentExercise.matchingPairs?.length || 0)
     : hasOptions
     ? selectedOption !== null
     : textAnswer.trim().length > 0;
@@ -332,21 +352,25 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   return (
     <div className="practice-session">
       <header className="practice-session-header">
-        <div className="practice-session-exit">
-          <button type="button" onClick={onExit} title="Thoát phiên luyện tập" aria-label="Thoát phiên luyện tập"><X size={17} /></button>
-          <div><div className="practice-session-title">{title}</div><div className="practice-session-subtitle">{subtitle} · HSK {currentExercise?.hskLevel || hskLevel}</div></div>
+        <div className="practice-session-header-inner">
+          <div className="practice-session-exit">
+            <button type="button" onClick={onExit} title="Thoát phiên luyện tập" aria-label="Thoát phiên luyện tập"><X size={17} /></button>
+            <div><div className="practice-session-title">{title}</div><div className="practice-session-subtitle">{subtitle} · HSK {currentExercise?.hskLevel || hskLevel}</div></div>
+          </div>
+          <div className="practice-session-status">
+            <div className="practice-session-progress" role="progressbar" aria-label="Tiến độ câu hỏi" aria-valuemin={0} aria-valuemax={exercises.length} aria-valuenow={currentIndex + 1}>
+              <span>{currentIndex + 1} / {exercises.length}</span><div><i style={{ width: `${progressPercent}%` }} /></div>
+            </div>
+            {isBackendGraded && <span className="practice-session-source">Chấm điểm máy chủ</span>}
+          </div>
         </div>
-        <div className="practice-session-progress" role="progressbar" aria-label="Tiến độ câu hỏi" aria-valuemin={0} aria-valuemax={exercises.length} aria-valuenow={currentIndex + 1}>
-          <span>{currentIndex + 1} / {exercises.length}</span><div><i style={{ width: `${progressPercent}%` }} /></div>
-        </div>
-        <span className="practice-session-source">Luyện tập cá nhân · Chấm điểm máy chủ</span>
       </header>
 
       <main className="practice-session-content">
         <div className="practice-question-context"><span className="practice-question-index">CÂU {String(currentIndex + 1).padStart(2, '0')}</span><span>{currentExercise.skill ?? 'Tổng hợp'}{currentExercise.difficulty ? ` · ${currentExercise.difficulty}` : ''}</span></div>
         {currentExercise.selectionReasonLabel && <div className="practice-selection-reason"><Target size={15} /><span>{currentExercise.selectionReasonLabel}</span></div>}
         {submitError && <div className="practice-submit-error" role="alert"><AlertCircle size={16} /><span>{submitError}</span></div>}
-        {currentExercise.audioUrl && currentExercise.type !== 'listen-choice' && <div className="practice-audio-control"><AudioPlayerButton textToSpeak={currentExercise.promptHanzi || currentExercise.promptPinyin || currentExercise.title} audioUrl={currentExercise.audioUrl} variant="outline" size="md" label="Phát âm thanh câu hỏi" /><span>Nghe lại âm thanh câu hỏi</span></div>}
+        {currentExercise.audioUrl && !['listen-choice', 'listen-fill-blank', 'listen-order'].includes(currentExercise.type) && <div className="practice-audio-control"><AudioPlayerButton textToSpeak={currentExercise.promptHanzi || currentExercise.promptPinyin || currentExercise.title} audioUrl={currentExercise.audioUrl} variant="outline" size="md" label="Phát âm thanh câu hỏi" /><span>Nghe lại âm thanh câu hỏi</span></div>}
         <div className="practice-exercise-surface">
           <ExerciseRenderer
             exercise={currentExercise}
@@ -355,6 +379,8 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
             isCorrect={isCurrentCorrect}
             textAnswer={textAnswer}
             onTextAnswerChange={setTextAnswer}
+            clozeAnswers={clozeAnswers}
+            onClozeAnswerChange={(index, value) => setClozeAnswers((prev) => { const next = [...prev]; next[index] = value; return next; })}
             selectedOption={selectedOption}
             onSelectOption={setSelectedOption}
             orderedTokens={orderedTokens}
@@ -362,6 +388,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
             onSelectToken={handleSelectToken}
             onRemoveToken={handleRemoveToken}
             matchedPairs={matchedPairs}
+            matchingSelections={matchingSelections}
             selectedLeft={selectedLeft}
             selectedRight={selectedRight}
             onLeftClick={handleLeftClick}
@@ -390,7 +417,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
           {isBackendGraded ? 'Các đáp án và lời giải sẽ hiển thị sau khi nộp bài.' : hasChecked ? (isCurrentCorrect ? 'Trả lời chính xác.' : 'Xem lại phần giải thích trước khi tiếp tục.') : 'Chọn hoặc nhập câu trả lời để tiếp tục.'}
         </div>
         <div className="practice-session-buttons">
-          {isBackendGraded && currentIndex > 0 && <button type="button" onClick={() => { saveCurrentAnswerSnapshot(); setCurrentIndex((prev) => Math.max(0, prev - 1)); }}><ArrowLeft size={15} /> Câu trước</button>}
+          {isBackendGraded && <button type="button" disabled={currentIndex === 0 || isSubmittingBackend} onClick={() => { saveCurrentAnswerSnapshot(); setCurrentIndex((prev) => Math.max(0, prev - 1)); }}><ArrowLeft size={15} /> Câu trước</button>}
           {!isBackendGraded && !hasChecked
             ? <button className="is-primary" type="button" disabled={!canProceed} onClick={handleCheck}>Kiểm tra câu trả lời</button>
             : <button className="is-primary" type="button" disabled={isSubmittingBackend || (isBackendGraded && !canProceed)} onClick={handleNext}>

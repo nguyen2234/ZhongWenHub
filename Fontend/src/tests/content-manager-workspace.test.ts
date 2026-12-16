@@ -80,6 +80,7 @@ describe('Phase FE-12: Content Manager Workspace & Real API Architecture', () =>
               createdAt: '2026-11-27T00:00:00Z',
               slaDeadline: '2026-11-28T00:00:00Z',
               isOverdue: false,
+              attachments: [{ id: 'att-1', fileName: 'screen.png', contentType: 'image/png', sizeBytes: 4, uploadedByName: 'Student', uploadedByRole: 'STUDENT', uploadedAt: '2026-11-27T00:00:00Z' }],
               history: [],
             },
           ]),
@@ -184,6 +185,7 @@ describe('Phase FE-12: Content Manager Workspace & Real API Architecture', () =>
       const issues = await contentIssuesService.fetchIssues();
       expect(issues.length).toBe(1);
       expect(issues[0].status).toBe('NEW');
+      expect(issues[0].attachments?.[0].fileName).toBe('screen.png');
 
       const claimed = await contentIssuesService.assignToContentManager('t-esc-1');
       expect(claimed.status).toBe('IN_PROGRESS');

@@ -44,6 +44,9 @@ public class VideoUploadAsset
     [MaxLength(100)]
     public string ContentType { get; set; } = string.Empty;
 
+    [MaxLength(255)]
+    public string? OriginalFileName { get; set; }
+
     public long FileSizeBytes { get; set; } = 0;
 
     [Required]

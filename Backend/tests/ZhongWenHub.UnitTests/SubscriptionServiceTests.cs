@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using ZhongWenHub.Business.AITutor;
+using ZhongWenHub.Data.Entities.AI;
 using ZhongWenHub.Business.Subscriptions;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Persistence;
@@ -15,6 +18,61 @@ public class SubscriptionServiceTests
             .UseInMemoryDatabase($"sub-test-{Guid.NewGuid()}")
             .Options;
         return new ApplicationDbContext(options);
+    }
+
+    [Fact]
+    public async Task GetEntitlementsAsync_CountsVoiceUsageAgainstConversationQuota()
+    {
+        await using var db = CreateInMemoryDb();
+        var userId = Guid.NewGuid();
+        db.AiUsageLogs.AddRange(
+            new AiUsageLog { UserId = userId, Feature = "AI_CONVERSATION", Success = true },
+            new AiUsageLog { UserId = userId, Feature = "AI_CONVERSATION_STT", Success = true },
+            new AiUsageLog { UserId = userId, Feature = "AI_CONVERSATION_TTS", Success = true },
+            new AiUsageLog { UserId = userId, Feature = "AI_CONVERSATION_STT", Success = false },
+            new AiUsageLog { UserId = Guid.NewGuid(), Feature = "AI_CONVERSATION", Success = true });
+        await db.SaveChangesAsync();
+
+        var entitlements = await new SubscriptionService(db, NullLogger<SubscriptionService>.Instance)
+            .GetEntitlementsAsync(userId);
+
+        Assert.Equal(3, entitlements.FeatureRequestsUsedToday!["ai_conversation"]);
+    }
+
+    [Fact]
+    public async Task EnsureFeatureAccessAsync_RejectsLockedFreeFeature()
+    {
+        await using var db = CreateInMemoryDb();
+        var service = new SubscriptionService(db, NullLogger<SubscriptionService>.Instance);
+        var usageLogger = new EfAIUsageLogger(db, Options.Create(new GeminiOptions()), service);
+
+        var exception = await Assert.ThrowsAsync<AITutorException>(() =>
+            usageLogger.EnsureFeatureAccessAsync(Guid.NewGuid(), "ai_conversation"));
+
+        Assert.Equal(403, exception.StatusCode);
+        Assert.Equal("Tính năng chưa được mở khóa", exception.Title);
+    }
+
+    [Fact]
+    public async Task EnsureFeatureAccessAsync_RejectsWhenDailyFeatureQuotaIsExhausted()
+    {
+        await using var db = CreateInMemoryDb();
+        var userId = Guid.NewGuid();
+        db.AiUsageLogs.AddRange(Enumerable.Range(0, 10).Select(_ => new AiUsageLog
+        {
+            UserId = userId,
+            Feature = "AI_TUTOR",
+            Success = true
+        }));
+        await db.SaveChangesAsync();
+        var service = new SubscriptionService(db, NullLogger<SubscriptionService>.Instance);
+        var usageLogger = new EfAIUsageLogger(db, Options.Create(new GeminiOptions()), service);
+
+        var exception = await Assert.ThrowsAsync<AITutorException>(() =>
+            usageLogger.EnsureFeatureAccessAsync(userId, "ai_tutor"));
+
+        Assert.Equal(429, exception.StatusCode);
+        Assert.Equal("Đã hết lượt trong gói", exception.Title);
     }
 
     [Fact]

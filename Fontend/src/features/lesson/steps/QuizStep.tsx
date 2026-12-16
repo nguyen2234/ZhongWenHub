@@ -1,25 +1,42 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { HelpCircle, ArrowRight } from 'lucide-react';
 import { type QuizQuestionItem } from '../types';
 import { AnswerFeedback } from '../components/AnswerFeedback';
+import type { LessonPracticeGrader } from '../services/lesson-practice-grading';
 
 interface QuizStepProps {
   quiz: QuizQuestionItem[];
+  grader?: LessonPracticeGrader;
   onCompleteQuiz: (score: number, total: number) => void;
+  onQuestionAnswered?: (questionId: string, isCorrect: boolean, durationMs: number) => void;
 }
 
-export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
+export const QuizStep: React.FC<QuizStepProps> = ({ quiz, grader, onCompleteQuiz, onQuestionAnswered }) => {
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [hasChecked, setHasChecked] = useState(false);
-  const [correctCount, setCorrectCount] = useState(0);
+  const [checkedResult, setCheckedResult] = useState<boolean | null>(null);
+  const [grading, setGrading] = useState(false);
+  const [gradeError, setGradeError] = useState<string | null>(null);
+  const gradingRef = useRef(false);
+  const [localAnswers, setLocalAnswers] = useState<Record<number, boolean>>({});
+  const countCorrect = () => quiz.filter((question, index) => {
+    const saved = grader?.supports(question) && question.sourceExerciseId ? grader.getAttempt(question.sourceExerciseId) : undefined;
+    return saved?.isCorrect ?? localAnswers[index] ?? false;
+  }).length;
+  const questionStartedAt = useRef(0);
 
   useEffect(() => {
     setCurrentQIndex(0);
-    setSelectedOption(null);
-    setHasChecked(false);
-    setCorrectCount(0);
-  }, [quiz]);
+    const first = quiz[0];
+    const saved = first && grader?.supports(first) && first.sourceExerciseId ? grader.getAttempt(first.sourceExerciseId) : undefined;
+    setSelectedOption(saved?.selectedIndex ?? null);
+    setHasChecked(saved?.isCorrect !== undefined);
+    setCheckedResult(saved?.isCorrect ?? null);
+    setGradeError(null);
+    setLocalAnswers({});
+    questionStartedAt.current = Date.now();
+  }, [quiz, grader]);
 
   if (!quiz || quiz.length === 0 || !quiz[currentQIndex]) {
     return (
@@ -45,31 +62,50 @@ export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
   }
 
   const currentQ = quiz[currentQIndex];
-  const isCorrect = selectedOption === currentQ.correctIndex;
+  const pendingAttempt = currentQ.sourceExerciseId ? grader?.getAttempt(currentQ.sourceExerciseId) : undefined;
+  const correctIndex = pendingAttempt?.correctOptionIndex ?? currentQ.correctIndex;
+  const isCorrect = checkedResult ?? (correctIndex !== undefined && selectedOption === correctIndex);
 
   const handleSelect = (idx: number) => {
-    if (!hasChecked) {
+    if (!hasChecked && !grading && !pendingAttempt) {
       setSelectedOption(idx);
     }
   };
 
-  const handleCheck = () => {
-    if (selectedOption !== null && !hasChecked) {
-      setHasChecked(true);
-      if (selectedOption === currentQ.correctIndex) {
-        setCorrectCount((c) => c + 1);
+  const handleCheck = async () => {
+    if (selectedOption !== null && !hasChecked && !gradingRef.current) {
+      gradingRef.current = true;
+      setGrading(true);
+      setGradeError(null);
+      try {
+        const correct = grader?.supports(currentQ) && currentQ.sourceExerciseId
+          ? (await grader.grade(currentQ.sourceExerciseId, selectedOption)).isCorrect
+          : currentQ.correctIndex !== undefined && selectedOption === currentQ.correctIndex;
+        setLocalAnswers(previous => ({ ...previous, [currentQIndex]: correct }));
+        setCheckedResult(correct);
+        setHasChecked(true);
+        onQuestionAnswered?.(String(currentQ.id), correct, Math.max(0, Date.now() - questionStartedAt.current));
+      } catch {
+        setGradeError('Chưa lưu được kết quả. Vui lòng thử lại với đáp án đã chọn.');
+      } finally {
+        gradingRef.current = false;
+        setGrading(false);
       }
     }
   };
 
   const handleNextQuestion = () => {
     if (currentQIndex < quiz.length - 1) {
+      const next = quiz[currentQIndex + 1];
+      const saved = grader?.supports(next) && next.sourceExerciseId ? grader.getAttempt(next.sourceExerciseId) : undefined;
       setCurrentQIndex((idx) => idx + 1);
-      setSelectedOption(null);
-      setHasChecked(false);
+      setSelectedOption(saved?.selectedIndex ?? null);
+      setHasChecked(saved?.isCorrect !== undefined);
+      setCheckedResult(saved?.isCorrect ?? null);
+      setGradeError(null);
+      questionStartedAt.current = Date.now();
     } else {
-      // correctCount was already incremented inside handleCheck when checking the final question
-      onCompleteQuiz(correctCount, quiz.length);
+      onCompleteQuiz(countCorrect(), quiz.length);
     }
   };
 
@@ -83,7 +119,7 @@ export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
             MINI QUIZ • Câu {currentQIndex + 1} / {quiz.length}
           </span>
           <span style={{ color: 'var(--muted)', fontWeight: 600 }}>
-            Đúng: {correctCount} câu
+            Đúng: {countCorrect()} câu
           </span>
         </div>
 
@@ -153,10 +189,10 @@ export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
             let bg = isSelected ? 'var(--primary-light)' : 'var(--surface)';
 
             if (hasChecked) {
-              if (idx === currentQ.correctIndex) {
+              if (idx === correctIndex) {
                 border = '2px solid var(--success-border)';
                 bg = 'var(--success-bg)';
-              } else if (isSelected && idx !== currentQ.correctIndex) {
+              } else if (isSelected && correctIndex !== undefined && idx !== correctIndex) {
                 border = '2px solid var(--danger-border)';
                 bg = 'var(--danger-bg)';
               }
@@ -166,7 +202,7 @@ export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
               <button
                 key={idx}
                 type="button"
-                disabled={hasChecked}
+                disabled={hasChecked || grading || Boolean(pendingAttempt)}
                 onClick={() => handleSelect(idx)}
                 style={{
                   padding: 'var(--space-3) var(--space-4)',
@@ -211,19 +247,20 @@ export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
         {hasChecked && (
           <AnswerFeedback
             isCorrect={isCorrect}
-            explanation={currentQ.explanation}
-            correctAnswerText={currentQ.options[currentQ.correctIndex]}
+            explanation={pendingAttempt?.explanation ?? currentQ.explanation}
+            correctAnswerText={correctIndex === undefined ? undefined : currentQ.options[correctIndex]}
             userAnswerText={selectedOption !== null ? currentQ.options[selectedOption] : undefined}
           />
         )}
+        {gradeError && <p role="alert">{gradeError}</p>}
 
         {/* Next Question / Check Action Button */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-2)' }}>
           {!hasChecked ? (
             <button
               type="button"
-              disabled={selectedOption === null}
-              onClick={handleCheck}
+              disabled={selectedOption === null || grading}
+              onClick={() => void handleCheck()}
               style={{
                 padding: '8px 24px',
                 borderRadius: 'var(--radius-full)',
@@ -235,7 +272,7 @@ export const QuizStep: React.FC<QuizStepProps> = ({ quiz, onCompleteQuiz }) => {
                 cursor: selectedOption === null ? 'default' : 'pointer',
               }}
             >
-              Kiểm tra
+              {grading ? 'Đang lưu…' : gradeError ? 'Thử lại' : 'Kiểm tra'}
             </button>
           ) : (
             <button

@@ -48,7 +48,7 @@ export const ContentIssuesPage: React.FC = () => {
       priority: selectedPriority === 'ALL' ? undefined : (selectedPriority as ContentPriority),
       search: searchQuery,
     });
-  }, [activeTab, selectedType, selectedPriority, searchQuery, refreshKey]);
+  }, [activeTab, selectedType, selectedPriority, searchQuery, refreshKey, loadResult]);
 
   const totalPages = Math.ceil(issues.length / pageSize) || 1;
   const paginatedIssues = useMemo(() => {

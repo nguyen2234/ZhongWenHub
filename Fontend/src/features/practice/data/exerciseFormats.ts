@@ -89,8 +89,8 @@ export const PRACTICE_FORMATS: PracticeFormatDefinition[] = [
     type: 'reading-cloze',
     title: 'Đọc và điền nhiều chỗ trống',
     description: 'Hoàn thiện nhiều chỗ trống trong một đoạn đọc.',
-    supportedInRenderer: false,
-    unavailableReason: 'Dạng nhiều chỗ trống chưa có renderer được hỗ trợ.',
+    supportedInRenderer: true,
+    unavailableReason: 'Chưa có câu hỏi đọc điền nhiều chỗ trống xuất bản cho lựa chọn này.',
   },
 ];
 
@@ -130,19 +130,24 @@ export function getFormatAvailability(
   selectedHskLevel?: number | null
 ): PracticeFormatAvailability {
   if (meta) {
-    const rawCount = meta.publishedByType?.[format.type] ?? 0;
+    const totalCount = meta.publishedByType?.[format.type] ?? 0;
     const rawLevels = meta.availableHskLevelsByType?.[format.type] ?? [];
     const sortedLevels = [...new Set(rawLevels.filter((lvl) => Number.isInteger(lvl) && lvl > 0))].sort(
       (a, b) => a - b
     );
     const hasSelectedLevel = !selectedHskLevel || sortedLevels.includes(selectedHskLevel);
+    const rawCount = selectedHskLevel && meta.publishedByTypeAndHsk
+      ? (meta.publishedByTypeAndHsk[format.type]?.[selectedHskLevel] ?? 0)
+      : hasSelectedLevel ? totalCount : 0;
     const isAvailable = format.supportedInRenderer && rawCount > 0 && hasSelectedLevel;
 
     let statusLabel = format.unavailableReason;
-    if (!format.supportedInRenderer || rawCount === 0) {
-      statusLabel = 'Chưa khả dụng';
+    if (!format.supportedInRenderer) {
+      statusLabel = 'Dạng bài chưa được hỗ trợ';
     } else if (!hasSelectedLevel && selectedHskLevel) {
       statusLabel = `Chưa có câu hỏi HSK ${selectedHskLevel}`;
+    } else if (rawCount === 0) {
+      statusLabel = format.unavailableReason;
     } else {
       statusLabel = `${rawCount} câu sẵn sàng`;
     }

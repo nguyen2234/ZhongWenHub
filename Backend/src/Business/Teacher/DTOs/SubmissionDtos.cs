@@ -44,9 +44,16 @@ public class StudentTakingQuestionDto
     public string Prompt { get; set; } = string.Empty;
     public string QuestionType { get; set; } = "SINGLE_CHOICE";
     public List<string>? Options { get; set; }
+    public List<string>? SentenceTokens { get; set; }
+    public StudentHomeworkMatchingDataDto? MatchingData { get; set; }
     public double Points { get; set; }
     public int OrderIndex { get; set; }
 }
+
+public record StudentHomeworkMatchingItemDto(string Id, string Text);
+public record StudentHomeworkMatchingDataDto(
+    List<StudentHomeworkMatchingItemDto> LeftItems,
+    List<StudentHomeworkMatchingItemDto> RightItems);
 
 public class StudentAssignmentTakingDto
 {

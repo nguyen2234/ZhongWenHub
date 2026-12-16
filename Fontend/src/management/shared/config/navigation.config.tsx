@@ -14,7 +14,6 @@ import {
   Video,
   ShieldAlert,
   Calendar,
-  Package,
   ClipboardCheck,
   ClipboardList,
   LifeBuoy,
@@ -56,13 +55,6 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
         roles: ['ADMIN'],
       },
       {
-        id: 'admin-vietqr-payments',
-        label: 'Quản lý thanh toán',
-        path: '/management/admin/payments',
-        icon: <Banknote size={17} />,
-        roles: ['ADMIN'],
-      },
-      {
         id: 'admin-teachers',
         label: 'Đội ngũ Giáo viên',
         path: '/management/admin/teachers',
@@ -96,7 +88,7 @@ export const ADMIN_NAV_GROUPS: ManagementNavGroup[] = [
     id: 'admin-system',
     title: 'VẬN HÀNH & HỆ THỐNG',
     items: [
-      { id: 'admin-payments', label: 'Thanh toán VietQR', path: '/management/admin/payments', icon: <Banknote size={17} />, roles: ['ADMIN'] },
+      { id: 'admin-vietqr-payments', label: 'Quản lý thanh toán', path: '/management/admin/payments', icon: <Banknote size={17} />, roles: ['ADMIN'] },
       {
         id: 'admin-support-requests',
         label: 'Hỗ trợ vận hành',
@@ -149,7 +141,7 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
     items: [
       {
         id: 'teacher-classes',
-        label: 'Quản lý lớp học',
+        label: 'Lớp học',
         path: '/management/teacher/classes',
         icon: <FolderKanban size={17} />,
         roles: ['TEACHER'],
@@ -159,13 +151,6 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Quản lý học sinh',
         path: '/management/teacher/students',
         icon: <Users size={17} />,
-        roles: ['TEACHER'],
-      },
-      {
-        id: 'teacher-packages',
-        label: 'Gói dạy học',
-        path: '/management/teacher/packages',
-        icon: <Package size={17} />,
         roles: ['TEACHER'],
       },
       {
@@ -248,11 +233,6 @@ export const TEACHER_NAV_GROUPS: ManagementNavGroup[] = [
 
 export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
   {
-    id: 'cm-courses',
-    title: 'QUẢN LÝ KHÓA HỌC',
-    items: [{ id: 'cm-course-review', label: 'Duyệt khóa học', path: '/management/content-manager/courses', icon: <BookOpen size={17} />, roles: ['CONTENT_MANAGER'] }],
-  },
-  {
     id: 'cm-overview',
     title: 'TỔNG QUAN',
     items: [
@@ -261,6 +241,13 @@ export const CONTENT_MANAGER_NAV_GROUPS: ManagementNavGroup[] = [
         label: 'Tổng quan',
         path: '/management/content-manager/dashboard',
         icon: <LayoutDashboard size={17} />,
+        roles: ['CONTENT_MANAGER'],
+      },
+      {
+        id: 'cm-course-review',
+        label: 'Duyệt lớp học',
+        path: '/management/content-manager/courses',
+        icon: <ClipboardCheck size={17} />,
         roles: ['CONTENT_MANAGER'],
       },
     ],

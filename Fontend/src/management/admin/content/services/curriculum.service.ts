@@ -557,9 +557,26 @@ class CurriculumService {
       };
     });
 
+    let lessonHskLevel = Number(res.hskLevel) || undefined;
+    let lessonUnit = units.find((unit) => unit.id === res.unitId);
+    if (!lessonUnit && !lessonHskLevel) {
+      const apiUnits = await httpClient.get<any[]>('/content/units');
+      const rawUnit = apiUnits.find((unit: any) => unit.id === res.unitId);
+      if (rawUnit) lessonUnit = { ...rawUnit, courseLevelId: rawUnit.courseId } as Unit;
+    }
+    const courseId = res.courseId || lessonUnit?.courseLevelId;
+    let lessonCourse = courses.find((course) => course.id === courseId);
+    if (!lessonCourse && courseId && !lessonHskLevel) {
+      const apiCourses = await httpClient.get<any[]>('/content/courses');
+      const rawCourse = apiCourses.find((course: any) => course.id === courseId);
+      if (rawCourse) lessonHskLevel = Number(rawCourse.hskLevel) || undefined;
+    }
+    lessonHskLevel = lessonHskLevel || lessonCourse?.hskLevel;
+
     const draft: LessonEditorDraft = {
       lessonId: res.id,
       unitId: res.unitId,
+      hskLevel: lessonHskLevel,
       lessonNumber: res.lessonNumber,
       orderIndex: res.orderIndex,
       status: res.status,

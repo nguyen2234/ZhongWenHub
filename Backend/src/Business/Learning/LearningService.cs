@@ -388,7 +388,7 @@ public class LearningService : ILearningService
             {
                 Id = a.Id.ToString(),
                 StudentId = userId.ToString(),
-                ExerciseId = a.ExerciseId,
+                ExerciseId = PracticeAttemptSource.RestoreLegacy(a.ExerciseId),
                 QuestionId = a.QuestionId,
                 KnowledgePointId = a.KnowledgePointId,
                 TopicTitle = a.TopicTitle,
@@ -450,7 +450,12 @@ public class LearningService : ILearningService
         }
 
         // Calculate Weak Knowledge
-        state.WeakKnowledgePoints = CalculateWeakKnowledge(attempts);
+        var assessedAttempts = await _context.StudentPracticeAttempts.AsNoTracking()
+            .Where(a => a.UserId == userId && !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix))
+            .OrderByDescending(a => a.AttemptedAt)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+        state.WeakKnowledgePoints = CalculateWeakKnowledge(assessedAttempts);
         state.HskProgress = await ComputeHskProgressAsync(lessons, cancellationToken);
 
         return state;
@@ -565,6 +570,7 @@ public class LearningService : ILearningService
     private static List<WeakKnowledgeDto> CalculateWeakKnowledge(List<StudentPracticeAttempt> attempts)
     {
         var grouped = attempts
+            .Where(a => !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix, StringComparison.Ordinal))
             .GroupBy(a => new { a.KnowledgePointId, a.TopicTitle, a.Category, a.HskLevel })
             .Select(g =>
             {
@@ -955,7 +961,7 @@ public class LearningService : ILearningService
         var attempt = new StudentPracticeAttempt
         {
             UserId = userId,
-            ExerciseId = dto.ExerciseId,
+            ExerciseId = PracticeAttemptSource.MarkLegacy(dto.ExerciseId),
             QuestionId = dto.QuestionId,
             KnowledgePointId = dto.KnowledgePointId,
             TopicTitle = dto.TopicTitle,
@@ -1174,22 +1180,48 @@ public class LearningService : ILearningService
 
     public async Task<StudentLearningStateDto> CompleteSrsSessionAsync(Guid userId, CompleteSrsSessionDto dto, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(dto.SessionId))
+        {
+            throw new ArgumentException("SessionId is required.");
+        }
+
         var profile = await GetOrCreateProfileAsync(userId, cancellationToken);
         var todayStr = GetLocalDateString();
         var yesterdayStr = GetYesterdayDateString();
 
-        var eventId = $"srs_session_{todayStr}_{DateTime.UtcNow.Ticks}";
+        var eventId = $"srs_session_{dto.SessionId.Trim()}";
+        var alreadyRewarded = await _context.StudentXpTransactions.AsNoTracking()
+            .AnyAsync(x => x.UserId == userId && x.EventId == eventId, cancellationToken);
+        if (alreadyRewarded)
+        {
+            _context.ChangeTracker.Clear();
+            return await GetStudentLearningStateAsync(userId, cancellationToken);
+        }
+
         var xpAmount = ResolveSrsSessionXp(dto.WordsReviewedCount);
 
-        await AwardIdempotentXpAsync(profile, eventId, xpAmount, "SRS_SESSION", "Ôn tập thẻ từ vựng SRS", todayStr, cancellationToken);
+        var awarded = await AwardIdempotentXpAsync(profile, eventId, xpAmount, "SRS_SESSION", "Ôn tập thẻ từ vựng SRS", todayStr, cancellationToken);
+        if (awarded == 0)
+        {
+            _context.ChangeTracker.Clear();
+            return await GetStudentLearningStateAsync(userId, cancellationToken);
+        }
 
         UpdateStreak(profile, todayStr, yesterdayStr);
 
         var daily = await GetOrCreateDailyActivityAsync(userId, todayStr, cancellationToken);
-        daily.ReviewsCompleted += dto.WordsReviewedCount;
-        daily.Minutes += Math.Max(3, (int)Math.Round(dto.WordsReviewedCount * 0.5));
+        var reviewedCount = Math.Clamp(dto.WordsReviewedCount, 1, 200);
+        daily.ReviewsCompleted += reviewedCount;
+        daily.Minutes += Math.Max(3, (int)Math.Round(reviewedCount * 0.5));
 
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsXpEventUniqueViolation(ex))
+        {
+            _context.ChangeTracker.Clear();
+        }
 
         return await GetStudentLearningStateAsync(userId, cancellationToken);
     }

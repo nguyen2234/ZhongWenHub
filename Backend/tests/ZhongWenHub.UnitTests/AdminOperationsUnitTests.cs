@@ -17,6 +17,21 @@ namespace ZhongWenHub.UnitTests;
 
 public class AdminOperationsUnitTests
 {
+    [Fact]
+    public async Task AdminSupportSearch_IncludesOpenStatesAndMatchesDescription()
+    {
+        using var db = CreateInMemoryDbContext();
+        var userManager = CreateTestUserManager(db);
+        var service = new AdminOperationsService(db, userManager, NullLogger<AdminOperationsService>.Instance);
+        foreach (var status in new[] { "NEW", "ESCALATED", "REOPENED", "RESOLVED", "CLOSED" })
+            db.SupportTickets.Add(new SupportTicket { Id = Guid.NewGuid(), TicketCode = status, Status = status, Description = "Synthetic search term" });
+        await db.SaveChangesAsync();
+        var open = await service.GetAdminSupportRequestsAsync("NEW", "  search term  ");
+        Assert.Equal(3, open.Count);
+        Assert.All(open, ticket => Assert.DoesNotContain(ticket.Status, new[] { "RESOLVED", "CLOSED" }));
+        Assert.Empty(await service.GetAdminSupportRequestsAsync("NEW", "missing"));
+    }
+
     private static ApplicationDbContext CreateInMemoryDbContext()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()

@@ -136,6 +136,31 @@ public class TeacherScheduleT02Tests
     }
 
     [Fact]
+    public async Task ConfirmSchedule_NotifiesOnlyActiveMembersOnce()
+    {
+        await using var db = CreateDbContext();
+        var teacherId = Guid.NewGuid();
+        var activeId = Guid.NewGuid();
+        var inactiveId = Guid.NewGuid();
+        var service = new TeacherClassService(db, new FakeCurrentUserService { UserId = teacherId },
+            NullLogger<TeacherClassService>.Instance, new NotificationService(db));
+        var start = new DateTime(2026, 12, 7, 0, 0, 0, DateTimeKind.Utc);
+        var created = await CreateSampleClassAsync(service, start, start.AddDays(7));
+        db.TeachingClassMembers.AddRange(
+            new TeachingClassMember { Id = Guid.NewGuid(), ClassId = created.Id, StudentId = activeId, Status = "ACTIVE" },
+            new TeachingClassMember { Id = Guid.NewGuid(), ClassId = created.Id, StudentId = inactiveId, Status = "INACTIVE" });
+        await db.SaveChangesAsync();
+
+        await service.GenerateOfficialScheduleAsync(created.Id);
+        await service.GenerateOfficialScheduleAsync(created.Id);
+        var notice = Assert.Single(await db.UserNotifications.ToListAsync());
+        Assert.Equal(activeId, notice.UserId);
+        Assert.Equal("/classes", notice.LinkUrl);
+        Assert.Equal($"class-schedule-confirmed:{created.Id}", notice.EventKey);
+        Assert.False(notice.IsRead);
+    }
+
+    [Fact]
     public async Task TC05_TC06_TC07_ScheduleVisibility_EnforcesTeacherAndStudentOwnership()
     {
         await using var db = CreateDbContext();

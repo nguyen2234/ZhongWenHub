@@ -36,6 +36,39 @@ public static class FileSignatureValidator
 
         if (bytesRead < 4) return false;
 
+        // Audio formats supported by the content audio library.
+        if (bytesRead >= 3 && header[0] == 0x49 && header[1] == 0x44 && header[2] == 0x33)
+        {
+            detectedFormat = "audio/mpeg";
+            return cleanMime == "audio/mpeg";
+        }
+        if (header[0] == 0xFF && (header[1] & 0xE0) == 0xE0)
+        {
+            detectedFormat = "audio/mpeg";
+            return cleanMime == "audio/mpeg";
+        }
+        if (bytesRead >= 12 && header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46 &&
+            header[8] == 0x57 && header[9] == 0x41 && header[10] == 0x56 && header[11] == 0x45)
+        {
+            detectedFormat = "audio/wav";
+            return cleanMime == "audio/wav";
+        }
+        if (header[0] == 0x4F && header[1] == 0x67 && header[2] == 0x67 && header[3] == 0x53)
+        {
+            detectedFormat = "audio/ogg";
+            return cleanMime == "audio/ogg";
+        }
+        if (cleanMime == "audio/mp4" && bytesRead >= 8 && header[4] == 0x66 && header[5] == 0x74 && header[6] == 0x79 && header[7] == 0x70)
+        {
+            detectedFormat = "audio/mp4";
+            return cleanMime == "audio/mp4";
+        }
+        if (header[0] == 0x66 && header[1] == 0x4C && header[2] == 0x61 && header[3] == 0x43)
+        {
+            detectedFormat = "audio/flac";
+            return cleanMime == "audio/flac";
+        }
+
         // MP4 / QuickTime: Bytes at offset 4..7 contain "ftyp" (0x66, 0x74, 0x79, 0x70)
         if (bytesRead >= 8 && header[4] == 0x66 && header[5] == 0x74 && header[6] == 0x79 && header[7] == 0x70)
         {

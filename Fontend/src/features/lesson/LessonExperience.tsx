@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { LessonData, StepMetadata } from './types';
 import type { LessonProgressDTO } from './types/lesson-progress.types';
 import type { UserLearningSummaryDTO } from './types/user-learning-summary.types';
@@ -15,19 +15,26 @@ import { LessonComplete } from './steps/LessonComplete';
 import { ReadingPassageCard } from './components/ReadingPassageCard';
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { useAITutor, ContextBuilder } from '../ai-tutor';
+import { useLearningTracking } from '../learning/hooks/useLearningTracking';
+import { LessonPracticeGrader } from './services/lesson-practice-grading';
+import type { AITutorContext } from '../ai-tutor/types';
 import './components/LessonPracticeModal.css';
 
 export interface LessonExperienceProps {
   lessonData: LessonData;
+  sourceLessonId?: string;
   initialProgress?: LessonProgressDTO;
   learningSummary?: UserLearningSummaryDTO;
   mode?: 'standalone' | 'embedded' | 'modal';
   onBackToLearningPath: () => void;
   onCloseModal?: () => void;
   onNextLesson?: () => void;
+  nextLessonNumber?: number | null;
   onStepChange?: (stepIndex: number, maxUnlocked: number) => void;
   onLessonComplete?: (quizScore: number, totalQuestions: number, xpEarned: number) => void;
   onRestartLesson?: () => void;
+  learningBehavior?: AITutorContext['learningBehavior'];
+  onLearningBehaviorChange?: () => void;
 }
 
 const STEP_METADATA_LIST: StepMetadata[] = [
@@ -43,16 +50,22 @@ const STEP_METADATA_LIST: StepMetadata[] = [
 
 export const LessonExperience: React.FC<LessonExperienceProps> = ({
   lessonData,
+  sourceLessonId,
   initialProgress,
   learningSummary,
   mode = 'standalone',
   onBackToLearningPath,
   onCloseModal,
   onNextLesson,
+  nextLessonNumber,
   onStepChange,
   onLessonComplete,
   onRestartLesson,
+  learningBehavior,
+  onLearningBehaviorChange,
 }) => {
+  const [gradingRun, setGradingRun] = useState(0);
+  const grader = useMemo(() => new LessonPracticeGrader(sourceLessonId), [sourceLessonId, gradingRun]);
   const steps = useMemo(() => STEP_METADATA_LIST.filter((step) => {
     if (step.id === 'intro') return true;
     if (step.id === 'vocabulary') return lessonData.vocabulary.length > 0;
@@ -86,6 +99,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
   const streakDays = learningSummary?.streakDays ?? lessonData.streakDays ?? 0;
 
   const { setContext } = useAITutor();
+  const { trackQuestionAnswered } = useLearningTracking();
   const [currentVocabHanzi, setCurrentVocabHanzi] = useState<string>(
     lessonData.vocabulary[0]?.hanzi || ''
   );
@@ -106,10 +120,21 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
           ? { hanzi: matchedVocab.hanzi, pinyin: matchedVocab.pinyin, meaning: matchedVocab.meaning }
           : undefined,
     });
-    setContext(ctx);
+    setContext({ ...ctx, learningBehavior });
 
     return () => setContext(null);
-  }, [currentStepIndex, lessonData, currentVocabHanzi, setContext, steps]);
+  }, [currentStepIndex, lessonData, currentVocabHanzi, setContext, steps, learningBehavior]);
+
+  const handleQuestionAnswered = useCallback((questionId: string, isCorrect: boolean, durationMs: number) => {
+    trackQuestionAnswered({
+      questionId,
+      attemptNumber: 1,
+      isCorrect,
+      durationMs,
+      metadata: { category: 'hsk_quiz', hskLevel: lessonData.hskLevel },
+    });
+    onLearningBehaviorChange?.();
+  }, [lessonData.hskLevel, onLearningBehaviorChange, trackQuestionAnswered]);
 
   // Navigate to step (only allowed if unlocked or already completed)
   const handleSelectStep = (index: number) => {
@@ -171,6 +196,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
 
   // Restart lesson
   const handleRestart = () => {
+    setGradingRun(run => run + 1);
     setCurrentStepIndex(0);
     setIsCompleted(false);
     onRestartLesson?.();
@@ -383,6 +409,7 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
               onRestartLesson={handleRestart}
               onBackToLearningPath={onBackToLearningPath}
               onNextLesson={onNextLesson}
+              nextLessonNumber={nextLessonNumber}
             />
           ) : (
             <>
@@ -400,11 +427,12 @@ export const LessonExperience: React.FC<LessonExperienceProps> = ({
               {steps[currentStepIndex]?.id === 'exercise' && (
                 <ExerciseStep
                   exercises={lessonData.exercises}
+                  grader={grader}
                   onCompleteAllExercises={handleNextStep}
                 />
               )}
               {steps[currentStepIndex]?.id === 'quiz' && (
-                <QuizStep quiz={lessonData.quiz} onCompleteQuiz={handleCompleteQuiz} />
+                <QuizStep quiz={lessonData.quiz} grader={grader} onCompleteQuiz={handleCompleteQuiz} onQuestionAnswered={handleQuestionAnswered} />
               )}
             </>
           )}

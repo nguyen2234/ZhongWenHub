@@ -175,6 +175,7 @@ public class StorageCleanupService : IStorageCleanupService
             var isReferencedInAssets = await _context.VideoUploadAssets
                 .AnyAsync(a => a.StoragePath == job.StoragePath &&
                                (a.UploadStatus == VideoUploadAssetStatus.Linked ||
+                               (a.AssetType == "Audio" && a.UploadStatus == VideoUploadAssetStatus.Completed) ||
                                (a.UploadStatus == VideoUploadAssetStatus.Completed && a.ExpiresAt > now)),
                           cancellationToken);
 

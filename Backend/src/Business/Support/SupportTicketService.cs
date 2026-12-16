@@ -844,6 +844,9 @@ public sealed class SupportTicketService : ISupportTicketService
                 now));
 
             ticket.Status = "ESCALATED";
+            // The previous support assignee does not own the new role's queue item.
+            ticket.AssigneeId = null;
+            ticket.AssigneeName = "Chưa phân công";
             ticket.EscalatedToRole = targetRole;
             ticket.EscalatedById = actorId;
             ticket.EscalatedByName = actorName;
@@ -1101,14 +1104,20 @@ public sealed class SupportTicketService : ISupportTicketService
         Guid actorUserId,
         string actorName,
         bool isSupportStaff,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? actorRole = null)
     {
         var ticket = await _dbContext.SupportTickets
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken)
             ?? throw new KeyNotFoundException($"Không tìm thấy ticket '{ticketId}'.");
 
-        if (!isSupportStaff && ticket.StudentId != actorUserId)
+        var isAssignedContentManager =
+            string.Equals(actorRole, RoleConstants.ContentManager, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(ticket.EscalatedToRole, RoleConstants.ContentManager, StringComparison.OrdinalIgnoreCase) &&
+            ticket.AssigneeId == actorUserId;
+
+        if (!isSupportStaff && ticket.StudentId != actorUserId && !isAssignedContentManager)
         {
             throw new UnauthorizedAccessException("Bạn không có quyền tải tệp đính kèm của yêu cầu này.");
         }
@@ -1453,6 +1462,13 @@ public sealed class SupportTicketService : ISupportTicketService
             if (!string.Equals(ticket.EscalatedToRole, normalizedRole, StringComparison.OrdinalIgnoreCase))
                 throw new UnauthorizedAccessException("Ticket này không thuộc hàng đợi chuyển cấp của bạn.");
 
+            if (ticket.Status is "RESOLVED" or "CLOSED")
+                throw new InvalidOperationException("Yêu cầu đã kết thúc.");
+            if (ticket.AssigneeId == actorId)
+                return MapToDto(ticket);
+            if (ticket.AssigneeId.HasValue)
+                throw new InvalidOperationException("Yêu cầu đã được người khác tiếp nhận.");
+
             var now = DateTime.UtcNow;
             var history = DeserializeList<TicketActivityDto>(ticket.HistoryJson);
             history.Add(new TicketActivityDto(
@@ -1462,13 +1478,32 @@ public sealed class SupportTicketService : ISupportTicketService
                 $"Tiếp nhận xử lý báo cáo lỗi chuyển cấp ({actorName}).",
                 now));
 
+            var status = ticket.Status is "NEW" or "ESCALATED" or "REOPENED" ? "IN_PROGRESS" : ticket.Status;
+            var historyJson = JsonSerializer.Serialize(history, JsonOptions);
+            if (_dbContext.Database.IsRelational())
+            {
+                var affected = await _dbContext.SupportTickets
+                    .Where(t => t.Id == ticketId && t.EscalatedToRole == normalizedRole &&
+                        t.AssigneeId == null && t.Status != "RESOLVED" && t.Status != "CLOSED")
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(t => t.AssigneeId, actorId)
+                        .SetProperty(t => t.AssigneeName, actorName)
+                        .SetProperty(t => t.Status, status)
+                        .SetProperty(t => t.HistoryJson, historyJson)
+                        .SetProperty(t => t.UpdatedAt, now), cancellationToken);
+                var latest = await _dbContext.SupportTickets.AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken)
+                    ?? throw new KeyNotFoundException("Không tìm thấy yêu cầu.");
+                if (affected == 0 && (latest.AssigneeId != actorId || latest.EscalatedToRole != normalizedRole ||
+                    latest.Status is "RESOLVED" or "CLOSED"))
+                    throw new InvalidOperationException("Yêu cầu đã được tiếp nhận hoặc kết thúc.");
+                return MapToDto(latest);
+            }
+
             ticket.AssigneeId = actorId;
             ticket.AssigneeName = actorName;
-            if (ticket.Status is "NEW" or "ESCALATED" or "REOPENED")
-            {
-                ticket.Status = "IN_PROGRESS";
-            }
-            ticket.HistoryJson = JsonSerializer.Serialize(history, JsonOptions);
+            ticket.Status = status;
+            ticket.HistoryJson = historyJson;
             ticket.UpdatedAt = now;
 
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -1506,6 +1541,14 @@ public sealed class SupportTicketService : ISupportTicketService
             if (!string.Equals(ticket.EscalatedToRole, normalizedRole, StringComparison.OrdinalIgnoreCase))
                 throw new UnauthorizedAccessException("Ticket này không thuộc hàng đợi chuyển cấp của bạn.");
 
+            if (ticket.AssigneeId.HasValue && ticket.AssigneeId != actorId)
+                throw new InvalidOperationException("Yêu cầu đã được người khác tiếp nhận.");
+            if (ticket.Status == "RESOLVED") return MapToDto(ticket);
+            if (ticket.Status == "CLOSED") throw new InvalidOperationException("Yêu cầu đã đóng.");
+
+            var originalStatus = ticket.Status;
+            var originalAssignee = ticket.AssigneeId;
+            var originalUpdatedAt = ticket.UpdatedAt;
             var now = DateTime.UtcNow;
             var notes = DeserializeList<TicketNoteDto>(ticket.NotesJson);
             var history = DeserializeList<TicketActivityDto>(ticket.HistoryJson);
@@ -1528,13 +1571,12 @@ public sealed class SupportTicketService : ISupportTicketService
             ticket.Status = "RESOLVED";
             ticket.ResolvedAt = now;
             ticket.AssigneeId ??= actorId;
-            if (string.IsNullOrWhiteSpace(ticket.AssigneeName) || ticket.AssigneeName == "Chưa phân công")
-                ticket.AssigneeName = actorName;
+            ticket.AssigneeName = actorName;
             ticket.NotesJson = JsonSerializer.Serialize(notes, JsonOptions);
             ticket.HistoryJson = JsonSerializer.Serialize(history, JsonOptions);
             ticket.UpdatedAt = now;
 
-            _dbContext.SupportAuditLogs.Add(new SupportAuditLog
+            var audit = new SupportAuditLog
             {
                 Id = Guid.NewGuid(),
                 ActorId = actorId,
@@ -1544,9 +1586,41 @@ public sealed class SupportTicketService : ISupportTicketService
                 TargetUserId = ticket.StudentId,
                 Details = $"[{ticket.TicketCode}] {normalizedRole} resolved: {feedbackToSupport.Trim()}",
                 CreatedAt = now
-            });
+            };
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            if (_dbContext.Database.IsRelational())
+            {
+                // A different API instance may claim or modify the ticket after the read.
+                // Compare the original state in the update and write the audit atomically.
+                _dbContext.Entry(ticket).State = EntityState.Detached;
+                var strategy = _dbContext.Database.CreateExecutionStrategy();
+                await strategy.ExecuteAsync(async () =>
+                {
+                    await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                    var affected = await _dbContext.SupportTickets
+                        .Where(t => t.Id == ticketId && t.EscalatedToRole == normalizedRole &&
+                            t.Status == originalStatus && t.AssigneeId == originalAssignee &&
+                            t.UpdatedAt == originalUpdatedAt)
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(t => t.Status, ticket.Status)
+                            .SetProperty(t => t.ResolvedAt, ticket.ResolvedAt)
+                            .SetProperty(t => t.AssigneeId, ticket.AssigneeId)
+                            .SetProperty(t => t.AssigneeName, ticket.AssigneeName)
+                            .SetProperty(t => t.NotesJson, ticket.NotesJson)
+                            .SetProperty(t => t.HistoryJson, ticket.HistoryJson)
+                            .SetProperty(t => t.UpdatedAt, ticket.UpdatedAt), cancellationToken);
+                    if (affected == 0)
+                        throw new InvalidOperationException("Yêu cầu đã thay đổi. Vui lòng tải lại.");
+                    _dbContext.SupportAuditLogs.Add(audit);
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                });
+            }
+            else
+            {
+                _dbContext.SupportAuditLogs.Add(audit);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
 
             await _notificationService.CreateNotificationsForRoleAsync(
                 RoleConstants.Admin,
@@ -1586,6 +1660,17 @@ public sealed class SupportTicketService : ISupportTicketService
             if (!string.Equals(ticket.EscalatedToRole, normalizedRole, StringComparison.OrdinalIgnoreCase))
                 throw new UnauthorizedAccessException("Ticket này không thuộc hàng đợi chuyển cấp của bạn.");
 
+            if (ticket.AssigneeId.HasValue && ticket.AssigneeId != actorId)
+                throw new InvalidOperationException("Yêu cầu đã được người khác tiếp nhận.");
+            if (ticket.Status == normalizedStatus) return MapToDto(ticket);
+            if (normalizedStatus == "CLOSED" && ticket.Status != "RESOLVED")
+                throw new InvalidOperationException("Chỉ có thể đóng yêu cầu đã được giải quyết.");
+            if (!AllowedTransitions.TryGetValue(ticket.Status, out var transitions) || !transitions.Contains(normalizedStatus))
+                throw new InvalidOperationException("Không thể chuyển trạng thái yêu cầu.");
+
+            var originalStatus = ticket.Status;
+            var originalAssignee = ticket.AssigneeId;
+            var originalUpdatedAt = ticket.UpdatedAt;
             var now = DateTime.UtcNow;
             var history = DeserializeList<TicketActivityDto>(ticket.HistoryJson);
             history.Add(new TicketActivityDto(
@@ -1608,7 +1693,22 @@ public sealed class SupportTicketService : ISupportTicketService
             ticket.HistoryJson = JsonSerializer.Serialize(history, JsonOptions);
             ticket.UpdatedAt = now;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            if (_dbContext.Database.IsRelational())
+            {
+                _dbContext.Entry(ticket).State = EntityState.Detached;
+                var affected = await _dbContext.SupportTickets
+                    .Where(t => t.Id == ticketId && t.EscalatedToRole == normalizedRole &&
+                        t.Status == originalStatus && t.AssigneeId == originalAssignee && t.UpdatedAt == originalUpdatedAt)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(t => t.Status, ticket.Status)
+                        .SetProperty(t => t.ReopenedAt, ticket.ReopenedAt)
+                        .SetProperty(t => t.ReopenCount, ticket.ReopenCount)
+                        .SetProperty(t => t.ClosedAt, ticket.ClosedAt)
+                        .SetProperty(t => t.HistoryJson, ticket.HistoryJson)
+                        .SetProperty(t => t.UpdatedAt, ticket.UpdatedAt), cancellationToken);
+                if (affected == 0) throw new InvalidOperationException("Yêu cầu đã thay đổi. Vui lòng tải lại.");
+            }
+            else await _dbContext.SaveChangesAsync(cancellationToken);
             return MapToDto(ticket);
         }
         finally

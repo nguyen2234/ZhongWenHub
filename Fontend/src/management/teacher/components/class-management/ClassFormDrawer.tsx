@@ -70,7 +70,7 @@ export const ClassFormDrawer: React.FC<ClassFormDrawerProps> = ({
 
     if (editingClass) {
       setName(editingClass.name);
-      setCode(editingClass.code);
+      setCode(editingClass.code ?? '');
       setDescription(editingClass.description || '');
       setHskLevelId(editingClass.hskLevelId);
       setCourseId(editingClass.courseId || '');
@@ -186,10 +186,6 @@ export const ClassFormDrawer: React.FC<ClassFormDrawerProps> = ({
       newErrors.name = 'Vui lòng nhập tên lớp học.';
     }
 
-    if (!isEditing && !code.trim()) {
-      newErrors.code = 'Vui lòng nhập mã lớp học.';
-    }
-
     if (!capacity || capacity <= 0) {
       newErrors.capacity = 'Sĩ số tối đa phải lớn hơn 0.';
     }
@@ -292,7 +288,6 @@ export const ClassFormDrawer: React.FC<ClassFormDrawerProps> = ({
       } else {
         const createDTO: CreateTeachingClassDTO = {
           name: name.trim(),
-          code: code.trim().toUpperCase(),
           description: description.trim(),
           hskLevelId,
           courseId: courseId || undefined,
@@ -397,26 +392,11 @@ export const ClassFormDrawer: React.FC<ClassFormDrawerProps> = ({
               {errors.name && <div className="tp-form-error">{errors.name}</div>}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
-              <div className="tp-form-group">
-                <label className="tp-form-label">
-                  Mã lớp học <span className="required">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={code}
-                  disabled={isEditing}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="CLS-HSK3-024"
-                  className="tp-input"
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    backgroundColor: isEditing ? 'var(--background)' : 'var(--surface)',
-                  }}
-                />
-                {errors.code && <div className="tp-form-error">{errors.code}</div>}
-              </div>
-
+            <div style={{ display: 'grid', gridTemplateColumns: isEditing ? '1fr 1fr' : '1fr', gap: 'var(--space-3)' }}>
+              {isEditing && <div className="tp-form-group">
+                <label className="tp-form-label">Mã lớp học</label>
+                <input type="text" value={code} disabled className="tp-input" style={{ fontFamily: 'var(--font-mono)', backgroundColor: 'var(--background)' }} />
+              </div>}
               <div className="tp-form-group">
                 <label className="tp-form-label">
                   Cấp độ HSK chuẩn <span className="required">*</span>
@@ -436,6 +416,7 @@ export const ClassFormDrawer: React.FC<ClassFormDrawerProps> = ({
                 {errors.hskLevelId && <div className="tp-form-error">{errors.hskLevelId}</div>}
               </div>
             </div>
+            {!isEditing && <div className="tp-form-hint" role="status">Mã lớp sẽ được hệ thống tự tạo sau khi lưu.</div>}
 
             <div className="tp-form-group">
               <label className="tp-form-label">Khóa học / Giáo trình liên kết (Tùy chọn)</label>

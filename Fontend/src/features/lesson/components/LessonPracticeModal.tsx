@@ -4,32 +4,43 @@ import type { LessonProgressDTO } from '../types/lesson-progress.types';
 import type { UserLearningSummaryDTO } from '../types/user-learning-summary.types';
 import { LessonExperience } from '../LessonExperience';
 import { useLearningTracking } from '../../learning/hooks/useLearningTracking';
+import type { AITutorContext } from '../../ai-tutor/types';
 import './LessonPracticeModal.css';
 
 export interface LessonPracticeModalProps {
   isOpen: boolean;
   onClose: () => void;
   lessonData: LessonData;
+  sourceLessonId?: string;
   initialProgress?: LessonProgressDTO;
   learningSummary?: UserLearningSummaryDTO;
   triggerRef?: React.RefObject<HTMLElement | null>;
   onNextLesson?: () => void;
+  nextLessonNumber?: number | null;
+  onBackToLearningPath?: () => void;
   onStepChange?: (stepIndex: number, maxUnlocked: number) => void;
   onLessonComplete?: (quizScore: number, totalQuestions: number, xpEarned: number) => void;
   onRestartLesson?: () => void;
+  learningBehavior?: AITutorContext['learningBehavior'];
+  onLearningBehaviorChange?: () => void;
 }
 
 export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
   isOpen,
   onClose,
   lessonData,
+  sourceLessonId,
   initialProgress,
   learningSummary,
   triggerRef,
   onNextLesson,
+  nextLessonNumber,
+  onBackToLearningPath,
   onStepChange,
   onLessonComplete,
   onRestartLesson,
+  learningBehavior,
+  onLearningBehaviorChange,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const {
@@ -140,9 +151,10 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
   const handleLessonComplete = useCallback(
     (quizScore: number, totalQuestions: number, xpEarned: number) => {
       completeSession(quizScore, totalQuestions, xpEarned);
+      onLearningBehaviorChange?.();
       onLessonComplete?.(quizScore, totalQuestions, xpEarned);
     },
-    [completeSession, onLessonComplete]
+    [completeSession, onLessonComplete, onLearningBehaviorChange]
   );
 
   if (!isOpen) return null;
@@ -164,14 +176,18 @@ export const LessonPracticeModal: React.FC<LessonPracticeModalProps> = ({
         <LessonExperience
           mode="modal"
           lessonData={lessonData}
+          sourceLessonId={sourceLessonId}
           initialProgress={initialProgress}
           learningSummary={learningSummary}
-          onBackToLearningPath={onClose}
+          onBackToLearningPath={onBackToLearningPath ?? onClose}
           onCloseModal={onClose}
           onNextLesson={onNextLesson}
+          nextLessonNumber={nextLessonNumber}
           onStepChange={handleStepChange}
           onLessonComplete={handleLessonComplete}
           onRestartLesson={onRestartLesson}
+          learningBehavior={learningBehavior}
+          onLearningBehaviorChange={onLearningBehaviorChange}
         />
       </div>
     </div>

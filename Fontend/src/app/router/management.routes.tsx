@@ -6,7 +6,6 @@ import { AdminOperationsPage } from '../../management/admin/pages/AdminOperation
 import { AdminTeachingPackagesView } from '../../management/admin/pages/operations/AdminTeachingPackagesView';
 import {
   TeacherDashboardPage,
-  TeacherClassesPage,
   TeacherClassDetailPage,
   TeacherAssignmentsPage,
 } from '../../management/teacher';
@@ -256,7 +255,7 @@ export const managementRoutes: RouteObject[] = [
             path: 'classes',
             element: (
               <ManagementRouteGuard requiredRole="TEACHER">
-                <TeacherClassesPage />
+                <TeacherPackagesPage />
               </ManagementRouteGuard>
             ),
           },
@@ -320,7 +319,7 @@ export const managementRoutes: RouteObject[] = [
             path: 'packages',
             element: (
               <ManagementRouteGuard requiredRole="TEACHER">
-                <TeacherPackagesPage />
+                <Navigate to="/management/teacher/classes" replace />
               </ManagementRouteGuard>
             ),
           },

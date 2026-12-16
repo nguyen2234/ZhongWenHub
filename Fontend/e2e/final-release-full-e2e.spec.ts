@@ -1,5 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { verifyTestDatabaseOrThrow } from './helpers/e2e-database-guard';
+import { testCredentials } from './config/test-credentials.config';
+import { apiUrl } from './helpers/api-url';
+import { authHeaders, createDraftClass } from './helpers/unified-class-fixture';
 
 const BASE_PATH = '/ZhongWenHub';
 
@@ -24,7 +27,7 @@ async function loginUi(page: Page, email: string, password: string, expectedUrlP
 }
 
 async function loginApi(request: APIRequestContext, email: string, password: string): Promise<string> {
-  const res = await request.post('/api/v1/auth/login', {
+  const res = await request.post(apiUrl('/auth/login'), {
     data: { usernameOrEmail: email, password },
   });
   expect(res.ok(), `API login failed for ${email}: ${res.status()}`).toBe(true);
@@ -86,7 +89,7 @@ test.describe('FINAL CONSOLIDATION — Real-Backend Full-System E2E & Design Sys
 
   test.beforeAll(async ({ request }) => {
     const info = await verifyTestDatabaseOrThrow(request);
-    expect(info.databaseName).toBe('ZhongWenHub_Test');
+    expect(info.databaseName).toMatch(/^ZhongWenHub_MigrationVerify_[0-9a-f]{32}$/i);
     expect(info.isTestDatabase).toBe(true);
   });
 
@@ -379,85 +382,48 @@ test.describe('FINAL CONSOLIDATION — Real-Backend Full-System E2E & Design Sys
     const { pageErrors, serverErrors } = attachRuntimeWatchers(page);
     const stamp = Date.now().toString().slice(-6);
     const pkgTitle = `Gói HSK 1 E2E ${stamp}`;
-    const classCode = `E2E-CLS-${stamp}`;
     const assignmentTitle = `Bài tập E2E ${stamp}`;
 
-    // Teacher creates a Class via API and a Package via API, then submits Package for approval in Teacher UI
-    const teacherToken = await loginApi(request, 'teacher@zhongwenhub.edu.vn', 'TeacherPassword123!');
-    const startDate = new Date(Date.now() + 86400000).toISOString();
-    const clsRes = await request.post('/api/v1/teacher/classes', {
-      headers: { Authorization: `Bearer ${teacherToken}` },
-      data: {
-        name: `Lớp HSK 1 E2E ${stamp}`,
-        code: classCode,
-        description: 'Lớp kiểm thử E2E luồng Package & Homework.',
-        hskLevelId: 'level-hsk-1',
-        capacity: 20,
-        startDate,
-        locationType: 'ONLINE',
-        meetingUrl: 'https://meet.zhongwenhub.test/e2e',
-        schedules: [{ dayOfWeek: 'MONDAY', startTime: '19:00', endTime: '20:30' }],
-      },
-    });
-    expect(clsRes.status()).toBe(201);
-    const createdClass = await clsRes.json();
-
-    const pkgRes = await request.post('/api/v1/teacher/packages', {
-      headers: { Authorization: `Bearer ${teacherToken}` },
-      data: {
-        title: pkgTitle,
-        description: 'Gói kèm HSK 1 qua E2E',
-        hskLevelId: 'level-hsk-1',
-        feeVnd: 500000,
-        totalSessions: 10,
-        scheduleSummary: 'T2 19:00 - 20:30',
-        linkedClassId: createdClass.id,
-        assignmentTemplates: [],
-      },
-    });
-    expect(pkgRes.status()).toBe(201);
+    // A class draft is submitted by the teacher and approved by Content Manager.
+    const teacherToken = await loginApi(request, testCredentials.teacher.email, testCredentials.teacher.password());
+    const { packageId } = await createDraftClass(request, teacherToken, pkgTitle);
 
     // Teacher UI submits package for Admin approval
-    await loginUi(page, 'teacher@zhongwenhub.edu.vn', 'TeacherPassword123!', /\/management\/teacher\/dashboard/);
-    await page.goto(`${BASE_PATH}/management/teacher/packages`);
+    await loginUi(page, testCredentials.teacher.email, testCredentials.teacher.password(), /\/management\/teacher\/dashboard/);
+    await page.goto(`${BASE_PATH}/management/teacher/classes`);
     const pkgCard = page.locator('article.tpkg-package', { hasText: pkgTitle });
     await expect(pkgCard).toBeVisible({ timeout: 15000 });
-    await pkgCard.getByRole('button', { name: /Gửi phê duyệt/i }).click();
+    await pkgCard.getByRole('button', { name: /Gửi duyệt/i }).click();
     await expect(pkgCard.getByText('Chờ duyệt')).toBeVisible({ timeout: 10000 });
 
-    // Admin UI filters Chờ duyệt and approves package
-    await loginUi(page, 'admin@gmail.com', 'admin', /\/management\/admin\/dashboard/);
-    await page.goto(`${BASE_PATH}/management/admin/teaching-packages`);
+    // Content Manager approval opens registration and creates the linked class.
+    await loginUi(page, testCredentials.contentManager.email, testCredentials.contentManager.password(), /\/management\/content-manager\/dashboard/);
+    await page.goto(`${BASE_PATH}/management/content-manager/courses`);
     await page.getByRole('button', { name: 'Chờ duyệt' }).click();
     const adminRow = page.locator('tr', { hasText: pkgTitle });
     await expect(adminRow).toBeVisible({ timeout: 15000 });
     await adminRow.getByRole('button', { name: 'Phê duyệt' }).click();
-    await expect(page.getByText(`Đã phê duyệt gói "${pkgTitle}"`)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(`Đã phê duyệt lớp học "${pkgTitle}".`)).toBeVisible({ timeout: 10000 });
 
-    // Teacher UI publishes approved package
-    await loginUi(page, 'teacher@zhongwenhub.edu.vn', 'TeacherPassword123!', /\/management\/teacher\/dashboard/);
-    await page.goto(`${BASE_PATH}/management/teacher/packages`);
-    const approvedCard = page.locator('article.tpkg-package', { hasText: pkgTitle });
-    await approvedCard.getByRole('button', { name: /Xuất bản/i }).click();
-    await expect(approvedCard.getByText('Đang mở đăng ký')).toBeVisible({ timeout: 10000 });
+    const approved = await request.get(apiUrl(`/teacher/packages/${packageId}`), { headers: authHeaders(teacherToken) });
+    expect(approved.ok()).toBe(true);
+    const createdClass = { id: (await approved.json() as { linkedClassId: string }).linkedClassId };
+    expect(createdClass.id).toBeTruthy();
 
     // Student UI opens /packages and requests enrollment
-    await loginUi(page, 'student@zhongwenhub.edu.vn', 'StudentPassword123!', /\/ZhongWenHub\/dashboard/);
-    await page.goto(`${BASE_PATH}/packages`);
+    await loginUi(page, testCredentials.student.email, testCredentials.student.password(), /\/ZhongWenHub\/dashboard/);
+    await page.goto(`${BASE_PATH}/classes`);
     const studentPkgCard = page.locator('article.package-card', { hasText: pkgTitle });
     await expect(studentPkgCard).toBeVisible({ timeout: 15000 });
     await studentPkgCard.getByRole('button', { name: /Tìm hiểu & đăng ký/i }).click();
     await page.locator('#package-student-note').fill('Xin tham gia lớp buổi tối.');
-    await page.getByRole('button', { name: /Gửi yêu cầu đăng ký/i }).click();
-    await expect(page.getByText(/Đã gửi yêu cầu|Đang chờ giảng viên/i).first()).toBeVisible({ timeout: 10000 });
+    await page.getByRole('button', { name: 'Ghi danh miễn phí' }).click();
+    await expect(page.getByRole('link', { name: 'Mở lớp học' })).toBeVisible({ timeout: 10000 });
 
-    // Teacher UI approves Student enrollment -> enrolls Student in createdClass
-    await loginUi(page, 'teacher@zhongwenhub.edu.vn', 'TeacherPassword123!', /\/management\/teacher\/dashboard/);
-    await page.goto(`${BASE_PATH}/management/teacher/packages`);
-    const enrollmentRow = page.locator('article.tpkg-enrollment', { hasText: pkgTitle }).first();
-    await expect(enrollmentRow).toBeVisible({ timeout: 15000 });
-    await enrollmentRow.getByRole('button', { name: /Xác nhận/i }).click();
-    await expect(page.getByText(/Đã xác nhận đăng ký/i)).toBeVisible({ timeout: 10000 });
+    // Teacher UI verifies the enrolled student in the linked class.
+    await loginUi(page, testCredentials.teacher.email, testCredentials.teacher.password(), /\/management\/teacher\/dashboard/);
+    await page.goto(`${BASE_PATH}/management/teacher/classes/${createdClass.id}?tab=students`);
+    await expect(page.getByRole('table').getByText(testCredentials.student.email).first()).toBeVisible({ timeout: 15000 });
 
     // Teacher creates & publishes Homework assignment for that class (includes Essay + Choice so grading queue has SUBMITTED/GRADING)
     const asgnRes = await request.post('/api/v1/teacher/assignments', {
@@ -499,7 +465,7 @@ test.describe('FINAL CONSOLIDATION — Real-Backend Full-System E2E & Design Sys
     expect(pubAsgnRes.ok()).toBe(true);
 
     // Student opens /homework, starts assignment, verifies draft autosave, answers Q1+Q2, and submits
-    await loginUi(page, 'student@zhongwenhub.edu.vn', 'StudentPassword123!', /\/ZhongWenHub\/dashboard/);
+    await loginUi(page, testCredentials.student.email, testCredentials.student.password(), /\/ZhongWenHub\/dashboard/);
     await page.goto(`${BASE_PATH}/homework`);
     const hwLink = page.getByRole('link', { name: assignmentTitle, exact: true });
     await expect(hwLink).toBeVisible({ timeout: 15000 });
@@ -519,7 +485,7 @@ test.describe('FINAL CONSOLIDATION — Real-Backend Full-System E2E & Design Sys
     await expect(page.getByText(/Đã ghi nhận bài làm|Đang chờ giáo viên/i).first()).toBeVisible({ timeout: 15000 });
 
     // Teacher opens /management/teacher/grading, grades & publishes result
-    await loginUi(page, 'teacher@zhongwenhub.edu.vn', 'TeacherPassword123!', /\/management\/teacher\/dashboard/);
+    await loginUi(page, testCredentials.teacher.email, testCredentials.teacher.password(), /\/management\/teacher\/dashboard/);
     await page.goto(`${BASE_PATH}/management/teacher/grading`);
     const gradeRow = page.locator('tr', { hasText: assignmentTitle }).first();
     await expect(gradeRow).toBeVisible({ timeout: 15000 });
@@ -532,7 +498,7 @@ test.describe('FINAL CONSOLIDATION — Real-Backend Full-System E2E & Design Sys
     await expect(page.getByText(/Đã công bố|Đã trả kết quả/i).first()).toBeVisible({ timeout: 15000 });
 
     // Student sees published grade on /learning-results and unread/real Notification on /notifications
-    await loginUi(page, 'student@zhongwenhub.edu.vn', 'StudentPassword123!', /\/ZhongWenHub\/dashboard/);
+    await loginUi(page, testCredentials.student.email, testCredentials.student.password(), /\/ZhongWenHub\/dashboard/);
     await page.goto(`${BASE_PATH}/learning-results`);
     await expect(page.getByRole('heading', { name: 'Kết quả học tập' })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(assignmentTitle).first()).toBeVisible({ timeout: 15000 });

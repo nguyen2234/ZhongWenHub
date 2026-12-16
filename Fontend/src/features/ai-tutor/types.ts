@@ -33,6 +33,15 @@ export interface AITutorContext {
   weaknesses?: string[];
   learningGoal?: string;
   languagePreference?: 'Vietnamese' | 'English';
+  learningBehavior?: {
+    totalAttempts: number;
+    accuracyPercent?: number;
+    hintUsageCount: number;
+    activeLearningMinutes: number;
+    textbookSectionViews: number;
+    textbookAudioPlays: number;
+    vocabularySaves: number;
+  };
 }
 
 // Structured Blocks Types for Language Learning

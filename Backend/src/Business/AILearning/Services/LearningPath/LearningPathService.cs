@@ -143,6 +143,9 @@ public sealed class LearningPathService : ILearningPathService
         GenerateLearningPathRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        if (request.TargetHskLevel is < 1 or > 6)
+            throw new ArgumentOutOfRangeException(nameof(request.TargetHskLevel), "Cấp độ HSK phải từ 1 đến 6.");
+
         var profile = await _dbContext.StudentLearningProfiles
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
@@ -363,7 +366,7 @@ public sealed class LearningPathService : ILearningPathService
             {
                 var path = await _dbContext.PersonalizedLearningPaths
                     .Include(p => p.Milestones)
-                    .FirstOrDefaultAsync(p => p.Id == task.LearningPathId.Value, cancellationToken);
+                    .FirstOrDefaultAsync(p => p.Id == task.LearningPathId.Value && p.UserId == userId, cancellationToken);
 
                 if (path != null)
                 {
@@ -662,7 +665,7 @@ public sealed class LearningPathService : ILearningPathService
                     TargetSkill = "reading",
                     TargetHskLevel = targetHsk,
                     ResourceId = nextLesson.Id.ToString(),
-                    DestinationRoute = $"/lesson/focus?id={nextLesson.Id}",
+                    DestinationRoute = $"/lesson?id={nextLesson.Id}",
                     CompletionStatus = "PENDING",
                     CreatedAt = now
                 });

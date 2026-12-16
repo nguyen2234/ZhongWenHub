@@ -73,7 +73,7 @@ describe('HSK Lesson Redesign & Reading Passage Contract (Round 2)', () => {
     expect(result.viSentences.length).toBe(1);
   });
 
-  it('uses the lesson studio, supports the focused route, and keeps per-word SRS actions', () => {
+  it('uses the basic lesson studio and keeps per-word SRS actions without focus mode', () => {
     const pageSrc = fs.readFileSync(
       path.resolve(import.meta.dir, '../features/lesson/pages/HskTextbookLessonPage.tsx'),
       'utf8'
@@ -82,7 +82,8 @@ describe('HSK Lesson Redesign & Reading Passage Contract (Round 2)', () => {
     expect(pageSrc).not.toContain('Đọc từ vựng (');
     expect(pageSrc).not.toContain('Lưu toàn bộ vào SRS');
     expect(pageSrc).toContain('lesson-studio-grid');
-    expect(pageSrc).toContain('Chế độ tập trung');
+    expect(pageSrc).not.toContain('Chế độ tập trung');
+    expect(pageSrc).not.toContain('/focus');
     expect(pageSrc).toContain('saveWord(word)');
     expect(pageSrc).toContain('Lưu ${word.hanzi}');
   });

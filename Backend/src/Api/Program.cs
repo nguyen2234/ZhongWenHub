@@ -1,12 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi.Models;
 using ZhongWenHub.Api.Middleware;
 using ZhongWenHub.Business;
@@ -55,87 +53,6 @@ builder.Services.AddCors(options =>
             .AllowAnyMethod()
             .AllowCredentials();
     });
-});
-
-// Configure Rate Limiting for Login & Sensitive Endpoints
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    var loginPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:LoginPermitLimit")
-        ?? (builder.Environment.IsDevelopment() ? 60 : 20);
-
-    var aiTutorPermitLimit = builder.Environment.IsEnvironment("Testing")
-        ? 1000
-        : builder.Configuration.GetValue<int?>("Gemini:RateLimitPermitPerMinute")
-            ?? (builder.Environment.IsDevelopment() ? 30 : 20);
-
-    options.AddPolicy("LoginRateLimit", httpContext =>
-    {
-        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: clientIp,
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = loginPermitLimit,
-                Window = TimeSpan.FromMinutes(1),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = 0
-            });
-    });
-
-    options.AddPolicy("auth-strict", httpContext =>
-    {
-        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: clientIp,
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = loginPermitLimit,
-                Window = TimeSpan.FromMinutes(1),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = 0
-            });
-    });
-
-    options.AddPolicy("AITutorRateLimit", httpContext =>
-    {
-        var userId = httpContext.User?.FindFirst("sub")?.Value
-            ?? httpContext.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        var partitionKey = !string.IsNullOrWhiteSpace(userId)
-            ? $"user:{userId}"
-            : $"ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
-
-        return RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: partitionKey,
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = aiTutorPermitLimit,
-                Window = TimeSpan.FromMinutes(1),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = 0
-            });
-    });
-
-    options.OnRejected = async (context, token) =>
-    {
-        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        context.HttpContext.Response.ContentType = "application/problem+json";
-        var isAiTutor = context.HttpContext.Request.Path.StartsWithSegments("/api/v1/ai-tutor");
-        var problem = new ApiProblemDetailsDto
-        {
-            Type = "https://httpstatuses.com/429",
-            Title = "Quá nhiều yêu cầu",
-            Status = StatusCodes.Status429TooManyRequests,
-            Detail = isAiTutor
-                ? "Bạn đang gửi quá nhiều câu hỏi tới Trợ giảng AI. Vui lòng đợi ít phút rồi thử lại."
-                : "Bạn đã thực hiện quá nhiều yêu cầu đăng nhập từ địa chỉ IP này. Vui lòng thử lại sau ít phút.",
-            Instance = context.HttpContext.Request.Path,
-            TraceId = context.HttpContext.TraceIdentifier
-        };
-        await context.HttpContext.Response.WriteAsync(
-            JsonSerializer.Serialize(problem, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
-            token);
-    };
 });
 
 // Configure Health Checks
@@ -365,8 +282,6 @@ app.UseStaticFiles(new StaticFileOptions
 });
 app.UseRouting();
 app.UseCors("DefaultCorsPolicy");
-app.UseRateLimiter();
-
 app.UseAuthentication();
 app.UseAuthorization();
 

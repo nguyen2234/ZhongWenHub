@@ -1,14 +1,17 @@
 import React from 'react';
 import { Plus, Trash2, ArrowUp, ArrowDown, MessagesSquare, Volume2 } from 'lucide-react';
 import type { LessonDialogueData, DialogueLineItem } from '../../types';
+import { AudioAssetField } from './AudioAssetField';
 
 interface DialogueSectionEditorProps {
   dialogue: LessonDialogueData;
+  hskLevel?: number;
   onChange: (updatedDialogue: LessonDialogueData) => void;
 }
 
 export const DialogueSectionEditor: React.FC<DialogueSectionEditorProps> = ({
   dialogue,
+  hskLevel,
   onChange,
 }) => {
   const handleFieldChange = (field: 'title' | 'situationZh' | 'situationVi' | 'audioUrl', val: string) => {
@@ -103,13 +106,11 @@ export const DialogueSectionEditor: React.FC<DialogueSectionEditorProps> = ({
                 <Volume2 size={14} /> Đường dẫn Audio toàn bài (URL)
               </span>
             </label>
-            <input
-              type="text"
-              className="lcm-form-input"
-              value={dialogue.audioUrl || ''}
-              onChange={(e) => handleFieldChange('audioUrl', e.target.value)}
-              placeholder="https://assets.zhongwenhub.com/audio/dialogue.mp3"
-            />
+            {hskLevel && hskLevel >= 1 && hskLevel <= 4 ? (
+              <AudioAssetField value={dialogue.audioUrl} hskLevel={hskLevel} kind="dialogue" onChange={(value) => handleFieldChange('audioUrl', value)} />
+            ) : (
+              <input type="text" className="lcm-form-input" value={dialogue.audioUrl || ''} onChange={(event) => handleFieldChange('audioUrl', event.target.value)} placeholder="URL audio" />
+            )}
           </div>
         </div>
 

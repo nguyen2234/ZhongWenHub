@@ -33,6 +33,7 @@ export interface AdaptiveRecommendationsResponse {
   publishedBySkill: Record<string, number>;
   publishedByDifficulty: Record<string, number>;
   publishedByType?: Record<string, number>;
+  publishedByTypeAndHsk?: Record<string, Record<number, number>>;
   availableHskLevels?: number[];
   availableHskLevelsByType?: Record<string, number[]>;
   mistakeReviewCount: number;
@@ -54,6 +55,12 @@ export interface StudentPracticeQuestionPayload {
   promptPinyin?: string;
   promptVietnamese?: string;
   audioUrl?: string;
+  matchingPairs?: SharedExerciseItem['matchingPairs'];
+  matchingLeftItems?: SharedExerciseItem['matchingLeftItems'];
+  matchingRightItems?: SharedExerciseItem['matchingRightItems'];
+  sentenceTokens?: string[];
+  readingPassage?: string;
+  clozeBlanks?: SharedExerciseItem['clozeBlanks'];
   options: string[];
   optionsJson?: string;
   xpReward: number;
@@ -78,6 +85,15 @@ function normalizeDifficultyToUi(raw?: string): 'easy' | 'medium' | 'hard' {
   return 'medium';
 }
 
+function shuffledCopy<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
+
 export interface BackendPracticeSession {
   sessionId: string;
   hskLevel?: number;
@@ -100,7 +116,9 @@ export interface SubmitPracticeAnswerPayload {
   selectedOption?: number | null;
   orderedTokens?: string[];
   matchedPairs?: string[];
+  matchingSelections?: Array<{ leftId: string; rightId: string }>;
   textAnswer?: string;
+  clozeAnswers?: string[];
 }
 
 export interface BackendQuestionResultItem {
@@ -149,8 +167,8 @@ export interface PracticeSessionHistoryItem {
 export function adaptPracticeQuestionToShared(q: StudentPracticeQuestionPayload): PracticeQuestionItem {
   const normalizedType = normalizeBackendExerciseType(q.type);
   const options = Array.isArray(q.options) ? q.options.map(String) : [];
-  let sentenceTokens: string[] | undefined;
-  if (normalizedType === 'sentence-order' && options.length === 0) {
+  let sentenceTokens: string[] | undefined = Array.isArray(q.sentenceTokens) ? q.sentenceTokens.map(String) : undefined;
+  if ((normalizedType === 'sentence-order' || normalizedType === 'listen-order') && options.length === 0 && !sentenceTokens) {
     const tokens = parseBracketedTokens(q.promptHanzi);
     if (tokens.length > 0) sentenceTokens = tokens;
   }
@@ -168,8 +186,13 @@ export function adaptPracticeQuestionToShared(q: StudentPracticeQuestionPayload)
     promptPinyin: q.promptPinyin,
     promptVietnamese: q.promptVietnamese,
     audioUrl: q.audioUrl,
+    matchingPairs: Array.isArray(q.matchingPairs) ? q.matchingPairs : undefined,
+    matchingLeftItems: Array.isArray(q.matchingLeftItems) ? shuffledCopy(q.matchingLeftItems) : undefined,
+    matchingRightItems: Array.isArray(q.matchingRightItems) ? shuffledCopy(q.matchingRightItems) : undefined,
     options: options.length > 0 ? options : undefined,
     sentenceTokens,
+    readingPassage: q.readingPassage,
+    clozeBlanks: Array.isArray(q.clozeBlanks) ? q.clozeBlanks.map((blank) => ({ id: String(blank.id), options: blank.options })) : undefined,
     // Intentionally omit correctOptionIndex / correctSentence / explanation before submission
     explanation: '',
     xpReward: q.xpReward || 10,

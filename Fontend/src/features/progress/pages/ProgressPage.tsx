@@ -13,6 +13,7 @@ import {
   LoaderCircle,
   RefreshCw,
   Target,
+  Trash2,
   Trophy,
   Zap,
 } from 'lucide-react';
@@ -40,6 +41,9 @@ import {
   type StudentProgressSources,
 } from '../services/student-progress.service';
 import './progress-page.css';
+import { useLearningTracking } from '../../learning/hooks/useLearningTracking';
+import { learningEventService } from '../../learning/services/learning-event.service';
+import { useAuthContext } from '../../auth/context/AuthContext';
 
 function hasData<T>(resource: ProgressResource<T>): resource is Extract<ProgressResource<T>, { status: 'success' }> {
   return resource.status === 'success';
@@ -117,6 +121,43 @@ function PracticeHistory({ sessions, onNavigate }: { sessions: PracticeSessionHi
       })}
       <button className="progress-text-link" type="button" onClick={onNavigate}>Mở trung tâm luyện tập <ArrowUpRight size={15} /></button>
     </div>
+  );
+}
+
+function LearningBehaviorPanel() {
+  const [refreshKey, setRefreshKey] = useState(0);
+  const { user } = useAuthContext();
+  const { isConsentGranted, updateConsent, clearAnalytics, getBehaviorSummary, getEvents } = useLearningTracking();
+  useEffect(() => { learningEventService.setStudentId(user?.id || 'student-local-anon'); }, [user?.id]);
+  const events = useMemo(() => getEvents(user?.id || 'student-local-anon'), [getEvents, user?.id, isConsentGranted, refreshKey]);
+  const summary = getBehaviorSummary(user?.id || 'student-local-anon');
+  const sectionCounts = Object.entries(summary.sectionCounts).sort((a, b) => b[1] - a[1]);
+  const levelCounts = events.reduce<Record<number, number>>((acc, event) => {
+    acc[event.hskLevel] = (acc[event.hskLevel] || 0) + 1;
+    return acc;
+  }, {});
+  const consentId = 'learning-analytics-consent';
+
+  return (
+    <section className="progress-panel behavior-panel" aria-labelledby="behavior-panel-title">
+      <div className="progress-panel-heading"><div><span className="section-eyebrow">DỮ LIỆU CÁ NHÂN HÓA AI</span><h2 id="behavior-panel-title">Hoạt động học hệ thống ghi nhận</h2></div><Activity size={19} /></div>
+      <p className="progress-source-note">AI dùng thống kê tổng hợp để điều chỉnh gợi ý học. Nhật ký này lưu trên trình duyệt của bạn; khi hỏi Trợ giảng AI trong bài HSK, chỉ các con số tổng hợp được gửi kèm ngữ cảnh.</p>
+      <div className="behavior-metrics">
+        <article><span>Lượt trả lời</span><strong>{summary.totalAttempts}</strong><small>{summary.totalAttempts > 0 ? `Đúng ${summary.correctAttempts} · chính xác ${Math.round((summary.accuracyRate ?? 0) * 100)}%` : 'Chưa có dữ liệu độ chính xác'}</small></article>
+        <article><span>Thời gian học chủ động</span><strong>{Math.round(summary.activeLearningTimeMs / 60000)} <small>phút</small></strong><small>Tính từ bước luyện tập đã hoàn tất</small></article>
+        <article><span>Hoạt động giáo trình</span><strong>{summary.textbookSectionViews + summary.textbookAudioPlays}</strong><small>{summary.textbookSectionViews} lượt xem phần · {summary.textbookAudioPlays} lượt phát audio</small></article>
+        <article><span>Từ vựng đã lưu</span><strong>{summary.vocabularySaves}</strong><small>Thao tác lưu từ trong giáo trình</small></article>
+      </div>
+      <div className="behavior-breakdown">
+        <div><strong>Phân bố theo cấp HSK</strong><span>{Object.entries(levelCounts).length ? Object.entries(levelCounts).sort(([a], [b]) => Number(a) - Number(b)).map(([level, count]) => `HSK ${level}: ${count}`).join(' · ') : 'Chưa có dữ liệu'}</span></div>
+        <div><strong>Các phần được xem nhiều</strong><span>{sectionCounts.length ? sectionCounts.slice(0, 5).map(([section, count]) => `${section}: ${count}`).join(' · ') : 'Chưa có dữ liệu'}</span></div>
+      </div>
+      <div className="behavior-controls">
+        <label htmlFor={consentId}><input id={consentId} type="checkbox" checked={isConsentGranted} onChange={(event) => updateConsent(event.target.checked)} /> Cho phép lưu thống kê hành vi học trên thiết bị này</label>
+        <button type="button" onClick={() => { clearAnalytics(); setRefreshKey((value) => value + 1); }} disabled={events.length === 0}><Trash2 size={14} /> Xóa thống kê trên thiết bị</button>
+      </div>
+      <small className="progress-source-note">Đang lưu {events.length} sự kiện gần nhất (tối đa 500). Đây là dữ liệu cục bộ, không đại diện cho toàn bộ lịch sử máy chủ.</small>
+    </section>
   );
 }
 
@@ -300,6 +341,7 @@ export const ProgressPage: React.FC = () => {
           </div>
 
           <KnowledgeInsightsPanel state={sources.learning.data} onNavigate={() => navigate(STUDENT_PROGRESS_ROUTES.practice)} />
+          <LearningBehaviorPanel />
 
         </>
       )}

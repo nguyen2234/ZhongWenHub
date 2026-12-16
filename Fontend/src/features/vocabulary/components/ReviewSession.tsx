@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, RotateCw } from 'lucide-react';
 import type { ReviewQueueItem, SRSRating } from '../types';
 import { applyReviewRating } from '../review-session-actions';
@@ -7,7 +7,7 @@ import { Flashcard } from './Flashcard';
 interface ReviewSessionProps {
   queue: ReviewQueueItem[];
   onExit: () => void;
-  onFinishSession?: (updatedStates: Record<string, any>) => void;
+  onFinishSession?: (stats: { sessionId: string; count: number }) => void;
   onRateCard?: (vocabId: string, rating: SRSRating) => void;
 }
 
@@ -19,6 +19,7 @@ const ratings: { value: SRSRating; label: string; shortcut: string; className: s
 ];
 
 export const ReviewSession: React.FC<ReviewSessionProps> = ({ queue: initialQueue, onExit, onFinishSession, onRateCard }) => {
+  const sessionId = useRef(crypto.randomUUID());
   const [queue, setQueue] = useState(initialQueue);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -35,7 +36,7 @@ export const ReviewSession: React.FC<ReviewSessionProps> = ({ queue: initialQueu
     if (transition.repeatThisWord) setHardItems((items) => [...items, current]);
     setCompleted((value) => value + 1);
     if (!transition.isFinished) { setIndex(transition.nextIndex); setRevealed(false); }
-    else { setFinished(true); onFinishSession?.({ count: queue.length }); }
+    else { setFinished(true); onFinishSession?.({ sessionId: sessionId.current, count: queue.length }); }
   }, [revealed, current, onRateCard, index, queue, onFinishSession]);
 
   useEffect(() => {
@@ -48,7 +49,7 @@ export const ReviewSession: React.FC<ReviewSessionProps> = ({ queue: initialQueu
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [revealed, rate]);
 
-  const retry = (items = initialQueue) => { setQueue(items); setIndex(0); setRevealed(false); setFinished(false); setCompleted(0); setHardItems([]); };
+  const retry = (items = initialQueue) => { sessionId.current = crypto.randomUUID(); setQueue(items); setIndex(0); setRevealed(false); setFinished(false); setCompleted(0); setHardItems([]); };
   const progress = queue.length ? Math.min(finished ? 100 : (index / queue.length) * 100, 100) : 0;
 
   return (

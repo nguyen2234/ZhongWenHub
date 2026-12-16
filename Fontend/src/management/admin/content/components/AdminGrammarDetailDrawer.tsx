@@ -33,6 +33,7 @@ export interface AdminGrammarDetailDrawerProps {
   onDelete?: (id: string) => void;
   onNavigateToExercises?: (grammarId: string) => void;
   onNavigateToLesson?: (lessonId: string) => void;
+  linkedLessonLabel?: string;
 }
 
 const CATEGORIES: GrammarCategory[] = [
@@ -52,6 +53,7 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
   onDelete,
   onNavigateToExercises,
   onNavigateToLesson,
+  linkedLessonLabel,
 }) => {
   const [activeTab, setActiveTab] = useState<'INFO' | 'EXAMPLES' | 'PREVIEW'>('INFO');
   const [isEditing, setIsEditing] = useState(false);
@@ -541,7 +543,7 @@ export const AdminGrammarDetailDrawer: React.FC<AdminGrammarDetailDrawerProps> =
                           style={{ height: '30px', fontSize: 'var(--text-xs)', display: 'flex', alignItems: 'center', gap: '4px' }}
                           onClick={() => onNavigateToLesson(grammar.linkedLessonIds[0])}
                         >
-                          <span>Mở bài {grammar.linkedLessonIds[0]}</span>
+                          <span>{linkedLessonLabel || 'Mở bài học'}</span>
                           <ExternalLink size={12} />
                         </button>
                       )}

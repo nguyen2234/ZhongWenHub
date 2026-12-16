@@ -76,6 +76,9 @@ export const StudentAssignmentRunnerPage: React.FC = () => {
           startedAt: data.startedAt,
           timeLimitMinutes: data.timeLimitMinutes,
           attemptNumber: data.attemptNumber,
+          draftVersion: data.draftVersion,
+          draftAnswers: data.draftAnswers,
+          questionTypes: Object.fromEntries(data.questions.map(q => [q.id, q.exerciseType])),
         }, currentStudent.id);
 
         // If attempt is already submitted or expired, navigate to result

@@ -1,0 +1,2 @@
+youtube-transcript-api==1.2.3
+pypinyin==0.55.0

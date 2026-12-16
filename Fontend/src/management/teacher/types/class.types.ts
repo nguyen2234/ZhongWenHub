@@ -52,6 +52,7 @@ export const LOCATION_TYPE_LABELS: Record<LocationType, string> = {
  * Sĩ số thực tế phải được tính toán động (derived) từ các bản ghi ClassMember active.
  */
 export interface TeachingClass {
+  isScheduleConfirmed?: boolean;
   id: string;
   teacherId: string;               // ID giáo viên phụ trách (Data Ownership)
   name: string;                    // Tên lớp (vd: "HSK 3 Giao Tiếp Thực Hành - K24")
@@ -101,6 +102,8 @@ export interface ClassSchedule {
   roomLocation?: string;
 }
 
+export type ClassScheduleInput = Omit<ClassSchedule, 'id' | 'classId'>;
+
 /* ==========================================================================
    TRANSPORT DTOs (Data Transfer Objects)
    ========================================================================== */
@@ -111,7 +114,7 @@ export interface ClassSchedule {
 export interface ClassSummaryDTO {
   id: string;
   name: string;
-  code: string;
+  code?: string;
   description: string;
   hskLevelId: string;
   hskLevelName: string;
@@ -171,7 +174,7 @@ export interface ClassMemberViewDTO {
  */
 export interface CreateTeachingClassDTO {
   name: string;
-  code: string;
+  code?: string;
   description: string;
   hskLevelId: string;
   courseId?: string;

@@ -44,8 +44,11 @@ public class CreateVietQrOrderRequestDto
     [Required]
     [MaxLength(64)]
     public string TargetId { get; set; } = string.Empty;
+    [MaxLength(128)] public string? IdempotencyKey { get; set; }
 
     public decimal? AmountVnd { get; set; }
+    public int DurationMonths { get; set; } = 1;
+    [MaxLength(20)] public string PaymentMethod { get; set; } = "QR";
     [MaxLength(500)]
     public string? StudentNote { get; set; }
 }
@@ -89,6 +92,8 @@ public class VietQrOrderDto
     public Guid? TeacherId { get; set; }
     public Guid? EnrollmentId { get; set; }
     public decimal AmountVnd { get; set; }
+    public string PaymentMethod { get; set; } = "QR";
+    public int DurationMonths { get; set; } = 1;
     public string Status { get; set; } = string.Empty;
     public string BankCode { get; set; } = string.Empty;
     public string BankName { get; set; } = string.Empty;

@@ -162,6 +162,17 @@ public class QuestionBankController : BaseApiController
         return Ok(result);
     }
 
+    /// <summary>Load the bundled practice questions for content review and import.</summary>
+    [HttpGet("bundled-practice-content")]
+    [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult GetBundledPracticeContent()
+    {
+        var stream = typeof(QuestionBankController).Assembly
+            .GetManifestResourceStream("ZhongWenHub.PracticeContent.v1.json");
+        return stream == null ? NotFound() : File(stream, "application/json; charset=utf-8");
+    }
+
     [HttpGet("export")]
     [Authorize(Policy = PolicyConstants.ContentManagementAccess)]
     [ProducesResponseType(typeof(List<QuestionBankItemDto>), StatusCodes.Status200OK)]

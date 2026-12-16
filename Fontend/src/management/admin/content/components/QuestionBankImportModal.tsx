@@ -1,108 +1,16 @@
 import './content-studio-workflow.css';
 import React, { useState } from 'react';
+import { normalizeParsedPayload } from '../services/question-import';
 import { Upload, X, CheckCircle2, AlertCircle, FileSpreadsheet } from 'lucide-react';
 import {
   questionBankService,
   type ImportQuestionsResult,
-  type QuestionImportItemPayload,
 } from '../services/question-bank.service';
 
 export interface QuestionBankImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onImported: () => void;
-}
-
-function parseCsvRows(text: string): Record<string, string>[] {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return [];
-
-  const splitCsvLine = (line: string): string[] => {
-    const out: string[] = [];
-    let cur = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"' && line[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else if (ch === '"') {
-        inQuotes = !inQuotes;
-      } else if (ch === ',' && !inQuotes) {
-        out.push(cur.trim());
-        cur = '';
-      } else {
-        cur += ch;
-      }
-    }
-    out.push(cur.trim());
-    return out;
-  };
-
-  const headers = splitCsvLine(lines[0]).map((h) => h.trim());
-  return lines.slice(1).map((line) => {
-    const cols = splitCsvLine(line);
-    const obj: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      obj[h] = cols[idx] ?? '';
-    });
-    return obj;
-  });
-}
-
-function normalizeParsedPayload(rawText: string, sourceId: string, sourceLicense: string): QuestionImportItemPayload[] {
-  const trimmed = rawText.trim();
-  if (!trimmed) return [];
-
-  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
-    const parsed = JSON.parse(trimmed);
-    const list: any[] = Array.isArray(parsed) ? parsed : (parsed.items || parsed.questions || []);
-    return list.map((item) => ({
-      type: String(item.type || 'multiple-choice'),
-      skill: String(item.skill || 'reading'),
-      hskLevel: Number(item.hskLevel || item.hsk || 1),
-      difficulty: item.difficulty ? String(item.difficulty) : 'MEDIUM',
-      title: String(item.title || ''),
-      instruction: String(item.instruction || 'Chọn đáp án đúng nhất.'),
-      promptHanzi: item.promptHanzi ?? item.text ?? undefined,
-      promptPinyin: item.promptPinyin ?? undefined,
-      promptVietnamese: item.promptVietnamese ?? undefined,
-      audioUrl: item.audioUrl ?? undefined,
-      options: Array.isArray(item.options) ? item.options.map(String) : undefined,
-      correctOptionIndex: typeof item.correctOptionIndex === 'number' ? item.correctOptionIndex : undefined,
-      correctAnswer: item.correctAnswer ?? undefined,
-      explanation: item.explanation ?? undefined,
-      tags: item.tags ?? undefined,
-      sourceId: item.sourceId || sourceId,
-      sourceLicense: item.sourceLicense || sourceLicense,
-    }));
-  }
-
-  const rows = parseCsvRows(trimmed);
-  return rows.map((r) => {
-    const opts = r.options ? r.options.split('|').map((s) => s.trim()).filter(Boolean) : undefined;
-    return {
-      type: r.type || 'multiple-choice',
-      skill: r.skill || 'reading',
-      hskLevel: Number(r.hskLevel || 1),
-      difficulty: r.difficulty || 'MEDIUM',
-      title: r.title || '',
-      instruction: r.instruction || 'Chọn đáp án đúng nhất.',
-      promptHanzi: r.promptHanzi || undefined,
-      promptPinyin: r.promptPinyin || undefined,
-      promptVietnamese: r.promptVietnamese || undefined,
-      options: opts,
-      correctOptionIndex: r.correctOptionIndex !== '' && r.correctOptionIndex !== undefined ? Number(r.correctOptionIndex) : undefined,
-      correctAnswer: r.correctAnswer || undefined,
-      explanation: r.explanation || undefined,
-      tags: r.tags || undefined,
-      sourceId: r.sourceId || sourceId,
-      sourceLicense: r.sourceLicense || sourceLicense,
-    };
-  });
 }
 
 export const QuestionBankImportModal: React.FC<QuestionBankImportModalProps> = ({
@@ -129,6 +37,20 @@ export const QuestionBankImportModal: React.FC<QuestionBankImportModalProps> = (
       setError(null);
     };
     reader.readAsText(file, 'utf-8');
+  };
+
+  const loadBundledPractice = async () => {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const bundle = await questionBankService.getBundledPracticeContent();
+      setRawContent(JSON.stringify(bundle.items, null, 2));
+      setPreviewResult(null);
+    } catch (err: any) {
+      setError(err?.message || 'Không tải được bộ bài luyện tập có sẵn.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const runImport = async (dryRun: boolean) => {
@@ -209,12 +131,20 @@ export const QuestionBankImportModal: React.FC<QuestionBankImportModalProps> = (
         <section className="cs-workflow-section"><h4>Dữ liệu nhập</h4>
         <div className="cs-workflow-upload">
           <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>Dán nội dung JSON/CSV hoặc tải tệp lên:</span>
+          <button type="button" className="ds-btn ds-btn-secondary" disabled={isSubmitting} onClick={() => void loadBundledPractice()}>
+            Tải bộ bài HSK 1–4 có sẵn
+          </button>
           <label className="ds-btn ds-btn-secondary" style={{ cursor: 'pointer', fontSize: '12px' }}>
             <Upload size={14} />
             <span>Chọn file .json / .csv</span>
             <input type="file" accept=".json,.csv,.txt" onChange={handleFileUpload} style={{ display: 'none' }} />
           </label>
         </div>
+
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
+          Bộ có sẵn gồm bài nối cặp, nghe điền từ, nghe sắp xếp và đọc điền cho HSK 1–4.
+          Sau khi nhập, lọc theo dạng bài để kiểm tra nội dung và audio, rồi duyệt và xuất bản.
+        </p>
 
         <textarea
           className="ds-input"
@@ -262,6 +192,9 @@ export const QuestionBankImportModal: React.FC<QuestionBankImportModalProps> = (
               qua trùng: <strong>{previewResult.duplicateSkippedCount}</strong> • Từ chối:{' '}
               <strong>{previewResult.rejectedCount}</strong>
             </div>
+            {!previewResult.dryRun && previewResult.importedCount > 0 && (
+              <div>Đóng cửa sổ này để tìm câu hỏi mới, kiểm tra, duyệt và xuất bản.</div>
+            )}
             {previewResult.rejections.slice(0, 4).map((r) => (
               <div key={r.index} style={{ color: '#B91C1C' }}>
                 Dòng #{r.index + 1} ({r.title || 'Không tiêu đề'}): {r.reason}

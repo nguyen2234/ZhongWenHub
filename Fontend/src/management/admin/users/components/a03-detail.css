@@ -42,7 +42,10 @@
 .a03-rows span { color:#71666a;text-align:right; }
 .a03-balance { display:block;color:#641c2b;font-size:26px;font-weight:650;letter-spacing:-.03em;overflow-wrap:anywhere; }
 .a03-plan-dates { display:grid;gap:13px;margin:18px 0 0; }
-.a03-edit-form { max-width:970px;display:grid;gap:18px; }
+.a03-edit-page { min-width:0; }
+.a03-edit-page .a03-heading > div { min-width:0; }
+.a03-edit-page .a03-secondary { overflow-wrap:anywhere; }
+.a03-edit-form { width:100%;max-width:970px;min-width:0;display:grid;gap:18px; }
 .a03-form-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px; }
 .a03-field { display:grid;gap:7px;color:#51464a;font-size:12px;font-weight:600; }
 .a03-field > span { color:#a3394b; }
@@ -51,7 +54,7 @@
 .a03-field :is(input,select,textarea):disabled { background:#f2efed;color:#71666a; }
 .a03-field small { color:#a3394b;font-weight:500; }
 .a03-field em { color:#71666a;font-size:11px;font-weight:400; }
-.a03-form-actions { display:flex;justify-content:flex-end;gap:9px; }
+.a03-form-actions { display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px; }
 .a03-overlay { position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#251d2099;font-family:Inter,Arial,sans-serif; }
 .a03-dialog { width:min(100%,500px);max-height:calc(100dvh - 32px);overflow:auto;background:#ffffff;color:#251d20;border:1px solid #e8e2e4;border-radius:14px;box-shadow:0 18px 45px #251d202b; }
 .a03-dialog header { display:flex;justify-content:space-between;gap:12px;padding:22px 24px;border-bottom:1px solid #e8e2e4; }
@@ -70,6 +73,6 @@
 .a03-choice button { min-height:42px;border:1px solid #e8e2e4;border-radius:9px;background:#ffffff;color:#251d20;font-size:12px;cursor:pointer; }
 .a03-choice button.selected { border-color:#641c2b;background:#f7edf0;color:#641c2b;font-weight:700; }
 @media(max-width:900px) { .a03-detail-grid { grid-template-columns:1fr; } }
-@media(max-width:600px) { .a03-heading h1 { font-size:23px; } .a03-section { padding:18px; } .a03-data-grid,.a03-form-grid { grid-template-columns:1fr; } .a03-learning { grid-template-columns:repeat(2,1fr); } .a03-learning > div:nth-child(2) { border-right:0; } .a03-dialog-body { padding:18px; } }
+@media(max-width:600px) { .a03-heading h1 { font-size:23px; } .a03-section { padding:18px; } .a03-data-grid,.a03-form-grid { grid-template-columns:1fr; } .a03-learning { grid-template-columns:repeat(2,1fr); } .a03-learning > div:nth-child(2) { border-right:0; } .a03-dialog-body { padding:18px; } .a03-edit-page .a03-heading { align-items:flex-start; } .a03-edit-form { gap:14px; } .a03-form-actions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); } .a03-form-actions .a03-button { min-width:0;padding:0 8px; } }
 .a03-confirm { max-width:450px; }
 .a03-confirm-message { margin:0;color:#51464a;font-size:13px;line-height:1.6; }

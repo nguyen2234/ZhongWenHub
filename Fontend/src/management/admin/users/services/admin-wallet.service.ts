@@ -21,6 +21,7 @@ export interface AdminWalletTransaction {
   completedAt: string | null;
 }
 
+export interface AdminWalletWithdrawal { id:string;userId:string;amountVnd:number;status:string;bankCode:string;bankName:string;accountNumber:string;accountHolder:string;adminNote:string|null;reviewedAt:string|null;payoutTransactionReference:string|null;paidAt:string|null;createdAt:string }
 export interface AdminWalletAuditLog {
   id: string;
   actorId: string | null;
@@ -42,6 +43,9 @@ export interface WalletReconciliationItem {
   walletBalance: number;
   ledgerCompletedSum: number;
   discrepancy: number;
+  reservedBalance: number;
+  ledgerReservedBalance: number;
+  reservedDiscrepancy: number;
   isBalanced: boolean;
 }
 
@@ -65,6 +69,10 @@ export interface AdminWalletFilters {
 }
 
 export const adminWalletService = {
+  getWithdrawals(page=1,pageSize=50,status?:string) { return httpClient.get<WalletPage<AdminWalletWithdrawal>>('/admin/wallet/withdrawals',{params:{page,pageSize,status}}); },
+  approveWithdrawal(id:string,reason?:string) { return httpClient.post<AdminWalletWithdrawal>(`/admin/wallet/withdrawals/${encodeURIComponent(id)}/approve`,{reason}); },
+  rejectWithdrawal(id:string,reason:string) { return httpClient.post<AdminWalletWithdrawal>(`/admin/wallet/withdrawals/${encodeURIComponent(id)}/reject`,{reason}); },
+  completeWithdrawal(id:string,payoutTransactionReference:string) { return httpClient.post<AdminWalletWithdrawal>(`/admin/wallet/withdrawals/${encodeURIComponent(id)}/complete`,{payoutTransactionReference}); },
   getTransactions(filters: AdminWalletFilters = {}) {
     return httpClient.get<WalletPage<AdminWalletTransaction>>('/admin/wallet/transactions', { params: { ...filters } });
   },

@@ -28,10 +28,12 @@ export function safeCompanionRoute(raw: string): string | null {
     const url = new URL(raw, 'https://zhongwenhub.invalid');
     if (url.origin !== 'https://zhongwenhub.invalid' || url.hash || url.username || url.password) return null;
     if (url.pathname === '/my-classes') url.pathname = '/classes';
-    if (url.pathname === '/lesson/focus') {
+    if (url.pathname === '/lesson' || url.pathname === '/lesson/focus' || /^\/lesson\/[^/]+\/focus$/.test(url.pathname)) {
       const id = url.searchParams.get('id');
-      if (!id || !/^[\w-]{1,80}$/.test(id)) return null;
-      return `/lesson/focus?id=${encodeURIComponent(id)}`;
+      const pathId = url.pathname.match(/^\/lesson\/([^/]+)\/focus$/)?.[1];
+      const lessonId = id || pathId;
+      if (!lessonId || !/^[\w-]{1,80}$/.test(lessonId)) return null;
+      return `/lesson?id=${encodeURIComponent(lessonId)}`;
     }
     if (!ALLOWED_ROUTES.has(url.pathname)) return null;
     const query = new URLSearchParams();

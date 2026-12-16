@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Search, X, CheckSquare, Square, Check, HelpCircle } from 'lucide-react';
 import type { SharedExerciseItem } from '../../../../features/exercise-engine/types';
 import { assignmentService } from '../../services';
+import { mapBankQuestionToHomework } from '../../services/assignment-question-mapping';
 
 interface AssignmentQuestionPickerModalProps {
   isOpen: boolean;
@@ -66,6 +67,7 @@ export const AssignmentQuestionPickerModal: React.FC<AssignmentQuestionPickerMod
   // Filter catalog
   const filteredCatalog = useMemo(() => {
     return catalog.filter((item) => {
+      if (!mapBankQuestionToHomework(item)) return false;
       // Search keyword
       if (search.trim()) {
         const q = search.trim().toLowerCase();
@@ -136,7 +138,7 @@ export const AssignmentQuestionPickerModal: React.FC<AssignmentQuestionPickerMod
               Ngân hàng câu hỏi (Shared Exercise Catalog)
             </h3>
             <p className="tp-drawer-subtitle">
-              Chọn câu hỏi chuẩn hoá từ ngân hàng bài tập để đưa vào bài tập về nhà.
+              Chọn câu trắc nghiệm một đáp án, đúng/sai, điền khuyết, sắp xếp hoặc ghép nối từ ngân hàng.
             </p>
           </div>
           <button

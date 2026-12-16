@@ -68,3 +68,10 @@ The initial empty fixture failed to seed after EnsureCreated because it attempte
 
 - On disposable SQL Server database `ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143`, targeted `Hsk1ImportIntegrationTests.ImportHsk1_FullWorkflow_MeetsAllAcceptanceCriteria` passed **1/1**. The workflow asserts the 300-row HSK1 import and idempotent re-import (zero additional inserts); it changes only HSK 3.0 import rows in this disposable database.
 - This targeted import pass does not close SYS06/H01: approved complete academic source corpus and the remaining representative corpus acceptance checks are still missing, as detailed above.
+
+## Targeted fixture isolation — 2026-12-15
+
+- Bulk administrative approval previously operated on the entire shared fixture while deleting only its own question. The original test now runs in a newly created `ZhongWenHub_MigrationVerify_<guid>` database, with `DB_NAME()` verified and guarded teardown. Its approval, publication and student-access assertions remain in place.
+- `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/bulk-isolated --filter 'FullyQualifiedName~BulkAdministrativeApproval_PreservesDraftAndHumanReviewState_AndBlocksPublishAndStudentAccess' --verbosity quiet` passed 1/1.
+- The original missing-provider chat and support lifecycle test methods also passed when invoked by a temporary probe on a separate guarded fresh database. The probe was removed after verification, so this was one probe result covering two method calls. Both original tests use `MissingConfigurationAIProvider`.
+- Complete approved HSK corpus remains unavailable. The ordinary full integration suite was not rerun and SYS06 remains open. The historical 14 failures remain recorded above.

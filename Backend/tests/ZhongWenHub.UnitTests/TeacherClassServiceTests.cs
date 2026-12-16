@@ -65,6 +65,51 @@ public class TeacherClassServiceTests
     }
 
     [Fact]
+    public async Task LinkedCourseCohort_ManualMembershipChangesCannotBypassEnrollment()
+    {
+        using var db = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var user = new FakeCurrentUserService { UserId = teacherId };
+        var service = new TeacherClassService(db, user, NullLogger<TeacherClassService>.Instance);
+        var cls = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Paid course cohort", Code = "PAID-COHORT", HskLevelId = "level-hsk-1",
+            Capacity = 5, StartDate = DateTime.UtcNow.AddDays(7)
+        });
+        var enrolledId = Guid.NewGuid();
+        var outsiderId = Guid.NewGuid();
+        var outsider = new ApplicationUser { Id = outsiderId, UserName = "outsider", Email = "outsider@example.test" };
+        db.Users.Add(outsider);
+        await db.SaveChangesAsync();
+        await EnsureStudentRoleAsync(db, outsider);
+        db.TeachingPackages.Add(new TeachingPackage
+        {
+            Id = Guid.NewGuid(), TeacherId = teacherId, LinkedClassId = cls.Id,
+            Title = "Paid course", FeeVnd = 100000m, Status = "OPEN"
+        });
+        db.TeachingClassMembers.Add(new TeachingClassMember
+        {
+            Id = Guid.NewGuid(), ClassId = cls.Id, StudentId = enrolledId,
+            Status = "ACTIVE", EnrolledAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.AddMemberAsync(cls.Id, new AddClassMemberDto { StudentIdentifier = outsiderId.ToString() }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RemoveMemberAsync(cls.Id, enrolledId));
+        var members = await db.TeachingClassMembers.Where(m => m.ClassId == cls.Id).ToListAsync();
+        Assert.Single(members);
+        Assert.Equal(enrolledId, members[0].StudentId);
+        Assert.Equal("ACTIVE", members[0].Status);
+        Assert.Empty(await db.TeachingPackageEnrollments.ToListAsync());
+
+        user.UserId = Guid.NewGuid();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.AddMemberAsync(cls.Id, new AddClassMemberDto { StudentIdentifier = outsiderId.ToString() }));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RemoveMemberAsync(cls.Id, enrolledId));
+    }
+
+    [Fact]
     public async Task GetClassesAsync_UnauthenticatedUser_ThrowsUnauthorizedAccessException()
     {
         using var dbContext = CreateInMemoryDbContext();
@@ -110,6 +155,73 @@ public class TeacherClassServiceTests
         var entity = await dbContext.TeachingClasses.Include(c => c.Schedules).FirstOrDefaultAsync(c => c.Id == result.Id);
         Assert.NotNull(entity);
         Assert.Equal(2, entity.Schedules.Count);
+    }
+
+    [Fact]
+    public async Task CreateClassAsync_MissingCode_GeneratesUniqueCode()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        var service = new TeacherClassService(dbContext,
+            new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+
+        var first = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp HSK 1",
+            HskLevelId = "level-hsk-1",
+            Capacity = 20,
+            StartDate = DateTime.UtcNow.AddDays(1),
+        });
+        var second = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp HSK 2",
+            HskLevelId = "level-hsk-2",
+            Capacity = 20,
+            StartDate = DateTime.UtcNow.AddDays(1),
+        });
+
+        Assert.StartsWith("CLS-HSK1-", first.Code);
+        Assert.StartsWith("CLS-HSK2-", second.Code);
+        Assert.NotEqual(first.Code, second.Code);
+        Assert.Equal(2, await dbContext.TeachingClasses.CountAsync());
+    }
+
+    [Fact]
+    public async Task UpdateClassAsync_StatusActive_PublishesClass()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var teacherId = Guid.NewGuid();
+        dbContext.Users.Add(new ApplicationUser
+        {
+            Id = teacherId,
+            UserName = "class-publisher",
+            DisplayName = "Class Publisher",
+            Email = "class-publisher@test.local",
+        });
+        await dbContext.SaveChangesAsync();
+        var service = new TeacherClassService(dbContext,
+            new FakeCurrentUserService { UserId = teacherId }, NullLogger<TeacherClassService>.Instance);
+        var created = await service.CreateClassAsync(new CreateTeachingClassDto
+        {
+            Name = "Lớp công bố HSK 1",
+            HskLevelId = "level-hsk-1",
+            Capacity = 20,
+            StartDate = DateTime.UtcNow.AddDays(1),
+        });
+
+        Assert.Equal("UPCOMING", created.Status);
+
+        var updated = await service.UpdateClassAsync(created.Id, new UpdateTeachingClassDto
+        {
+            Name = "Lớp công bố HSK 1",
+            HskLevelId = "level-hsk-1",
+            Capacity = 20,
+            StartDate = DateTime.UtcNow.AddDays(1),
+            Status = "ACTIVE",
+        });
+
+        Assert.Equal("ACTIVE", updated.Status);
+        Assert.Equal("ACTIVE", (await dbContext.TeachingClasses.SingleAsync(c => c.Id == created.Id)).Status);
     }
 
     [Fact]

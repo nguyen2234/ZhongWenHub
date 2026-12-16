@@ -79,7 +79,7 @@ public sealed class AIConversationService : IAIConversationService
     {
         var session = await _dbContext.AiConversationSessions
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId && s.SessionType == "CONVERSATION", cancellationToken);
 
         if (session is null)
         {
@@ -97,6 +97,7 @@ public sealed class AIConversationService : IAIConversationService
 
     public async Task<AiConversationSessionDto> StartSessionAsync(Guid userId, StartConversationRequestDto request, CancellationToken cancellationToken = default)
     {
+        await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_conversation", cancellationToken);
         var hskLevel = Math.Clamp(request.HskLevel, 1, 4);
         var scenario = Scenarios.FirstOrDefault(s => string.Equals(s.Code, request.ScenarioCode?.Trim(), StringComparison.OrdinalIgnoreCase))
             ?? Scenarios[0];
@@ -152,6 +153,7 @@ public sealed class AIConversationService : IAIConversationService
         SendConversationMessageRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_conversation", cancellationToken);
         if (request is null || string.IsNullOrWhiteSpace(request.Message))
         {
             throw AITutorException.BadRequest("Tin nhắn hội thoại không được để trống.");
@@ -164,7 +166,7 @@ public sealed class AIConversationService : IAIConversationService
         }
 
         var session = await _dbContext.AiConversationSessions
-            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId && s.SessionType == "CONVERSATION", cancellationToken);
 
         if (session is null)
         {
@@ -180,7 +182,7 @@ public sealed class AIConversationService : IAIConversationService
 
         var previousMessages = await _dbContext.AiMessages
             .AsNoTracking()
-            .Where(m => m.SessionId == session.Id)
+            .Where(m => m.SessionId == session.Id && m.UserId == userId)
             .OrderByDescending(m => m.CreatedAt)
             .Take(8)
             .OrderBy(m => m.CreatedAt)
@@ -264,6 +266,7 @@ public sealed class AIConversationService : IAIConversationService
         bool requestVietnamese = false,
         CancellationToken cancellationToken = default)
     {
+        await _usageLogger.EnsureFeatureAccessAsync(userId, "ai_conversation", cancellationToken);
         if (audioStream == null || audioStream.Length == 0)
         {
             throw AITutorException.BadRequest("Tệp âm thanh ghi âm trống.");
@@ -277,7 +280,7 @@ public sealed class AIConversationService : IAIConversationService
         // Verify ownership and active state before making a paid STT provider call.
         var session = await _dbContext.AiConversationSessions
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId && s.SessionType == "CONVERSATION", cancellationToken);
         if (session is null)
         {
             throw new KeyNotFoundException("Không tìm thấy phiên hội thoại.");
@@ -330,7 +333,7 @@ public sealed class AIConversationService : IAIConversationService
         CancellationToken cancellationToken = default)
     {
         var session = await _dbContext.AiConversationSessions
-            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId && s.SessionType == "CONVERSATION", cancellationToken);
 
         if (session is null)
         {
@@ -346,8 +349,10 @@ public sealed class AIConversationService : IAIConversationService
 
     public async Task<AiConversationSessionDto> EndSessionAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
     {
-        var session = await _dbContext.AiConversationSessions
-            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, cancellationToken);
+        var sessionQuery = _dbContext.AiConversationSessions
+            .Where(s => s.Id == sessionId && s.UserId == userId && s.SessionType == "CONVERSATION");
+        var session = await (_dbContext.Database.IsRelational() ? sessionQuery.AsNoTracking() : sessionQuery)
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (session is null)
         {
@@ -356,39 +361,74 @@ public sealed class AIConversationService : IAIConversationService
 
         var messages = await _dbContext.AiMessages
             .AsNoTracking()
-            .Where(m => m.SessionId == session.Id)
+            .Where(m => m.SessionId == session.Id && m.UserId == userId)
             .OrderBy(m => m.CreatedAt)
             .ToListAsync(cancellationToken);
 
         var userTurns = messages.Count(m => m.Role == "user");
         var errorTurns = messages.Count(m => !string.IsNullOrWhiteSpace(m.CorrectionJson) && m.CorrectionJson.Contains("\"hasError\":true", StringComparison.OrdinalIgnoreCase));
 
-        session.Status = "COMPLETED";
-        session.EndedAt = DateTime.UtcNow;
-        session.SummaryVi = $"Hoàn thành {userTurns} lượt hội thoại HSK {session.HskLevel} ({session.ScenarioTitle}); phát hiện {errorTurns} điểm cần chỉnh ngữ pháp/từ vựng.";
+        if (session.Status == "COMPLETED")
+            return MapSessionDto(session, messages.Select(m => MapMessageDto(m)).ToList());
+        if (session.Status != "ACTIVE")
+            throw AITutorException.BadRequest("Phiên hội thoại không thể kết thúc ở trạng thái hiện tại.");
 
-        if (userTurns > 0)
+        var endedAt = DateTime.UtcNow;
+        var summary = $"Hoàn thành {userTurns} lượt hội thoại HSK {session.HskLevel} ({session.ScenarioTitle}); phát hiện {errorTurns} điểm cần chỉnh ngữ pháp/từ vựng.";
+        StudentPracticeAttempt? CreateAttempt() => userTurns == 0 ? null : new StudentPracticeAttempt
         {
-            var isPassed = errorTurns <= (userTurns / 2);
-            var now = DateTime.UtcNow;
-            _dbContext.StudentPracticeAttempts.Add(new StudentPracticeAttempt
+            UserId = userId,
+            ExerciseId = session.Id.ToString(),
+            QuestionId = null,
+            KnowledgePointId = $"conversation_{session.ScenarioCode}",
+            TopicTitle = $"Hội thoại AI: {session.ScenarioTitle} (HSK {session.HskLevel})",
+            Category = "speaking",
+            HskLevel = session.HskLevel,
+            UserAnswer = $"{userTurns} lượt giao tiếp",
+            IsCorrect = errorTurns <= (userTurns / 2),
+            AttemptedAt = endedAt,
+            CreatedAt = endedAt,
+            UpdatedAt = endedAt
+        };
+
+        if (_dbContext.Database.IsRelational())
+        {
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            var completed = await strategy.ExecuteAsync(async () =>
             {
-                UserId = userId,
-                ExerciseId = session.Id.ToString(),
-                QuestionId = null,
-                KnowledgePointId = $"conversation_{session.ScenarioCode}",
-                TopicTitle = $"Hội thoại AI: {session.ScenarioTitle} (HSK {session.HskLevel})",
-                Category = "speaking",
-                HskLevel = session.HskLevel,
-                UserAnswer = $"{userTurns} lượt giao tiếp",
-                IsCorrect = isPassed,
-                AttemptedAt = now,
-                CreatedAt = now,
-                UpdatedAt = now
+                await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                var updated = await _dbContext.AiConversationSessions
+                    .Where(s => s.Id == sessionId && s.UserId == userId && s.SessionType == "CONVERSATION" && s.Status == "ACTIVE")
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(s => s.Status, "COMPLETED")
+                        .SetProperty(s => s.EndedAt, endedAt)
+                        .SetProperty(s => s.SummaryVi, summary), cancellationToken);
+                if (updated == 0) return false;
+                var attempt = CreateAttempt();
+                if (attempt is not null)
+                {
+                    _dbContext.StudentPracticeAttempts.Add(attempt);
+                    try { await _dbContext.SaveChangesAsync(cancellationToken); }
+                    catch { _dbContext.Entry(attempt).State = EntityState.Detached; throw; }
+                }
+                await transaction.CommitAsync(cancellationToken);
+                return true;
             });
+            if (!completed) return await GetSessionDetailAsync(userId, sessionId, cancellationToken);
+        }
+        else
+        {
+            session.Status = "COMPLETED";
+            session.EndedAt = endedAt;
+            session.SummaryVi = summary;
+            var attempt = CreateAttempt();
+            if (attempt is not null) _dbContext.StudentPracticeAttempts.Add(attempt);
+            await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        session.Status = "COMPLETED";
+        session.EndedAt = endedAt;
+        session.SummaryVi = summary;
 
         return MapSessionDto(session, messages.Select(m => MapMessageDto(m)).ToList());
     }

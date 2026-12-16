@@ -53,8 +53,8 @@ describe('Learner Workspace Behavioral & Security Tests (REVIEW-L09)', () => {
       )
     );
 
-    expect(html).toContain('Lớp học của tôi');
-    expect(html).toContain('Đăng ký lớp học');
+    expect(html).toContain('Lớp học');
+    expect(html).not.toContain('Gói dạy học');
     expect(html).not.toContain('/leaderboard');
     expect(html).not.toContain('Bảng xếp hạng');
   });
@@ -125,8 +125,8 @@ describe('Learner Workspace Behavioral & Security Tests (REVIEW-L09)', () => {
     expect(review.turnCount).toBe(1);
   });
 
-  it('L08: Navigation exposes Learn With Teacher group with /packages and /classes', () => {
+  it('L08: Navigation provides one class entry and homework', () => {
     const teacherGroup = HANBEEGO_STUDENT_NAV_GROUPS.find((g) => g.id === 'learn-with-teacher');
-    expect(teacherGroup?.items.map((i) => i.path)).toEqual(['/packages', '/classes', '/homework']);
+    expect(teacherGroup?.items.map((i) => i.path)).toEqual(['/classes', '/homework']);
   });
 });

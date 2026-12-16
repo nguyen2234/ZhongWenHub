@@ -96,3 +96,26 @@ Source changes are in progress in `AILivePage.tsx`, `AILearningEngineController.
 - Extended Fontend/e2e/p06-ai-exercise-runtime.spec.ts with a second Student browser session. The second student could not discover the first student's generated exercise and received HTTP 404 when attempting submission. The original student's UI generation, grading, refresh persistence and duplicate-submit idempotency remain asserted.
 - Targeted run with PLAYWRIGHT_BASE_URL=http://127.0.0.1:5180 bunx playwright test e2e/p06-ai-exercise-runtime.spec.ts --project=desktop-1440 --retries=0 --reporter=list passed 1/1 on isolated Testing database ZhongWenHub_MigrationVerify_fc67b0c2f06042e8b28362c919b8a143; provider routing used Mock and was restored in inally. No real provider call was made.
 - This closes cross-student ownership coverage for generated AI exercises only. P06 remains OPEN for conversation ownership/history, voice failure/cleanup, personalization/analytics and remaining Issue #53 criteria.
+
+## Stored AI routing safety — 2026-12-15
+
+- Input: malformed stored configuration or an explicit route to a missing/disabled profile. Output: HTTP 502 before any provider call. A selected non-mock profile without its own key now returns 503 before any call, preventing fallback to a default credential.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/ai-routing --no-restore --filter "FullyQualifiedName~AdminAiProviderV2Tests|FullyQualifiedName~AIPhase3PersonalizationUnitTests" --verbosity quiet` passed 21/21. Tests use in-memory settings and an HTTP handler that fails on any outbound request.
+- No paid provider, shared database or physical microphone was used. P06 remains open for the remaining voice/device and analytics acceptance criteria.
+
+## Conversation ownership and completion — 2026-12-15
+
+- Conversation operations now require the authenticated owner and a `CONVERSATION` session. Message reads are scoped to that owner. Repeated or concurrent completion records one practice attempt.
+- In-memory `ConversationOwnershipTests` passed 1/1 with a mock provider. It checks cross-user read/send/audio/end/preferences denial, rejects a tutor session, and confirms text conversation does not create speaking-audio competency evidence.
+- `dotnet test Backend/tests/ZhongWenHub.IntegrationTests/ZhongWenHub.IntegrationTests.csproj --artifacts-path .tmp/artifacts/ai-conversation-sql --filter FullyQualifiedName~ConversationCompletionSqlServerTests --logger 'console;verbosity=normal'` passed 1/1. Two concurrent completions produced one attempt and a COMPLETED session on a newly created, guarded SQL Server database, which the test removed. No live provider was called.
+- Physical microphone and live-provider acceptance remain unverified.
+
+## Learning path ownership and input — 2026-12-15
+
+- Completing a daily task now updates a linked path only when the path belongs to the same student. Invalid HSK targets outside 1–6 are rejected before changing existing paths.
+- `AIPhase4LearningPathUnitTests` passed 9/9. Guarded UI testing saved HSK 1 goals, generated a path and completed a task. A second student received 403. SQL read-back confirmed the goal, active path and task states on the isolated Testing database. The API used the mock provider.
+
+## Learning companion access — 2026-12-15
+
+- Recommendations require Student access. Class and homework suggestions exclude inactive memberships, archived classes and cancelled sessions. Submitted, grading, graded and late submissions are excluded from upcoming homework.
+- `dotnet test Backend/tests/ZhongWenHub.UnitTests/ZhongWenHub.UnitTests.csproj --artifacts-path .tmp/artifacts/companion-access --filter 'FullyQualifiedName~WalletAndCompanionTests' --verbosity quiet` passed 9/9. A focused integration test for anonymous and Teacher denial passed 1/1 on the verified disposable Testing database with Mock provider configuration. No live AI call was made.

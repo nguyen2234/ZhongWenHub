@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, ArrowUp, ArrowDown, Headphones, Volume2, CheckCircle2 } from 'lucide-react';
 import type { LessonListeningItem } from '../../types';
+import { AudioAssetField } from './AudioAssetField';
 
 interface ListeningSectionEditorProps {
   lessonId: string;
+  hskLevel?: number;
   listenings: LessonListeningItem[];
   onChange: (updatedListenings: LessonListeningItem[]) => void;
 }
 
 export const ListeningSectionEditor: React.FC<ListeningSectionEditorProps> = ({
   lessonId,
+  hskLevel,
   listenings,
   onChange,
 }) => {
@@ -21,7 +24,7 @@ export const ListeningSectionEditor: React.FC<ListeningSectionEditorProps> = ({
       id: `lis-${Date.now()}`,
       lessonId,
       title: `Luyện nghe số ${newIdx}`,
-      audioUrl: `https://assets.zhongwenhub.com/audio/listening-${newIdx}.mp3`,
+      audioUrl: '',
       transcriptZh: '',
       transcriptPinyin: '',
       transcriptVi: '',
@@ -260,13 +263,11 @@ export const ListeningSectionEditor: React.FC<ListeningSectionEditorProps> = ({
                             <Volume2 size={14} /> Đường dẫn File Audio (URL) <span style={{ color: 'var(--danger)' }}>*</span>
                           </span>
                         </label>
-                        <input
-                          type="text"
-                          className="lcm-form-input"
-                          value={item.audioUrl}
-                          onChange={(e) => handleUpdateItem(index, 'audioUrl', e.target.value)}
-                          placeholder="https://assets.zhongwenhub.com/audio/..."
-                        />
+                        {hskLevel && hskLevel >= 1 && hskLevel <= 4 ? (
+                          <AudioAssetField value={item.audioUrl} hskLevel={hskLevel} kind="listening" onChange={(value) => handleUpdateItem(index, 'audioUrl', value)} />
+                        ) : (
+                          <input type="text" className="lcm-form-input" value={item.audioUrl} onChange={(event) => handleUpdateItem(index, 'audioUrl', event.target.value)} placeholder="URL audio" />
+                        )}
                       </div>
                     </div>
 

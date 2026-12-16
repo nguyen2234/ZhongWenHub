@@ -83,3 +83,11 @@ Toàn bộ **1.200 mục từ chuẩn** đã được kiểm tra tự động qu
 - **Tính chuẩn xác của Pinyin:** 100% Pinyin có dấu thanh điệu chuẩn hoặc thanh nhẹ hợp lệ.
 - **Truy vết nguồn gốc:** 100% mục từ có ít nhất 2 nguồn độc lập xác nhận (`Hanban HSK 2.0 Official Syllabus` + `Complete HSK Vocabulary Database (DrKameleon)` + `BLCUP HSK Standard Course`).
 - **Trạng thái kiểm duyệt:** Gán nhãn `verificationStatus: VERIFIED`, `reviewStatus: PENDING`.
+
+## Kiểm tra nguồn local ngày 15/12/2026
+
+- Chạy `python scripts/hsk20/audit_local_sources.py` và `python -m unittest discover -s scripts/hsk20 -p test_audit_local_sources.py -v`. Kết quả 12 tệp nguồn khớp số lượng trong manifest, danh sách chữ Hán khớp Plaktos, tiêu đề ngữ pháp khớp AllSet, dữ liệu tổng hợp khớp từng cấp, 0 lỗi trường bắt buộc, 4/4 kiểm thử đạt. Có thể dùng `--json` để lấy danh sách từ cần rà soát.
+- HSK 1/2/3/4 có 150/150/299/601 mục từ và 50/75/79/107 điểm ngữ pháp. Nguồn từ vựng gồm danh sách Hanban qua Plaktos, cơ sở dữ liệu DrKameleon và tham chiếu giáo trình. Ngữ pháp tham chiếu AllSet và giáo trình.
+- Trong dữ liệu tổng hợp, 1.184 mục từ mang `verificationStatus=VERIFIED`, 16 mục mang `NEEDS_REVIEW` (4/3/0/9 theo cấp). Cả 1.200 mục từ và 311 điểm ngữ pháp vẫn có `reviewStatus=PENDING`. Manifest học thuật ghi 76 ví dụ thay thế bằng AI và chưa hoàn tất phê duyệt.
+- Kiểm tra này đối chiếu tệp và trường dữ liệu, chưa xác minh nội dung nguồn trên mạng hoặc xác nhận chất lượng học thuật. Không thay đổi trạng thái duyệt, không ghi SQL. Importer legacy trỏ tới DB Test dùng chung, không chạy chế độ ghi theo quy trình hiện tại.
+- Đã chặn `--execute` của importer legacy trước mọi kết nối. `python scripts/hsk20/import_hsk20_vocab_grammar.py --dry-run` xem số liệu và trạng thái duyệt từ tệp local, hỗ trợ `--json`. Kiểm thử guard đạt 2/2. Chỉ mở một quy trình import mới sau khi có mapping được rà soát và kiểm tra an toàn DB cô lập.

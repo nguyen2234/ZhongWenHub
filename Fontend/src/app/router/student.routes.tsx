@@ -1,12 +1,12 @@
 import type { RouteObject } from 'react-router-dom';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { StudentLayout } from '../../layouts/StudentLayout';
 import { StudentRouteGuard } from './StudentRouteGuard';
 import { DashboardPage } from '../../features/dashboard';
 import { LearningPathPage } from '../../features/learning-path';
 import { PracticePage } from '../../features/practice';
 import { VocabularyPage } from '../../features/vocabulary';
-import { LessonPage, HskTextbookLessonPage } from '../../features/lesson';
+import { HskTextbookLessonPage } from '../../features/lesson';
 import { DesignSystemShowcasePage } from '../../design-system';
 import {
   StudentHomeworkListPage,
@@ -19,9 +19,9 @@ import { AITutorWorkspacePage } from '../../features/ai-tutor';
 import { GrammarPage } from '../../features/grammar';
 import { MockExamsPage } from '../../features/mock-exams';
 import { LearningGamesPage } from '../../features/games';
-import { StudentClassesPage } from '../../features/classes/pages/StudentClassesPage';
 import { StudentClassDetailPage } from '../../features/classes/pages/StudentClassDetailPage';
 import { StudentPackagesPage } from '../../features/classes/pages/StudentPackagesPage';
+
 import { StudentNotificationsPage } from '../../features/notifications/pages/StudentNotificationsPage';
 import { LearningResultsPage } from '../../features/results/pages/LearningResultsPage';
 import { AILivePage } from '../../features/ai-live/pages/AILivePage';
@@ -36,20 +36,18 @@ import { SubscriptionPage } from '../../features/subscription/pages/Subscription
 import { WalletPage } from '../../features/wallet/pages/WalletPage';
 import { StudentSupportPage } from '../../features/support/pages/StudentSupportPage';
 import { VideoLibraryPage, VideoDetailPage } from '../../features/videos';
+import { legacyLessonFocusRoutes } from './legacy-lesson-focus';
+
+const LegacyStudentPackagesRedirect = () => {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/classes', search, hash }} replace />;
+};
 
 export const studentRoutes: RouteObject[] = [
-  // Focus Modes (protected by StudentRouteGuard + scoped Student theme)
+  // Routes that do not use the standard student shell
   {
     element: <StudentRouteGuard applyThemeScope />,
     children: [
-      {
-        path: '/lesson/focus',
-        element: <LessonPage />,
-      },
-      {
-        path: '/lesson/:lessonId/focus',
-        element: <LessonPage />,
-      },
       {
         path: '/homework/:assignmentId/run',
         element: <StudentAssignmentRunnerPage />,
@@ -82,6 +80,7 @@ export const studentRoutes: RouteObject[] = [
         path: 'lesson',
         element: <HskTextbookLessonPage />,
       },
+      ...legacyLessonFocusRoutes,
       {
         path: 'lesson/:lessonId',
         element: <HskTextbookLessonPage />,
@@ -122,7 +121,7 @@ export const studentRoutes: RouteObject[] = [
       // D. LỚP HỌC
       {
         path: 'classes',
-        element: <StudentClassesPage />,
+        element: <StudentPackagesPage />,
       },
       {
         path: 'classes/:classId',
@@ -130,7 +129,7 @@ export const studentRoutes: RouteObject[] = [
       },
       {
         path: 'packages',
-        element: <StudentPackagesPage />,
+        element: <LegacyStudentPackagesRedirect />,
       },
       {
         path: 'notifications',

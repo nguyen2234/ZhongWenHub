@@ -45,7 +45,9 @@ describe('Wallet, admin ledger, and companion Backend contracts', () => {
   });
 
   it('allows only known internal companion routes and normalizes the supported class route', () => {
-    expect(safeCompanionRoute('/lesson/focus?id=lesson-123')).toBe('/lesson/focus?id=lesson-123');
+    expect(safeCompanionRoute('/lesson/focus?id=lesson-123')).toBe('/lesson?id=lesson-123');
+    expect(safeCompanionRoute('/lesson?id=lesson-123')).toBe('/lesson?id=lesson-123');
+    expect(safeCompanionRoute('/lesson/lesson-123/focus')).toBe('/lesson?id=lesson-123');
     expect(safeCompanionRoute('/vocabulary?mode=flashcard')).toBe('/vocabulary?mode=flashcard');
     expect(safeCompanionRoute('/my-classes')).toBe('/classes');
     expect(safeCompanionRoute('https://evil.example/collect')).toBeNull();

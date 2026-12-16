@@ -1,9 +1,50 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace ZhongWenHub.Business.QuestionBank.DTOs;
 
+public class MatchingPairDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Hanzi { get; set; } = string.Empty;
+    public string Meaning { get; set; } = string.Empty;
+}
+
+public class ClozeBlankDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Answer { get; set; } = string.Empty;
+    public List<string>? Options { get; set; }
+}
+
+public class StudentClozeBlankDto
+{
+    public string Id { get; set; } = string.Empty;
+    public List<string>? Options { get; set; }
+}
+
+public class StudentMatchingHanziDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Hanzi { get; set; } = string.Empty;
+}
+
+public class StudentMatchingMeaningDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Meaning { get; set; } = string.Empty;
+}
+
+public class MatchingSelectionDto
+{
+    public string LeftId { get; set; } = string.Empty;
+    public string RightId { get; set; } = string.Empty;
+}
+
 public class QuestionBankItemDto
 {
+    [JsonIgnore]
+    public string? LessonPresentationJson { get; set; }
     public Guid Id { get; set; }
     public string Type { get; set; } = "multiple-choice";
     public string Skill { get; set; } = "reading";
@@ -17,6 +58,10 @@ public class QuestionBankItemDto
     public string? AudioUrl { get; set; }
     public string? OptionsJson { get; set; }
     public List<string> Options { get; set; } = [];
+    public List<MatchingPairDto> MatchingPairs { get; set; } = [];
+    public List<string> SentenceTokens { get; set; } = [];
+    public string? ReadingPassage { get; set; }
+    public List<ClozeBlankDto> ClozeBlanks { get; set; } = [];
     public int? CorrectOptionIndex { get; set; }
     public string? CorrectAnswer { get; set; }
     public string? Explanation { get; set; }
@@ -76,6 +121,10 @@ public class CreateQuestionBankItemDto
     public string? AudioUrl { get; set; }
     public string? OptionsJson { get; set; }
     public List<string>? Options { get; set; }
+    public List<MatchingPairDto>? MatchingPairs { get; set; }
+    public List<string>? SentenceTokens { get; set; }
+    public string? ReadingPassage { get; set; }
+    public List<ClozeBlankDto>? ClozeBlanks { get; set; }
     public int? CorrectOptionIndex { get; set; }
     public string? CorrectAnswer { get; set; }
     public string? Explanation { get; set; }
@@ -163,6 +212,10 @@ public class QuestionImportItemDto
     public string? AudioUrl { get; set; }
     public List<string>? Options { get; set; }
     public string? OptionsJson { get; set; }
+    public List<MatchingPairDto>? MatchingPairs { get; set; }
+    public List<string>? SentenceTokens { get; set; }
+    public string? ReadingPassage { get; set; }
+    public List<ClozeBlankDto>? ClozeBlanks { get; set; }
     public int? CorrectOptionIndex { get; set; }
     public string? CorrectAnswer { get; set; }
     public string? Explanation { get; set; }
@@ -335,6 +388,12 @@ public class StudentPracticeQuestionDto
     public string? AudioUrl { get; set; }
     public List<string> Options { get; set; } = [];
     public string? OptionsJson { get; set; }
+    public List<MatchingPairDto> MatchingPairs { get; set; } = [];
+    public List<StudentMatchingHanziDto> MatchingLeftItems { get; set; } = [];
+    public List<StudentMatchingMeaningDto> MatchingRightItems { get; set; } = [];
+    public List<string> SentenceTokens { get; set; } = [];
+    public string? ReadingPassage { get; set; }
+    public List<StudentClozeBlankDto> ClozeBlanks { get; set; } = [];
     public int XpReward { get; set; } = 10;
     public Guid? LessonId { get; set; }
     public Guid? GrammarPointId { get; set; }
@@ -367,6 +426,8 @@ public class SubmitPracticeAnswerDto
     public int? SelectedOption { get; set; }
     public List<string>? OrderedTokens { get; set; }
     public List<string>? MatchedPairs { get; set; }
+    public List<MatchingSelectionDto>? MatchingSelections { get; set; }
+    public List<string>? ClozeAnswers { get; set; }
     public string? TextAnswer { get; set; }
 }
 
@@ -470,6 +531,7 @@ public class AdaptiveRecommendationsResponseDto
     public Dictionary<string, int> PublishedBySkill { get; set; } = new();
     public Dictionary<string, int> PublishedByDifficulty { get; set; } = new();
     public Dictionary<string, int> PublishedByType { get; set; } = new();
+    public Dictionary<string, Dictionary<int, int>> PublishedByTypeAndHsk { get; set; } = new();
     public List<int> AvailableHskLevels { get; set; } = [];
     public Dictionary<string, List<int>> AvailableHskLevelsByType { get; set; } = new();
     public int MistakeReviewCount { get; set; }

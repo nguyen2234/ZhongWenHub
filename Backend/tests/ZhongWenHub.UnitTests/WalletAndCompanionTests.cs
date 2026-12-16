@@ -11,6 +11,7 @@ using ZhongWenHub.Business.AITutor;
 using ZhongWenHub.Business.Wallet;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Entities.Learning;
+using ZhongWenHub.Data.Entities.Teacher;
 using ZhongWenHub.Data.Persistence;
 
 namespace ZhongWenHub.UnitTests;
@@ -123,6 +124,71 @@ public class WalletAndCompanionTests
             Assert.Equal(1, recon.BalancedCount);
             Assert.Equal(0, recon.MismatchedCount);
         }
+    }
+
+    [Fact]
+    public async Task WalletSummary_IncludesVietQrTopUpInTotalDeposited()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var userId = Guid.NewGuid();
+        await using (var db = CreateInMemoryDb(dbName))
+        {
+            var wallet = new UserWallet { Id = Guid.NewGuid(), UserId = userId, Balance = 10_000m, Currency = "VND" };
+            db.UserWallets.Add(wallet);
+            db.WalletTransactions.Add(new WalletTransaction
+            {
+                Id = Guid.NewGuid(),
+                WalletId = wallet.Id,
+                UserId = userId,
+                Amount = 10_000m,
+                BalanceBefore = 0m,
+                BalanceAfter = 10_000m,
+                TransactionType = "VIETQR_TOPUP",
+                Status = "COMPLETED",
+                PaymentProvider = "SePay",
+                ReferenceCode = "ZWH-TOPUP-TEST"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await using (var verifyDb = CreateInMemoryDb(dbName))
+        {
+            var svc = new WalletService(verifyDb, [new FakeReadyAdapter()]);
+            var summary = await svc.GetMyWalletSummaryAsync(userId);
+            Assert.Equal(10_000m, summary.BalanceVnd);
+            Assert.Equal(10_000m, summary.TotalDepositedVnd);
+        }
+    }
+
+    [Fact]
+    public async Task Companion_OnlyRecommendsActiveMembershipsAndScheduledClasses()
+    {
+        await using var db = CreateInMemoryDb();
+        var student = Guid.NewGuid();
+        var active = new TeachingClass { Id = Guid.NewGuid(), Name = "Active class" };
+        var paused = new TeachingClass { Id = Guid.NewGuid(), Name = "Paused class" };
+        var archived = new TeachingClass { Id = Guid.NewGuid(), Name = "Archived class", IsArchived = true };
+        db.TeachingClasses.AddRange(active, paused, archived);
+        foreach (var (cls, status) in new[] { (active, "ACTIVE"), (paused, "SUSPENDED"), (archived, "ACTIVE") })
+        {
+            db.TeachingClassMembers.Add(new TeachingClassMember { ClassId = cls.Id, StudentId = student, Status = status });
+            db.TeachingClassSchedules.Add(new TeachingClassSchedule { ClassId = cls.Id, SessionDate = DateTime.UtcNow.Date.AddDays(status == "ACTIVE" && !cls.IsArchived ? 1 : 0), Status = "SCHEDULED" });
+            var assignment = new TeachingAssignment { Id = Guid.NewGuid(), Title = cls.Name, Status = "PUBLISHED" };
+            db.TeachingAssignments.Add(assignment);
+            db.AssignmentTargets.Add(new AssignmentTarget { AssignmentId = assignment.Id, ClassId = cls.Id, DueDate = DateTime.UtcNow.AddDays(cls == active ? 2 : 1) });
+        }
+        db.TeachingClassSchedules.Add(new TeachingClassSchedule { ClassId = active.Id, SessionDate = DateTime.UtcNow.Date, Status = "CANCELLED" });
+        var graded = new TeachingAssignment { Id = Guid.NewGuid(), Title = "Already graded", Status = "PUBLISHED" };
+        db.TeachingAssignments.Add(graded);
+        db.AssignmentTargets.Add(new AssignmentTarget { AssignmentId = graded.Id, ClassId = active.Id, DueDate = DateTime.UtcNow.AddHours(1) });
+        db.StudentAssignmentSubmissions.Add(new StudentAssignmentSubmission { AssignmentId = graded.Id, ClassId = active.Id, StudentId = student, Status = "GRADED" });
+        await db.SaveChangesAsync();
+
+        var service = new AILearningCompanionService(db, Options.Create(new GeminiOptions()), EmptyConfig());
+        var result = await service.GetRecommendationsAsync(student);
+        Assert.Contains(result.Recommendations, r => r.Category == "HOMEWORK" && r.Title.Contains("Active class"));
+        Assert.Contains(result.Recommendations, r => r.Category == "CLASS_SCHEDULE" && r.Title.Contains("Active class") && r.Reason.Contains(DateTime.UtcNow.Date.AddDays(1).ToString("dd/MM")));
+        Assert.DoesNotContain(result.Recommendations, r => r.Title.Contains("Paused class") || r.Title.Contains("Archived class") || r.Title.Contains("Already graded"));
     }
 
     [Fact]

@@ -473,12 +473,13 @@ export class LearningStateService {
   /**
    * Complete an SRS session
    */
-  public completeSrsSession(sessionXp: number = 30, count: number = 0): StudentLearningState {
+  public completeSrsSession(sessionId: string, sessionXp: number = 30, count: number = 0): StudentLearningState {
     let updated = updateLearningStreak(this.activeState);
-    updated = completeSrsSession(updated, sessionXp, count);
+    const xp = Math.min(60, Math.max(5, Math.min(50, Math.max(1, count)) * 3));
+    updated = completeSrsSession(updated, xp, count, sessionId);
     this.commitState(updated);
     if (learningApiService.isRealUser(this.activeState.studentId)) {
-      learningApiService.completeSrsSession(sessionXp, count);
+      learningApiService.completeSrsSession(sessionId, sessionXp, count);
     }
     return updated;
   }

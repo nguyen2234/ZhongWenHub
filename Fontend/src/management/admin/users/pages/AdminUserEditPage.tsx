@@ -213,7 +213,7 @@ export const AdminUserEditPage: React.FC = () => {
   const isAdmin = user.role === 'ADMIN' || user.roles?.includes('ADMIN');
 
   return <div className="a03-page a03-edit-page">
-    <header className="a03-heading"><div><button type="button" className="a03-back" onClick={() => navigate(`/management/admin/users/${id}`)}><ArrowLeft size={16} /> Chi tiết người dùng</button><p className="a03-eyebrow">CHỈNH SỬA TÀI KHOẢN</p><h1>{user.name}</h1><p className="a03-secondary">{user.email} · {user.id}</p></div><div className="a03-heading-actions"><button type="button" className="a03-button" onClick={() => navigate(`/management/admin/users/${id}`)} disabled={isSaving}>Hủy bỏ</button><button type="button" className="a03-button a03-primary" onClick={handleSubmit} disabled={isSaving}><Save size={16} />{isSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button></div></header>
+    <header className="a03-heading"><div><button type="button" className="a03-back" onClick={() => navigate(`/management/admin/users/${id}`)}><ArrowLeft size={16} /> Chi tiết người dùng</button><p className="a03-eyebrow">CHỈNH SỬA TÀI KHOẢN</p><h1>{user.name}</h1><p className="a03-secondary">{user.email} · {user.id}</p></div></header>
     {saveError && <div className="a03-notice" role="alert"><AlertCircle size={18} /><span>{saveError}</span></div>}
     <form className="a03-edit-form" onSubmit={handleSubmit}>
       <section className="a03-section"><div className="a03-section-head"><h2>Thông tin cá nhân</h2></div><div className="a03-form-grid">

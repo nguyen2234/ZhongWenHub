@@ -20,6 +20,18 @@ public sealed class VerifiedAITutorContext
     public VerifiedVocabularyInfo? VerifiedVocabulary { get; init; }
     public VerifiedExerciseInfo? VerifiedExercise { get; init; }
     public List<string> Weaknesses { get; init; } = new();
+    public VerifiedAITutorLearningBehavior? LearningBehavior { get; init; }
+}
+
+public sealed class VerifiedAITutorLearningBehavior
+{
+    public int TotalAttempts { get; init; }
+    public int? AccuracyPercent { get; init; }
+    public int HintUsageCount { get; init; }
+    public int ActiveLearningMinutes { get; init; }
+    public int TextbookSectionViews { get; init; }
+    public int TextbookAudioPlays { get; init; }
+    public int VocabularySaves { get; init; }
 }
 
 public sealed class VerifiedGrammarInfo

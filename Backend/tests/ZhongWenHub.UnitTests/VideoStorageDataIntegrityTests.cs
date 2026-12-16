@@ -40,6 +40,9 @@ public class VideoStorageDataIntegrityTests
         public Task<StorageUploadResult> UploadVideoAsync(Stream stream, string fileName, string contentType, CancellationToken cancellationToken = default) =>
             Task.FromResult(StorageUploadResult.Succeeded($"videos/{fileName}", $"https://storage/{fileName}", stream.Length, contentType));
 
+        public Task<StorageUploadResult> UploadAudioAsync(Stream stream, string fileName, string contentType, CancellationToken cancellationToken = default) =>
+            Task.FromResult(StorageUploadResult.Succeeded($"audio/{fileName}", $"https://storage/{fileName}", stream.Length, contentType));
+
         public Task<StorageUploadResult> UploadThumbnailAsync(Stream stream, string fileName, string contentType, CancellationToken cancellationToken = default) =>
             Task.FromResult(StorageUploadResult.Succeeded($"thumbnails/{fileName}", $"https://storage/{fileName}", stream.Length, contentType));
 

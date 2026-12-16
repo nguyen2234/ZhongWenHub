@@ -112,6 +112,42 @@ public class VideoStorageService : IVideoStorageService
         return await UploadInternalAsync(stream, relativePath, cleanMime, cancellationToken);
     }
 
+    public async Task<StorageUploadResult> UploadAudioAsync(
+        Stream stream,
+        string fileName,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        if (stream == null || stream.Length == 0)
+            return StorageUploadResult.Failed("Tệp audio rỗng hoặc không có nội dung.");
+        const long maxAudioSizeBytes = 20 * 1024 * 1024;
+        if (stream.Length > maxAudioSizeBytes)
+            return StorageUploadResult.Failed("Dung lượng audio vượt quá giới hạn cho phép (20 MB).");
+
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        var cleanMime = ext switch
+        {
+            ".mp3" => "audio/mpeg",
+            ".wav" => "audio/wav",
+            ".ogg" => "audio/ogg",
+            ".m4a" => "audio/mp4",
+            ".flac" => "audio/flac",
+            _ => string.Empty
+        };
+        if (string.IsNullOrEmpty(cleanMime))
+            return StorageUploadResult.Failed("Audio chỉ hỗ trợ MP3, WAV, OGG, M4A hoặc FLAC.");
+
+        if (!FileSignatureValidator.ValidateSignature(stream, cleanMime, out var detectedFormat))
+        {
+            _logger.LogWarning("Audio signature mismatch: Claimed={Claimed}, Detected={Detected}", cleanMime, detectedFormat);
+            return StorageUploadResult.Failed("Chữ ký tệp không khớp định dạng audio đã khai báo.");
+        }
+
+        var safeFileName = $"audio_{Guid.NewGuid():N}{ext}";
+        var relativePath = $"audio/{DateTime.UtcNow:yyyyMM}/{safeFileName}";
+        return await UploadInternalAsync(stream, relativePath, cleanMime, cancellationToken);
+    }
+
     public async Task<StorageUploadResult> UploadThumbnailAsync(
         Stream stream,
         string fileName,
