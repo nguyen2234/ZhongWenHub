@@ -1,5 +1,6 @@
 """Fetch Chinese captions, pinyin and YouTube's Vietnamese-translated captions."""
 import json
+import os
 import re
 import sys
 
@@ -29,10 +30,16 @@ def main():
     except ImportError:
         return 3
     try:
+        proxy_url = os.environ.get("YOUTUBE_TRANSCRIPT_PROXY", "").strip()
+        if proxy_url:
+            from youtube_transcript_api.proxies import GenericProxyConfig
+            api = YouTubeTranscriptApi(proxy_config=GenericProxyConfig(http_url=proxy_url, https_url=proxy_url))
+        else:
+            api = YouTubeTranscriptApi()
         duration_ms = int(sys.argv[2])
         if duration_ms <= 0 or duration_ms > 7_200_000:
             return 2
-        tracks = YouTubeTranscriptApi().list(sys.argv[1])
+        tracks = api.list(sys.argv[1])
         track = next((t for t in tracks if t.language_code.lower() in
                       ('zh', 'zh-hans', 'zh-cn', 'zh-hant', 'zh-tw', 'zh-hk')), None)
         if track is None:
@@ -69,8 +76,11 @@ def main():
             return 5
         print(json.dumps(result, ensure_ascii=True))
         return 0
-    except Exception:
+    except Exception as exc:
         # Avoid exposing network details, URLs or environment information.
+        from youtube_transcript_api._errors import IpBlocked, RequestBlocked
+        if isinstance(exc, (IpBlocked, RequestBlocked)):
+            return 8
         return 4
 
 

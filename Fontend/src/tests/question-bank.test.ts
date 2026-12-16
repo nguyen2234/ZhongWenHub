@@ -70,7 +70,7 @@ describe('Question Bank Frontend Contract & Privacy Rules', () => {
     }
   });
 
-  test('Phase 2 contracts expose extended review statuses, analytics and fault reporting', () => {
+  test('Content CMS keeps basic review actions and fault reporting', () => {
     expect(typeof questionBankService.reportQuestion).toBe('function');
     expect(typeof practiceQuestionBankService.reportQuestion).toBe('function');
 
@@ -79,7 +79,7 @@ describe('Question Bank Frontend Contract & Privacy Rules', () => {
       'utf-8'
     );
     expect(adminPageSrc).toContain('VALIDATED');
-    expect(adminPageSrc).toContain('NEEDS_ACADEMIC_REVIEW');
+    expect(adminPageSrc).not.toContain('NEEDS_ACADEMIC_REVIEW');
     expect(adminPageSrc).toContain('reported-issue');
 
     const practiceResultSrc = readFileSync(
@@ -89,21 +89,24 @@ describe('Question Bank Frontend Contract & Privacy Rules', () => {
     expect(practiceResultSrc).toContain('Báo lỗi câu hỏi');
   });
 
-  test('Administrative approval metadata remains distinct from human academic review', () => {
+  test('Content CMS keeps a single content approval workflow', () => {
     const adminPageSrc = readFileSync(
       resolve(import.meta.dir, '../management/admin/content/pages/AdminExerciseBankPage.tsx'),
       'utf-8'
     );
-    expect(adminPageSrc).toContain('administrativeApprovalStatus');
-    expect(adminPageSrc).toContain('Duyệt QT · Chưa GV duyệt');
+    expect(adminPageSrc).not.toContain('Duyệt QT · Chưa GV duyệt');
+    expect(adminPageSrc).not.toContain('administrativeApprovalStatus');
+    expect(adminPageSrc).not.toContain('Duyệt quản trị');
 
     const drawerSrc = readFileSync(
       resolve(import.meta.dir, '../management/admin/content/components/AdminExerciseDetailDrawer.tsx'),
       'utf-8'
     );
-    expect(drawerSrc).toContain('Phê duyệt quản trị');
-    expect(drawerSrc).toContain('Kiểm duyệt giảng viên');
-    expect(drawerSrc).toContain('humanAcademicReviewStatus');
+    expect(drawerSrc).toContain('Duyệt nội dung');
+    expect(drawerSrc).toContain('Duyệt (APPROVED)');
+    expect(drawerSrc).not.toContain('Cần chuyên môn duyệt');
+    expect(drawerSrc).not.toContain('humanAcademicReviewStatus');
+    expect(drawerSrc).not.toContain('Phê duyệt quản trị');
   });
 });
 

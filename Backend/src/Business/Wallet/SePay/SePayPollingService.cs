@@ -222,7 +222,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
             if (deposit is not null && row.TransferType == "IN" && string.Equals(row.BankAccountNumber, config.AccountNumber, StringComparison.OrdinalIgnoreCase))
             {
                 if (row.AmountVnd != deposit.Amount) row.MatchStatus = "AMOUNT_MISMATCH";
-                else if (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime < deposit.CreatedAt || !deposit.ExpiresAt.HasValue || row.TransactionAt.Value.UtcDateTime > deposit.ExpiresAt.Value) row.MatchStatus = "LATE_PAYMENT_REVIEW";
+                else if (!row.TransactionAt.HasValue || PredatesCreation(row.TransactionAt.Value, deposit.CreatedAt) || !deposit.ExpiresAt.HasValue || row.TransactionAt.Value.UtcDateTime > deposit.ExpiresAt.Value) row.MatchStatus = "LATE_PAYMENT_REVIEW";
                 else
                 {
                     deposit = await db.WalletTransactions.FirstAsync(t => t.Id == deposit.Id, cancellationToken);
@@ -257,7 +257,7 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
                     order.AdminNote = $"A second SePay transaction ({id}) matched this already fulfilled order; review the duplicate transfer.";
                 order.UpdatedAt = DateTime.UtcNow;
             }
-            else if (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime < order.CreatedAt || order.Status is not ("PENDING" or "EXPIRED")
+            else if (!row.TransactionAt.HasValue || PredatesCreation(row.TransactionAt.Value, order.CreatedAt) || order.Status is not ("PENDING" or "EXPIRED")
                 || order.ExpiresAt is { } expires && (!row.TransactionAt.HasValue || row.TransactionAt.Value.UtcDateTime > expires))
             {
                 row.MatchStatus = "LATE_PAYMENT_REVIEW";
@@ -295,6 +295,17 @@ public sealed class SePayPollingService(ApplicationDbContext db, ISePayTransacti
         var expired = await db.VietQrPaymentOrders.Where(x => x.Status == "PENDING" && x.ExpiresAt.HasValue && x.ExpiresAt <= now).ToListAsync(token);
         foreach (var order in expired) { order.Status = "EXPIRED"; order.AdminNote = "Order expired after 30 minutes without a matched payment."; order.UpdatedAt = now; }
         if (expired.Count > 0) await db.SaveChangesAsync(token);
+    }
+
+    private static bool PredatesCreation(DateTimeOffset transactionAt, DateTime createdAt)
+    {
+        var paidAt = transactionAt.UtcDateTime;
+        // Some bank feeds provide minute precision (seconds are zero). Accept
+        // the creation minute only; exact order reference and amount still apply.
+        var earliest = paidAt.Second == 0 && paidAt.Millisecond == 0
+            ? new DateTime(createdAt.Ticks - createdAt.Ticks % TimeSpan.TicksPerMinute, createdAt.Kind)
+            : createdAt;
+        return paidAt < earliest;
     }
 
     private static DateTimeOffset? ParseTransactionAt(string? value)

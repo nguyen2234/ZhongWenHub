@@ -127,6 +127,40 @@ public class WalletAndCompanionTests
     }
 
     [Fact]
+    public async Task WalletSummary_IncludesVietQrTopUpInTotalDeposited()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var userId = Guid.NewGuid();
+        await using (var db = CreateInMemoryDb(dbName))
+        {
+            var wallet = new UserWallet { Id = Guid.NewGuid(), UserId = userId, Balance = 10_000m, Currency = "VND" };
+            db.UserWallets.Add(wallet);
+            db.WalletTransactions.Add(new WalletTransaction
+            {
+                Id = Guid.NewGuid(),
+                WalletId = wallet.Id,
+                UserId = userId,
+                Amount = 10_000m,
+                BalanceBefore = 0m,
+                BalanceAfter = 10_000m,
+                TransactionType = "VIETQR_TOPUP",
+                Status = "COMPLETED",
+                PaymentProvider = "SePay",
+                ReferenceCode = "ZWH-TOPUP-TEST"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await using (var verifyDb = CreateInMemoryDb(dbName))
+        {
+            var svc = new WalletService(verifyDb, [new FakeReadyAdapter()]);
+            var summary = await svc.GetMyWalletSummaryAsync(userId);
+            Assert.Equal(10_000m, summary.BalanceVnd);
+            Assert.Equal(10_000m, summary.TotalDepositedVnd);
+        }
+    }
+
+    [Fact]
     public async Task Companion_OnlyRecommendsActiveMembershipsAndScheduledClasses()
     {
         await using var db = CreateInMemoryDb();

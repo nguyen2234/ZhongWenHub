@@ -385,40 +385,11 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', fontWeight: 700 }}>
-                    <span>Kiểm duyệt học thuật ({exercise.reviewStatus || 'DRAFT'})</span>
+                    <span>Duyệt nội dung ({exercise.reviewStatus || 'DRAFT'})</span>
                     {exercise.reviewNotes && (
                       <span style={{ fontWeight: 500, color: 'var(--muted)' }}>
                         Ghi chú hiện tại: {exercise.reviewNotes}
                       </span>
-                    )}
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: '6px',
-                      fontSize: '11px',
-                      padding: '6px 8px',
-                      borderRadius: 'var(--radius-sm)',
-                      backgroundColor: '#FFFFFF',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    <span>
-                      Phê duyệt quản trị:{' '}
-                      <strong style={{ color: exercise.administrativeApprovalStatus === 'APPROVED' ? '#0369A1' : '#64748B' }}>
-                        {exercise.administrativeApprovalStatus || 'NONE'}
-                      </strong>
-                    </span>
-                    <span>·</span>
-                    <span>
-                      Kiểm duyệt giảng viên:{' '}
-                      <strong style={{ color: exercise.humanAcademicReviewStatus === 'APPROVED_BASELINE' ? '#15803D' : '#B45309' }}>
-                        {exercise.humanAcademicReviewStatus || 'NOT_REVIEWED'}
-                      </strong>
-                    </span>
-                    {exercise.administrativeApprovalScope && (
-                      <span style={{ color: 'var(--muted)' }}>({exercise.administrativeApprovalScope})</span>
                     )}
                   </div>
                   <input
@@ -445,14 +416,6 @@ export const AdminExerciseDetailDrawer: React.FC<AdminExerciseDetailDrawerProps>
                           onClick={() => void onReviewAction(exercise.id, 'APPROVED', reviewNoteInput.trim() || undefined, false)}
                         >
                           Duyệt (APPROVED)
-                        </button>
-                        <button
-                          type="button"
-                          className="ds-btn ds-btn-secondary"
-                          style={{ height: '30px', fontSize: '11px', padding: '0 10px' }}
-                          onClick={() => void onReviewAction(exercise.id, 'NEEDS_ACADEMIC_REVIEW', reviewNoteInput.trim() || 'Chuyển giảng viên rà soát chuyên môn')}
-                        >
-                          Cần chuyên môn duyệt
                         </button>
                         <button
                           type="button"

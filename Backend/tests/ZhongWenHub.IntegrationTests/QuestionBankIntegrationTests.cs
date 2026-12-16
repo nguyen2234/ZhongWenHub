@@ -69,7 +69,7 @@ public class QuestionBankIntegrationTests : IClassFixture<CustomWebApplicationFa
             var review = await _client.PostAsJsonAsync($"/api/v1/question-bank/{item.Id}/review",
                 new ReviewQuestionRequestDto { Decision = "APPROVED", ReviewNotes = "QA review" });
             Assert.Equal(HttpStatusCode.OK, review.StatusCode);
-            // Simulate a legacy administrative approval without a human academic sign-off.
+            // Legacy academic-review metadata no longer blocks publication after content approval.
             using (var scope = _factory.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -77,7 +77,7 @@ public class QuestionBankIntegrationTests : IClassFixture<CustomWebApplicationFa
                 legacy.HumanAcademicReviewStatus = "PENDING_HUMAN_REVIEW";
                 await db.SaveChangesAsync();
             }
-            Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync($"/api/v1/question-bank/{item.Id}/publish", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await _client.PostAsync($"/api/v1/question-bank/{item.Id}/publish", null)).StatusCode);
             var edit = new UpdateQuestionBankItemDto
             {
                 Type = dto.Type, Skill = dto.Skill, HskLevel = dto.HskLevel, Difficulty = dto.Difficulty,

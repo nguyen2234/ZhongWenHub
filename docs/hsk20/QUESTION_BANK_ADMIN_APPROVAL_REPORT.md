@@ -6,6 +6,8 @@
 **PR:** `#16` (Open/Draft — kept strictly Open/Draft)  
 **Target Environments:** `ZhongWenHub_Dev`, `ZhongWenHub_Test` (`.\SQLEXPRESS`, SQL Server; **Production untouched**)
 
+> **Chính sách đã được thay thế (2026-12-15):** Quy trình CMS hiện chỉ yêu cầu duyệt nội dung cơ bản (`ReviewStatus = APPROVED`) trước khi xuất bản. `HumanAcademicReviewStatus` không còn là điều kiện chặn xuất bản. Các nút và bộ lọc phê duyệt quản trị/chuyên môn đã được gỡ khỏi CMS. Các mô tả chính sách cũ bên dưới được giữ lại làm bằng chứng lịch sử và không còn phản ánh hành vi hiện tại. Không có dữ liệu trong cơ sở dữ liệu dùng chung được thay đổi trong đợt này.
+
 ---
 
 ## 1. Phân biệt rõ Phê duyệt quản trị vs. Kiểm duyệt học thuật vs. Xuất bản

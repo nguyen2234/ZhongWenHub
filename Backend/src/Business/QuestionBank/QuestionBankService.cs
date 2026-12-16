@@ -899,11 +899,6 @@ public class QuestionBankService : IQuestionBankService
             throw new InvalidOperationException("Câu hỏi phải được duyệt (ReviewStatus = APPROVED) trước khi xuất bản (PUBLISHED).");
         }
 
-        if (!string.Equals(entity.HumanAcademicReviewStatus, "APPROVED_BASELINE", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("Câu hỏi cần được người biên tập duyệt chuyên môn trước khi xuất bản.");
-        }
-
         var val = QuestionValidationHelper.ValidateQuestion(
             entity.Type, entity.Skill, entity.HskLevel, entity.Difficulty,
             entity.Title, entity.Instruction, entity.PromptHanzi, entity.PromptPinyin,

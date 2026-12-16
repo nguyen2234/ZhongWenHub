@@ -28,6 +28,12 @@ public sealed class YouTubeTranscriptImportService(IConfiguration configuration)
     {
         if (!VideoIdPattern.IsMatch(videoId) || durationSeconds is <= 0 or > 7200)
             throw new YouTubeTranscriptImportException("Cần ID YouTube hợp lệ và thời lượng từ 1 đến 7200 giây.", 400);
+        var proxyUrl = configuration["YouTubeTranscript:ProxyUrl"];
+        if (!string.IsNullOrWhiteSpace(proxyUrl) &&
+            (!Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri) ||
+             (!string.Equals(proxyUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
+              !string.Equals(proxyUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))))
+            throw new YouTubeTranscriptImportException("Cấu hình YouTubeTranscript:ProxyUrl không hợp lệ. Hãy dùng địa chỉ proxy HTTP hoặc HTTPS.", 503);
         if (!await slots.WaitAsync(0, ct))
             throw new YouTubeTranscriptImportException("Đang có lượt nhập phụ đề khác. Vui lòng thử lại sau.", 429);
         try
@@ -44,6 +50,8 @@ public sealed class YouTubeTranscriptImportService(IConfiguration configuration)
             start.ArgumentList.Add(script);
             start.ArgumentList.Add(videoId);
             start.ArgumentList.Add((durationSeconds * 1000).ToString(CultureInfo.InvariantCulture));
+            if (!string.IsNullOrWhiteSpace(proxyUrl))
+                start.Environment["YOUTUBE_TRANSCRIPT_PROXY"] = proxyUrl;
             using var process = new Process { StartInfo = start };
             try
             {
@@ -63,6 +71,7 @@ public sealed class YouTubeTranscriptImportService(IConfiguration configuration)
                         3 => Unavailable(),
                         5 => new YouTubeTranscriptImportException("Video không có phụ đề tiếng Trung khả dụng.", 404),
                         7 => new YouTubeTranscriptImportException("YouTube không cung cấp bản dịch tiếng Việt cho phụ đề video này.", 422),
+                        8 => new YouTubeTranscriptImportException("YouTube đang chặn yêu cầu từ mạng của máy chủ. Hãy cấu hình proxy HTTP/HTTPS được phép truy cập YouTube qua YouTubeTranscript__ProxyUrl hoặc thử lại sau.", 503),
                         _ => new YouTubeTranscriptImportException("Không lấy được phụ đề YouTube. Vui lòng kiểm tra video và thử lại.", 502)
                     };
                 return ParseDraft(await output, durationSeconds);

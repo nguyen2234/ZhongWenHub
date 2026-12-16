@@ -75,7 +75,7 @@ public sealed class WalletService : IWalletService
             .ToListAsync(cancellationToken);
 
         var completed = txs.Where(t => t.Status == "COMPLETED").ToList();
-        var totalDeposited = completed.Where(t => (t.TransactionType == "DEPOSIT" || t.TransactionType == "TOP_UP") && t.Amount > 0).Sum(t => t.Amount);
+        var totalDeposited = completed.Where(t => (t.TransactionType == "DEPOSIT" || t.TransactionType == "TOP_UP" || t.TransactionType == "VIETQR_TOPUP") && t.Amount > 0).Sum(t => t.Amount);
         var totalSpent = completed.Where(t => t.TransactionType != "ADMIN_ADJUST" && t.Amount < 0).Sum(t => Math.Abs(t.Amount));
         var totalRefunded = completed.Where(t => t.TransactionType == "REFUND" && t.Amount > 0).Sum(t => t.Amount);
         var totalAdjustedUp = completed.Where(t => t.TransactionType == "ADMIN_ADJUST" && t.Amount > 0).Sum(t => t.Amount);

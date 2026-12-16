@@ -180,6 +180,30 @@ public class VietQrPaymentServiceTests
         public IDisposable? OnChange(Action<T, string?> listener) => null;
     }
 
+    [Theory]
+    [InlineData(0, "CONFIRMED", 10000)]
+    [InlineData(-1, "REFUND_REQUIRED", 0)]
+    public async Task WalletTopup_MinutePrecision_OnlyAcceptsCreationMinute(int minuteOffset, string expectedStatus, int expectedBalance)
+    {
+        using var db = CreateDb();
+        var studentId = Guid.NewGuid();
+        db.Users.Add(new ApplicationUser { Id = studentId, Email = "minute@test.local", UserName = "minute@test.local", DisplayName = "Student" });
+        db.UserWallets.Add(new UserWallet { UserId = studentId, Balance = 0m, Currency = "VND" });
+        await db.SaveChangesAsync();
+        var order = await CreateOrders(db).CreateOrderAsync(studentId, new CreateVietQrOrderRequestDto { TargetType = "WALLET_TOPUP", TargetId = Guid.NewGuid().ToString(), AmountVnd = 10000m });
+        var entity = await db.VietQrPaymentOrders.SingleAsync();
+        var minute = DateTime.UtcNow.AddMinutes(-2);
+        minute = new DateTime(minute.Ticks - minute.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
+        entity.CreatedAt = minute.AddSeconds(32);
+        await db.SaveChangesAsync();
+        var polling = CreateSePayPollingService(db, new SePayBankTransaction(9011, "MB", minute.AddMinutes(minuteOffset).AddHours(7).ToString("yyyy-MM-dd HH:mm:ss"), "0123456789", null, order.OrderCode, 10000m, 0m, "TEST-MINUTE", "MB"));
+        await polling.PollOnceAsync();
+        await polling.PollOnceAsync();
+        Assert.Equal(expectedStatus, entity.Status);
+        Assert.Equal((decimal)expectedBalance, (await db.UserWallets.SingleAsync()).Balance);
+        Assert.Equal(expectedBalance > 0 ? 1 : 0, await db.WalletTransactions.CountAsync());
+    }
+
     [Fact]
     public async Task WalletTopup_RequiresMatchingAmount_AndCreditsOnce()
     {
