@@ -85,6 +85,8 @@ public sealed class AIExerciseService : IAIExerciseService
         var (sourceContextText, sourceReviewNote) = await BuildVerifiedSourceContextAsync(
             userId, hskLevel, request.LessonId, sourceType, cancellationToken);
 
+        var conceptMetadata = await ResolveConceptMetadataAsync(sourceType, hskLevel, sourceContextText, cancellationToken);
+
         if (string.IsNullOrWhiteSpace(sourceContextText))
         {
             throw AITutorException.BadRequest("Không có đủ dữ liệu nguồn hợp lệ để tạo bài tập cho lựa chọn này.");
@@ -124,6 +126,11 @@ public sealed class AIExerciseService : IAIExerciseService
             sourceReviewNote,
             aiResponse.RawText,
             count);
+
+        foreach (var entity in validatedEntities)
+        {
+            entity.MetadataJson = MergeConceptMetadata(entity.MetadataJson, conceptMetadata);
+        }
 
         if (validatedEntities.Count == 0)
         {
@@ -210,6 +217,7 @@ public sealed class AIExerciseService : IAIExerciseService
 
             var skillCategory = MapSkillCategory(exercise.ExerciseType, exercise.SourceType);
             var now = DateTime.UtcNow;
+            var conceptMetadataForAttempt = ReadConceptMetadata(exercise.MetadataJson);
 
             var attempt = new AiExerciseAttempt
             {
@@ -228,8 +236,8 @@ public sealed class AIExerciseService : IAIExerciseService
                 UserId = userId,
                 ExerciseId = $"ai_{exercise.Id}",
                 QuestionId = exercise.Id.ToString(),
-                KnowledgePointId = exercise.SourceType,
-                TopicTitle = exercise.PromptZh,
+                KnowledgePointId = conceptMetadataForAttempt?.KnowledgePointId ?? exercise.SourceType,
+                TopicTitle = conceptMetadataForAttempt?.Title ?? exercise.PromptZh,
                 Category = skillCategory,
                 HskLevel = exercise.HskLevel,
                 UserAnswer = userAnswerText,
@@ -498,6 +506,8 @@ public sealed class AIExerciseService : IAIExerciseService
                     if (parsed.Count > 0 && !recentSet.Contains(parsed[0].PromptZh))
                     {
                         generated = parsed[0];
+                        generated.MetadataJson = MergeConceptMetadata(generated.MetadataJson,
+                            await ResolveConceptMetadataAsync(slotSourceType, targetHsk, sourceText, cancellationToken));
                         generated.OriginTag = "AI_GENERATED";
                         generated.AcademicStatus = "UNAPPROVED_EXPERIMENTAL";
                     }
@@ -516,6 +526,8 @@ public sealed class AIExerciseService : IAIExerciseService
 
             if (generated != null)
             {
+                generated.MetadataJson ??= MergeConceptMetadata(null,
+                    await ResolveFallbackConceptMetadataAsync(generated, targetHsk, cancellationToken));
                 recentSet.Add(generated.PromptZh);
                 sessionExercises.Add(generated);
             }
@@ -1153,7 +1165,7 @@ public sealed class AIExerciseService : IAIExerciseService
                     !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix))
                 .OrderByDescending(a => a.AttemptedAt)
                 .Take(10)
-                .Select(a => new { a.TopicTitle, a.Category, a.HskLevel })
+                .Select(a => new { a.TopicTitle, a.Category, a.HskLevel, a.KnowledgePointId })
                 .ToListAsync(cancellationToken);
 
             if (weakAttempts.Count > 0)
@@ -1162,7 +1174,10 @@ public sealed class AIExerciseService : IAIExerciseService
                     .Select(w => $"{w.TopicTitle} ({w.Category}, HSK {w.HskLevel})")
                     .Distinct()
                     .Take(5);
-                return (string.Join("\n", topics), "Sinh từ lỗi sai thực tế của học viên (AI_GENERATED).");
+                var exactConcept = weakAttempts.Select(x => x.KnowledgePointId)
+                    .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && (x.StartsWith("grammar:", StringComparison.OrdinalIgnoreCase) || x.StartsWith("vocabulary:", StringComparison.OrdinalIgnoreCase)));
+                var marker = exactConcept != null ? $"[CONCEPT_ID:{exactConcept[(exactConcept.IndexOf(':') + 1)..]}]\n" : string.Empty;
+                return (marker + string.Join("\n", topics), "Sinh từ lỗi sai thực tế của học viên (AI_GENERATED).");
             }
         }
 
@@ -1180,14 +1195,14 @@ public sealed class AIExerciseService : IAIExerciseService
 
             var gps = await gpQuery
                 .OrderBy(g => g.Title)
-                .Take(5)
-                .Select(g => new { g.Title, g.StructureFormula, g.Explanation })
+                .Take(1)
+                .Select(g => new { g.Id, g.Title, g.StructureFormula, g.Explanation })
                 .ToListAsync(cancellationToken);
 
             if (gps.Count > 0)
             {
                 var text = string.Join("\n", gps.Select(g => $"- {g.Title}: {g.StructureFormula} ({g.Explanation})"));
-                return (text, "Sinh từ điểm ngữ pháp trong kho dữ liệu; bài tập gắn nhãn AI_GENERATED.");
+                return ($"[CONCEPT_ID:{gps[0].Id}]\n{text}", "Sinh từ điểm ngữ pháp trong kho dữ liệu; bài tập gắn nhãn AI_GENERATED.");
             }
         }
 
@@ -1232,18 +1247,85 @@ public sealed class AIExerciseService : IAIExerciseService
 
         var vocabs = await vocabQuery
             .OrderBy(v => v.Hanzi)
-            .Take(8)
-            .Select(v => new { v.Hanzi, v.Pinyin, v.MeaningVi })
+            .Take(1)
+            .Select(v => new { v.Id, v.Hanzi, v.Pinyin, v.MeaningVi })
             .ToListAsync(cancellationToken);
 
         if (vocabs.Count > 0)
         {
-            var vocabText = string.Join("\n", vocabs.Select(v => $"- {v.Hanzi} ({v.Pinyin}): {v.MeaningVi}"));
+            var vocabText = $"[CONCEPT_ID:{vocabs[0].Id}]\n- {vocabs[0].Hanzi} ({vocabs[0].Pinyin}): {vocabs[0].MeaningVi}";
             return (vocabText, "Sinh từ từ vựng HSK 2.0; bài tập gắn nhãn AI_GENERATED.");
         }
 
         return ("- 你好 (nǐ hǎo): Xin chào\n- 谢谢 (xièxie): Cảm ơn", "Dữ liệu mẫu cơ bản HSK.");
     }
+
+    private async Task<ConceptMetadata?> ResolveConceptMetadataAsync(string sourceType, int hskLevel, string sourceText, CancellationToken cancellationToken)
+    {
+        var idMarker = "[CONCEPT_ID:";
+        var start = sourceText.IndexOf(idMarker, StringComparison.Ordinal);
+        if (start < 0) return null;
+        start += idMarker.Length;
+        var end = sourceText.IndexOf(']', start);
+        if (end <= start || !Guid.TryParse(sourceText[start..end], out var sourceId)) return null;
+
+        if (sourceType.Equals("GRAMMAR", StringComparison.OrdinalIgnoreCase) || sourceType.Equals("WEAKNESS", StringComparison.OrdinalIgnoreCase))
+        {
+            var point = await _dbContext.GrammarPoints.AsNoTracking()
+                .Where(x => x.Id == sourceId && (sourceType == "WEAKNESS" || x.HskLevel == hskLevel) && x.Status == "PUBLISHED")
+                .Select(x => new { x.Id, x.Code, x.Title }).FirstOrDefaultAsync(cancellationToken);
+            return point == null ? null : new ConceptMetadata($"grammar:{point.Id:N}", point.Title, "grammar", point.Id.ToString("D"));
+        }
+
+        var vocab = await _dbContext.Vocabularies.AsNoTracking()
+            .Where(x => x.Id == sourceId && (sourceType == "WEAKNESS" || x.HskLevel == hskLevel) && x.Status == "PUBLISHED")
+            .Select(x => new { x.Id, x.Hanzi, x.MeaningVi }).FirstOrDefaultAsync(cancellationToken);
+        return vocab == null ? null : new ConceptMetadata($"vocabulary:{vocab.Id:N}", $"{vocab.Hanzi} — {vocab.MeaningVi}", "vocabulary", vocab.Id.ToString("D"));
+    }
+
+    private async Task<ConceptMetadata?> ResolveFallbackConceptMetadataAsync(AiGeneratedExercise exercise, int hskLevel, CancellationToken cancellationToken)
+    {
+        if (exercise.SourceType == "GRAMMAR")
+        {
+            var points = await _dbContext.GrammarPoints.AsNoTracking()
+                .Where(x => x.HskLevel == hskLevel && x.Status == "PUBLISHED" && x.StructureFormula == exercise.CorrectAnswer)
+                .Select(x => new { x.Id, x.Title }).Take(2).ToListAsync(cancellationToken);
+            return points.Count == 1 ? new ConceptMetadata($"grammar:{points[0].Id:N}", points[0].Title, "grammar", points[0].Id.ToString("D")) : null;
+        }
+
+        var answer = exercise.CorrectAnswer;
+        if (string.IsNullOrWhiteSpace(answer)) return null;
+        var matches = await _dbContext.Vocabularies.AsNoTracking()
+            .Where(x => x.HskLevel == hskLevel && x.Status == "PUBLISHED" &&
+                (x.Hanzi == answer || x.Pinyin == answer || x.MeaningVi == answer))
+            .Select(x => new { x.Id, x.Hanzi, x.MeaningVi }).Take(2).ToListAsync(cancellationToken);
+        return matches.Count == 1
+            ? new ConceptMetadata($"vocabulary:{matches[0].Id:N}", $"{matches[0].Hanzi} — {matches[0].MeaningVi}", "vocabulary", matches[0].Id.ToString("D"))
+            : null;
+    }
+
+    private static string? MergeConceptMetadata(string? existingJson, ConceptMetadata? concept)
+    {
+        if (concept == null) return existingJson;
+        return JsonSerializer.Serialize(new { knowledgePointId = concept.KnowledgePointId, title = concept.Title, skill = concept.Skill, sourceId = concept.SourceId, priorMetadata = existingJson }, JsonOptions);
+    }
+
+    private static ConceptMetadata? ReadConceptMetadata(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            string? Get(string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            var key = Get("knowledgePointId");
+            var title = Get("title");
+            return key == null || title == null ? null : new ConceptMetadata(key, title, Get("skill") ?? "vocabulary", Get("sourceId"));
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private sealed record ConceptMetadata(string KnowledgePointId, string Title, string Skill, string? SourceId);
 
     private static (string Text, bool AcademicApproved) ExtractReadingSentencesOnly(string dialogueJson)
     {
