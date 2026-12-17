@@ -22,6 +22,7 @@ import {
   type AIErrorAnalysisDetail,
   type AiExerciseAttemptResult,
   type AiGeneratedExercise,
+  type CompetencyProfile,
 } from '../../services/ai-learning-engine.service';
 
 const EXERCISE_TYPE_LABELS: { value: string; label: string }[] = [
@@ -58,6 +59,9 @@ export const AIExerciseGeneratorPage: React.FC = () => {
   const [adaptiveCount, setAdaptiveCount] = useState<number>(5);
   const [includeSrsDue, setIncludeSrsDue] = useState<boolean>(true);
   const [adaptiveSession, setAdaptiveSession] = useState<AdaptiveSession | null>(null);
+  const [sessionBaseline, setSessionBaseline] = useState<CompetencyProfile | null>(null);
+  const [sessionReassessment, setSessionReassessment] = useState<CompetencyProfile | null>(null);
+  const [reassessmentLoading, setReassessmentLoading] = useState(false);
 
   // Custom Generator States
   const [hskLevel, setHskLevel] = useState<number>(() => {
@@ -68,12 +72,17 @@ export const AIExerciseGeneratorPage: React.FC = () => {
   const [exerciseType, setExerciseType] = useState<string>('multiple-choice');
   const [count, setCount] = useState<number>(3);
   const [exercises, setExercises] = useState<AiGeneratedExercise[]>([]);
+  const [exerciseOpenedAt, setExerciseOpenedAt] = useState<Record<string, number>>({});
+  const [exerciseSessionIds, setExerciseSessionIds] = useState<Record<string, string>>({});
 
   // Shared Interaction States
   const [selectedIndexes, setSelectedIndexes] = useState<Record<string, number>>({});
   const [textAnswers, setTextAnswers] = useState<Record<string, string>>({});
   const [attemptResults, setAttemptResults] = useState<Record<string, AiExerciseAttemptResult>>({});
   const [manualErrorAnalysis, setManualErrorAnalysis] = useState<Record<string, AIErrorAnalysisDetail>>({});
+  const [selectionChanges, setSelectionChanges] = useState<Record<string, number>>({});
+  const [answerRevisions, setAnswerRevisions] = useState<Record<string, number>>({});
+  const [hintOpens, setHintOpens] = useState<Record<string, number>>({});
 
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
@@ -99,7 +108,13 @@ export const AIExerciseGeneratorPage: React.FC = () => {
         }
 
         const list = await aiLearningEngineService.listAiExercises(hskLevel);
-        if (active) setExercises(list);
+        if (active) {
+          setExercises(list);
+          const sessionStartedAt = Date.now();
+          setExerciseOpenedAt({});
+          const sessionId = `ai-practice-${globalThis.crypto?.randomUUID?.() ?? sessionStartedAt}`;
+          setExerciseSessionIds(Object.fromEntries(list.map((item) => [item.id, sessionId])));
+        }
       } catch (err) {
         if (active) setErrorMsg(err instanceof Error ? err.message : 'Không thể tải dữ liệu ban đầu.');
       } finally {
@@ -119,12 +134,27 @@ export const AIExerciseGeneratorPage: React.FC = () => {
       setErrorMsg(null);
       const session = await aiLearningEngineService.generateAdaptiveSession({
         targetHskLevel: adaptiveHsk,
+        targetKnowledgePointId: searchParams.get('concept') ?? undefined,
         focusSkill: adaptiveFocusSkill,
         questionCount: adaptiveCount,
         includeSrsDue: includeSrsDue,
         preferWeakness: true,
       });
+      const baseline = searchParams.get('concept')
+        ? await aiLearningEngineService.getCompetencyProfile().catch(() => null)
+        : null;
       setAdaptiveSession(session);
+      setSessionBaseline(baseline);
+      setSessionReassessment(null);
+      setExerciseOpenedAt((previous) => {
+        const next = { ...previous };
+        session.questions.forEach((item) => { delete next[item.id]; });
+        return next;
+      });
+      setExerciseSessionIds((previous) => ({
+        ...previous,
+        ...Object.fromEntries(session.questions.map((item) => [item.id, session.sessionId])),
+      }));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể tạo phiên luyện tập thích ứng lúc này.');
     } finally {
@@ -144,11 +174,18 @@ export const AIExerciseGeneratorPage: React.FC = () => {
         count,
       });
       setExercises((prev) => [...created, ...prev]);
+      const sessionStartedAt = Date.now();
+      const sessionId = `ai-practice-${globalThis.crypto?.randomUUID?.() ?? sessionStartedAt}`;
+      setExerciseSessionIds((prev) => ({ ...prev, ...Object.fromEntries(created.map((item) => [item.id, sessionId])) }));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể tạo bài tập AI lúc này.');
     } finally {
       setGenerating(false);
     }
+  };
+
+  const activateExerciseTimer = (exId: string) => {
+    setExerciseOpenedAt((previous) => previous[exId] ? previous : { ...previous, [exId]: Date.now() });
   };
 
   // Submit Attempt
@@ -157,11 +194,29 @@ export const AIExerciseGeneratorPage: React.FC = () => {
       setErrorMsg(null);
       const selectedIdx = selectedIndexes[exId];
       const textAnswer = textAnswers[exId];
+      activateExerciseTimer(exId);
       const result = await aiLearningEngineService.submitAiExerciseAttempt(exId, {
         selectedIndex: selectedIdx,
         userAnswer: textAnswer,
+        sessionId: exerciseSessionIds[exId],
+        responseTimeMs: Math.min(3600000, Math.max(0, Date.now() - Number(exerciseOpenedAt[exId] ?? Date.now()))),
+        selectionChangeCount: selectionChanges[exId] ?? 0,
+        answerRevisionCount: answerRevisions[exId] ?? 0,
+        hintOpenCount: hintOpens[exId] ?? 0,
+        wasSkipped: false,
       });
-      setAttemptResults((prev) => ({ ...prev, [exId]: result }));
+      const nextResults = { ...attemptResults, [exId]: result };
+      setAttemptResults(nextResults);
+      if (adaptiveSession && searchParams.get('concept') && adaptiveSession.questions.every((question) => nextResults[question.id])) {
+        setReassessmentLoading(true);
+        try {
+          setSessionReassessment(await aiLearningEngineService.getCompetencyProfile(adaptiveSession.sessionId));
+        } catch {
+          setErrorMsg('ChÆ°a táº£i Ä‘Æ°á»£c há»“ sÆ¡ sau phiÃªn. Báº¡n cÃ³ thá»ƒ xem láº¡i trong Káº¿t quáº£ há»c táº­p.');
+        } finally {
+          setReassessmentLoading(false);
+        }
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể nộp bài tập.');
     }
@@ -363,6 +418,26 @@ export const AIExerciseGeneratorPage: React.FC = () => {
               </div>
             </div>
           )}
+          {adaptiveSession && searchParams.get('concept') && (
+            <section aria-live="polite" aria-label="Đánh giá lại sau phiên" style={{ padding: '14px 16px', borderRadius: '12px', backgroundColor: '#faf9f7', border: '1px solid var(--border)', fontSize: '13px' }}>
+              <strong>Đánh giá lại sau phiên</strong>
+              {reassessmentLoading ? <p>Đang cập nhật hồ sơ năng lực…</p> : sessionReassessment ? (() => {
+                const concept = searchParams.get('concept')!;
+                const before = sessionBaseline?.topWeakConcepts.find((item) => item.knowledgePointId === concept);
+                const after = sessionReassessment.topWeakConcepts.find((item) => item.knowledgePointId === concept);
+                return <p style={{ margin: '6px 0 0' }}>
+                  {before ? `Trước phiên: ${before.incorrectAttempts}/${before.totalAttempts} lần sai.` : 'Trước phiên: chưa đủ dữ liệu đánh giá.'}{' '}
+                  {after ? `Sau khi ghi nhận câu trả lời: ${after.incorrectAttempts}/${after.totalAttempts} lần sai.` : 'Dữ liệu hiện không còn trong nhóm điểm yếu.'}{' '}
+                  Kết quả một phiên chưa đủ để kết luận đã thành thạo; hồ sơ tiếp tục cập nhật khi có thêm bằng chứng.
+                  {sessionReassessment.recentSnapshots?.filter((snapshot) => snapshot.knowledgePointId === concept).slice(0, 5).map((snapshot) => (
+                    <span key={`${snapshot.sessionId}-${snapshot.knowledgePointId}`} style={{ display: 'block', marginTop: '4px' }}>
+                      Lịch sử {new Date(snapshot.assessedAt).toLocaleDateString('vi-VN')}: {snapshot.incorrectAttempts}/{snapshot.totalAttempts} lần sai, tin cậy {Math.round(snapshot.confidenceScore * 100)}%.
+                    </span>
+                  ))}
+                </p>;
+              })() : <p style={{ margin: '6px 0 0' }}>Hoàn thành các câu trong phiên để hệ thống cập nhật hồ sơ. Một phiên đơn lẻ chưa đủ để kết luận đã thành thạo.</p>}
+            </section>
+          )}
         </div>
       ) : (
         <div style={{ padding: '18px 20px', borderRadius: '16px', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', alignItems: 'end' }}>
@@ -511,7 +586,13 @@ export const AIExerciseGeneratorPage: React.FC = () => {
                   key={`${ex.id}-${optIdx}`}
                   type="button"
                   disabled={isLocked}
-                  onClick={() => setSelectedIndexes((prev) => ({ ...prev, [ex.id]: optIdx }))}
+                  onClick={() => {
+                    if (selectedIndexes[ex.id] !== undefined && selectedIndexes[ex.id] !== optIdx) {
+                      setSelectionChanges((counts) => ({ ...counts, [ex.id]: (counts[ex.id] ?? 0) + 1 }));
+                    }
+                    activateExerciseTimer(ex.id);
+                    setSelectedIndexes((previous) => ({ ...previous, [ex.id]: optIdx }));
+                  }}
                   style={{
                     textAlign: 'left',
                     padding: '10px 12px',
@@ -533,7 +614,13 @@ export const AIExerciseGeneratorPage: React.FC = () => {
             type="text"
             disabled={Boolean(result)}
             value={textAnswers[ex.id] || ''}
-            onChange={(e) => setTextAnswers((prev) => ({ ...prev, [ex.id]: e.target.value }))}
+            onChange={(e) => {
+              activateExerciseTimer(ex.id);
+              if (textAnswers[ex.id]?.length && textAnswers[ex.id] !== e.target.value) {
+                setAnswerRevisions((counts) => ({ ...counts, [ex.id]: (counts[ex.id] ?? 0) + 1 }));
+              }
+              setTextAnswers((prev) => ({ ...prev, [ex.id]: e.target.value }));
+            }}
             placeholder="Nhập câu trả lời tiếng Trung của bạn..."
             style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--background)', fontSize: '14px' }}
           />
@@ -588,7 +675,18 @@ export const AIExerciseGeneratorPage: React.FC = () => {
                 <button
                   type="button"
                   disabled={analyzingId === ex.id}
-                  onClick={() =>
+                  onClick={() => {
+                    const nextHintCount = (hintOpens[ex.id] ?? 0) + 1;
+                    setHintOpens((counts) => ({ ...counts, [ex.id]: nextHintCount }));
+                    void aiLearningEngineService.submitAiExerciseAttempt(ex.id, {
+                      selectedIndex: selectedIndexes[ex.id],
+                      userAnswer: textAnswers[ex.id],
+                      sessionId: exerciseSessionIds[ex.id],
+                      responseTimeMs: Math.min(3600000, Math.max(0, Date.now() - Number(exerciseOpenedAt[ex.id] ?? Date.now()))),
+                      selectionChangeCount: selectionChanges[ex.id] ?? 0,
+                      answerRevisionCount: answerRevisions[ex.id] ?? 0,
+                      hintOpenCount: nextHintCount,
+                    }).catch(() => undefined);
                     void handleRequestDeepAnalysis(
                       ex.id,
                       ex.promptZh,
@@ -596,8 +694,8 @@ export const AIExerciseGeneratorPage: React.FC = () => {
                       result.correctAnswer || '',
                       result.skillCategory,
                       ex.hskLevel
-                    )
-                  }
+                    );
+                  }}
                   style={{
                     padding: '4px 10px',
                     borderRadius: '8px',

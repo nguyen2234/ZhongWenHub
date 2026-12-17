@@ -190,7 +190,7 @@ public sealed class RecommendationEngineV2 : IRecommendationEngineV2
         }
 
         // Candidate 2: Top Weak Concept Remediation
-        var topWeak = competency.TopWeakConcepts.FirstOrDefault();
+        var topWeak = competency.TopWeakConcepts.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.RecommendedActionRoute));
         if (topWeak != null)
         {
             var deficit = Math.Clamp(1.0 - topWeak.MasteryScore, 0.2, 0.9);
@@ -201,16 +201,26 @@ public sealed class RecommendationEngineV2 : IRecommendationEngineV2
             {
                 Id = $"rec-weak-{topWeak.ConceptCode}",
                 Category = "weak-skill",
-                Title = $"Củng cố điểm yếu: {topWeak.TitleVi}",
+                Title = topWeak.EvidenceStatus == "CONFIRMED"
+                    ? $"Củng cố điểm yếu đã xác nhận: {topWeak.TitleVi}"
+                    : $"Kiểm tra thêm kiến thức: {topWeak.TitleVi}",
                 UtilityScore = Math.Round(utility, 3),
-                Reason = $"Độ thành thạo ước tính hiện tại là {Math.Round(topWeak.MasteryScore * 100, 1)}% với {topWeak.IncorrectAttempts} lần làm bài chưa chính xác.",
+                Reason = topWeak.EvidenceStatus == "CONFIRMED"
+                    ? $"Bạn sai {topWeak.IncorrectAttempts}/{topWeak.TotalAttempts} lượt ở kiến thức này qua nhiều lần luyện; độ tin cậy {Math.Round(topWeak.ConfidenceScore * 100, 0)}%."
+                    : $"Tín hiệu ban đầu: sai {topWeak.IncorrectAttempts}/{topWeak.TotalAttempts} lượt; độ tin cậy {Math.Round(topWeak.ConfidenceScore * 100, 0)}%. Bài ngắn này giúp kiểm tra thêm trước khi kết luận.",
                 PedagogicalGoalVi = "Lấp lỗ hổng kiến thức ngữ pháp/từ vựng thông qua bài tập thực hành thích ứng có hỗ trợ giải thích sư phạm.",
                 EvidenceData = new Dictionary<string, object>
                 {
                     { "conceptCode", topWeak.ConceptCode },
+                    { "titleVi", topWeak.TitleVi },
+                    { "hskLevel", topWeak.HskLevel },
                     { "masteryPercent", Math.Round(topWeak.MasteryScore * 100, 1) },
+                    { "totalAttempts", topWeak.TotalAttempts },
                     { "incorrectAttempts", topWeak.IncorrectAttempts },
-                    { "skillCategory", topWeak.SkillCategory }
+                    { "skillCategory", topWeak.SkillCategory },
+                    { "evidenceStatus", topWeak.EvidenceStatus },
+                    { "confidenceScore", topWeak.ConfidenceScore },
+                    { "knowledgePointId", topWeak.KnowledgePointId }
                 },
                 EstimatedMinutes = estimatedTime,
                 DestinationRoute = topWeak.RecommendedActionRoute,

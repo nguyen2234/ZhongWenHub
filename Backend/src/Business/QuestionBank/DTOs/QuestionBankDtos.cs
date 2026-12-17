@@ -423,6 +423,15 @@ public class PracticeSessionDto
 public class SubmitPracticeAnswerDto
 {
     public Guid QuestionId { get; set; }
+    [Range(0, 3600000)]
+    public int? ResponseTimeMs { get; set; }
+    [Range(0, 100)]
+    public int SelectionChangeCount { get; set; }
+    [Range(0, 100)]
+    public int AnswerRevisionCount { get; set; }
+    [Range(0, 100)]
+    public int HintOpenCount { get; set; }
+    public bool WasSkipped { get; set; }
     public int? SelectedOption { get; set; }
     public List<string>? OrderedTokens { get; set; }
     public List<string>? MatchedPairs { get; set; }

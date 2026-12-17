@@ -16,6 +16,8 @@ namespace ZhongWenHub.Business.AILearning.Services.Competency;
 public sealed class CompetencyProfileService : ICompetencyProfileService
 {
     private const int MaxAttemptsWindow = 200;
+    private const int MinimumWeakConceptAttempts = 4;
+    private const int MinimumWeakConceptIncorrectAttempts = 2;
 
     private static readonly (string Key, string Label)[] MacroSkills =
     {
@@ -57,7 +59,11 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
                 NormalizeConceptKey(a.KnowledgePointId, NormalizeSkill(a.Category)),
                 a.HskLevel,
                 a.IsCorrect,
-                a.AttemptedAt))
+                a.AttemptedAt,
+                !string.IsNullOrWhiteSpace(a.QuestionId) ? $"question:{a.QuestionId}" : !string.IsNullOrWhiteSpace(a.ExerciseId) ? $"exercise:{a.ExerciseId}" : $"practice-attempt:{a.Id:N}",
+                a.SessionId,
+                a.ResponseTimeMs,
+                a.WasSkipped))
             .ToListAsync(cancellationToken);
 
         // Fetch recent AI-generated exercise attempts with window cap
@@ -77,7 +83,13 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
                 metadata.KnowledgePointId ?? $"ai:{a.AiExerciseId:N}",
                 a.AiExercise != null ? a.AiExercise.HskLevel : selectedHsk,
                 a.IsCorrect,
-                a.AttemptedAt);
+                a.AttemptedAt,
+                !string.IsNullOrWhiteSpace(a.AiExercise?.PromptZh)
+                    ? $"ai-prompt:{NormalizeEvidencePrompt(a.AiExercise.PromptZh)}"
+                    : $"ai-exercise:{a.AiExerciseId:N}",
+                a.SessionId,
+                a.ResponseTimeMs,
+                a.WasSkipped);
         }).ToList();
 
         // Fetch valid authentic audio speaking attempts (exclude DirectText input)
@@ -98,7 +110,11 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
                 $"speaking:{a.PracticeType}:hsk{a.HskLevel}",
                 a.HskLevel,
                 a.TranscriptAccuracyPercent >= 70.0,
-                a.AttemptedAt))
+                a.AttemptedAt,
+                $"speaking-attempt:{a.Id:N}",
+                null,
+                null,
+                false))
             .ToList();
 
         // Fetch Vocabulary SRS summary with SQL Server aggregation (no entity materialization)
@@ -121,8 +137,68 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
             .OrderBy(a => a.AttemptedAt)
             .ToList();
 
+        // Keep one observation per item in each session for quality analysis. Repeating
+        // an item does not create a new item, while earlier sessions remain a baseline.
+        var sessionEvidence = allAttempts
+            .Where(a => !string.IsNullOrWhiteSpace(a.SessionId) && !a.WasSkipped)
+            .GroupBy(a => SessionItemKey(a), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(a => a.AttemptedAt).First())
+            .ToList();
+
+        // Signal A: an entire session contains repeated ultra-fast answers.
+        var fastSessionIds = sessionEvidence
+            .Where(a => a.ResponseTimeMs.HasValue)
+            .GroupBy(a => a.SessionId!, StringComparer.Ordinal)
+            .Where(g => g.Count() >= 4 && g.Count(a => a.ResponseTimeMs <= 250) / (double)g.Count() >= 0.8)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Signal B: a concept's session result differs sharply from an earlier personal
+        // baseline with enough items. This flags a review opportunity; it cannot explain why.
+        var accuracyShiftKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var accuracyShiftSessionIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var currentSessionConcept in sessionEvidence.GroupBy(a => $"{a.SessionId}|{a.ConceptKey}", StringComparer.OrdinalIgnoreCase))
+        {
+            var current = currentSessionConcept.ToList();
+            if (current.Count < 4) continue;
+            var sessionId = current[0].SessionId!;
+            var conceptKey = current[0].ConceptKey;
+            var startedAt = current.Min(a => a.AttemptedAt);
+            var baseline = sessionEvidence
+                .Where(a => a.ConceptKey == conceptKey && a.SessionId != sessionId && a.AttemptedAt < startedAt)
+                .GroupBy(a => a.EvidenceId, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.OrderByDescending(a => a.AttemptedAt).First())
+                .ToList();
+            var baselineSessionCount = baseline.Select(a => a.SessionId).Where(id => id is not null).Distinct(StringComparer.Ordinal).Count();
+            if (baseline.Count < 8 || baselineSessionCount < 2) continue;
+
+            var baselineAccuracy = baseline.Count(a => a.IsCorrect) / (double)baseline.Count;
+            var sessionAccuracy = current.Count(a => a.IsCorrect) / (double)current.Count;
+            var isLargeDrop = baselineAccuracy - sessionAccuracy >= 0.50 && sessionAccuracy <= 0.25;
+            var isLargeJump = sessionAccuracy - baselineAccuracy >= 0.50 && sessionAccuracy >= 0.85;
+            if (!isLargeDrop && !isLargeJump) continue;
+            accuracyShiftKeys.Add($"{sessionId}|{conceptKey}");
+            accuracyShiftSessionIds.Add(sessionId);
+        }
+
+        var lowReliabilitySessionIds = fastSessionIds
+            .Concat(accuracyShiftSessionIds)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Exclude flagged session/concept evidence before deduping across sessions, so
+        // an earlier reliable answer remains available if a later session is unusual.
+        var reliableAttempts = allAttempts
+            .Where(a => !a.WasSkipped)
+            .Where(a => string.IsNullOrWhiteSpace(a.SessionId) ||
+                (!fastSessionIds.Contains(a.SessionId) && !accuracyShiftKeys.Contains($"{a.SessionId}|{a.ConceptKey}")))
+            .GroupBy(a => $"{a.SkillCategory}|{a.ConceptKey}|{a.EvidenceId}", StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(a => a.AttemptedAt).First())
+            .OrderBy(a => a.AttemptedAt)
+            .ToList();
+
         var totalEvals = allAttempts.Count;
-        var unclassifiedCount = allAttempts.Count(a => a.SkillCategory.StartsWith("unclassified", StringComparison.OrdinalIgnoreCase));
+        var reliableEvalCount = reliableAttempts.Count;
+        var unclassifiedCount = reliableAttempts.Count(a => a.SkillCategory.StartsWith("unclassified", StringComparison.OrdinalIgnoreCase));
 
         // Process Macro Skills
         var skillDtos = new List<SkillCompetencyDto>();
@@ -131,7 +207,7 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
 
         foreach (var (key, label) in MacroSkills)
         {
-            var attemptsForSkill = allAttempts.Where(a => a.SkillCategory == key).ToList();
+            var attemptsForSkill = reliableAttempts.Where(a => a.SkillCategory == key).ToList();
             var count = attemptsForSkill.Count;
 
             // Transparent handling of speaking/pronunciation
@@ -253,21 +329,21 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
             : 0.0;
 
         var assessmentStatus = "NOT_ASSESSED";
-        if (totalEvals >= 15 && overallConfidence >= 0.70)
+        if (reliableEvalCount >= 15 && overallConfidence >= 0.70)
         {
             assessmentStatus = "CALIBRATED";
         }
-        else if (totalEvals >= 5)
+        else if (reliableEvalCount >= 5)
         {
             assessmentStatus = "ASSESSED";
         }
-        else if (totalEvals > 0)
+        else if (reliableEvalCount > 0 || totalEvals > 0)
         {
             assessmentStatus = "IN_PROGRESS";
         }
 
         // Extract Top Weak Concepts with unique and stable ConceptCode
-        var weakConcepts = allAttempts
+        var weakConcepts = reliableAttempts
             .Where(a => !string.IsNullOrWhiteSpace(a.TopicTitle) && !a.SkillCategory.StartsWith("unclassified"))
             .GroupBy(a => new { a.ConceptKey, a.TopicTitle, a.SkillCategory, a.HskLevel })
             .Select(g =>
@@ -287,15 +363,22 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
                     Total = total,
                     Incorrect = incorrect,
                     MasteryScore = bkt,
+                    ConfidenceScore = conf,
+                    DistinctSessionCount = g.Where(a => !string.IsNullOrWhiteSpace(a.SessionId))
+                        .Select(a => a.SessionId).Distinct(StringComparer.Ordinal).Count(),
                     Tier = tier
                 };
             })
-            .Where(x => x.Incorrect > 0 && (x.MasteryScore < 0.65 || x.Incorrect >= 2))
+            // A single mistake is not enough to label a learner weak in a concept.
+            .Where(x => x.Total >= MinimumWeakConceptAttempts
+                && x.Incorrect >= MinimumWeakConceptIncorrectAttempts
+                && x.Incorrect * 1.0 / x.Total >= 0.40)
             .OrderByDescending(x => x.Incorrect)
             .ThenBy(x => x.MasteryScore)
             .Take(5)
             .Select(x => new WeakConceptDto
             {
+                KnowledgePointId = x.ConceptKey,
                 ConceptCode = x.ConceptKey.StartsWith("grammar:", StringComparison.Ordinal) || x.ConceptKey.StartsWith("vocabulary:", StringComparison.Ordinal)
                     ? $"CP-{x.HskLevel}-{x.SkillCategory.ToUpperInvariant()}-{x.ConceptKey[(x.ConceptKey.IndexOf(':') + 1)..]}"
                     : GenerateConceptCode(x.HskLevel, x.SkillCategory, x.TopicTitle),
@@ -306,8 +389,12 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
                 MasteryTier = x.Tier,
                 TotalAttempts = x.Total,
                 IncorrectAttempts = x.Incorrect,
-                EvidenceVi = $"Sai {x.Incorrect}/{x.Total} lần làm bài (Độ thành thạo ước tính: {Math.Round(x.MasteryScore * 100, 1)}%).",
-                RecommendedActionRoute = $"/ai-exercises?hsk={x.HskLevel}&source=WEAKNESS"
+                ConfidenceScore = Math.Round(x.ConfidenceScore, 3),
+                EvidenceStatus = x.Total >= 8 && x.ConfidenceScore >= 0.5 && x.DistinctSessionCount >= 2 ? "CONFIRMED" : "TENTATIVE",
+                EvidenceVi = $"Sai {x.Incorrect}/{x.Total} lần làm bài; độ tin cậy {Math.Round(x.ConfidenceScore * 100, 0)}% (độ thành thạo ước tính: {Math.Round(x.MasteryScore * 100, 1)}%).",
+                RecommendedActionRoute = x.SkillCategory is "grammar" or "vocabulary"
+                    ? $"/ai-exercises?hsk={x.HskLevel}&source=WEAKNESS&concept={Uri.EscapeDataString(x.ConceptKey)}"
+                    : string.Empty
             })
             .ToList();
 
@@ -324,7 +411,7 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
         if (assessmentStatus is "ASSESSED" or "CALIBRATED")
         {
             // Verify if student has evaluated attempts for their selected HSK level
-            var attemptsAtSelectedHsk = allAttempts.Where(a => a.HskLevel == selectedHsk).ToList();
+            var attemptsAtSelectedHsk = reliableAttempts.Where(a => a.HskLevel == selectedHsk).ToList();
             if (attemptsAtSelectedHsk.Count >= 10)
             {
                 var accuracyAtLevel = attemptsAtSelectedHsk.Count(a => a.IsCorrect) * 1.0 / attemptsAtSelectedHsk.Count;
@@ -335,7 +422,7 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
             }
         }
 
-        return new CompetencyProfileDto
+        var result = new CompetencyProfileDto
         {
             UserId = userId,
             AssessmentStatus = assessmentStatus,
@@ -345,6 +432,10 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
             OverallMasteryPercent = overallMastery,
             TotalEvaluations = totalEvals,
             UnclassifiedEvaluationsCount = unclassifiedCount,
+            LowReliabilitySessionCount = lowReliabilitySessionIds.Count,
+            SessionQualityNoteVi = lowReliabilitySessionIds.Count > 0
+                ? $"Có {lowReliabilitySessionIds.Count} phiên có thời gian trả lời bất thường nhanh. Kết quả vẫn được lưu nhưng tạm không dùng để kết luận năng lực; tốc độ không được coi là bằng chứng học sinh đoán bài."
+                : string.Empty,
             HasSpeakingAudioData = validAudioSpeakingAttempts.Count > 0,
             SpeakingAudioNote = validAudioSpeakingAttempts.Count > 0
                 ? "Dữ liệu kỹ năng nói được tổng hợp từ các lượt phát âm âm thanh thực tế (Transcript Alignment). Lưu ý: Điểm số phản ánh độ khớp nội dung nhận diện từ giọng nói, không suy đoán âm học thanh điệu."
@@ -354,6 +445,105 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
             TopStrengths = topStrengths,
             LastAssessedAt = DateTime.UtcNow
         };
+
+        var targetedSessionIds = allAttempts
+            .Where(a => !string.IsNullOrWhiteSpace(a.SessionId))
+            .GroupBy(a => a.SessionId!, StringComparer.Ordinal)
+            .Where(g => g.Select(a => a.ConceptKey).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1
+                && g.Count() >= 3)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var snapshots = new List<CompetencySessionSnapshot>();
+        foreach (var attempt in allAttempts.Where(a => a.SessionId is not null && targetedSessionIds.Contains(a.SessionId)))
+        {
+            var matching = reliableAttempts
+                .Where(a => a.ConceptKey.Equals(attempt.ConceptKey, StringComparison.OrdinalIgnoreCase)
+                    && a.AttemptedAt <= attempt.AttemptedAt)
+                .GroupBy(a => a.EvidenceId, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.OrderByDescending(a => a.AttemptedAt).First())
+                .ToList();
+            if (matching.Count < 3) continue;
+            var incorrect = matching.Count(a => !a.IsCorrect);
+            snapshots.Add(new CompetencySessionSnapshot
+            {
+                UserId = userId,
+                SessionId = attempt.SessionId!,
+                KnowledgePointId = attempt.ConceptKey,
+                TitleVi = attempt.TopicTitle,
+                SkillCategory = attempt.SkillCategory,
+                TotalAttempts = matching.Count,
+                IncorrectAttempts = incorrect,
+                MasteryScore = BktAlgorithm.ComputeSequence(matching.OrderBy(a => a.AttemptedAt).Select(a => a.IsCorrect)),
+                ConfidenceScore = BktAlgorithm.ComputeConfidence(matching.Count),
+                EvidenceStatus = matching.Count >= 8 && matching.Select(a => a.SessionId).Where(x => x is not null).Distinct(StringComparer.Ordinal).Count() >= 2 ? "CONFIRMED" : "TENTATIVE",
+                AssessedAt = attempt.AttemptedAt
+            });
+        }
+
+        if (snapshots.Count > 0)
+        {
+            var sessionIds = snapshots.Select(x => x.SessionId).Distinct().ToArray();
+            var concepts = snapshots.Select(x => x.KnowledgePointId).Distinct().ToArray();
+            var existingSnapshots = await _dbContext.CompetencySessionSnapshots
+                .Where(x => x.UserId == userId && sessionIds.Contains(x.SessionId) && concepts.Contains(x.KnowledgePointId))
+                .ToListAsync(cancellationToken);
+            var existingByKey = existingSnapshots.ToDictionary(x => $"{x.SessionId}|{x.KnowledgePointId}", StringComparer.OrdinalIgnoreCase);
+            var latestSnapshots = snapshots
+                .GroupBy(x => $"{x.SessionId}|{x.KnowledgePointId}", StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.OrderByDescending(x => x.AssessedAt).First())
+                .ToList();
+            var newSnapshots = new List<CompetencySessionSnapshot>();
+            var updatedSnapshots = false;
+            foreach (var snapshot in latestSnapshots)
+            {
+                if (!existingByKey.TryGetValue($"{snapshot.SessionId}|{snapshot.KnowledgePointId}", out var existing))
+                {
+                    newSnapshots.Add(snapshot);
+                    continue;
+                }
+                if (snapshot.AssessedAt <= existing.AssessedAt) continue;
+                existing.TitleVi = snapshot.TitleVi;
+                existing.SkillCategory = snapshot.SkillCategory;
+                existing.TotalAttempts = snapshot.TotalAttempts;
+                existing.IncorrectAttempts = snapshot.IncorrectAttempts;
+                existing.MasteryScore = snapshot.MasteryScore;
+                existing.ConfidenceScore = snapshot.ConfidenceScore;
+                existing.EvidenceStatus = snapshot.EvidenceStatus;
+                existing.AssessedAt = snapshot.AssessedAt;
+                updatedSnapshots = true;
+            }
+            if (newSnapshots.Count > 0)
+            {
+                _dbContext.CompetencySessionSnapshots.AddRange(newSnapshots);
+            }
+            if (newSnapshots.Count > 0 || updatedSnapshots)
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        result.RecentSnapshots = await _dbContext.CompetencySessionSnapshots.AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.AssessedAt)
+            .Take(30)
+            .Select(x => new CompetencySnapshotDto
+            {
+                SessionId = x.SessionId,
+                KnowledgePointId = x.KnowledgePointId,
+                TitleVi = x.TitleVi,
+                SkillCategory = x.SkillCategory,
+                TotalAttempts = x.TotalAttempts,
+                IncorrectAttempts = x.IncorrectAttempts,
+                MasteryScore = x.MasteryScore,
+                ConfidenceScore = x.ConfidenceScore,
+                EvidenceStatus = x.EvidenceStatus,
+                AssessedAt = x.AssessedAt
+            }).ToListAsync(cancellationToken);
+        result.SessionQualityNoteVi = lowReliabilitySessionIds.Count > 0
+            ? $"Có {fastSessionIds.Count} phiên có câu trả lời rất nhanh lặp lại và {accuracyShiftSessionIds.Count} phiên có kết quả lệch mạnh so với lịch sử đủ bằng chứng. Kết quả gốc vẫn được lưu nhưng tạm không dùng để kết luận năng lực. Tốc độ không được coi là bằng chứng học sinh đoán bài; các tín hiệu này cũng không cho biết nguyên nhân cá nhân."
+            : string.Empty;
+        return result;
     }
 
     /// <summary>
@@ -433,5 +623,9 @@ public sealed class CompetencyProfileService : ICompetencyProfileService
         return knowledgePointId.Trim();
     }
 
-    private sealed record AttemptRecord(string SkillCategory, string TopicTitle, string ConceptKey, int HskLevel, bool IsCorrect, DateTime AttemptedAt);
+    private static string SessionItemKey(AttemptRecord attempt) => $"{attempt.SessionId}|{attempt.SkillCategory}|{attempt.ConceptKey}|{attempt.EvidenceId}";
+
+    private static string NormalizeEvidencePrompt(string value) => Regex.Replace(value.Trim().ToLowerInvariant(), @"\s+", " ");
+
+    private sealed record AttemptRecord(string SkillCategory, string TopicTitle, string ConceptKey, int HskLevel, bool IsCorrect, DateTime AttemptedAt, string EvidenceId, string? SessionId, int? ResponseTimeMs, bool WasSkipped);
 }

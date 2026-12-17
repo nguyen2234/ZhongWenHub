@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, ArrowRight, AlertCircle, Target, X } from 'lucide-react';
 import { useLearningState } from '../learning';
 import { ExerciseRenderer, gradeExerciseSubmission } from '../exercise-engine';
@@ -65,6 +65,13 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   const [hasChecked, setHasChecked] = useState(false);
   const [isCurrentCorrect, setIsCurrentCorrect] = useState(false);
   const [startTime] = useState(() => Date.now());
+  const [sessionId] = useState(() => globalThis.crypto?.randomUUID?.() ?? `practice-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const questionStartedAt = useRef(Date.now());
+  const questionElapsedMs = useRef<Record<string, number>>({});
+  const activeQuestionKey = useRef<string | null>(null);
+  const selectionChanges = useRef<Record<string, number>>({});
+  const answerRevisions = useRef<Record<string, number>>({});
+  const hintOpens = useRef<Record<string, number>>({});
   const [correctCount, setCorrectCount] = useState(0);
   const [mistakeList, setMistakeList] = useState<{ exercise: PracticeQuestionItem; answer: string }[]>([]);
   const [sessionCompleted, setSessionCompleted] = useState(false);
@@ -74,6 +81,14 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
 
   useEffect(() => {
     if (!currentExercise) return;
+    const now = Date.now();
+    if (activeQuestionKey.current) {
+      const previousKey = activeQuestionKey.current;
+      questionElapsedMs.current[previousKey] = (questionElapsedMs.current[previousKey] ?? 0) + Math.max(0, now - questionStartedAt.current);
+    }
+    const questionKey = String(currentExercise.id);
+    activeQuestionKey.current = questionKey;
+    questionStartedAt.current = Date.now();
     const saved = collectedAnswers[String(currentExercise.id)];
     setSelectedOption(saved?.selectedOption ?? null);
     setTextAnswer(saved?.textAnswer ?? '');
@@ -130,6 +145,8 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
 
   const handleRemoveToken = (token: string, idx: number) => {
     if (hasChecked) return;
+    const key = String(currentExercise.id);
+    answerRevisions.current[key] = (answerRevisions.current[key] ?? 0) + 1;
     setAvailableTokens((prev) => [...prev, token]);
     setOrderedTokens((prev) => prev.filter((_, i) => i !== idx));
   };
@@ -175,9 +192,13 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
           userAnswer: 'matched pairs',
           isCorrect: true,
           attemptedAt: new Date().toISOString(),
+          sessionId,
+          responseTimeMs: (questionElapsedMs.current[String(currentExercise.id)] ?? 0) + Math.max(0, Date.now() - questionStartedAt.current),
         });
       }
     } else {
+      const key = String(currentExercise.id);
+      selectionChanges.current[key] = (selectionChanges.current[key] ?? 0) + 1;
       setTimeout(() => {
         setSelectedLeft(null);
         setSelectedRight(null);
@@ -210,6 +231,8 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
       userAnswer: String(givenAnswer),
       isCorrect: right,
       attemptedAt: new Date().toISOString(),
+      sessionId,
+      responseTimeMs: (questionElapsedMs.current[String(currentExercise.id)] ?? 0) + Math.max(0, Date.now() - questionStartedAt.current),
     });
 
     if (right) {
@@ -219,12 +242,17 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
     }
   };
 
-  const saveCurrentAnswerSnapshot = (): Record<string, SubmitPracticeAnswerPayload> => {
+  const saveCurrentAnswerSnapshot = (wasSkipped = false): Record<string, SubmitPracticeAnswerPayload> => {
     const qId = String(currentExercise.id);
     const updated: Record<string, SubmitPracticeAnswerPayload> = {
       ...collectedAnswers,
       [qId]: {
         questionId: qId,
+        responseTimeMs: Math.min(3600000, Math.max(0, (questionElapsedMs.current[qId] ?? 0) + (activeQuestionKey.current === qId ? Date.now() - questionStartedAt.current : 0))),
+        selectionChangeCount: selectionChanges.current[qId] ?? 0,
+        answerRevisionCount: answerRevisions.current[qId] ?? 0,
+        hintOpenCount: hintOpens.current[qId] ?? 0,
+        wasSkipped: wasSkipped || (!canProceed && collectedAnswers[qId]?.wasSkipped === true),
         selectedOption,
         orderedTokens,
         matchedPairs,
@@ -237,8 +265,8 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
     return updated;
   };
 
-  const handleBackendAdvanceOrSubmit = async () => {
-    const snapshot = saveCurrentAnswerSnapshot();
+  const handleBackendAdvanceOrSubmit = async (wasSkipped = false) => {
+    const snapshot = saveCurrentAnswerSnapshot(wasSkipped);
 
     if (currentIndex < exercises.length - 1) {
       setCurrentIndex((prev) => prev + 1);
@@ -266,6 +294,13 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
     } finally {
       setIsSubmittingBackend(false);
     }
+  };
+
+  const handleSkipQuestion = () => {
+    if (!isBackendGraded || !currentExercise || canProceed || isSubmittingBackend) return;
+    saveCurrentAnswerSnapshot(true);
+    if (currentIndex < exercises.length - 1) setCurrentIndex((prev) => prev + 1);
+    else void handleBackendAdvanceOrSubmit(true);
   };
 
   const handleNext = () => {
@@ -378,11 +413,29 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
             hasChecked={hasChecked}
             isCorrect={isCurrentCorrect}
             textAnswer={textAnswer}
-            onTextAnswerChange={setTextAnswer}
+            onTextAnswerChange={(value) => {
+              if (textAnswer.length > 0 && textAnswer !== value) {
+                const key = String(currentExercise.id);
+                answerRevisions.current[key] = (answerRevisions.current[key] ?? 0) + 1;
+              }
+              setTextAnswer(value);
+            }}
             clozeAnswers={clozeAnswers}
-            onClozeAnswerChange={(index, value) => setClozeAnswers((prev) => { const next = [...prev]; next[index] = value; return next; })}
+            onClozeAnswerChange={(index, value) => {
+              if (clozeAnswers[index]?.length && clozeAnswers[index] !== value) {
+                const key = String(currentExercise.id);
+                answerRevisions.current[key] = (answerRevisions.current[key] ?? 0) + 1;
+              }
+              setClozeAnswers((prev) => { const next = [...prev]; next[index] = value; return next; });
+            }}
             selectedOption={selectedOption}
-            onSelectOption={setSelectedOption}
+            onSelectOption={(index) => {
+              if (selectedOption !== null && selectedOption !== index) {
+                const key = String(currentExercise.id);
+                selectionChanges.current[key] = (selectionChanges.current[key] ?? 0) + 1;
+              }
+              setSelectedOption(index);
+            }}
             orderedTokens={orderedTokens}
             availableTokens={availableTokens}
             onSelectToken={handleSelectToken}
@@ -394,6 +447,8 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
             onLeftClick={handleLeftClick}
             onRightClick={handleRightClick}
             onAskAI={(ctx) => {
+              const key = String(currentExercise.id);
+              hintOpens.current[key] = (hintOpens.current[key] ?? 0) + 1;
               const aiCtx = ContextBuilder.build('practice', {
                 hskLevel,
                 lessonTitle: title,
@@ -417,6 +472,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
           {isBackendGraded ? 'Các đáp án và lời giải sẽ hiển thị sau khi nộp bài.' : hasChecked ? (isCurrentCorrect ? 'Trả lời chính xác.' : 'Xem lại phần giải thích trước khi tiếp tục.') : 'Chọn hoặc nhập câu trả lời để tiếp tục.'}
         </div>
         <div className="practice-session-buttons">
+          {isBackendGraded && !canProceed && <button type="button" disabled={isSubmittingBackend} onClick={handleSkipQuestion}>Bỏ qua câu này</button>}
           {isBackendGraded && <button type="button" disabled={currentIndex === 0 || isSubmittingBackend} onClick={() => { saveCurrentAnswerSnapshot(); setCurrentIndex((prev) => Math.max(0, prev - 1)); }}><ArrowLeft size={15} /> Câu trước</button>}
           {!isBackendGraded && !hasChecked
             ? <button className="is-primary" type="button" disabled={!canProceed} onClick={handleCheck}>Kiểm tra câu trả lời</button>

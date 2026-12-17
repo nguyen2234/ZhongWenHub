@@ -16,6 +16,40 @@ export function masteryTierLabel(tier: string): string {
   return ASSESSMENT_TIER_LABELS[tier] ?? tier.replaceAll('_', ' ').toLowerCase();
 }
 
+/** Converts server evidence facts into a short, safe explanation for learners. */
+export function recommendationEvidenceRows(evidence: Record<string, unknown> | null | undefined): string[] {
+  if (!evidence) return [];
+  const readText = (key: string) => {
+    const value = evidence[key];
+    return typeof value === 'string' && value.trim() ? value.trim() : null;
+  };
+  const readNumber = (key: string) => {
+    const value = evidence[key];
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  };
+
+  const rows: string[] = [];
+  const title = readText('titleVi');
+  const skill = readText('skillCategory');
+  const hskLevel = readNumber('hskLevel');
+  if (title || skill || hskLevel !== null) {
+    rows.push(`Kiến thức: ${title || 'chủ đề trong hồ sơ năng lực'}${skill ? ` · ${skill}` : ''}${hskLevel !== null ? ` · HSK ${hskLevel}` : ''}`);
+  }
+
+  const total = readNumber('totalAttempts');
+  const incorrect = readNumber('incorrectAttempts');
+  if (total !== null && incorrect !== null) rows.push(`Bằng chứng: sai ${incorrect}/${total} lượt`);
+
+  const mastery = readNumber('masteryPercent');
+  if (mastery !== null) rows.push(`Mức thành thạo ước tính: ${Math.round(mastery)}%`);
+  const confidence = readNumber('confidenceScore');
+  if (confidence !== null) rows.push(`Độ tin cậy: ${Math.round(confidence * 100)}%`);
+
+  const status = readText('evidenceStatus');
+  if (status) rows.push(`Trạng thái: ${status === 'CONFIRMED' ? 'được lặp lại qua nhiều phiên' : status === 'TENTATIVE' ? 'tạm thời, cần thêm bằng chứng' : 'chưa đủ bằng chứng'}`);
+  return rows;
+}
+
 export function weakestAssessedSkill(profile: CompetencyProfile): SkillCompetency | null {
   return profile.macroSkills
     .filter(isCompetencyAssessed)

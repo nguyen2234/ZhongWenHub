@@ -8,6 +8,122 @@
 > **Trạng thái tài liệu:** Sẵn sàng thẩm định kỹ thuật (Ready for Review)  
 > **Nguyên tắc cốt lõi:** Dữ liệu thật trước (Real-Data First) · Tính giải thích được (Explainability) · Tính toán năng lực tất định (Deterministic Competency Analytics) · LLM làm gia sư sư phạm (LLM as Pedagogical Scaffolding).
 
+## Kế hoạch triển khai A–Z: Cá nhân hóa tự động, có bằng chứng và đo hiệu quả
+
+**Nhánh triển khai:** `codex/learner-personalization`\
+**Mục tiêu sản phẩm:** Tự động nhận diện kiến thức/kỹ năng học sinh cần củng cố; chọn hoạt động đúng mục tiêu; cho học sinh thấy dữ liệu dẫn đến đề xuất; tự đo lại sau luyện tập. Học sinh không cần tự khai báo sức khỏe hay tự gắn nhãn điểm yếu để hệ thống hoạt động.
+
+### Nguyên tắc bắt buộc
+
+1. Lưu kết quả gốc; không xóa hoặc sửa câu trả lời để “điều chỉnh” mô hình.
+2. Tách `observed outcome` (kết quả một lần làm), `estimated mastery` (ước lượng năng lực dài hạn), `session reliability` (độ tin cậy của phiên) và `recommendation reason` (lý do gợi ý).
+3. Bất thường là tín hiệu thống kê, không phải kết luận học sinh mệt, gian lận, thiếu tập trung hay có vấn đề sức khỏe.
+4. Một câu sai hoặc một phiên bất thường không được làm thay đổi mạnh ước lượng năng lực dài hạn. Khi thiếu dữ liệu, trả trạng thái “chưa đủ bằng chứng” và ưu tiên bài chẩn đoán ngắn.
+5. Lý do định lượng được tạo từ dữ liệu server; LLM chỉ được diễn đạt lại các facts đã cung cấp, không được tạo số liệu hoặc tự quyết định điểm yếu.
+6. Phân tích theo quyền sở hữu người học, chỉ thu telemetry cần thiết cho cải thiện học tập; không dùng camera, nhận diện cảm xúc hoặc suy luận sức khỏe.
+7. Quy tắc có phiên bản, kiểm thử được, có thể giải thích và chạy an toàn khi AI provider ngừng hoạt động.
+
+### Kiến trúc đích
+
+`Câu trả lời được chấm ở server → LearningEvidence (mỗi câu) → SessionQualityAnalyzer → CompetencyEstimator (BKT/ước lượng hiệu chỉnh) → WeakConceptDetector → RecommendationPolicy → Targeted Practice → Post-practice reassessment → Student explanation & progress history`.
+
+API trả cho mỗi insight: `conceptCode`, `skill`, `hskLevel`, `evidenceWindow`, `attemptCount`, `incorrectCount`, `accuracy`, `estimatedMastery`, `confidence`, `evidenceStatus (INSUFFICIENT|TENTATIVE|CONFIRMED)`, `sessionReliability`, `reasonCodes`, `recommendedAction`, `expectedSkill`, `modelVersion`, `generatedAt`. Tất cả facts và reason code được tạo xác định từ evidence đã lưu.
+
+### Phát hiện chất lượng phiên và kết quả bất thường
+
+- Thu thập từ client nhưng xác thực ở server: `startedAt/answeredAt` hoặc elapsed milliseconds, đúng/sai sau chấm server, bỏ qua, số lần đổi lựa chọn, số lần thử lại, gợi ý đã mở, question/concept/skill/HSK, exercise/session ID. Không gửi answer key hay tin kết quả chấm từ client.
+- Chặn thời gian âm/vượt giới hạn và giá trị không hợp lý; telemetry thiếu hoặc không hỗ trợ thì đánh dấu `UNAVAILABLE`, không giả lập.
+- Bắt đầu bằng rule dễ giải thích: accuracy lệch khỏi baseline cá nhân theo cửa sổ gần đây; nhiều câu trả lời nhanh bất thường; tỷ lệ bỏ câu cao; kết quả biến động lớn trong cùng khái niệm. Không loại phiên chỉ vì thấp điểm.
+- Chỉ gắn `LOW_RELIABILITY`/`REVIEW_RECOMMENDED`; giữ nguyên raw evidence. Dùng down-weight có giới hạn cho mastery dài hạn, đồng thời vẫn hiển thị điểm buổi đó và có thể đề xuất bài xác nhận tương đương.
+- Baseline cá nhân chỉ dùng khi có đủ số phiên/câu; nếu chưa có baseline dùng chuẩn an toàn theo bài và ghi rõ độ tin cậy thấp.
+
+### Chẩn đoán, lựa chọn bài và giải thích cho học sinh
+
+- Điểm yếu cần được lặp lại qua nhiều câu/phiên khác nhau. Ngưỡng khởi đầu đề nghị: tối thiểu 4 câu được chấm và ít nhất 2 lỗi để đưa vào danh sách tạm; trạng thái xác nhận cần tối thiểu 8 câu và tín hiệu ổn định qua ít nhất 2 phiên. Các ngưỡng phải cấu hình/version hóa và hiệu chỉnh bằng dữ liệu kiểm thử, không coi là chân lý thống kê.
+- Gợi ý phải liên kết với đúng `conceptCode`/knowledge point, kỹ năng và HSK. Nếu kho chưa có bài phù hợp, không điều hướng tới bài tổng quát rồi tuyên bố đã xử lý điểm yếu; tạo bài chẩn đoán/xác nhận có nhãn rõ ràng hoặc báo chưa có nội dung.
+- Thẻ học sinh hiển thị: “Vì sao bạn thấy đề xuất này?”, số câu/lượt sai, kỳ dữ liệu, mastery ước lượng, độ tin cậy, tín hiệu phiên bị giảm trọng số (nếu có), mục tiêu bài luyện và tiêu chí hệ thống sẽ dùng để đánh giá lại.
+- Theo dõi kết quả sau luyện trên câu mới cùng knowledge point. Chỉ báo tiến bộ khi vượt ngưỡng bằng chứng; không dùng lặp lại cùng một câu làm bằng chứng độc lập.
+- Phản hồi học sinh là tùy chọn bổ sung cho trải nghiệm, không phải điều kiện để tự động phát hiện bất thường hoặc bảo vệ hồ sơ năng lực.
+
+### Lộ trình A–Z
+
+| Giai đoạn | Phạm vi | Điều kiện hoàn tất |
+|---|---|---|
+| A. Quy ước evidence | Chuẩn hóa event/schema cho câu trả lời; taxonomy skill/concept/HSK và source; ownership | Mỗi flow được chấm server có test chứng minh event gắn đúng user/question/concept; unsupported flows được liệt kê |
+| B. Telemetry câu hỏi | Thời gian, bỏ qua, retry, đổi lựa chọn, hint; validation và privacy | Unit/API tests biên; không thể giả mạo correctness; event thiếu không làm crash |
+| C. Chất lượng phiên | Rule phiên bất thường với reason codes, reliability và version | Synthetic matrix cho bình thường/thấp điểm/đoán nhanh/bỏ nhiều; raw evidence giữ nguyên |
+| D. Ước lượng bền vững | Baseline cá nhân, BKT/weighting giới hạn, minimum evidence và hiệu chỉnh | Single-session shock tests; mastery không nhảy quá ngưỡng; không đủ dữ liệu trả INSUFFICIENT |
+| E. Điểm yếu theo knowledge point | Gom evidence theo stable concept; phân biệt TENTATIVE/CONFIRMED | SQL isolation/ownership; explanation counts khớp query read-back |
+| F. Recommendation policy | Chọn bài thật theo concept, skill, HSK, due review, thời gian và reliability | Mọi gợi ý weak-skill có target mapping hợp lệ và reason codes; route UI mở đúng bài |
+| G. Luyện bù thích ứng | Chọn độ khó và dạng bài; fallback nội dung minh bạch | Không có nội dung đúng mục tiêu thì không báo đã khắc phục; AI down vẫn có deterministic fallback hoặc trạng thái rõ |
+| H. Giải thích học sinh | UI “vì sao yếu/vì sao gợi ý”, dữ liệu, độ tin cậy, giới hạn | Browser QA kiểm chứng cùng account UI↔API↔SQL; không có explanation không căn cứ |
+| I. Đánh giá lại | Đo trên câu mới, cập nhật mastery và chuyển/giữ mục tiêu | End-to-end baseline → gợi ý → luyện → reassessment, có SQL read-back |
+| J. Hiệu quả và vận hành | Cohort metrics, model/rule version, drift, latency, quota, audit | Dashboard không lộ dữ liệu chéo; offline evaluation và rollback/disable config |
+| K. Acceptance & rollout | Migrations fresh/upgrade trên DB cô lập, FE/BE/browser/security, rollout theo flag | Tất cả tiêu chí P0/P1 pass; không migrate DB Dev/shared; có rollback plan và checkpoint |
+
+### Thứ tự triển khai trong nhánh này
+
+1. Siết tiêu chí điểm yếu đơn lẻ và trả confidence/evidence status (đang triển khai).
+2. Hoàn thiện UI minh bạch theo DTO hiện tại, bổ sung test hợp đồng.
+3. Kiểm kê các luồng được chấm server và event fields; chỉ thêm schema qua migration sau khi preflight/isolated DB được xác minh.
+4. Bổ sung session quality analyzer và test synthetic.
+5. Nối recommendation tới bài tập có đúng knowledge point và reassessment.
+6. Tích hợp đầy đủ browser + guarded SQL read-back; cập nhật checkpoint hiện hữu.
+
+**Trạng thái thực thi:** đang triển khai trên `codex/learner-personalization`; chưa hoàn tất đầy đủ A–Z.
+
+**Checkpoint updated 2026-12-17:**
+- Migrations `20261217075501_AddPracticeAttemptBehaviorTelemetry`, `20261217090245_AddLearnerBehaviorAndSessionSnapshots`, and `20261217092038_AddAnswerRevisionTelemetry` applied to a fresh, isolated `ZhongWenHub_MigrationVerify_*` database. SQL read-back verified seven behavior columns and `competency_session_snapshots`; the database was dropped after QA. `ZhongWenHub_Dev` was not modified.
+- Browser E2E on the isolated app: 1/1 PASS. It verified evidence explanation, exact vocabulary and grammar targeting, completion and reassessment UI, missing-content fail-closed behavior (400), and cross-student attempt ownership (404).
+- One browser rerun initially timed out at synthetic fixture login; the next run passed after the fixture account was confirmed in the isolated database. No shared or Dev data was involved.
+- E2E changed an answer twice before submission. SQL read-back verified four graded attempts in one session, four response times, eight selection changes, and a persisted snapshot with 12 distinct concept observations (9 incorrect) for the completed session. The API returns snapshots filtered to the requested session for the reassessment panel.
+- Attempt telemetry now records selection changes, answer revisions for text/cloze/token/matching interactions, hint opens, skips and elapsed time. Revision counts are stored; answer drafts are not. A skipped question remains in raw totals but is excluded from mastery evidence. A hint opened after an AI attempt updates the existing attempt idempotently.
+- Competency snapshots update idempotently if read during and after a session; recent history is shown with the targeted reassessment and does not label one session as mastery.
+- Focused verification: backend unit 31/31 PASS; SQL integration 3/3 PASS; frontend 17/17 PASS; TypeScript check PASS; browser 1/1 PASS; migration fresh apply and SQL schema read-back PASS.
+- Remaining product work: server-trusted timing and calibration from representative learner data, expanded role/device acceptance, monitoring and rollout controls. No health, attention, or motivation cause is inferred from an unusual session; the system is not claimed as fully production-calibrated.
+
+### Machine-transfer plan addendum — 2026-12-17
+
+This section records the remaining seven-skill assessment work for continuation on another machine. The current working branch is `codex/learner-personalization`. Continue on this branch and preserve the existing working tree; do not reset, clean, stash, overwrite unrelated changes, or use the protected development database for writes.
+
+#### Severity and priority
+
+| Priority | Skill / issue | Severity and learner impact | Required completion evidence |
+|---|---|---|---|
+| P1 — high | Speaking scoring uses transcript match as the pass signal; acoustic tone/prosody is not measured. | Can reward intelligible words despite incorrect Mandarin tones, so the displayed score can overstate pronunciation ability. | Use a pronunciation assessment that supports `zh-CN`, return accuracy/fluency/prosody and confidence where supported, preserve raw audio/transcript facts, and label unsupported dimensions. Compare a representative Vietnamese-learner audio set with human ratings before calling the score calibrated. |
+| P1 — high | Listening coverage exists in diagnostic content, but adaptive practice does not yet generate a dedicated listening path. | The seven-skill profile can show no listening evidence or over-rely on a few diagnostic items; recommendations cannot reliably remediate listening. | Add audio-backed listening items, server grading, explicit `listening` taxonomy, attempt persistence, targeted recommendation and browser/API/SQL read-back coverage. |
+| P1 — high | Frontend `normalizeSkillCategory` currently falls back for `hanzi` and `pinyin` to `grammar`; AI fallback mapping also maps Hanzi `multiple-choice`/`VOCABULARY` prompts to vocabulary. | Incorrect labels contaminate skill totals and can drive the wrong recommendations. | Unify taxonomy across API, frontend types, question adaptation, persistence and analytics. Add contract tests proving Hanzi/Pinyin never become grammar/vocabulary accidentally. |
+| P1 — high | Diagnostic assessment samples a small subset of a curated pool; speaking is not part of that test, and coverage varies by skill. | A learner can receive an apparently broad profile from sparse or absent evidence. | Show per-skill evidence status and assessment method; build a balanced blueprint with minimum scored items per skill, or retain `INSUFFICIENT` until evidence exists. Test deterministic coverage bounds. |
+| P2 — medium | Hanzi fallback asks learners to select a character; it does not assess handwriting, stroke order or recall without options. | “Hanzi” mastery can be interpreted more broadly than the actual recognition task. | Split `hanzi-recognition` and `hanzi-writing` (or equivalent measured subskills); only claim writing when the learner produces a character and the server evaluates it with a defined rubric. |
+| P2 — medium | Pinyin currently emphasizes selecting a pronunciation; speaking tone accuracy is not established by this task. | Recognition and production are conflated if the dashboard presents one combined score. | Keep pinyin recognition separate from spoken pronunciation/tone evidence; add audio production assessment before claiming tone mastery. |
+| P2 — medium | Reading fallback may ask about a vocabulary item embedded in lesson text rather than assess passage comprehension broadly. | Reading evidence may partly reflect vocabulary knowledge. | Add passage-level questions with varied inference/detail tasks; record evidence type and avoid treating vocabulary-only prompts as full reading evidence. |
+| P2 — medium | Adaptive AI generation currently focuses its slot planner on vocabulary, grammar, reading and pinyin; unsupported skills can be absent from adaptive plans. | The profile can identify a gap without offering an aligned adaptive intervention. | Add only skill-specific adaptive generators/fallbacks whose question type actually measures that skill; fail closed and explain when matching content is unavailable. |
+
+#### Recommended implementation order
+
+1. Fix the skill taxonomy/mapping contract first (P1); protect it with API/frontend tests.
+2. Expand balanced diagnostic coverage and make insufficient evidence explicit (P1).
+3. Add dedicated listening content and adaptive practice (P1).
+4. Replace the speaking proxy with Mandarin pronunciation assessment and validate against human ratings (P1).
+5. Separate Hanzi recognition from writing, and pinyin recognition from spoken tones (P2).
+6. Expand passage-level reading tasks and expose evidence type/method (P2).
+7. Complete per-skill browser acceptance, isolated-database SQL read-back, monitoring, cost limits and rollout controls.
+
+Do not describe all seven skills as fully functioning or calibrated until the evidence above is collected. Current implementation has the strongest end-to-end evidence for vocabulary and grammar; reading, listening, Hanzi and Pinyin are partial/narrow; speaking has an audio workflow but its present correctness signal is insufficient for a complete pronunciation assessment.
+
+#### Small-project model/provider recommendation (evaluate before enabling)
+
+- Keep deterministic server grading and BKT/rule-based mastery as the source of truth for scores and weak-skill facts. Use an LLM to explain evidence or generate draft items, not to invent grades.
+- Reuse the existing Gemini integration for Vietnamese explanations and draft exercise generation. A current budget candidate to benchmark is `gemini-2.5-flash-lite` (official pricing lists $0.10/1M text input tokens and $0.40/1M output tokens on paid tier); compare its Chinese/Vietnamese output quality with the currently configured model before changing the model ID. Enforce JSON/schema validation, quotas, caching and answer-key checks. Free-tier content-use terms differ from paid-tier terms; do not send sensitive learner data without reviewing them.
+- Use Google Cloud Speech-to-Text for Mandarin transcription/listening prototypes and Google Cloud Text-to-Speech for reference audio if those services meet audio-quality tests. Neither transcription confidence nor TTS output is a pronunciation score.
+- For scripted Mandarin pronunciation feedback, run a cost/quality pilot with Azure Speech Pronunciation Assessment (`zh-CN` is listed as supported) against representative Vietnamese learners and human ratings. Check locale-specific phoneme/tone output and terms/data handling before procurement; use only if measured quality materially exceeds the current transcript-match proxy.
+- Avoid purchasing several general-purpose LLM APIs for the same role. Keep one text LLM provider plus at most one dedicated speech-assessment provider for the capstone, with per-user budgets, timeouts and a feature-off fallback.
+
+Pricing and model availability change; verify provider pricing and model lifecycle at implementation time. Relevant official pages: [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing), [Google Cloud Speech-to-Text pricing](https://cloud.google.com/speech-to-text/pricing), [Google Cloud Text-to-Speech pricing](https://cloud.google.com/text-to-speech/pricing), [Azure Speech language support](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support), and [Azure pronunciation assessment](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-pronunciation-assessment).
+
+#### Prompt to continue on another machine
+
+> Continue ZhongWenHub learner-personalization work on branch `codex/learner-personalization`. Read `AGENTS.md`, this file’s “Machine-transfer plan addendum — 2026-12-17”, and the latest git status before changing anything. Preserve all existing tracked and untracked work; do not reset, clean, stash, overwrite unrelated files, commit secrets/PII/QA artifacts, or write to `ZhongWenHub_Dev` or any shared database. First inspect the existing checkout and identify the current commit/branch and available services. Implement the remaining seven-skill work in the stated P1/P2 order: fix taxonomy (especially frontend Hanzi/Pinyin fallback to grammar and Hanzi AI fallback labeling), balanced diagnostic coverage with explicit insufficient evidence, listening-specific adaptive practice, and calibrated Mandarin speaking assessment. Then address Hanzi writing vs recognition, Pinyin recognition vs production, and passage-level reading. Keep server grading and deterministic BKT/rules authoritative; use LLMs only for validated content/explanations. Verify behavior with focused unit/API/UI checks and browser acceptance; any SQL writes/migrations must use a newly isolated disposable `ZhongWenHub_MigrationVerify_<32-hex-guid>` database and pass `DatabaseSafetyGuard`. Update this existing plan/checkpoint with exact commands and outcomes. Do not claim a skill works end to end without evidence from question generation through server grading, persistence, profile aggregation and UI. Continue independent work to completion; pause only for a genuine external blocker or material product choice.
 ---
 
 ## 1. TỔNG QUAN HIỆN TRẠNG MÃ NGUỒN (CURRENT SOURCE CODE BASELINE)

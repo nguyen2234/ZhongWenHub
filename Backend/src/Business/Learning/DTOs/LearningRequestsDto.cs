@@ -32,6 +32,17 @@ public class RecordPracticeAttemptDto
     public int HskLevel { get; set; } = 1;
     public string? UserAnswer { get; set; } = string.Empty;
     public bool IsCorrect { get; set; }
+    [StringLength(80)]
+    public string? SessionId { get; set; }
+    [Range(0, 3600000)]
+    public int? ResponseTimeMs { get; set; }
+    [Range(0, 100)]
+    public int SelectionChangeCount { get; set; }
+    [Range(0, 100)]
+    public int AnswerRevisionCount { get; set; }
+    [Range(0, 100)]
+    public int HintOpenCount { get; set; }
+    public bool WasSkipped { get; set; }
 }
 
 public class PracticeSessionResultDto

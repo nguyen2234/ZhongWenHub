@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -178,6 +180,23 @@ public class AIPhase3PersonalizationUnitTests
         Assert.True(AIExerciseService.EvaluateAttempt(textEx, new SubmitAiExerciseAttemptDto { UserAnswer = " 北京 " }));
         Assert.True(AIExerciseService.EvaluateAttempt(textEx, new SubmitAiExerciseAttemptDto { UserAnswer = "北京。" }));
         Assert.False(AIExerciseService.EvaluateAttempt(textEx, new SubmitAiExerciseAttemptDto { UserAnswer = "上海" }));
+    }
+
+    [Fact]
+    public void SubmitAiExerciseAttemptDto_RejectsOutOfRangeBehaviorTelemetry()
+    {
+        var dto = new SubmitAiExerciseAttemptDto
+        {
+            SessionId = new string('s', 81),
+            ResponseTimeMs = 3_600_001
+        };
+        var results = new List<ValidationResult>();
+
+        var isValid = Validator.TryValidateObject(dto, new ValidationContext(dto), results, validateAllProperties: true);
+
+        Assert.False(isValid);
+        Assert.Contains(results, result => result.MemberNames.Contains(nameof(dto.SessionId)));
+        Assert.Contains(results, result => result.MemberNames.Contains(nameof(dto.ResponseTimeMs)));
     }
 }
 
@@ -467,6 +486,16 @@ public class AIPhase3SqlServerIntegrationTests
             CreatedAt = DateTime.UtcNow
         };
         db.Users.Add(testUser);
+        var syntheticVocabulary = Enumerable.Range(1, 4).Select(i => new VocabularyEntity
+        {
+            HskLevel = 1,
+            Hanzi = $"测fallback{i}{testUser.Id.ToString("N")[..6]}",
+            Pinyin = $"cefallback{i}{testUser.Id.ToString("N")[..6]}",
+            MeaningVi = $"Nghĩa tổng hợp {i} {testUser.Id.ToString("N")[..6]}",
+            Status = "PUBLISHED",
+            CreatedAt = DateTime.UtcNow
+        }).ToList();
+        db.Vocabularies.AddRange(syntheticVocabulary);
         await db.SaveChangesAsync();
 
         try
@@ -514,6 +543,7 @@ public class AIPhase3SqlServerIntegrationTests
         {
             var exs = await db.AiGeneratedExercises.Where(e => e.UserId == testUser.Id).ToListAsync();
             db.AiGeneratedExercises.RemoveRange(exs);
+            db.Vocabularies.RemoveRange(syntheticVocabulary);
             db.Users.Remove(testUser);
             await db.SaveChangesAsync();
         }

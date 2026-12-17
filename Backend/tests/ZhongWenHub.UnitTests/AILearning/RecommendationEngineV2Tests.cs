@@ -72,7 +72,10 @@ public class RecommendationEngineV2Tests
                     HskLevel = 1,
                     MasteryScore = 0.35,
                     MasteryTier = "NOVICE",
+                    TotalAttempts = 5,
                     IncorrectAttempts = 3,
+                    ConfidenceScore = 0.42,
+                    EvidenceStatus = "TENTATIVE",
                     RecommendedActionRoute = "/ai-exercises?hsk=1&source=WEAKNESS"
                 }
             }
@@ -93,6 +96,9 @@ public class RecommendationEngineV2Tests
         Assert.Contains("Trợ từ 的", weakItem.Title);
         Assert.Equal("/ai-exercises?hsk=1&source=WEAKNESS", weakItem.DestinationRoute);
         Assert.Equal(3, Convert.ToInt32(weakItem.EvidenceData["incorrectAttempts"]));
+        Assert.Equal(5, Convert.ToInt32(weakItem.EvidenceData["totalAttempts"]));
+        Assert.Equal(1, Convert.ToInt32(weakItem.EvidenceData["hskLevel"]));
+        Assert.Equal("TENTATIVE", weakItem.EvidenceData["evidenceStatus"]);
     }
 
     [Fact]

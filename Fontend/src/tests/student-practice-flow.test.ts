@@ -51,6 +51,22 @@ describe('Student personal practice flow', () => {
     expect(questions[0].explanation).toBe('');
   });
 
+  it('preserves selection, hint, and skip telemetry in the submitted answer payload', async () => {
+    const answers: SubmitPracticeAnswerPayload[] = [];
+    await submitPracticeSessionFlow(async (_id, payload) => {
+      answers.push(...payload);
+      return serverResult;
+    }, { id: 'session-9', mode: 'quick', title: 'Luyện nhanh', hskLevel: 1 }, questions, {
+      q1: { questionId: 'q1', selectedOption: 0, selectionChangeCount: 2, answerRevisionCount: 3, hintOpenCount: 1 },
+      q2: { questionId: 'q2', wasSkipped: true, responseTimeMs: 4000 },
+    }, 87);
+
+    expect(answers).toEqual([
+      { questionId: 'q1', selectedOption: 0, selectionChangeCount: 2, answerRevisionCount: 3, hintOpenCount: 1 },
+      { questionId: 'q2', wasSkipped: true, responseTimeMs: 4000 },
+    ]);
+  });
+
   it('propagates submit failures so the active session can be retried', async () => {
     await expect(submitPracticeSessionFlow(async () => { throw new Error('server unavailable'); },
       { id: 'session-9', mode: 'quick', title: 'Luyện nhanh', hskLevel: 1 }, questions, {}, 20)).rejects.toThrow('server unavailable');

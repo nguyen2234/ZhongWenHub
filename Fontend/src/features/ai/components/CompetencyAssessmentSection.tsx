@@ -3,7 +3,7 @@ import { AlertCircle, ArrowRight, BrainCircuit, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStudentCompetency } from '../context/StudentCompetencyContext';
 import { CompetencyRadarChart, getCompetencyAxes, isCompetencyAssessed } from './CompetencyRadarChart';
-import { masteryTierLabel, safeRecommendationDestination } from './competency-utils';
+import { masteryTierLabel, recommendationEvidenceRows, safeRecommendationDestination } from './competency-utils';
 import './competency-views.css';
 
 export const CompetencyAssessmentSection: React.FC = () => {
@@ -84,6 +84,12 @@ export const CompetencyAssessmentSection: React.FC = () => {
         </div>
       </section>
 
+      {profile.lowReliabilitySessionCount > 0 && (
+        <div className="competency-inline-state" role="status" data-testid="competency-session-quality-note">
+          {profile.sessionQualityNoteVi}
+        </div>
+      )}
+
       <div className="competency-strength-weak-grid">
         <section className="competency-insight-panel" aria-labelledby="competency-strengths-title">
           <div className="competency-card-heading"><div><p>ĐIỂM MẠNH</p><h3 id="competency-strengths-title">Bạn đang làm tốt</h3></div></div>
@@ -93,7 +99,7 @@ export const CompetencyAssessmentSection: React.FC = () => {
           <div className="competency-card-heading"><div><p>ƯU TIÊN CỦNG CỐ</p><h3 id="competency-weaknesses-title">Kỹ năng và kiến thức cần ôn</h3></div></div>
           {profile.topWeakConcepts.length ? <ul className="competency-weak-list">{profile.topWeakConcepts.map((item) => {
             const destination = safeRecommendationDestination(item.recommendedActionRoute);
-            return <li key={item.conceptCode}><div><strong>{item.titleVi}</strong><span>{item.evidenceVi}</span><small>HSK {item.hskLevel} · {item.totalAttempts} lượt làm · {item.incorrectAttempts} lượt sai</small></div>{destination && <button type="button" aria-label={`Luyện tập: ${item.titleVi}`} onClick={() => navigate(destination)}><ArrowRight size={15} /></button>}</li>;
+            return <li key={item.conceptCode}><div><strong>{item.titleVi}</strong><span>{item.evidenceVi}</span><small>{item.evidenceStatus === 'CONFIRMED' ? 'Điểm yếu đã được xác nhận' : 'Tín hiệu ban đầu, cần thêm dữ liệu'} · HSK {item.hskLevel} · {item.totalAttempts} lượt làm · {item.incorrectAttempts} lượt sai · độ tin cậy {Math.round(item.confidenceScore * 100)}%</small></div>{destination && <button type="button" aria-label={`Luyện tập: ${item.titleVi}`} onClick={() => navigate(destination)}><ArrowRight size={15} /></button>}</li>;
           })}</ul> : <p className="competency-empty-copy">Chưa ghi nhận điểm yếu cần ưu tiên từ dữ liệu hiện có.</p>}
         </section>
       </div>
@@ -106,7 +112,16 @@ export const CompetencyAssessmentSection: React.FC = () => {
           <ul className="competency-recommendation-list">{safeRecommendations.map((item) => {
             const destination = safeRecommendationDestination(item.destinationRoute);
             if (!destination) return null;
-            return <li key={item.id}><div><span>{item.badge || item.category}</span><strong>{item.title}</strong><p>{item.reason}</p><small>{item.pedagogicalGoalVi || `${item.estimatedMinutes} phút`}</small></div><button type="button" onClick={() => navigate(destination)}>{item.actionLabel || 'Bắt đầu'}<ArrowRight size={15} /></button></li>;
+            const evidenceRows = recommendationEvidenceRows(item.evidenceData);
+            return <li key={item.id}><div><span>{item.badge || item.category}</span><strong>{item.title}</strong><p>{item.reason}</p><small>{item.pedagogicalGoalVi || `${item.estimatedMinutes} phút`}</small>
+              {item.category === 'weak-skill' && <details className="competency-recommendation-evidence">
+                <summary>Vì sao nhận gợi ý này?</summary>
+                <ul>
+                  {evidenceRows.length ? evidenceRows.map((row) => <li key={row}>{row}</li>) : <li>Hồ sơ chưa cung cấp đủ số liệu chi tiết cho đề xuất này.</li>}
+                  <li>Bài luyện được giới hạn theo kiến thức này; kết quả mới sẽ được tính vào lần đánh giá tiếp theo.</li>
+                </ul>
+              </details>}
+            </div><button type="button" onClick={() => navigate(destination)}>{item.actionLabel || 'Bắt đầu'}<ArrowRight size={15} /></button></li>;
           })}</ul>
         ) : <p className="competency-empty-copy">Chưa có đề xuất mới phù hợp với dữ liệu hiện tại.</p>}
       </section>

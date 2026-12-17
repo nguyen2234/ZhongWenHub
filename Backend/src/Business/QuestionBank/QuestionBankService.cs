@@ -1531,6 +1531,12 @@ public class QuestionBankService : IQuestionBankService
                 HskLevel = ex.HskLevel,
                 UserAnswer = givenAnswer.Length > 500 ? givenAnswer[..500] : givenAnswer,
                 IsCorrect = isCorrect,
+                SessionId = session.Id.ToString("D"),
+                ResponseTimeMs = userAns?.ResponseTimeMs,
+                SelectionChangeCount = Math.Clamp(userAns?.SelectionChangeCount ?? 0, 0, 100),
+                AnswerRevisionCount = Math.Clamp(userAns?.AnswerRevisionCount ?? 0, 0, 100),
+                HintOpenCount = Math.Clamp(userAns?.HintOpenCount ?? 0, 0, 100),
+                WasSkipped = userAns is null || userAns.WasSkipped,
                 AttemptedAt = now
             });
 

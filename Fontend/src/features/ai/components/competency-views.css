@@ -139,6 +139,9 @@
 .competency-recommendation-list li > div > span { color: var(--student-primary, #641c2b); font-size: 9px; font-weight: 700; text-transform: uppercase; }
 .competency-recommendation-list strong { color: var(--student-text, #292527); font-size: 12px; }
 .competency-recommendation-list p,.competency-recommendation-list small { margin: 0; color: var(--student-muted, #777176); font-size: 10px; line-height: 1.45; }
+.competency-recommendation-evidence { color: var(--student-muted, #777176); font-size: 10px; line-height: 1.5; }
+.competency-recommendation-evidence summary { width: fit-content; color: var(--student-primary, #641c2b); cursor: pointer; font-weight: 700; }
+.competency-recommendation-evidence ul { display: grid; gap: 3px; margin: 6px 0 0; padding-left: 16px; }
 .competency-recommendation-list li > button { display: inline-flex; flex: 0 0 auto; min-height: 34px; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid var(--student-border, #e8e2e4); border-radius: 7px; background: var(--student-surface, #fff); color: var(--student-primary, #641c2b); font: inherit; font-size: 10px; font-weight: 650; cursor: pointer; }
 .is-spinning { animation: competency-spin .8s linear infinite; }
 

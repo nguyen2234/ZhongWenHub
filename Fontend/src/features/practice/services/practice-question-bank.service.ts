@@ -113,6 +113,11 @@ export interface BackendPracticeSession {
 
 export interface SubmitPracticeAnswerPayload {
   questionId: string;
+  responseTimeMs?: number;
+  selectionChangeCount?: number;
+  answerRevisionCount?: number;
+  hintOpenCount?: number;
+  wasSkipped?: boolean;
   selectedOption?: number | null;
   orderedTokens?: string[];
   matchedPairs?: string[];

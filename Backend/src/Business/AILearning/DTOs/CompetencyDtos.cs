@@ -43,6 +43,8 @@ public class CompetencyProfileDto
     /// Preserved for traceability without distorting other skills.
     /// </summary>
     public int UnclassifiedEvaluationsCount { get; set; } = 0;
+    public int LowReliabilitySessionCount { get; set; } = 0;
+    public string SessionQualityNoteVi { get; set; } = string.Empty;
 
     /// <summary>
     /// Whether speaking pronunciation has been evaluated with real audio data.
@@ -70,6 +72,21 @@ public class CompetencyProfileDto
     public List<string> TopStrengths { get; set; } = new();
 
     public DateTime LastAssessedAt { get; set; } = DateTime.UtcNow;
+    public List<CompetencySnapshotDto> RecentSnapshots { get; set; } = new();
+}
+
+public sealed class CompetencySnapshotDto
+{
+    public string SessionId { get; set; } = string.Empty;
+    public string KnowledgePointId { get; set; } = string.Empty;
+    public string TitleVi { get; set; } = string.Empty;
+    public string SkillCategory { get; set; } = string.Empty;
+    public int TotalAttempts { get; set; }
+    public int IncorrectAttempts { get; set; }
+    public double MasteryScore { get; set; }
+    public double ConfidenceScore { get; set; }
+    public string EvidenceStatus { get; set; } = "INSUFFICIENT_EVIDENCE";
+    public DateTime AssessedAt { get; set; }
 }
 
 public class SkillCompetencyDto
@@ -90,6 +107,7 @@ public class SkillCompetencyDto
 public class WeakConceptDto
 {
     public string ConceptCode { get; set; } = string.Empty;
+    public string KnowledgePointId { get; set; } = string.Empty;
     public string TitleVi { get; set; } = string.Empty;
     public string SkillCategory { get; set; } = string.Empty;
     public int HskLevel { get; set; } = 1;
@@ -97,6 +115,8 @@ public class WeakConceptDto
     public string MasteryTier { get; set; } = "NOVICE";
     public int TotalAttempts { get; set; } = 0;
     public int IncorrectAttempts { get; set; } = 0;
+    public double ConfidenceScore { get; set; } = 0.0;
+    public string EvidenceStatus { get; set; } = "INSUFFICIENT_EVIDENCE";
     public string EvidenceVi { get; set; } = string.Empty;
     public string RecommendedActionRoute { get; set; } = string.Empty;
 }

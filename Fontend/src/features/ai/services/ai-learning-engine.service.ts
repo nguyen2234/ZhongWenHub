@@ -121,6 +121,7 @@ export interface AdaptiveSession {
 
 export interface GenerateAdaptiveSessionPayload {
   targetHskLevel?: number;
+  targetKnowledgePointId?: string;
   focusSkill?: string;
   questionCount?: number;
   availableMinutes?: number;
@@ -226,6 +227,7 @@ export interface SkillCompetency {
 
 export interface WeakConcept {
   conceptCode: string;
+  knowledgePointId: string;
   titleVi: string;
   skillCategory: string;
   hskLevel: number;
@@ -233,6 +235,8 @@ export interface WeakConcept {
   masteryTier: string;
   totalAttempts: number;
   incorrectAttempts: number;
+  confidenceScore: number;
+  evidenceStatus: 'INSUFFICIENT_EVIDENCE' | 'TENTATIVE' | 'CONFIRMED' | string;
   evidenceVi: string;
   recommendedActionRoute: string;
 }
@@ -246,12 +250,28 @@ export interface CompetencyProfile {
   overallMasteryPercent: number;
   totalEvaluations: number;
   unclassifiedEvaluationsCount: number;
+  lowReliabilitySessionCount: number;
+  sessionQualityNoteVi: string;
   hasSpeakingAudioData: boolean;
   speakingAudioNote: string;
   macroSkills: SkillCompetency[];
   topWeakConcepts: WeakConcept[];
   topStrengths: string[];
   lastAssessedAt: string;
+  recentSnapshots?: CompetencySnapshot[];
+}
+
+export interface CompetencySnapshot {
+  sessionId: string;
+  knowledgePointId: string;
+  titleVi: string;
+  skillCategory: string;
+  totalAttempts: number;
+  incorrectAttempts: number;
+  masteryScore: number;
+  confidenceScore: number;
+  evidenceStatus: string;
+  assessedAt: string;
 }
 
 export interface RecommendationItemV2 {
@@ -341,7 +361,7 @@ export const aiLearningEngineService = {
 
   submitAiExerciseAttempt: (
     exerciseId: string,
-    payload: { selectedIndex?: number; userAnswer?: string }
+    payload: { selectedIndex?: number; userAnswer?: string; sessionId?: string; responseTimeMs?: number; selectionChangeCount?: number; answerRevisionCount?: number; hintOpenCount?: number; wasSkipped?: boolean }
   ) => httpClient.post<AiExerciseAttemptResult>(`/ai/exercises/${exerciseId}/attempts`, payload),
 
   generateAdaptiveSession: (payload: GenerateAdaptiveSessionPayload) =>
@@ -357,7 +377,7 @@ export const aiLearningEngineService = {
       timeoutMs: 35000,
     }),
 
-  getCompetencyProfile: () => httpClient.get<CompetencyProfile>('/ai/competency-profile'),
+  getCompetencyProfile: (sessionId?: string) => httpClient.get<CompetencyProfile>(`/ai/competency-profile${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`),
 
   getRecommendationsV2: (availableMinutes = 20, explain = false) => {
     const params = new URLSearchParams();

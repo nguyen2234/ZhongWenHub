@@ -324,12 +324,15 @@ public class AILearningEngineController : BaseApiController
 
     [HttpGet("competency-profile")]
     [ProducesResponseType(typeof(CompetencyProfileDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCompetencyProfile(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetCompetencyProfile([FromQuery] string? sessionId, CancellationToken cancellationToken)
     {
         var userId = _currentUserService.UserId;
         if (!userId.HasValue) return Unauthorized();
 
-        return Ok(await _competencyService.GetCompetencyProfileAsync(userId.Value, cancellationToken));
+        var profile = await _competencyService.GetCompetencyProfileAsync(userId.Value, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(sessionId))
+            profile.RecentSnapshots = profile.RecentSnapshots.Where(x => x.SessionId == sessionId).ToList();
+        return Ok(profile);
     }
 
     [HttpGet("recommendations/v2")]

@@ -17,6 +17,8 @@ export interface PracticeAttemptRecord {
   userAnswer: string;
   isCorrect: boolean;
   attemptedAt: string;
+  sessionId?: string;
+  responseTimeMs?: number;
 }
 
 export interface WeakKnowledgeRecord {

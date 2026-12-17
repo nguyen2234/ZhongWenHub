@@ -121,6 +121,17 @@ public sealed class SubmitAiExerciseAttemptDto
 {
     public string? UserAnswer { get; set; }
     public int? SelectedIndex { get; set; }
+    [System.ComponentModel.DataAnnotations.StringLength(80)]
+    public string? SessionId { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 3600000)]
+    public int? ResponseTimeMs { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 100)]
+    public int SelectionChangeCount { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 100)]
+    public int AnswerRevisionCount { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 100)]
+    public int HintOpenCount { get; set; }
+    public bool WasSkipped { get; set; }
 }
 
 public sealed class AiExerciseAttemptResultDto
@@ -151,6 +162,8 @@ public sealed class NextPracticeSuggestionDto
 public sealed class GenerateAdaptiveSessionRequestDto
 {
     public int? TargetHskLevel { get; set; }
+    [System.ComponentModel.DataAnnotations.StringLength(100)]
+    public string? TargetKnowledgePointId { get; set; }
     public string? FocusSkill { get; set; } = "all";
     public int QuestionCount { get; set; } = 5;
     public int AvailableMinutes { get; set; } = 15;

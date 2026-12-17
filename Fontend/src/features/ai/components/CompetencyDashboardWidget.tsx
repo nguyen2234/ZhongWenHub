@@ -619,6 +619,12 @@ export const CompetencyDashboardWidget: React.FC<CompetencyDashboardWidgetProps>
         </div>
       )}
 
+      {profile && profile.lowReliabilitySessionCount > 0 && (
+        <div role="status" data-testid="competency-session-quality-note" style={{ padding: '12px 16px', borderRadius: '12px', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', fontSize: '13px' }}>
+          {profile.sessionQualityNoteVi}
+        </div>
+      )}
+
       {/* Top Weak Concepts Remediation */}
       {profile && profile.topWeakConcepts && profile.topWeakConcepts.length > 0 && (
         <div
@@ -680,9 +686,12 @@ export const CompetencyDashboardWidget: React.FC<CompetencyDashboardWidgetProps>
                   <div style={{ fontSize: '12px', color: '#7f1d1d', marginTop: '4px' }}>
                     {weak.evidenceVi}
                   </div>
+                  <div style={{ fontSize: '11px', color: '#7f1d1d', marginTop: '3px' }}>
+                    {weak.evidenceStatus === 'CONFIRMED' ? 'Điểm yếu đã được xác nhận' : 'Tín hiệu ban đầu, cần thêm dữ liệu'} · Độ tin cậy {Math.round(weak.confidenceScore * 100)}%
+                  </div>
                 </div>
 
-                <button
+                {weak.recommendedActionRoute && <button
                   type="button"
                   onClick={() => navigate(weak.recommendedActionRoute)}
                   style={{
@@ -701,7 +710,7 @@ export const CompetencyDashboardWidget: React.FC<CompetencyDashboardWidgetProps>
                 >
                   <span>Luyện tập củng cố</span>
                   <ArrowRight size={13} />
-                </button>
+                </button>}
               </div>
             ))}
           </div>

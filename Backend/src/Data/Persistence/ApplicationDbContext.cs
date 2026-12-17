@@ -23,6 +23,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
     public DbSet<StudentLearningProfile> StudentLearningProfiles => Set<StudentLearningProfile>();
     public DbSet<StudentLessonProgress> StudentLessonProgresses => Set<StudentLessonProgress>();
     public DbSet<StudentPracticeAttempt> StudentPracticeAttempts => Set<StudentPracticeAttempt>();
+    public DbSet<CompetencySessionSnapshot> CompetencySessionSnapshots => Set<CompetencySessionSnapshot>();
     public DbSet<StudentDailyActivity> StudentDailyActivities => Set<StudentDailyActivity>();
     public DbSet<StudentVocabularyProgress> StudentVocabularyProgresses => Set<StudentVocabularyProgress>();
     public DbSet<StudentXpTransaction> StudentXpTransactions => Set<StudentXpTransaction>();
@@ -276,6 +277,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.Property(p => p.TopicTitle).HasMaxLength(200).IsRequired();
             b.Property(p => p.Category).HasMaxLength(50).IsRequired();
             b.Property(p => p.UserAnswer).HasMaxLength(500).IsRequired();
+            b.Property(p => p.SessionId).HasMaxLength(80);
+            b.Property(p => p.SelectionChangeCount).HasDefaultValue(0);
+            b.Property(p => p.AnswerRevisionCount).HasDefaultValue(0);
+            b.Property(p => p.HintOpenCount).HasDefaultValue(0);
+            b.Property(p => p.WasSkipped).HasDefaultValue(false);
             b.Property(p => p.AttemptedAt).HasColumnType("datetime2").IsRequired();
             b.Property(p => p.CreatedAt).HasColumnType("datetime2").IsRequired();
             b.Property(p => p.UpdatedAt).HasColumnType("datetime2");
@@ -1000,6 +1006,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
             b.HasKey(x => x.Id);
             b.Property(x => x.UserAnswer).HasMaxLength(500).IsRequired();
             b.Property(x => x.SkillCategory).HasMaxLength(30).IsRequired();
+            b.Property(x => x.SessionId).HasMaxLength(80);
+            b.Property(x => x.SelectionChangeCount).HasDefaultValue(0);
+            b.Property(x => x.AnswerRevisionCount).HasDefaultValue(0);
+            b.Property(x => x.HintOpenCount).HasDefaultValue(0);
+            b.Property(x => x.WasSkipped).HasDefaultValue(false);
             b.Property(x => x.AttemptedAt).HasColumnType("datetime2").IsRequired();
             b.Property(x => x.CreatedAt).HasColumnType("datetime2").IsRequired();
             b.Property(x => x.UpdatedAt).HasColumnType("datetime2");
@@ -1009,6 +1020,21 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, Applicati
                 .OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => new { x.UserId, x.AttemptedAt }).HasDatabaseName("idx_ai_exercise_attempts_user");
             b.HasIndex(x => new { x.UserId, x.AiExerciseId }).IsUnique().HasDatabaseName("idx_ai_exercise_attempts_user_exercise_unique");
+        });
+
+        builder.Entity<CompetencySessionSnapshot>(b =>
+        {
+            b.ToTable("competency_session_snapshots");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.SessionId).HasMaxLength(80).IsRequired();
+            b.Property(x => x.KnowledgePointId).HasMaxLength(100).IsRequired();
+            b.Property(x => x.TitleVi).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SkillCategory).HasMaxLength(50).IsRequired();
+            b.Property(x => x.EvidenceStatus).HasMaxLength(30).IsRequired();
+            b.Property(x => x.AssessedAt).HasColumnType("datetime2").IsRequired();
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.UserId, x.KnowledgePointId, x.AssessedAt }).HasDatabaseName("idx_competency_snapshots_user_concept_assessed");
+            b.HasIndex(x => new { x.UserId, x.SessionId, x.KnowledgePointId }).IsUnique().HasDatabaseName("idx_competency_snapshots_user_session_concept_unique");
         });
 
         builder.Entity<AiSpeakingAttempt>(b =>

@@ -199,17 +199,39 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<Guid>("AiExerciseId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("AnswerRevisionCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime>("AttemptedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("HintOpenCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("IsCorrect")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("ResponseTimeMs")
+                        .HasColumnType("int");
+
                     b.Property<int?>("SelectedIndex")
                         .HasColumnType("int");
+
+                    b.Property<int>("SelectionChangeCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("SessionId")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<string>("SkillCategory")
                         .IsRequired()
@@ -226,6 +248,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("WasSkipped")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.HasKey("Id");
 
@@ -1901,10 +1928,6 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("OriginalFileName")
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1918,6 +1941,10 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<Guid?>("LinkedVideoId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("OriginalFileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<string>("StoragePath")
                         .IsRequired()
@@ -2101,6 +2128,73 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasDatabaseName("idx_vocabularies_lookup");
 
                     b.ToTable("vocabularies", (string)null);
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Learning.CompetencySessionSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AssessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("ConfidenceScore")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EvidenceStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("IncorrectAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("KnowledgePointId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<double>("MasteryScore")
+                        .HasColumnType("float");
+
+                    b.Property<string>("SessionId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("SkillCategory")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("TitleVi")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TotalAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "KnowledgePointId", "AssessedAt")
+                        .HasDatabaseName("idx_competency_snapshots_user_concept_assessed");
+
+                    b.HasIndex("UserId", "SessionId", "KnowledgePointId")
+                        .IsUnique()
+                        .HasDatabaseName("idx_competency_snapshots_user_session_concept_unique");
+
+                    b.ToTable("competency_session_snapshots", (string)null);
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Learning.DailyLearningTaskEntity", b =>
@@ -2594,6 +2688,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("AnswerRevisionCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime>("AttemptedAt")
                         .HasColumnType("datetime2");
 
@@ -2610,6 +2709,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("HintOpenCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<int>("HskLevel")
                         .HasColumnType("int");
 
@@ -2624,6 +2728,18 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                     b.Property<string>("QuestionId")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("ResponseTimeMs")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SelectionChangeCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("SessionId")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<string>("TopicTitle")
                         .IsRequired()
@@ -2640,6 +2756,11 @@ namespace ZhongWenHub.Data.Persistence.Migrations
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("WasSkipped")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.HasKey("Id");
 
@@ -5244,6 +5365,15 @@ namespace ZhongWenHub.Data.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Lesson");
+                });
+
+            modelBuilder.Entity("ZhongWenHub.Data.Entities.Learning.CompetencySessionSnapshot", b =>
+                {
+                    b.HasOne("ZhongWenHub.Data.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ZhongWenHub.Data.Entities.Learning.DailyLearningTaskEntity", b =>

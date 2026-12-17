@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { CompetencyProfile, SkillCompetency } from '../features/ai/services/ai-learning-engine.service';
 import { getCompetencyAxes, isCompetencyAssessed } from '../features/ai/components/CompetencyRadarChart';
-import { hasCompetencyAssessment, safeRecommendationDestination, weakestAssessedSkill } from '../features/ai/components/competency-utils';
+import { hasCompetencyAssessment, recommendationEvidenceRows, safeRecommendationDestination, weakestAssessedSkill } from '../features/ai/components/competency-utils';
 
 const skill = (overrides: Partial<SkillCompetency> = {}): SkillCompetency => ({
   skillCategory: 'vocabulary', labelVi: 'Từ vựng', totalAttempts: 0, correctAttempts: 0,
@@ -13,6 +13,7 @@ const profile = (macroSkills: SkillCompetency[]): CompetencyProfile => ({
   userId: 'student-1', assessmentStatus: 'IN_PROGRESS', selectedHskLevel: 2,
   estimatedHskLevel: null, confidenceScore: .4, overallMasteryPercent: 0,
   totalEvaluations: 1, unclassifiedEvaluationsCount: 0, hasSpeakingAudioData: false,
+  lowReliabilitySessionCount: 0, sessionQualityNoteVi: '',
   speakingAudioNote: '', macroSkills, topWeakConcepts: [], topStrengths: [], lastAssessedAt: '',
 });
 
@@ -47,5 +48,21 @@ describe('Student competency UI mapping', () => {
     expect(safeRecommendationDestination('//attacker.example/path')).toBeNull();
     expect(safeRecommendationDestination('/lesson?id=javascript:alert(1)')).toBe('/lesson');
     expect(safeRecommendationDestination('/unknown')).toBeNull();
+  });
+
+  it('explains weak-skill recommendations from typed server evidence and tolerates missing facts', () => {
+    const rows = recommendationEvidenceRows({
+      titleVi: 'Từ 测', skillCategory: 'vocabulary', hskLevel: 1,
+      totalAttempts: 8, incorrectAttempts: 6, masteryPercent: 31.4,
+      confidenceScore: 0.52, evidenceStatus: 'CONFIRMED', knowledgePointId: 'private-id',
+    });
+    expect(rows).toEqual([
+      'Kiến thức: Từ 测 · vocabulary · HSK 1',
+      'Bằng chứng: sai 6/8 lượt',
+      'Mức thành thạo ước tính: 31%',
+      'Độ tin cậy: 52%',
+      'Trạng thái: được lặp lại qua nhiều phiên',
+    ]);
+    expect(recommendationEvidenceRows({ knowledgePointId: 'ignored', confidenceScore: Number.NaN })).toEqual([]);
   });
 });

@@ -969,6 +969,12 @@ public class LearningService : ILearningService
             HskLevel = Math.Clamp(dto.HskLevel, 1, 9),
             UserAnswer = dto.UserAnswer ?? string.Empty,
             IsCorrect = dto.IsCorrect,
+            SessionId = string.IsNullOrWhiteSpace(dto.SessionId) ? null : dto.SessionId.Trim(),
+            ResponseTimeMs = dto.ResponseTimeMs,
+            SelectionChangeCount = Math.Clamp(dto.SelectionChangeCount, 0, 100),
+            AnswerRevisionCount = Math.Clamp(dto.AnswerRevisionCount, 0, 100),
+            HintOpenCount = Math.Clamp(dto.HintOpenCount, 0, 100),
+            WasSkipped = dto.WasSkipped,
             AttemptedAt = DateTime.UtcNow
         };
         _context.StudentPracticeAttempts.Add(attempt);

@@ -16,6 +16,7 @@ using ZhongWenHub.Business.AITutor;
 using ZhongWenHub.Data.Constants;
 using ZhongWenHub.Data.Entities;
 using ZhongWenHub.Data.Entities.AI;
+using ZhongWenHub.Data.Entities.Content;
 using ZhongWenHub.Data.Entities.Learning;
 using ZhongWenHub.Data.Persistence;
 
@@ -91,24 +92,42 @@ public class AIPhase5SpeakingTests
     public async Task GetPracticeItems_ReturnsItemsForWordSentenceScenario()
     {
         await using var db = CreateContext();
+        var syntheticVocabulary = new VocabularyEntity
+        {
+            HskLevel = 1,
+            Hanzi = "测" + Guid.NewGuid().ToString("N")[..8],
+            Pinyin = "ce" + Guid.NewGuid().ToString("N")[..8],
+            MeaningVi = "Từ vựng tổng hợp cho kiểm thử",
+            Status = "PUBLISHED",
+            CreatedAt = DateTime.UtcNow
+        };
+        db.Vocabularies.Add(syntheticVocabulary);
+        await db.SaveChangesAsync();
         var stt = new MockSpeechRecognitionService();
         var pron = new AIPronunciationService();
         var service = new AISpeakingService(db, stt, pron, NullLogger<AISpeakingService>.Instance);
+        try
+        {
+            // 1. Vocabulary words
+            var words = await service.GetPracticeItemsAsync(1, "WORD");
+            Assert.Contains(words, w => w.Id == syntheticVocabulary.Id.ToString());
+            Assert.All(words, w => Assert.Equal("WORD", w.PracticeType));
 
-        // 1. Vocabulary words
-        var words = await service.GetPracticeItemsAsync(1, "WORD");
-        Assert.NotEmpty(words);
-        Assert.All(words, w => Assert.Equal("WORD", w.PracticeType));
+            // 2. Sentences
+            var sentences = await service.GetPracticeItemsAsync(2, "SENTENCE");
+            Assert.NotEmpty(sentences);
+            Assert.All(sentences, s => Assert.Equal("SENTENCE", s.PracticeType));
 
-        // 2. Sentences
-        var sentences = await service.GetPracticeItemsAsync(2, "SENTENCE");
-        Assert.NotEmpty(sentences);
-        Assert.All(sentences, s => Assert.Equal("SENTENCE", s.PracticeType));
-
-        // 3. Scenarios
-        var scenarios = await service.GetPracticeItemsAsync(1, "SCENARIO");
-        Assert.NotEmpty(scenarios);
-        Assert.All(scenarios, sc => Assert.Equal("SCENARIO", sc.PracticeType));
+            // 3. Scenarios
+            var scenarios = await service.GetPracticeItemsAsync(1, "SCENARIO");
+            Assert.NotEmpty(scenarios);
+            Assert.All(scenarios, sc => Assert.Equal("SCENARIO", sc.PracticeType));
+        }
+        finally
+        {
+            db.Vocabularies.Remove(syntheticVocabulary);
+            await db.SaveChangesAsync();
+        }
     }
 
     [Fact]

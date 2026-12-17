@@ -11,6 +11,97 @@ namespace ZhongWenHub.IntegrationTests;
 public sealed class LessonPracticeEvidenceSqlTests
 {
     [SqlServerFact]
+    public async Task BehaviorTelemetry_PersistsAndLowReliabilitySessionIsExcludedFromCompetency()
+    {
+        var anchor = Environment.GetEnvironmentVariable("ZHONGWENHUB_TEST_SQLSERVER_CS")
+            ?? throw new InvalidOperationException("An isolated migration verification anchor is required.");
+        await using var database = await IsolatedIntegrationDatabase.CreateAsync(anchor);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).Options;
+        var studentId = Guid.NewGuid();
+        var sessionId = "qa-fast-" + Guid.NewGuid().ToString("N");
+        var now = DateTime.UtcNow;
+
+        await using (var setup = new ApplicationDbContext(options))
+        {
+            await setup.Database.MigrateAsync();
+            setup.Users.Add(new ApplicationUser { Id = studentId, UserName = "qa_telemetry_" + studentId.ToString("N") });
+            setup.StudentPracticeAttempts.AddRange(Enumerable.Range(0, 4).Select(i => new StudentPracticeAttempt
+            {
+                UserId = studentId,
+                ExerciseId = "synthetic-telemetry",
+                QuestionId = "q" + i,
+                KnowledgePointId = "grammar:synthetic",
+                TopicTitle = "Synthetic grammar concept",
+                Category = "grammar",
+                HskLevel = 2,
+                IsCorrect = i == 0,
+                SessionId = sessionId,
+                ResponseTimeMs = 150 + i * 20,
+                SelectionChangeCount = i,
+                AnswerRevisionCount = i * 2,
+                HintOpenCount = i % 2,
+                WasSkipped = i == 3,
+                AttemptedAt = now.AddSeconds(i),
+            }));
+            await setup.SaveChangesAsync();
+        }
+
+        await using (var readback = new ApplicationDbContext(options))
+        {
+            var saved = await readback.StudentPracticeAttempts
+                .Where(a => a.UserId == studentId)
+                .OrderBy(a => a.QuestionId)
+                .ToListAsync();
+            Assert.Equal(4, saved.Count);
+            Assert.All(saved, attempt => Assert.Equal(sessionId, attempt.SessionId));
+            Assert.All(saved, attempt => Assert.InRange(attempt.ResponseTimeMs!.Value, 150, 300));
+            Assert.Equal(new[] { 0, 1, 2, 3 }, saved.Select(x => x.SelectionChangeCount).Order().ToArray());
+            Assert.Equal(new[] { 0, 2, 4, 6 }, saved.Select(x => x.AnswerRevisionCount).Order().ToArray());
+            Assert.Equal(1, saved.Count(x => x.WasSkipped));
+
+            var profile = await new CompetencyProfileService(readback).GetCompetencyProfileAsync(studentId);
+            Assert.Equal(1, profile.LowReliabilitySessionCount);
+            Assert.Equal(4, profile.TotalEvaluations);
+            Assert.Empty(profile.TopWeakConcepts);
+        }
+    }
+
+    [SqlServerFact]
+    public async Task TargetedSessionReassessment_IsPersistedAndIdempotent()
+    {
+        var anchor = Environment.GetEnvironmentVariable("ZHONGWENHUB_TEST_SQLSERVER_CS")
+            ?? throw new InvalidOperationException("An isolated migration verification anchor is required.");
+        await using var database = await IsolatedIntegrationDatabase.CreateAsync(anchor);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(database.ConnectionString).Options;
+        var studentId = Guid.NewGuid();
+        var sessionId = Guid.NewGuid().ToString("D");
+        var now = DateTime.UtcNow;
+        await using (var setup = new ApplicationDbContext(options))
+        {
+            await setup.Database.MigrateAsync();
+            setup.Users.Add(new ApplicationUser { Id = studentId, UserName = "qa_snapshot_" + studentId.ToString("N") });
+            setup.StudentPracticeAttempts.AddRange(Enumerable.Range(0, 4).Select(i => new StudentPracticeAttempt
+            {
+                UserId = studentId, ExerciseId = "snapshot-" + i, QuestionId = "snapshot-question-" + i,
+                KnowledgePointId = "vocabulary:snapshot-concept", TopicTitle = "Snapshot concept", Category = "vocabulary", HskLevel = 1,
+                IsCorrect = i == 3, SessionId = sessionId, ResponseTimeMs = 2500 + i * 100, AttemptedAt = now.AddSeconds(i)
+            }));
+            await setup.SaveChangesAsync();
+        }
+
+        await using var readback = new ApplicationDbContext(options);
+        var service = new CompetencyProfileService(readback);
+        var first = await service.GetCompetencyProfileAsync(studentId);
+        var second = await service.GetCompetencyProfileAsync(studentId);
+        var snapshot = Assert.Single(first.RecentSnapshots);
+        Assert.Equal(sessionId, snapshot.SessionId);
+        Assert.Equal(4, snapshot.TotalAttempts);
+        Assert.Equal(3, snapshot.IncorrectAttempts);
+        Assert.Single(second.RecentSnapshots);
+        Assert.Equal(1, await readback.CompetencySessionSnapshots.CountAsync());
+    }
+
+    [SqlServerFact]
     public async Task ConcurrentChoices_AreStoredOnceAndFeedOnlyTheOwnersProfile()
     {
         var anchor = Environment.GetEnvironmentVariable("ZHONGWENHUB_TEST_SQLSERVER_CS")

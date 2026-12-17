@@ -147,6 +147,8 @@ export class LearningApiService {
           hskLevel: attempt.hskLevel,
           userAnswer: attempt.userAnswer,
           isCorrect: attempt.isCorrect,
+          sessionId: attempt.sessionId,
+          responseTimeMs: attempt.responseTimeMs,
         }),
       });
 

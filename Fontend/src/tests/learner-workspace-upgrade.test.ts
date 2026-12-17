@@ -21,6 +21,33 @@ describe('Learner Workspace Behavioral & Security Tests (REVIEW-L09)', () => {
     vi.useRealTimers();
   });
 
+  it('sends per-question session and response-time telemetry with practice attempts', async () => {
+    let requestBody: Record<string, unknown> | undefined;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
+
+    await learningApiService.recordPracticeAttempt({
+      id: 'attempt-1',
+      studentId: 'student-1',
+      exerciseId: 'lesson-exercise-1',
+      questionId: 'question-1',
+      knowledgePointId: 'grammar:把',
+      topicTitle: 'Câu chữ 把',
+      category: 'grammar',
+      hskLevel: 2,
+      userAnswer: 'answer',
+      isCorrect: false,
+      attemptedAt: new Date().toISOString(),
+      sessionId: 'practice-session-1',
+      responseTimeMs: 4200,
+    });
+
+    expect(requestBody?.sessionId).toBe('practice-session-1');
+    expect(requestBody?.responseTimeMs).toBe(4200);
+  });
+
   it('L02: ListeningStep renders unique options and prompt without duplicate selection state', () => {
     const html = renderToStaticMarkup(
       React.createElement(ListeningStep, {

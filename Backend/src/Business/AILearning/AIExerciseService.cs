@@ -207,6 +207,21 @@ public sealed class AIExerciseService : IAIExerciseService
 
             if (existingAttempt != null)
             {
+                existingAttempt.SelectionChangeCount = Math.Max(existingAttempt.SelectionChangeCount, Math.Clamp(request.SelectionChangeCount, 0, 100));
+                existingAttempt.AnswerRevisionCount = Math.Max(existingAttempt.AnswerRevisionCount, Math.Clamp(request.AnswerRevisionCount, 0, 100));
+                existingAttempt.HintOpenCount = Math.Max(existingAttempt.HintOpenCount, Math.Clamp(request.HintOpenCount, 0, 100));
+                existingAttempt.WasSkipped |= request.WasSkipped;
+                _dbContext.AiExerciseAttempts.Update(existingAttempt);
+                var linkedExistingAttempt = await _dbContext.StudentPracticeAttempts
+                    .FirstOrDefaultAsync(a => a.UserId == userId && a.ExerciseId == $"ai_{aiExerciseId}", cancellationToken);
+                if (linkedExistingAttempt is not null)
+                {
+                    linkedExistingAttempt.SelectionChangeCount = existingAttempt.SelectionChangeCount;
+                    linkedExistingAttempt.AnswerRevisionCount = existingAttempt.AnswerRevisionCount;
+                    linkedExistingAttempt.HintOpenCount = existingAttempt.HintOpenCount;
+                    linkedExistingAttempt.WasSkipped = existingAttempt.WasSkipped;
+                }
+                await _dbContext.SaveChangesAsync(cancellationToken);
                 return await BuildIdempotentResultAsync(userId, exercise, existingAttempt, cancellationToken);
             }
 
@@ -227,6 +242,12 @@ public sealed class AIExerciseService : IAIExerciseService
                 SelectedIndex = request.SelectedIndex,
                 IsCorrect = isCorrect,
                 SkillCategory = skillCategory,
+                SessionId = string.IsNullOrWhiteSpace(request.SessionId) ? null : request.SessionId.Trim(),
+                ResponseTimeMs = request.ResponseTimeMs,
+                SelectionChangeCount = Math.Clamp(request.SelectionChangeCount, 0, 100),
+                AnswerRevisionCount = Math.Clamp(request.AnswerRevisionCount, 0, 100),
+                HintOpenCount = Math.Clamp(request.HintOpenCount, 0, 100),
+                WasSkipped = request.WasSkipped,
                 AttemptedAt = now
             };
 
@@ -242,6 +263,12 @@ public sealed class AIExerciseService : IAIExerciseService
                 HskLevel = exercise.HskLevel,
                 UserAnswer = userAnswerText,
                 IsCorrect = isCorrect,
+                SessionId = string.IsNullOrWhiteSpace(request.SessionId) ? null : request.SessionId.Trim(),
+                ResponseTimeMs = request.ResponseTimeMs,
+                SelectionChangeCount = Math.Clamp(request.SelectionChangeCount, 0, 100),
+                AnswerRevisionCount = Math.Clamp(request.AnswerRevisionCount, 0, 100),
+                HintOpenCount = Math.Clamp(request.HintOpenCount, 0, 100),
+                WasSkipped = request.WasSkipped,
                 AttemptedAt = now
             };
 
@@ -302,6 +329,10 @@ public sealed class AIExerciseService : IAIExerciseService
             try
             {
                 await _errorAnalysisService.RecomputeAndPersistSkillStatsAsync(userId, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -412,14 +443,24 @@ public sealed class AIExerciseService : IAIExerciseService
             : 1;
 
         List<WeakConceptDto> weakConcepts = new();
-        if (_competencyService != null && !request.TargetHskLevel.HasValue)
+        if (_competencyService != null)
         {
             try
             {
                 var profile = await _competencyService.GetCompetencyProfileAsync(userId, cancellationToken);
-                targetHsk = profile.EstimatedHskLevel ?? profile.SelectedHskLevel;
+                targetHsk = request.TargetHskLevel ?? profile.EstimatedHskLevel ?? profile.SelectedHskLevel;
                 targetHsk = Math.Clamp(targetHsk, 1, 4);
                 weakConcepts = profile.TopWeakConcepts;
+                if (!string.IsNullOrWhiteSpace(request.TargetKnowledgePointId))
+                {
+                    weakConcepts = weakConcepts
+                        .Where(c => string.Equals(c.KnowledgePointId, request.TargetKnowledgePointId.Trim(), StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -427,8 +468,26 @@ public sealed class AIExerciseService : IAIExerciseService
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(request.TargetKnowledgePointId))
+        {
+            var matchedTarget = weakConcepts.FirstOrDefault();
+            if (matchedTarget == null)
+            {
+                throw AITutorException.BadRequest("Chưa có đủ bằng chứng cho kiến thức được chọn; không thể tạo bài tập cá nhân hóa chính xác.");
+            }
+
+            if (matchedTarget.SkillCategory is not ("grammar" or "vocabulary"))
+            {
+                throw AITutorException.BadRequest("Hiện chưa có bài luyện thích ứng cho kỹ năng này; không thay bằng chủ đề khác.");
+            }
+
+            targetHsk = Math.Clamp(matchedTarget.HskLevel, 1, 4);
+        }
+
         var questionCount = Math.Clamp(request.QuestionCount, 1, 10);
         var focusSkill = (request.FocusSkill ?? "all").Trim().ToLowerInvariant();
+        var targetWeakConcept = weakConcepts.FirstOrDefault();
+        var isTargetedConceptSession = !string.IsNullOrWhiteSpace(request.TargetKnowledgePointId) && targetWeakConcept != null;
 
         // Anti-duplication: load recent attempted prompts
         var recentPrompts = await _dbContext.AiExerciseAttempts
@@ -462,8 +521,10 @@ public sealed class AIExerciseService : IAIExerciseService
         // Plan slots
         for (var i = 0; i < questionCount; i++)
         {
-            var slotSkill = focusSkill != "all" ? focusSkill : PickAdaptiveSlotSkill(i, weakConcepts, srsDueWords.Count > 0);
-            var slotSourceType = slotSkill switch
+            var slotSkill = isTargetedConceptSession
+                ? targetWeakConcept!.SkillCategory
+                : focusSkill != "all" ? focusSkill : PickAdaptiveSlotSkill(i, weakConcepts, srsDueWords.Count > 0);
+            var slotSourceType = isTargetedConceptSession ? "WEAKNESS" : slotSkill switch
             {
                 "grammar" => "GRAMMAR",
                 "reading" => "READING",
@@ -481,51 +542,77 @@ public sealed class AIExerciseService : IAIExerciseService
 
             AiGeneratedExercise? generated = null;
 
-            // Try LLM generation first
-            try
+            // Targeted concepts use exact curated source records so the generated prompt
+            // cannot drift to a neighboring topic while retaining the target metadata.
+            if (!isTargetedConceptSession)
             {
-                var (sourceText, reviewNote) = await BuildVerifiedSourceContextAsync(userId, targetHsk, null, slotSourceType, cancellationToken);
-                if (!string.IsNullOrWhiteSpace(sourceText))
+                // Try LLM generation first
+                try
                 {
-                    var systemPrompt = BuildGeneratorSystemPrompt(targetHsk, slotExerciseType, 1);
-                    var userPrompt = $"[BÀI TẬP THÍCH ỨNG - HSK {targetHsk} - {slotSourceType}]\n{sourceText}\n\nTạo 1 bài tập '{slotExerciseType}' chất lượng cao, đúng chuẩn JSON.";
-
-                    var aiResp = await _aiProvider.GenerateContentAsync(
-                        new AIProviderRequest
-                        {
-                            Feature = "AI_EXERCISE_GEN",
-                            SystemInstruction = systemPrompt,
-                            UserPrompt = userPrompt,
-                            ExpectJson = true,
-                            Temperature = 0.3,
-                            MaxOutputTokens = 900
-                        },
-                        cancellationToken);
-
-                    var parsed = ParseAndValidateExercises(userId, targetHsk, null, slotSourceType, slotExerciseType, reviewNote, aiResp.RawText, 1);
-                    if (parsed.Count > 0 && !recentSet.Contains(parsed[0].PromptZh))
+                    var targetKnowledgePointId = slotSourceType == "WEAKNESS"
+                        ? weakConcepts.ElementAtOrDefault(i % Math.Max(1, weakConcepts.Count))?.KnowledgePointId
+                        : null;
+                    var (sourceText, reviewNote) = await BuildVerifiedSourceContextAsync(userId, targetHsk, null, slotSourceType, cancellationToken, targetKnowledgePointId);
+                    if (!string.IsNullOrWhiteSpace(sourceText))
                     {
-                        generated = parsed[0];
-                        generated.MetadataJson = MergeConceptMetadata(generated.MetadataJson,
-                            await ResolveConceptMetadataAsync(slotSourceType, targetHsk, sourceText, cancellationToken));
-                        generated.OriginTag = "AI_GENERATED";
-                        generated.AcademicStatus = "UNAPPROVED_EXPERIMENTAL";
+                        var systemPrompt = BuildGeneratorSystemPrompt(targetHsk, slotExerciseType, 1);
+                        var userPrompt = $"[BÀI TẬP THÍCH ỨNG - HSK {targetHsk} - {slotSourceType}]\n{sourceText}\n\nTạo 1 bài tập '{slotExerciseType}' chất lượng cao, đúng chuẩn JSON.";
+
+                        var aiResp = await _aiProvider.GenerateContentAsync(
+                            new AIProviderRequest
+                            {
+                                Feature = "AI_EXERCISE_GEN",
+                                SystemInstruction = systemPrompt,
+                                UserPrompt = userPrompt,
+                                ExpectJson = true,
+                                Temperature = 0.3,
+                                MaxOutputTokens = 900
+                            },
+                            cancellationToken);
+
+                        var parsed = ParseAndValidateExercises(userId, targetHsk, null, slotSourceType, slotExerciseType, reviewNote, aiResp.RawText, 1);
+                        if (parsed.Count > 0 && !recentSet.Contains(parsed[0].PromptZh))
+                        {
+                            generated = parsed[0];
+                            generated.MetadataJson = MergeConceptMetadata(generated.MetadataJson,
+                                await ResolveConceptMetadataAsync(slotSourceType, targetHsk, sourceText, cancellationToken));
+                            generated.OriginTag = "AI_GENERATED";
+                            generated.AcademicStatus = "UNAPPROVED_EXPERIMENTAL";
+                        }
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "LLM adaptive generation for slot {Slot} failed, using curated fallback", i);
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "LLM adaptive generation for slot {Slot} failed, using curated fallback", i);
+                }
             }
 
             // Curated Fallback if LLM failed, unvalidated, or duplicate
             if (generated == null)
             {
-                generated = await BuildCuratedFallbackExerciseAsync(userId, targetHsk, slotSkill, recentSet, cancellationToken);
+                generated = await BuildCuratedFallbackExerciseAsync(
+                    userId, targetHsk, slotSkill, recentSet, cancellationToken,
+                    isTargetedConceptSession ? targetWeakConcept!.KnowledgePointId : null,
+                    isTargetedConceptSession ? i : 0);
+
+                if (generated == null && isTargetedConceptSession)
+                {
+                    if (sessionExercises.Count == 0)
+                        throw AITutorException.BadRequest("Kho học liệu hiện chưa có bài phù hợp cho đúng kiến thức này; không tạo bài thay thế sai chủ đề.");
+                    break;
+                }
             }
 
             if (generated != null)
             {
+                if (isTargetedConceptSession)
+                {
+                    var conceptIdText = targetWeakConcept!.KnowledgePointId;
+                    var separator = conceptIdText.IndexOf(':');
+                    var sourceId = separator >= 0 ? conceptIdText[(separator + 1)..] : string.Empty;
+                    generated.MetadataJson = MergeConceptMetadata(generated.MetadataJson,
+                        new ConceptMetadata(conceptIdText, targetWeakConcept.TitleVi, targetWeakConcept.SkillCategory, sourceId));
+                }
                 generated.MetadataJson ??= MergeConceptMetadata(null,
                     await ResolveFallbackConceptMetadataAsync(generated, targetHsk, cancellationToken));
                 recentSet.Add(generated.PromptZh);
@@ -537,6 +624,11 @@ public sealed class AIExerciseService : IAIExerciseService
         {
             _dbContext.AiGeneratedExercises.AddRange(sessionExercises);
             await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        if (isTargetedConceptSession && sessionExercises.Count < questionCount)
+        {
+            strategySummary += $" Kho hiện có {sessionExercises.Count} câu hỏi khác nhau cho mục tiêu này; hệ thống dừng trước khi lặp lại câu.";
         }
 
         // Return session DTO with ZERO answer leakage
@@ -560,20 +652,31 @@ public sealed class AIExerciseService : IAIExerciseService
         int hskLevel,
         string skill,
         HashSet<string> recentPrompts,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? targetKnowledgePointId = null,
+        int variantIndex = 0)
     {
+        Guid? targetConceptId = null;
+        if (!string.IsNullOrWhiteSpace(targetKnowledgePointId))
+        {
+            var separator = targetKnowledgePointId.IndexOf(':');
+            if (separator < 0 || !Guid.TryParse(targetKnowledgePointId[(separator + 1)..], out var parsedTargetId))
+                return null;
+            targetConceptId = parsedTargetId;
+        }
+
         // 1. Skill: Grammar - build from published GrammarPoints
         if (skill == "grammar")
         {
             var targetGp = await _dbContext.GrammarPoints
                 .AsNoTracking()
-                .Where(g => g.HskLevel == hskLevel && g.Status == "PUBLISHED" && !recentPrompts.Contains(g.Title) && !string.IsNullOrWhiteSpace(g.StructureFormula))
+                .Where(g => g.HskLevel == hskLevel && g.Status == "PUBLISHED" && (!targetConceptId.HasValue || g.Id == targetConceptId.Value) && !recentPrompts.Contains(g.Title) && !string.IsNullOrWhiteSpace(g.StructureFormula))
                 .OrderBy(g => Guid.NewGuid())
                 .FirstOrDefaultAsync(cancellationToken);
 
             targetGp ??= await _dbContext.GrammarPoints
                 .AsNoTracking()
-                .Where(g => g.HskLevel == hskLevel && g.Status == "PUBLISHED" && !string.IsNullOrWhiteSpace(g.StructureFormula))
+                .Where(g => g.HskLevel == hskLevel && g.Status == "PUBLISHED" && (!targetConceptId.HasValue || g.Id == targetConceptId.Value) && !string.IsNullOrWhiteSpace(g.StructureFormula))
                 .OrderBy(g => Guid.NewGuid())
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -594,7 +697,7 @@ public sealed class AIExerciseService : IAIExerciseService
                 if (distinctOptions.Count >= 2)
                 {
                     var (shuffled, correctIndex) = ShuffleOptions(distinctOptions, targetGp.StructureFormula);
-                    return new AiGeneratedExercise
+                    var generated = new AiGeneratedExercise
                     {
                         UserId = userId,
                         HskLevel = hskLevel,
@@ -611,6 +714,14 @@ public sealed class AIExerciseService : IAIExerciseService
                         ExplanationVi = $"Điểm ngữ pháp '{targetGp.Title}' có cấu trúc chuẩn là: {targetGp.StructureFormula}. {targetGp.Explanation}",
                         CreatedAt = DateTime.UtcNow
                     };
+                    if (targetConceptId.HasValue)
+                    {
+                        var promptNumber = Math.Abs(variantIndex % 3) + 1;
+                        generated.PromptVi += $" [Practice {promptNumber}]";
+                        generated.PromptZh += $" #{promptNumber}";
+                        if (recentPrompts.Contains(generated.PromptZh)) return null;
+                    }
+                    return generated;
                 }
             }
         }
@@ -828,16 +939,81 @@ public sealed class AIExerciseService : IAIExerciseService
             }
         }
 
+        if (targetConceptId.HasValue && skill == "vocabulary")
+        {
+            var targetVocab = await _dbContext.Vocabularies
+                .AsNoTracking()
+                .Where(v => v.Id == targetConceptId.Value && v.HskLevel == hskLevel && v.Status == "PUBLISHED" &&
+                    !string.IsNullOrWhiteSpace(v.Hanzi) && !string.IsNullOrWhiteSpace(v.Pinyin) && !string.IsNullOrWhiteSpace(v.MeaningVi))
+                .FirstOrDefaultAsync(cancellationToken);
+            if (targetVocab == null) return null;
+
+            var variant = Math.Abs(variantIndex % 4);
+            var distractors = await _dbContext.Vocabularies
+                .AsNoTracking()
+                .Where(v => v.Id != targetVocab.Id && v.Status == "PUBLISHED")
+                .OrderBy(v => Guid.NewGuid())
+                .Take(12)
+                .Select(v => new { v.Hanzi, v.Pinyin, v.MeaningVi })
+                .ToListAsync(cancellationToken);
+
+            var correctAnswer = variant switch
+            {
+                0 => targetVocab.MeaningVi,
+                1 or 2 => targetVocab.Hanzi,
+                _ => targetVocab.Pinyin
+            };
+            var distractorAnswers = distractors.Select(v => variant switch
+            {
+                0 => v.MeaningVi,
+                1 or 2 => v.Hanzi,
+                _ => v.Pinyin
+            }).Where(value => !string.IsNullOrWhiteSpace(value));
+            var options = new[] { correctAnswer }.Concat(distractorAnswers)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(4).ToList();
+            if (options.Count < 2) return null;
+
+            var (shuffled, correctIndex) = ShuffleOptions(options, correctAnswer);
+            var promptVi = variant switch
+            {
+                0 => $"Chá»n nghÄ©a Ä‘Ãºng cá»§a tá»« \"{targetVocab.Hanzi}\":",
+                1 => $"Chá»n chá»¯ HÃ¡n tÆ°Æ¡ng á»©ng vá»›i Pinyin \"{targetVocab.Pinyin}\":",
+                2 => $"Chá»n chá»¯ HÃ¡n mang nghÄ©a \"{targetVocab.MeaningVi}\":",
+                _ => $"Chá»n Pinyin Ä‘Ãºng cá»§a chá»¯ HÃ¡n \"{targetVocab.Hanzi}\":"
+            };
+            var promptZh = $"{targetVocab.Hanzi} Â· {variant + 1}";
+            if (recentPrompts.Contains(promptZh)) return null;
+
+            return new AiGeneratedExercise
+            {
+                UserId = userId,
+                HskLevel = hskLevel,
+                SourceType = "VOCABULARY",
+                ExerciseType = "multiple-choice",
+                OriginTag = "CURATED_FALLBACK",
+                AcademicStatus = "UNAPPROVED_EXPERIMENTAL",
+                SourceReviewNote = "NgÃ¢n hÃ ng tá»« vá»±ng kiá»ƒm duyá»‡t chÃ­nh thá»©c.",
+                PromptZh = promptZh,
+                PromptPinyin = targetVocab.Pinyin,
+                PromptVi = promptVi,
+                OptionsJson = JsonSerializer.Serialize(shuffled, JsonOptions),
+                CorrectIndex = correctIndex,
+                CorrectAnswer = correctAnswer,
+                ExplanationVi = $"Tá»« '{targetVocab.Hanzi}' ({targetVocab.Pinyin}) cÃ³ nghÄ©a tiáº¿ng Viá»‡t lÃ : {targetVocab.MeaningVi}.",
+                CreatedAt = DateTime.UtcNow
+            };
+        }
+
         // 5. Skill: Vocabulary (default fallback) - build from published Vocabularies
         var targetVocabDefault = await _dbContext.Vocabularies
             .AsNoTracking()
-            .Where(v => v.HskLevel == hskLevel && v.Status == "PUBLISHED" && !recentPrompts.Contains(v.Hanzi) && !string.IsNullOrWhiteSpace(v.MeaningVi))
+                .Where(v => v.HskLevel == hskLevel && v.Status == "PUBLISHED" && (!targetConceptId.HasValue || v.Id == targetConceptId.Value) && !recentPrompts.Contains(v.Hanzi) && !string.IsNullOrWhiteSpace(v.MeaningVi))
             .OrderBy(v => Guid.NewGuid())
             .FirstOrDefaultAsync(cancellationToken);
 
         targetVocabDefault ??= await _dbContext.Vocabularies
             .AsNoTracking()
-            .Where(v => v.HskLevel == hskLevel && v.Status == "PUBLISHED" && !string.IsNullOrWhiteSpace(v.MeaningVi))
+                .Where(v => v.HskLevel == hskLevel && v.Status == "PUBLISHED" && (!targetConceptId.HasValue || v.Id == targetConceptId.Value) && !string.IsNullOrWhiteSpace(v.MeaningVi))
             .OrderBy(v => Guid.NewGuid())
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -1155,14 +1331,21 @@ public sealed class AIExerciseService : IAIExerciseService
         int hskLevel,
         Guid? lessonId,
         string sourceType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? targetKnowledgePointId = null)
     {
         if (sourceType == "WEAKNESS")
         {
-            var weakAttempts = await _dbContext.StudentPracticeAttempts
+            var matchingAttempts = _dbContext.StudentPracticeAttempts
                 .AsNoTracking()
                 .Where(a => a.UserId == userId && !a.IsCorrect &&
-                    !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix))
+                    !a.ExerciseId.StartsWith(PracticeAttemptSource.LegacyPrefix));
+            if (!string.IsNullOrWhiteSpace(targetKnowledgePointId))
+            {
+                matchingAttempts = matchingAttempts.Where(a => a.KnowledgePointId == targetKnowledgePointId.Trim());
+            }
+
+            var weakAttempts = await matchingAttempts
                 .OrderByDescending(a => a.AttemptedAt)
                 .Take(10)
                 .Select(a => new { a.TopicTitle, a.Category, a.HskLevel, a.KnowledgePointId })
@@ -1178,6 +1361,11 @@ public sealed class AIExerciseService : IAIExerciseService
                     .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && (x.StartsWith("grammar:", StringComparison.OrdinalIgnoreCase) || x.StartsWith("vocabulary:", StringComparison.OrdinalIgnoreCase)));
                 var marker = exactConcept != null ? $"[CONCEPT_ID:{exactConcept[(exactConcept.IndexOf(':') + 1)..]}]\n" : string.Empty;
                 return (marker + string.Join("\n", topics), "Sinh từ lỗi sai thực tế của học viên (AI_GENERATED).");
+            }
+
+            if (!string.IsNullOrWhiteSpace(targetKnowledgePointId))
+            {
+                return (string.Empty, "Chưa có bằng chứng phù hợp cho kiến thức cần củng cố; không thay bằng chủ đề khác.");
             }
         }
 
