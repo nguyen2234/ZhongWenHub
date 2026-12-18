@@ -56,6 +56,13 @@ export default defineConfig({
       },
     },
     {
+      name: 'desktop-1920x1080',
+      use: {
+        viewport: { width: 1920, height: 1080 },
+        browserName: 'chromium',
+      },
+    },
+    {
       name: 'mobile-390',
       use: {
         viewport: { width: 390, height: 844 },
