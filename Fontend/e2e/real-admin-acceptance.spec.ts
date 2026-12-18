@@ -39,7 +39,7 @@ test.describe('Real Admin & RBAC Acceptance Tests (Live Backend & SQL Server - N
     await expect(page).toHaveURL(/.*\/dashboard/);
 
     const loginBtn = page.getByRole('button', { name: 'Đăng nhập' });
-    const registerBtn = page.getByRole('button', { name: 'Đăng ký' });
+    const registerBtn = page.getByRole('button', { name: 'Tạo tài khoản học viên' });
     await expect(loginBtn).toBeVisible();
     await expect(registerBtn).toBeVisible();
 
@@ -133,16 +133,16 @@ test.describe('Real Admin & RBAC Acceptance Tests (Live Backend & SQL Server - N
     await expect(page).toHaveURL(/.*management\/admin\/dashboard/, { timeout: 12000 });
 
     // Verify Admin Header Elements
-    const header = page.locator('header');
+    const header = page.locator('.admin-shell__header');
     await expect(header).toBeVisible();
-    await expect(page.locator('.breadcrumb-prefix')).toContainText('Quản trị ADMIN');
+    await expect(page.getByRole('heading', { name: 'Tổng quan quản trị' })).toBeVisible();
 
     // Verify Admin Sidebar Navigation Groups
-    const sidebar = page.locator('aside.management-sidebar');
+    const sidebar = page.getByRole('complementary', { name: 'Điều hướng quản trị' });
     await expect(sidebar).toBeVisible();
-    await expect(sidebar).toContainText('TỔNG QUAN');
-    await expect(sidebar).toContainText('NGƯỜI DÙNG & TỔ CHỨC');
-    await expect(sidebar).toContainText('TRÍ TUỆ NHÂN TẠO');
+    await expect(sidebar.getByRole('navigation', { name: 'Chức năng quản trị' })).toContainText('TỔNG QUAN');
+    await expect(sidebar.getByRole('navigation', { name: 'Chức năng quản trị' })).toContainText('NGƯỜI DÙNG & TỔ CHỨC');
+    await expect(sidebar.getByRole('navigation', { name: 'Chức năng quản trị' })).toContainText('TRÍ TUỆ NHÂN TẠO');
     await expect(sidebar).toContainText('VẬN HÀNH & HỆ THỐNG');
   });
 
@@ -159,10 +159,10 @@ test.describe('Real Admin & RBAC Acceptance Tests (Live Backend & SQL Server - N
     await expect(page).toHaveURL(/.*management\/admin\/users/);
 
     // Verify page header
-    await expect(page.getByRole('heading', { name: 'Quản lý người dùng' })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Người dùng' })).toBeVisible({ timeout: 10000 });
 
     // Verify table renders real SQL Server users
-    const tableContainer = page.locator('.user-table-desktop');
+    const tableContainer = page.locator('table.a02-table');
     await expect(tableContainer).toBeVisible({ timeout: 10000 });
 
     // Verify search functionality on real user data
@@ -170,7 +170,7 @@ test.describe('Real Admin & RBAC Acceptance Tests (Live Backend & SQL Server - N
     if (await searchInput.isVisible()) {
       await searchInput.fill('admin@gmail.com');
       await page.waitForTimeout(600);
-      await expect(tableContainer.getByText('admin@gmail.com')).toBeVisible({ timeout: 5000 });
+      await expect(tableContainer.getByRole('cell', { name: 'admin@gmail.com' }).first()).toBeVisible({ timeout: 5000 });
     } else {
       // Fallback: verify any live user rendered in table
       await expect(tableContainer.locator('tbody tr').first()).toBeVisible();
@@ -240,15 +240,15 @@ test.describe('Real Admin & RBAC Acceptance Tests (Live Backend & SQL Server - N
     await expect(page).toHaveURL(/.*management\/admin\/dashboard/, { timeout: 12000 });
 
     // Verify Real KPI cards
-    await expect(page.getByText('Tổng số học viên')).toBeVisible();
-    await expect(page.getByText('Tổng số giáo viên')).toBeVisible();
-    await expect(page.getByText('Tổng số nhân viên')).toBeVisible();
-    await expect(page.getByText('Tổng số khóa học')).toBeVisible();
+    await expect(page.getByText('Tổng học viên')).toBeVisible();
+    await expect(page.getByText('Tổng giáo viên')).toBeVisible();
+    await expect(page.getByText('Lớp học đang hoạt động')).toBeVisible();
+    await expect(page.getByText('Gói VIP đang sử dụng')).toBeVisible();
 
     // 6.4 Open Admin Users and verify Teacher role badge is visible
     await page.goto('/ZhongWenHub/management/admin/users');
-    await expect(page.locator('.user-table-desktop').getByText(`teacher_acc_${uniqueId}@zhongwenhub.edu.vn`)).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('.user-table-desktop').getByText('Giáo viên').first()).toBeVisible();
+    await expect(page.locator('table.a02-table').getByText(`teacher_acc_${uniqueId}@zhongwenhub.edu.vn`)).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('table.a02-table').getByText('Giáo viên').first()).toBeVisible();
   });
 
 });

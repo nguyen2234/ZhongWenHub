@@ -39,7 +39,7 @@ test.describe('LEARNER-09 Full-Stack Live Browser Acceptance (ZhongWenHub_Test)'
     const dropdown = page.getByTestId('profile-menu-dropdown');
     await expect(dropdown).toBeVisible();
     await expect(dropdown.getByText(testCredentials.student.email)).toBeVisible();
-    await expect(dropdown.getByText('Lớp học của tôi')).toBeVisible();
+    await expect(dropdown.getByText('Lớp học', { exact: true })).toBeVisible();
   });
 
   test('2. L01 Search Modal queries real backend data & RBAC blocks teacher/admin URLs for student', async ({ page }) => {
@@ -55,38 +55,42 @@ test.describe('LEARNER-09 Full-Stack Live Browser Acceptance (ZhongWenHub_Test)'
 
     // Direct URL access to teacher/admin portals must be denied (403)
     await page.goto(`${BASE_PATH}/management/teacher/dashboard`);
-    await expect(page.getByText('403 - Không có quyền truy cập')).toBeVisible({ timeout: 10000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10000 });
+    await expect(page.getByRole('heading', { name: /Quản lý lớp học|Bảng điều khiển giáo viên/i })).toHaveCount(0);
 
     await page.goto(`${BASE_PATH}/management/admin/dashboard`);
-    await expect(page.getByText('403 - Không có quyền truy cập')).toBeVisible({ timeout: 10000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Tổng quan quản trị' })).toHaveCount(0);
   });
 
   test('3. L02, L03, L05, L08: Lesson, 3-Mode Practice, Learning Path, Classes & Packages load cleanly', async ({ page }) => {
     await uiLogin(page, testCredentials.student.email, testCredentials.student.password());
 
     await page.goto(`${BASE_PATH}/practice`);
-    await expect(page.getByText('Bài tập ngẫu nhiên')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('Bài tập theo chủ đề')).toBeVisible();
-    await expect(page.getByText('Bài tập AI theo điểm yếu')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Luyện tập/ })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: 'Bắt đầu luyện tập' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chọn dạng bài' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chọn đáp án' })).toBeVisible();
 
     await page.goto(`${BASE_PATH}/learning-path`);
-    await expect(page.getByText(/Lộ trình AI Cá nhân hóa/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Giáo trình & lộ trình' })).toBeVisible({ timeout: 15000 });
 
     await page.goto(`${BASE_PATH}/classes`);
-    await expect(page.getByRole('heading', { name: 'Lớp Học Của Tôi' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Lớp học', exact: true })).toBeVisible({ timeout: 15000 });
 
     await page.goto(`${BASE_PATH}/packages`);
-    await expect(page.getByRole('heading', { name: /Gói dạy học của Giảng viên/i })).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/\/classes$/);
+    await expect(page.getByRole('heading', { name: 'Lớp học', exact: true })).toBeVisible();
   });
 
   test('4. L06 & L07: Conversation & Live AI Speaking Room render cleanly', async ({ page }) => {
     await uiLogin(page, testCredentials.student.email, testCredentials.student.password());
 
     await page.goto(`${BASE_PATH}/conversation`);
-    await expect(page.getByRole('heading', { name: /Phòng Luyện Giao Tiếp AI/i })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Hội thoại AI' })).toBeVisible({ timeout: 15000 });
 
     await page.goto(`${BASE_PATH}/ai-tutor?mode=live`);
-    await expect(page.getByRole('heading', { name: /Không gian AI Tutor/i })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: /Luyện nói với AI/i })).toBeVisible({ timeout: 15000 });
   });
 
   test('5. Mobile 390x844 responsive check on Dashboard & Classes', async ({ page }) => {
@@ -99,7 +103,7 @@ test.describe('LEARNER-09 Full-Stack Live Browser Acceptance (ZhongWenHub_Test)'
     expect(overflowDashboard).toBe(false);
 
     await page.goto(`${BASE_PATH}/classes`);
-    await expect(page.getByRole('heading', { name: 'Lớp Học Của Tôi' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Lớp học', exact: true })).toBeVisible({ timeout: 15000 });
     const overflowClasses = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
     expect(overflowClasses).toBe(false);
   });

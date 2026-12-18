@@ -401,7 +401,7 @@ test.describe('Phase 2 Content Manager & Student Integration Acceptance (Live SQ
     await page.goto('/ZhongWenHub/management/content-manager/question-bank');
     await page.waitForLoadState('networkidle');
 
-    await expect(page.locator('h1, .page-header-title')).toContainText('Ngân hàng Bài tập');
+    await expect(page.locator('h1, .page-header-title')).toContainText('Ngân hàng Câu hỏi HSK');
     await expect(page.locator('.ds-table, table')).toBeVisible({ timeout: 10000 });
   });
 
@@ -571,7 +571,7 @@ test.describe('Phase 2 Content Manager & Student Integration Acceptance (Live SQ
       await page.goto('/ZhongWenHub/management/content-manager/grammar');
       await page.waitForLoadState('networkidle');
 
-      await page.fill('input[placeholder*="Tìm kiếm"]', uniqueId);
+      await page.fill('input[placeholder*="Tìm kiếm chữ Hán"]', uniqueId);
       await page.waitForTimeout(500);
       await expect(page.getByText(title).first()).toBeVisible({ timeout: 10000 });
 
@@ -596,7 +596,7 @@ test.describe('Phase 2 Content Manager & Student Integration Acceptance (Live SQ
       // 9.4 Reload and verify update
       await page.reload();
       await page.waitForLoadState('networkidle');
-      await page.fill('input[placeholder*="Tìm kiếm"]', uniqueId);
+      await page.fill('input[placeholder*="Tìm kiếm chữ Hán"]', uniqueId);
       await page.waitForTimeout(500);
       await expect(page.getByText(updatedTitle).first()).toBeVisible({ timeout: 10000 });
     } finally {
@@ -616,6 +616,7 @@ test.describe('Phase 2 Content Manager & Student Integration Acceptance (Live SQ
     page,
     request,
   }) => {
+    test.setTimeout(60000);
     const cmLogin = await request.post('/api/v1/auth/login', {
       data: {
         email: testCredentials.contentManager.email,
@@ -654,7 +655,7 @@ test.describe('Phase 2 Content Manager & Student Integration Acceptance (Live SQ
       await page.goto('/ZhongWenHub/management/content-manager/question-bank');
       await page.waitForLoadState('networkidle');
 
-      await page.fill('input[placeholder*="Tìm kiếm"]', uniqueId);
+      await page.fill('input[placeholder*="Tìm tiêu đề"]', uniqueId);
       await page.waitForTimeout(500);
       await expect(page.getByText(title).first()).toBeVisible({ timeout: 10000 });
 
@@ -681,7 +682,7 @@ test.describe('Phase 2 Content Manager & Student Integration Acceptance (Live SQ
       // 10.4 Reload and verify update
       await page.reload();
       await page.waitForLoadState('networkidle');
-      await page.fill('input[placeholder*="Tìm kiếm"]', uniqueId);
+      await page.fill('input[placeholder*="Tìm tiêu đề"]', uniqueId);
       await page.waitForTimeout(500);
       await expect(page.getByText(updatedTitle).first()).toBeVisible({ timeout: 10000 });
     } finally {

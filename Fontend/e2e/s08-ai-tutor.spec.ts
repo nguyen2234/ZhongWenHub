@@ -92,7 +92,7 @@ async function installFixtures(page: Page, options: { failMessageOnce?: boolean 
   });
 
   await page.goto('/ZhongWenHub/ai-tutor');
-  await expect(page.getByRole('heading', { name: 'Trợ giảng AI' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hỏi trợ giảng' })).toBeVisible();
   return { counts };
 }
 
@@ -122,7 +122,7 @@ test('chat uses backend responses, prevents duplicate submit, preserves retry an
 
 test('saved dialogue sessions switch without mixing messages and double-submit sends one request', async ({ page }) => {
   const { counts } = await installFixtures(page);
-  await page.getByRole('tab', { name: 'Luyện hội thoại' }).click();
+  await page.getByRole('tab', { name: 'Luyện nói' }).click();
   await expect(page.getByRole('heading', { name: 'Bắt đầu tình huống' })).toBeVisible();
   await expect(page.locator('#aitw-scenario')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tạo phiên mới' })).toBeVisible();
@@ -132,6 +132,7 @@ test('saved dialogue sessions switch without mixing messages and double-submit s
   await page.getByRole('button', { name: /Phiên gần đây/ }).click();
   await expect(page.getByText('新的对话内容')).toBeVisible();
   await expect(page.getByText('旧的对话内容')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hoặc nhập bằng chữ' }).click();
   const input = page.getByLabel('Câu trả lời của bạn');
   await input.fill('我叫小明。');
   const send = page.getByRole('button', { name: 'Gửi câu trả lời' });
@@ -149,9 +150,10 @@ test('saved dialogue sessions switch without mixing messages and double-submit s
 
 test('conversation transient network failure reloads session before offering retry', async ({ page }) => {
   const { counts } = await installFixtures(page, { failMessageOnce: true });
-  await page.getByRole('tab', { name: 'Luyện hội thoại' }).click();
+  await page.getByRole('tab', { name: 'Luyện nói' }).click();
   await page.getByRole('button', { name: /Phiên gần đây/ }).click();
   await expect(page.getByText('新的对话内容')).toBeVisible();
+  await page.getByRole('button', { name: 'Hoặc nhập bằng chữ' }).click();
   await page.getByLabel('Câu trả lời của bạn').fill('你好');
   await page.getByRole('button', { name: 'Gửi câu trả lời' }).click();
   await expect(page.getByRole('alert')).toContainText('Chưa nhận được phản hồi');
